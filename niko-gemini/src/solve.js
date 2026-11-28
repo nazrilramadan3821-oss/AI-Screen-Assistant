@@ -1,18 +1,13 @@
-import { boleh } from "./auth.js";
-const CORS = {
-  "Access-Control-Allow-Origin": "https://appassets.androidplatform.net",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, x-app-token",
-};
-const reply = (data, status = 200) =>
-  Response.json(data, { status, headers: CORS });
+import { reply, CORS } from "./balas.js";
+import { denganKredit } from "./potong.js";
 
 export async function solve(req, env) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return reply({ error: "Harus POST" }, 405);
-  if (!boleh(req, env))
-    return reply({ error: "Token salah" }, 401);
+  return denganKredit(req, env, "chat", () => jawab(req, env));
+}
 
+async function jawab(req, env) {
   try {
     const body = await req.text();
     if (body.length > 100000) return reply({ error: "Terlalu besar" }, 413);

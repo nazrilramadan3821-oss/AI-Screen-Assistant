@@ -6,17 +6,13 @@
   box.style.cssText = "position:fixed;right:12px;bottom:90px;z-index:999999;text-align:right";
   box.innerHTML =
     '<div hidden style="width:260px;max-height:50vh;overflow:auto;background:#111;color:#fff;padding:10px;border-radius:10px;text-align:left">' +
-    '<input type="password" placeholder="APP_TOKEN" style="width:100%;box-sizing:border-box;padding:8px">' +
     '<button id="niko-solve">Pindai & Jawab</button> <button id="niko-fill" disabled>Isi Jawaban</button>' +
     '<pre style="white-space:pre-wrap"></pre></div><button id="niko-open">NIKO</button>';
   document.body.appendChild(box);
   const q = s => box.querySelector(s);
-  const input = q("input"), out = q("pre"), fill = q("#niko-fill"), solve = q("#niko-solve");
-  try { input.value = localStorage.getItem("nikoToken") || ""; } catch (e) {}
+  const out = q("pre"), fill = q("#niko-fill"), solve = q("#niko-solve");
   q("#niko-open").onclick = () => { q("div").hidden = !q("div").hidden; };
   solve.onclick = async () => {
-    S.token = input.value.trim();
-    try { localStorage.setItem("nikoToken", S.token); } catch (e) {}
     S.reset(); fill.disabled = true; solve.disabled = true;
     out.textContent = "Memproses...";
     try {

@@ -13,7 +13,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 public class NikoOtak {
-  private static final String MODEL = "gemini-flash-lite-latest";
   private static final Handler UI = new Handler(Looper.getMainLooper());
   private static final java.util.Random RD = new java.util.Random();
   private static final String[] TEMA = { "semangatin belajar", "ingetin minum air", "tanya lagi ngapain",
@@ -25,14 +24,13 @@ public class NikoOtak {
       String t = null; JSONArray l = null;
       try {
         SharedPreferences sp = ctx.getSharedPreferences("p", Context.MODE_PRIVATE);
-        String key = sp.getString("key", "");
-        if (!key.isEmpty()) {
+        String token = NikoLogin.token();
+        if (!token.isEmpty()) {
           int hh = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
           String per = hh >= 4 && hh < 11 ? "pagi" : hh >= 11 && hh < 15 ? "siang" : hh >= 15 && hh < 18 ? "sore" : "malam";
           String tag = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date()) + per;
           boolean boleh = !tag.equals(sp.getString("sapa_terakhir", ""));
-          Kredit.siap(ctx);
-          JSONObject h = tanya(key, per, boleh);
+          JSONObject h = tanya(token, per, boleh);
           t = h.optString("teks", "").trim();
           l = h.optJSONArray("langkah");
           String em = h.optString("emosi", "").toLowerCase();
@@ -88,7 +86,7 @@ public class NikoOtak {
     }
   }
 
-  private static JSONObject tanya(String key, String per, boolean boleh) throws Exception {
+  private static JSONObject tanya(String token, String per, boolean boleh) throws Exception {
     String jam = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date());
     String prompt = "Kamu NIKO, robot kecil lucu di layar HP pelajar. Buat satu celetukan SANGAT singkat (maks 5 kata, maks 30 karakter), bahasa Indonesia gaul. "
       + "DILARANG menyebut nama orang atau nama pengguna, dan DILARANG menyapa dengan kata halo atau hai. "
@@ -107,15 +105,14 @@ public class NikoOtak {
         .put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))))
       .put("generationConfig", new JSONObject().put("temperature", 1.1).put("responseMimeType", "application/json"));
     HttpURLConnection c = (HttpURLConnection) new URL(
-      "https://niko-gemini.nazril-niko.workers.dev/?api=generativelanguage&model=" + MODEL).openConnection();
+      "https://niko-gemini.nazril-niko.workers.dev/api/sapa").openConnection();
     try {
       c.setRequestMethod("POST"); c.setDoOutput(true);
       c.setConnectTimeout(10000); c.setReadTimeout(20000);
       c.setRequestProperty("Content-Type", "application/json");
-      c.setRequestProperty("x-app-token", key);
+      c.setRequestProperty("Authorization", "Bearer " + token);
       try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
       int code = c.getResponseCode();
-      Kredit.catat(MODEL, code);
       if (code >= 400) throw new Exception("HTTP " + code);
       InputStream is = c.getInputStream();
       ByteArrayOutputStream bo = new ByteArrayOutputStream();

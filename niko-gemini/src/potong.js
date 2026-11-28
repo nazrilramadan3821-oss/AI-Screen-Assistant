@@ -1,0 +1,22 @@
+import { akun, tokenDari } from "./auth.js";
+import { dompet } from "./kredit.js";
+import { galat } from "./balas.js";
+
+export const belumMasuk = () => galat(401, "Silakan masuk dengan Google dulu.", "BELUM_MASUK");
+
+// Cek login, potong 1 kredit, jalankan AI. Kalau AI gagal, kredit dikembalikan.
+export async function denganKredit(req, env, jenis, kerja) {
+  const uid = await akun(tokenDari(req));
+  if (!uid) return belumMasuk();
+  const d = dompet(env, uid);
+  const p = await d.pakai(jenis);
+  if (!p.ok) {
+    const nama = jenis === "layar" ? "Batas scan layar" : "Kredit " + jenis;
+    return galat(429, nama + " hari ini habis. Reset pukul 00.00 WITA.", "KREDIT_HABIS");
+  }
+  let r;
+  try { r = await kerja(); }
+  catch (e) { r = galat(502, "Gagal menghubungi AI. Coba lagi.", "GAGAL"); }
+  if (!r.ok) await d.kembalikan(jenis, p.hari);
+  return r;
+}

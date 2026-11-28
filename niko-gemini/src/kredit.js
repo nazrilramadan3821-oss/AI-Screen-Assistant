@@ -1,0 +1,37 @@
+import { DurableObject } from "cloudflare:workers";
+
+// Jatah harian tiap akun. Ubah angkanya di sini, lalu deploy ulang.
+// "layar" (scan layar) dan "sapaan" tidak memotong kredit chat; angkanya hanya pengaman.
+export const BATAS = { chat: 20, gambar: 10, layar: 100, sapaan: 100 };
+
+// Tanggal menurut WITA (UTC+8), jadi kredit reset pukul 00.00 WITA.
+export const hariWITA = (t = Date.now()) => new Date(t + 8 * 3600000).toISOString().slice(0, 10);
+
+// Satu objek untuk satu akun. Hitungannya tidak bisa diubah dari HP.
+export class Kredit extends DurableObject {
+  async data() {
+    const hari = hariWITA();
+    const d = await this.ctx.storage.get("data");
+    return d && d.hari === hari ? d : { hari, chat: 0, gambar: 0, layar: 0, sapaan: 0 };
+  }
+  async pakai(jenis) {
+    const d = await this.data();
+    if (d[jenis] >= BATAS[jenis]) return { ok: false, hari: d.hari };
+    d[jenis]++;
+    await this.ctx.storage.put("data", d);
+    return { ok: true, hari: d.hari };
+  }
+  async kembalikan(jenis, hari) {
+    const d = await this.data();
+    if (d.hari !== hari || d[jenis] <= 0) return;
+    d[jenis]--;
+    await this.ctx.storage.put("data", d);
+  }
+  async sisa() {
+    const d = await this.data();
+    const satu = j => ({ sisa: Math.max(0, BATAS[j] - d[j]), batas: BATAS[j] });
+    return { chat: satu("chat"), gambar: satu("gambar") };
+  }
+}
+
+export const dompet = (env, uid) => env.KREDIT.get(env.KREDIT.idFromName(uid));

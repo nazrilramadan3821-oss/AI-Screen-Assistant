@@ -191,7 +191,7 @@ String k = m.toLowerCase(java.util.Locale.US);
 if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException)
 return "Tidak ada koneksi internet. Periksa data atau Wi-Fi.";
 if (e instanceof java.net.SocketTimeoutException) return "Internet terlalu lambat. Coba lagi.";
-if (k.contains("api key") || k.contains("api_key")) return "API key salah atau tidak berlaku. Periksa tombol Kunci.";
+if (k.contains("api key") || k.contains("api_key")) return "Kunci Gemini di server bermasalah. Hubungi pembuat aplikasi.";
 if (k.contains("quota") || k.contains("exhausted") || k.contains("429")) return "Kuota Gemini habis atau terlalu sering. Tunggu sebentar lalu coba lagi.";
 if (k.contains("overloaded") || k.contains("high demand") || k.contains("503")) return "Server Gemini sedang sibuk. Coba lagi sebentar.";
 return m;

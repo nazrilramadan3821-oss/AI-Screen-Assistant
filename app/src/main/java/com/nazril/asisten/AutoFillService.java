@@ -24,9 +24,8 @@ import java.util.concurrent.Executors;
 
 public class AutoFillService extends AccessibilityService {
 
-    // GANTI dengan kunci API Gemini yang sama seperti di GeminiVisionClient
-    private static final String API_KEY = "GANTI_API_KEY";
-    private static final String MODEL = "gemini-2.0-flash";
+    // Tidak ada kunci API di aplikasi: permintaan lewat server dengan login Google.
+    private static final String MODEL = "gemini-flash-lite-latest";
 
     private static AutoFillService instance;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -186,11 +185,14 @@ public class AutoFillService extends AccessibilityService {
                         .put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))))
                 .put("generationConfig", new JSONObject().put("responseMimeType", "application/json"));
 
-        URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/"
-                + MODEL + ":generateContent?key=" + API_KEY);
+        String token = NikoLogin.token();
+        if (token.isEmpty()) throw new Exception("masuk dengan Google dulu");
+
+        URL url = new URL("https://niko-gemini.nazril-niko.workers.dev/?model=" + MODEL);
         HttpURLConnection c = (HttpURLConnection) url.openConnection();
         c.setRequestMethod("POST");
         c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("Authorization", "Bearer " + token);
         c.setDoOutput(true);
         c.setConnectTimeout(15000);
         c.setReadTimeout(60000);
@@ -199,9 +201,9 @@ public class AutoFillService extends AccessibilityService {
         }
 
         int kode = c.getResponseCode();
-        Kredit.siap(this); Kredit.catat(MODEL, kode);
         InputStream is = kode < 400 ? c.getInputStream() : c.getErrorStream();
         String resp = new Scanner(is, "UTF-8").useDelimiter("\\A").next();
+        if (kode == 429) throw new Exception("batas scan layar habis atau server sibuk");
         if (kode >= 400) throw new Exception("AI error " + kode);
 
         return new JSONObject(resp)

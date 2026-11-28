@@ -1,3 +1,13 @@
 name = "niko-gemini"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
+keep_vars = true
+
+# Penyimpanan kredit per akun
+[[durable_objects.bindings]]
+name = "KREDIT"
+class_name = "Kredit"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Kredit"]

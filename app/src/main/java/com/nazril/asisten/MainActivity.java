@@ -211,11 +211,7 @@ public void saveJeda(String n) {
 MainActivity.this.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit().putString("jeda", n).apply();
 }
 @android.webkit.JavascriptInterface
-public void catatKredit(String alamat, int kode) { Kredit.siap(MainActivity.this); Kredit.catat(alamat, kode); }
-@android.webkit.JavascriptInterface
-public String infoKredit() { Kredit.siap(MainActivity.this); return Kredit.ringkasan(); }
-@android.webkit.JavascriptInterface
-public void aturBatas(int chat, int lite) { Kredit.siap(MainActivity.this); Kredit.aturBatas(chat, lite); }
+public String token() { return NikoLogin.token(); }
 @android.webkit.JavascriptInterface
 public void saveUkuran(String n) {
 MainActivity.this.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit().putString("ukuran", n).apply();
@@ -228,11 +224,6 @@ return getSharedPreferences("p", 0).getString("riwayat_bola", "[]");
 public void reaksi(final String aksi, final String teks) {
 runOnUiThread(() -> RobotBodyView.aksiGlobal(aksi, teks));
 }
-@JavascriptInterface
-public void saveKey(String k) {
-  getSharedPreferences("p", MODE_PRIVATE).edit()
-      .putString("key", k == null ? "" : k.trim()).apply();
-      }
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          @Override
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              protected void onActivityResult(int rc, int res, Intent d) {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      super.onActivityResult(rc, res, d);

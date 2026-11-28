@@ -76,7 +76,7 @@ header button,.top button,#skinBtn,button[id*="kin"]{
 <style>header{flex-wrap:wrap!important;row-gap:8px}header>span{display:none!important}header button{white-space:nowrap}</style>
 </head>
 <body>
-<header><b><svg class="logo" viewBox="0 0 128 128" width="26" height="26" style="vertical-align:middle;margin-right:8px"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="128" height="128" rx="28" fill="url(#lg)"/><rect x="26" y="34" width="76" height="52" rx="10" fill="none" stroke="#fff" stroke-width="7"/><path d="M64 44L69 60L85 65L69 70L64 86L59 70L43 65L59 60Z" fill="#fff"/><rect x="48" y="96" width="32" height="7" rx="3.5" fill="#fff"/></svg>AI Asisten</b><span>tanya, foto soal, pindai layar</span><button id="key">Kunci</button><button id="clear">Hapus</button></header>
+<header><b><svg class="logo" viewBox="0 0 128 128" width="26" height="26" style="vertical-align:middle;margin-right:8px"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="128" height="128" rx="28" fill="url(#lg)"/><rect x="26" y="34" width="76" height="52" rx="10" fill="none" stroke="#fff" stroke-width="7"/><path d="M64 44L69 60L85 65L69 70L64 86L59 70L43 65L59 60Z" fill="#fff"/><rect x="48" y="96" width="32" height="7" rx="3.5" fill="#fff"/></svg>AI Asisten</b><span>tanya, foto soal, pindai layar</span><button id="clear">Hapus</button></header>
 <main id="chat"></main>
 <div id="hsPanel" hidden>
   <h3>Histori Obrolan</h3>
@@ -115,9 +115,8 @@ header button,.top button,#skinBtn,button[id*="kin"]{
 </div>
 <script>
 const MODEL = "gemini-3.6-flash";
-function getKey(){ try{return localStorage.getItem("gkey")||""}catch(e){return ""} }
+function getToken(){ try{return Android.token()||""}catch(e){return ""} }
 function getNama(){ try{return (localStorage.getItem("nama_ai")||"").trim()||"Nino"}catch(e){return "Nino"} }
-function askKey(){ const k = prompt("Tempel token NIKO. Disimpan hanya di HP ini.", getKey()); if (k !== null) { try{Android.saveKey(k.trim()); Android.saveKey(k.trim()); localStorage.setItem("gkey", k.trim())}catch(e){} } return getKey(); }
 
 const chat = document.getElementById("chat"), txt = document.getElementById("txt"),
   send = document.getElementById("send"), file = document.getElementById("file"),
@@ -399,7 +398,7 @@ document.getElementById("scr").onclick = async () => {
 
 function pesanJelas(m){ const k=String(m).toLowerCase();
   if(k.includes("failed to fetch")||k.includes("network")) return "Tidak ada koneksi internet. Periksa data atau Wi-Fi.";
-  if(k.includes("api key not valid")||k.includes("api_key_invalid")) return "API key salah atau tidak berlaku. Periksa tombol Kunci.";
+  if(k.includes("api key not valid")||k.includes("api_key_invalid")) return "Kunci Gemini di server bermasalah. Hubungi pembuat aplikasi.";
   if(k.includes("quota")||k.includes("exhausted")) return "Kuota Gemini habis atau terlalu sering. Tunggu sebentar lalu coba lagi.";
   if(k.includes("overloaded")||k.includes("high demand")) return "Server Gemini sedang sibuk. Coba lagi sebentar.";
   return m; }
@@ -416,8 +415,8 @@ async function kirim(){
   const wait = add("ai", "", null);
   wait.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
   try{
-    let key = getKey() || askKey();
-    if (!key) throw new Error("API Key belum diisi (tekan tombol Kunci)");
+    const token = getToken();
+    if (!token) throw new Error("Masuk dengan Google dulu (cek juga internet).");
     const contents = [];
     history.forEach((m,i)=>{
       const parts = [{text: m.text || (m.image ? "Jelaskan gambar ini." : "")}];
@@ -427,7 +426,7 @@ async function kirim(){
     });
     const r = await fetch("https://niko-gemini.nazril-niko.workers.dev/?api=generativelanguage&model=" + MODEL, {
       method:"POST",
-      headers:{"Content-Type":"application/json","x-app-token":key},
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
       body: JSON.stringify({
         systemInstruction:{parts:[{text:"Namamu "+getNama()+". Kamu asisten AI yang menjawab dalam bahasa Indonesia dengan jelas dan ringkas. Kalau pertanyaannya soal matematika, fisika, kimia, atau pelajaran lain, jangan hanya beri jawaban akhir: jelaskan cara pengerjaannya langkah demi langkah dengan bahasa sederhana, tulis rumus yang dipakai, lalu tutup dengan jawaban akhir yang jelas."}]},
         contents
@@ -451,15 +450,14 @@ async function kirim(){
 send.onclick = kirim;
 txt.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)){ e.preventDefault(); kirim(); } });
 txt.addEventListener("input", () => { txt.style.height = "auto"; txt.style.height = Math.min(txt.scrollHeight,120) + "px"; });
-document.getElementById("key").onclick = () => askKey();
-{ const k=document.getElementById("key"), b=k.cloneNode(false); b.id="ukuranbola"; b.textContent="Ukuran"; k.after(b); k.parentElement.style.flexWrap="wrap";
+{ const k=document.getElementById("clear"), b=k.cloneNode(false); b.id="ukuranbola"; b.textContent="Ukuran"; k.after(b); k.parentElement.style.flexWrap="wrap";
 b.onclick=()=>{ const n=prompt("Ukuran bola: 1 = Kecil, 2 = Sedang, 3 = Besar","2"); if(!["1","2","3"].includes(n)) return;
 try{Android.saveUkuran(n)}catch(e){} }; }
-{ const k=document.getElementById("key"), b=k.cloneNode(false); b.id="sapaan"; b.textContent="Sapaan"; k.after(b);
+{ const k=document.getElementById("clear"), b=k.cloneNode(false); b.id="sapaan"; b.textContent="Sapaan"; k.after(b);
 b.onclick=()=>{ let l="45"; try{l=localStorage.getItem("jeda_sapa")||"45"}catch(e){}
 const n=prompt("Jeda sapaan dalam detik (minimal 30, isi 0 untuk mematikan):",l); if(n===null) return; const v=String(Math.max(0,parseInt(n,10)||0));
 try{localStorage.setItem("jeda_sapa",v)}catch(e){} try{Android.saveJeda(v)}catch(e){} }; }
-{ const k=document.getElementById("key"), b=k.cloneNode(false); b.id="namaai"; b.textContent="Nama AI"; k.after(b);
+{ const k=document.getElementById("clear"), b=k.cloneNode(false); b.id="namaai"; b.textContent="Nama AI"; k.after(b);
 b.onclick=()=>{ const n=prompt("Nama AI (kosongkan untuk Nino):",getNama()); if(n===null) return; const v=n.trim().slice(0,30);
 try{localStorage.setItem("nama_ai",v)}catch(e){} try{Android.saveName(v)}catch(e){} }; }
 document.getElementById("clear").onclick = () => { history = []; setImage(null); showEmpty(); };
@@ -797,7 +795,6 @@ header #menuBtn{background:var(--panel);border:1px solid var(--line);color:var(-
 #menuAtur{position:fixed;right:12px;top:64px;width:min(300px,calc(100vw - 24px));max-height:70vh;overflow:auto;z-index:19;display:flex;flex-direction:column;gap:6px;padding:10px;background:#121a33;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px #000a}
 #menuAtur[hidden]{display:none}
 #menuAtur button{display:block;width:100%;margin:0!important;text-align:left;background:#0b1020!important;border:1px solid var(--line)!important;color:var(--text)!important;border-radius:12px!important;padding:12px 14px!important;font:15px system-ui!important}
-#menuAtur #key::before{content:"\1F511  "}
 #menuAtur #namaai::before{content:"\1F916  "}
 #menuAtur #sapaan::before{content:"\1F4AC  "}
 #menuAtur #ukuranbola::before{content:"\1F4CF  "}
@@ -819,11 +816,11 @@ header #menuBtn{background:var(--panel);border:1px solid var(--line);color:var(-
 var h=document.querySelector("header"); if(!h) return;
 var m=document.createElement("div"); m.id="menuAtur"; m.hidden=true;
 var t=document.createElement("button"); t.id="menuBtn"; t.type="button"; t.textContent="\u2630 Menu";
-["key","namaai","sapaan","ukuranbola","sk-btn","kostum-btn","clear"].forEach(function(id){
+["namaai","sapaan","ukuranbola","sk-btn","kostum-btn","clear"].forEach(function(id){
 var b=document.getElementById(id); if(b) m.appendChild(b); });
 [].slice.call(h.querySelectorAll("button")).forEach(function(b){ m.appendChild(b); });
 h.appendChild(t); document.body.appendChild(m);
-var n={key:"Kunci API",namaai:"Nama AI",sapaan:"Jeda sapaan",ukuranbola:"Ukuran bola","sk-btn":"Tampilan aplikasi","kostum-btn":"Kostum bola",clear:"Hapus obrolan"};
+var n={namaai:"Nama AI",sapaan:"Jeda sapaan",ukuranbola:"Ukuran bola","sk-btn":"Tampilan aplikasi","kostum-btn":"Kostum bola",clear:"Hapus obrolan"};
 for(var id in n){ var b=document.getElementById(id); if(b) b.textContent=n[id]; }
 t.addEventListener("click",function(e){ e.stopPropagation(); m.hidden=!m.hidden; });
 m.addEventListener("click",function(e){ if(e.target.closest("button")) m.hidden=true; });
@@ -867,10 +864,10 @@ var b=el("button","Buat dari topik","utama"); b.onclick=function(){ if(t.value.t
 async function buat(bahan){
 var ini=++sesi; kepala("Kuis latihan"); el("p","Nino sedang membuat soal...","redup"); reaksi("celingak","Aku siapkan soalnya, ya!");
 try{
-var key=getKey()||askKey(); if(!key) throw new Error("API Key belum diisi (Menu, Kunci API)");
+var token=getToken(); if(!token) throw new Error("Masuk dengan Google dulu (cek juga internet).");
 var perintah="Buat 5 soal latihan pilihan ganda BARU dalam bahasa Indonesia yang setingkat dan setopik dengan bahan di bawah. Ubah angka atau konteksnya, jangan menyalin soal aslinya. Pastikan hanya satu pilihan yang benar. Balas HANYA JSON array berbentuk [{\"soal\":\"...\",\"pilihan\":[\"...\",\"...\",\"...\",\"...\"],\"benar\":0,\"penjelasan\":\"...\"}] dengan benar berupa nomor pilihan 0 sampai 3. Tulis rumus dengan simbol biasa.\n\nBahan:\n"+bahan.slice(0,4000);
 var r=await fetch("https://niko-gemini.nazril-niko.workers.dev/?api=generativelanguage&model=" + MODEL,{method:"POST",
-headers:{"Content-Type":"application/json","x-app-token":key},
+headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
 body:JSON.stringify({contents:[{role:"user",parts:[{text:perintah}]}],generationConfig:{responseMimeType:"application/json"}})});
 var d=await r.json(); if(!r.ok) throw new Error((d.error&&d.error.message)||"Terjadi kesalahan");
 var teks=d.candidates[0].content.parts.map(function(p){return p.text||""}).join("");
@@ -937,28 +934,30 @@ tb.onclick=function(){ awal(); }; menu.insertBefore(tb,menu.firstChild);
   setTimeout(function(){ clearInterval(t); },10000);
 })();
 </script>
-<script>
+<script id="kredit-saya">
 (function(){
-var asli=window.fetch;
-window.fetch=function(u,o){
-var janji=asli.apply(this,arguments);
-if(String(u&&u.url||u).indexOf("generativelanguage")>-1) janji.then(function(r){ try{Android.catatKredit(String(u&&u.url||u),r.status)}catch(e){} },function(){});
-return janji;
-};
 var menu=document.getElementById("menuAtur"); if(!menu) return;
-var b=document.createElement("button"); b.id="kreditBtn"; b.type="button"; b.textContent="\uD83D\uDCB3 Kredit Gemini"; menu.appendChild(b);
+var b=document.createElement("button"); b.id="kreditBtn"; b.type="button"; b.textContent="\uD83D\uDCB3 Kredit Saya"; menu.appendChild(b);
 b.onclick=function(){
-var w=document.createElement("div");
+if(document.getElementById("kr-dlg")) return;
+var w=document.createElement("div"); w.id="kr-dlg";
 w.style.cssText="position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px";
-w.innerHTML='<div style="background:#131a30;color:#fff;border:1px solid #24304f;border-radius:16px;padding:18px;width:100%;max-width:340px;font:15px system-ui"><div id="krIsi" style="white-space:pre-wrap;line-height:1.6"></div><p style="margin:14px 0 6px">Batas harian Chat:</p><input id="krChat" type="number" min="1" style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border-radius:10px;border:1px solid #24304f"><p style="margin:10px 0 6px">Batas harian Layar &amp; robot:</p><input id="krLite" type="number" min="1" style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border-radius:10px;border:1px solid #24304f"><div style="display:flex;gap:8px;margin-top:12px"><button id="krSimpan" style="flex:1;padding:12px;border-radius:10px;border:0;background:#2563eb;color:#fff">Simpan</button><button id="krTutup" style="flex:1;padding:12px;border-radius:10px;border:0;background:#334155;color:#fff">Tutup</button></div></div>';
+w.innerHTML='<div style="background:#131a30;color:#fff;border:1px solid #24304f;border-radius:16px;padding:18px;width:100%;max-width:340px;font:15px system-ui"><div id="krIsi" style="white-space:pre-wrap;line-height:1.7"></div><button id="krTutup" style="width:100%;margin-top:14px;padding:12px;border-radius:10px;border:0;background:#334155;color:#fff">Tutup</button></div>';
 w.onclick=function(e){ e.stopPropagation(); };
 document.body.appendChild(w);
-var t=w.querySelector("#krIsi"), c=w.querySelector("#krChat"), l=w.querySelector("#krLite");
-function muat(){ try{ var d=JSON.parse(Android.infoKredit()); t.textContent=d.teks; c.value=d.chat; l.value=d.lite; }catch(e){ t.textContent="Kredit hanya bisa dilihat di aplikasi."; } }
-muat();
-w.querySelector("#krSimpan").onclick=function(){ var a=parseInt(c.value,10), z=parseInt(l.value,10); if(a>0&&z>0){ try{Android.aturBatas(a,z)}catch(e){} muat(); } };
+var t=w.querySelector("#krIsi");
 w.querySelector("#krTutup").onclick=function(){ w.remove(); };
+muat(t);
 };
+async function muat(t){
+t.textContent="Memuat kredit...";
+try{
+var token=getToken(); if(!token) throw new Error("Masuk dengan Google dulu (cek juga internet).");
+var r=await fetch("https://niko-gemini.nazril-niko.workers.dev/api/kredit",{headers:{"Authorization":"Bearer "+token}});
+var d=await r.json(); if(!r.ok) throw new Error((d.error&&d.error.message)||"Terjadi kesalahan");
+t.textContent="Kredit Saya\n\n\uD83D\uDCAC Chat: sisa "+d.chat.sisa+" dari "+d.chat.batas+"\n\uD83C\uDFA8 Gambar: sisa "+d.gambar.sisa+" dari "+d.gambar.batas+"\n\nReset tiap hari pukul 00.00 WITA.";
+}catch(e){ t.textContent="Gagal: "+pesanJelas(e.message); }
+}
 })();
 </script>
 <script id="akun-google">
@@ -966,7 +965,22 @@ w.querySelector("#krTutup").onclick=function(){ w.remove(); };
   var data = {masuk:false};
   function el(t, css, tx){ var e = document.createElement(t); if (css) e.style.cssText = css; if (tx != null) e.textContent = tx; return e; }
   var TB = "margin-top:12px;width:100%;padding:11px;border:0;border-radius:10px;font-size:15px;";
-  function galat(m){ var e = document.getElementById("akun-err"); if (e) e.textContent = m || ""; else if (m) alert(m); }
+  function galat(m){ var e = document.getElementById("akun-err") || document.getElementById("gerbang-err"); if (e) e.textContent = m || ""; else if (m) alert(m); }
+  // Layar wajib masuk: aplikasi baru bisa dipakai setelah login.
+  function gerbang(){
+    var g = document.getElementById("gerbang");
+    if (data.masuk) { if (g) g.remove(); return; }
+    if (g) return;
+    var d = document.getElementById("akun-dlg"); if (d) d.remove();
+    g = el("div", "position:fixed;inset:0;z-index:99998;background:#0b1020;color:#e8ecff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center"); g.id = "gerbang";
+    g.appendChild(el("b", "font-size:24px", "AI Asisten"));
+    g.appendChild(el("div", "opacity:.75;margin:10px 0 8px", "Masuk untuk mulai. Tiap akun dapat 20 chat dan 10 gambar per hari."));
+    var m = el("button", TB + "max-width:320px;background:#3b82f6;color:#fff", "Masuk dengan Google");
+    m.onclick = function(){ galat(""); try { Android.loginGoogle(); } catch(e){ galat("Fitur login belum tersedia di versi ini."); } };
+    g.appendChild(m);
+    var er = el("div", "color:#f87171;font-size:13px;margin-top:12px;min-height:16px", ""); er.id = "gerbang-err"; g.appendChild(er);
+    document.body.appendChild(g);
+  }
   function isi(){
     var k = document.getElementById("akun-kotak"); if (!k) return;
     k.textContent = "";
@@ -993,6 +1007,7 @@ w.querySelector("#krTutup").onclick=function(){ w.remove(); };
     k.appendChild(t);
   }
   function tampil(){
+    gerbang();
     var b = document.getElementById("akunGoogle");
     if (b) b.textContent = data.masuk ? ("Akun: " + String(data.nama || data.email || "").split(" ")[0]) : "Akun";
     isi();
@@ -1017,10 +1032,11 @@ w.querySelector("#krTutup").onclick=function(){ w.remove(); };
     tampil();
   };
   try { data = JSON.parse(Android.akun()); } catch(e){}
+  gerbang();
   var tmr = setInterval(function(){
-    var k = document.getElementById("key");
+    var k = document.getElementById("namaai");
     if (k && !document.getElementById("akunGoogle")) {
-      var b = k.cloneNode(false); b.id = "akunGoogle"; b.onclick = buka; k.after(b); tampil(); clearInterval(tmr);
+      var b = k.cloneNode(false); b.id = "akunGoogle"; b.onclick = buka; k.before(b); tampil(); clearInterval(tmr);
     }
   }, 250);
   setTimeout(function(){ clearInterval(tmr); }, 15000);

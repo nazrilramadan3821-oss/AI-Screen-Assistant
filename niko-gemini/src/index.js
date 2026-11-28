@@ -1,29 +1,85 @@
-import { boleh } from "./auth.js";
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { akun, tokenDari } from "./auth.js";
+import { dompet } from "./kredit.js";
+import { CORS, reply, galat } from "./balas.js";
+import { denganKredit, belumMasuk } from "./potong.js";
 import { solve } from "./solve.js";
+export { Kredit } from "./kredit.js";
+
+// Hanya model ini yang boleh dipakai lewat chat dan pindai layar.
+const MODEL_CHAT = ["gemini-3.6-flash", "gemini-flash-lite-latest"];
+
+async function gemini(env, model, isi) {
+  const r = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+      body: JSON.stringify(isi),
+    }
+  );
+  return new Response(await r.text(), {
+    status: r.status,
+    headers: { ...CORS, "Content-Type": "application/json" },
+  });
+}
+
+async function bacaIsi(req, maks) {
+  const teks = await req.text();
+  if (teks.length > maks) return null;
+  try { return JSON.parse(teks); } catch (e) { return null; }
+}
+
+async function rute(req, env) {
+  const url = new URL(req.url);
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (url.pathname === "/api/kredit") {
+    const uid = await akun(tokenDari(req));
+    return uid ? reply(await dompet(env, uid).sisa()) : belumMasuk();
+  }
+  if (url.pathname === "/api/solve") return solve(req, env);
+  if (req.method !== "POST") return new Response("NIKO Gemini OK");
+
+  // Celetukan robot: tidak memakai kredit chat, tapi dibatasi dan hanya teks pendek.
+  if (url.pathname === "/api/sapa") {
+    const b = await bacaIsi(req, 8000);
+    const teks = b?.contents?.[0]?.parts?.[0]?.text;
+    if (typeof teks !== "string" || teks.length > 4000) return galat(400, "Permintaan tidak sah.", "SALAH");
+    return denganKredit(req, env, "sapaan", () => gemini(env, "gemini-flash-lite-latest", {
+      contents: [{ role: "user", parts: [{ text: teks }] }],
+      generationConfig: { temperature: 1.1, responseMimeType: "application/json", maxOutputTokens: 2048 },
+    }));
+  }
+
+  if (url.pathname !== "/") return galat(404, "Alamat tidak ada.", "SALAH");
+  const model = url.searchParams.get("model");
+  if (!MODEL_CHAT.includes(model)) return galat(400, "Model tidak diizinkan.", "SALAH");
+  const b = await bacaIsi(req, 4000000);
+  if (!b || !Array.isArray(b.contents)) return galat(400, "Permintaan tidak sah atau terlalu besar.", "SALAH");
+  const isi = { contents: b.contents, systemInstruction: b.systemInstruction, generationConfig: b.generationConfig };
+  if (isi.generationConfig) delete isi.generationConfig.candidateCount;
+  // Aplikasi memakai Flash Lite untuk scan layar: tidak memotong kredit chat.
+  // Jenis ditentukan server dari model, jadi tidak bisa diakali untuk chat 3.6 Flash.
+  const jenis = model === "gemini-flash-lite-latest" ? "layar" : "chat";
+  return denganKredit(req, env, jenis, () => gemini(env, model, isi));
+}
+
 export default {
   async fetch(req, env) {
-    if (new URL(req.url).pathname === "/api/cek") return new Response(null, { status: boleh(req, env) ? 204 : 401 });
-    if (new URL(req.url).pathname === "/api/solve") return solve(req, env);
-    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "https://appassets.androidplatform.net", "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type, x-app-token" } });
-    if (req.method !== "POST") return new Response("NIKO Gemini OK");
-    if (!boleh(req, env)) {
-      return new Response("Unauthorized", { status: 401 });
-    }
-    const body = await req.text();
-    if (body.length > 4000000) return new Response("Too large", { status: 413 });
-    const model = new URL(req.url).searchParams.get("model") || "gemini-2.0-flash";
-    const r = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/" +
-        encodeURIComponent(model) + ":generateContent",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
-        body,
-      }
-    );
-    return new Response(await r.text(), {
-      status: r.status,
-      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "https://appassets.androidplatform.net" },
-    });
+    try { return await rute(req, env); }
+    catch (e) { return galat(503, "Server sedang bermasalah. Coba lagi.", "GAGAL"); }
   },
 };
+
+// Hanya bisa dipanggil worker niko-gambar lewat service binding, tidak dari internet.
+export class KreditInternal extends WorkerEntrypoint {
+  async pakaiGambar(token) {
+    const uid = await akun(token);
+    if (!uid) return { status: 401 };
+    const p = await dompet(this.env, uid).pakai("gambar");
+    return p.ok ? { status: 200, uid, hari: p.hari } : { status: 429 };
+  }
+  async kembalikanGambar(uid, hari) {
+    await dompet(this.env, uid).kembalikan("gambar", hari);
+  }
+}

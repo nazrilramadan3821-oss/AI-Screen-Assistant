@@ -40,8 +40,8 @@ public String analyzeScreenshot(Bitmap bmp) throws Exception {
   }
 
   private String request(String b64) throws Exception {
-    String key = ctx.getSharedPreferences("p", Context.MODE_PRIVATE).getString("key", "");
-    if (key.isEmpty()) throw new Exception("Kunci API belum diisi di aplikasi");
+    String token = NikoLogin.token();
+    if (token.isEmpty()) throw new Exception("Buka aplikasi dan masuk dengan Google dulu (cek juga internet).");
 
     JSONObject body = new JSONObject();
     body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(
@@ -72,14 +72,13 @@ public String analyzeScreenshot(Bitmap bmp) throws Exception {
         c.setConnectTimeout(20000);
         c.setReadTimeout(60000);
         c.setRequestProperty("Content-Type", "application/json");
-        c.setRequestProperty("x-app-token", key);
+        c.setRequestProperty("Authorization", "Bearer " + token);
 
         try (OutputStream os = c.getOutputStream()) {
           os.write(payload);
         }
 
         code = c.getResponseCode();
-        Kredit.siap(ctx); Kredit.catat(MODEL, code);
         InputStream is = code < 400 ? c.getInputStream() : c.getErrorStream();
         txt = read(is);
       } finally {
@@ -109,6 +108,7 @@ public String analyzeScreenshot(Bitmap bmp) throws Exception {
 
       JSONObject er = j.optJSONObject("error");
       last = er != null ? er.optString("message", "HTTP " + code) : "HTTP " + code;
+      if (er != null && "KREDIT_HABIS".equals(er.optString("status"))) break;
       if (code != 503 && code != 429) break;
       Thread.sleep(2500);
     }

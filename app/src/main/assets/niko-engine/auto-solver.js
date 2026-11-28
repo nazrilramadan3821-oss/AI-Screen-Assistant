@@ -13,7 +13,6 @@
     questions: [],
     answers: [],
     apiUrl: "https://niko-gemini.nazril-niko.workers.dev/api/solve",
-    token: "",
     scanning: false,
 
     log(...args) {
@@ -82,13 +81,14 @@
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-app-token": this.token
+          "Authorization": "Bearer " + getToken()
         },
         body: JSON.stringify({ questions })
       });
 
       if (!response.ok) {
-        throw new Error("AI gagal (" + response.status + ")");
+        const d = await response.json().catch(() => ({}));
+        throw new Error((d.error && d.error.message) || "AI gagal (" + response.status + ")");
       }
 
       const result = await response.json();

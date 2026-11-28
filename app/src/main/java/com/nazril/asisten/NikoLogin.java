@@ -9,6 +9,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
 import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
@@ -19,6 +20,7 @@ import com.google.firebase.firestore.SetOptions;
 import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 
 public class NikoLogin {
@@ -63,6 +65,16 @@ public class NikoLogin {
       o.put("pref", p);
       return o.toString();
     } catch (Throwable e) { return "{\"masuk\":false}"; }
+  }
+
+  // Token login untuk server. Jangan dipanggil dari thread utama.
+  public static String token() {
+    try {
+      FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
+      if (u == null) return "";
+      String t = Tasks.await(u.getIdToken(false), 15, TimeUnit.SECONDS).getToken();
+      return t == null ? "" : t;
+    } catch (Exception e) { return ""; }
   }
 
   public static void mulai(final Activity a, WebView w) {
