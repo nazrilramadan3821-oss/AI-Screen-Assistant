@@ -9,7 +9,7 @@ export { Kredit } from "./kredit.js";
 // Hanya model ini yang boleh dipakai lewat chat dan pindai layar.
 const MODEL_CHAT = ["gemini-3.6-flash", "gemini-flash-lite-latest"];
 
-async function gemini(env, model, isi) {
+async function geminiAsli(env, model, isi) {
   const r = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
     {
@@ -61,7 +61,7 @@ async function rute(req, env) {
   // Aplikasi memakai Flash Lite untuk scan layar: tidak memotong kredit chat.
   // Jenis ditentukan server dari model, jadi tidak bisa diakali untuk chat 3.6 Flash.
   const jenis = model === "gemini-flash-lite-latest" ? "layar" : "chat";
-  return denganKredit(req, env, jenis, async () => { let utama; for (const m of [...new Set([model, ...(jenis === "chat" ? ["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"] : ["gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest", "gemini-3-flash-preview", "gemini-2.5-flash"])])]) { const r = await gemini(env, m, isi); if (![404, 429, 500, 503].includes(r.status)) return r; utama ||= r; } return utama; });
+  return denganKredit(req, env, jenis, async () => { let utama; const t0 = Date.now(); for (const m of [...new Set([model, ...(jenis === "chat" ? ["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"] : ["gemini-3.1-flash-lite", "gemini-2.5-flash-lite", "gemini-3.5-flash", "gemini-flash-latest", "gemini-3-flash-preview", "gemini-2.5-flash"])])]) { if (utama && Date.now() - t0 > 60000) break; const r = await gemini(env, m, isi); if (![404, 429, 500, 503, 504].includes(r.status)) return r; utama ||= r; } return utama; });
 }
 
 export default {
@@ -82,4 +82,15 @@ export class KreditInternal extends WorkerEntrypoint {
   async kembalikanGambar(uid, hari) {
     await dompet(this.env, uid).kembalikan("gambar", hari);
   }
+}
+
+// Batas waktu tiap panggilan Gemini, supaya tidak menggantung sampai 524.
+function gemini(env, model, isi) {
+  return Promise.race([
+    geminiAsli(env, model, isi),
+    new Promise((ok) => setTimeout(() => ok(new Response(
+      JSON.stringify({ error: { code: 504, status: "TIMEOUT", message: "Gemini terlalu lama menjawab. Coba lagi." } }),
+      { status: 504, headers: { ...CORS, "Content-Type": "application/json" } }
+    )), 25000)),
+  ]);
 }
