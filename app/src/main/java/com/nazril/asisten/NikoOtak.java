@@ -121,7 +121,7 @@ public class NikoOtak {
           + "Sendi tiap pose, isi 3 sampai 5 saja (angka derajat): tka,tki angkat tangan kanan/kiri ke samping 0..170; mka,mki ayun tangan kanan/kiri ke depan -40..170; "
           + "ska,ski tekuk siku 0..120; kk,kl ayun kaki kanan/kiri -60..60; tek tekuk lutut 0..90; kpl miringkan kepala -25..25; ang angguk -25..25; gel tengok -50..50; "
           + "putar putar badan -180..180; miring badan -25..25; bungkuk -15..35; naik tinggi badan -0.6..0.9 (lompat positif, jongkok negatif). "
-          + "Tambahan: ms lama pose 200..900, wajah salah satu senang, biasa, kaget, kedip. "
+          + "Tambahan: ms lama pose 200..900, wajah salah satu nama ini (pilih yang paling cocok dengan teks dan gerakannya): happy, laughing, excited, sad, crying, angry, surprised, shocked, confused, thinking, sleepy, love, shy, wink, playful, focused, bored, proud, worried, peaceful, neutral, smile_soft, grin, giggle, joyful, starstruck, grateful, hopeful, curious, suspicious, skeptical, determined, mischievous, smug, embarrassed, nervous, scared, terrified, dizzy, ko, tired, exhausted, yawning, sleeping, dreamy, sob, tearjoy, pouting, grumpy, furious, disgusted, annoyed, disappointed, lonely, apologetic, relieved, calm, kiss, silly, amazed, speechless, deadpan, alert, scanning, processing, glitch, idea, victory. "
           + "Balas HANYA JSON ringkas tanpa spasi berlebih: {\"adegan\":[{\"nama\":\"mancing\",\"babak\":[{\"teks\":\"...\",\"detik\":6,\"benda\":[\"pancing\",\"air\"],\"gerak\":[{\"mka\":70,\"bungkuk\":8,\"ms\":500},{\"mka\":120,\"wajah\":\"senang\",\"ms\":500}]}]}]}";
         JSONArray a = kirim(token, prompt).optJSONArray("adegan");
         if (a != null && a.length() > 0) hasil.accept(a.toString());

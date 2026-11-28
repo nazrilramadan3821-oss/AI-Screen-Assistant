@@ -1,6 +1,7 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robot NIKO</title>
 <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}</style></head><body>
 <script src="three.min.js"></script>
+<script src="robot-expressions.js"></script>
 <script src="benda.js"></script>
 <script>
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.appendChild(R.domElement);if(THREE.ColorManagement)THREE.ColorManagement.enabled=false;if(THREE.LinearSRGBColorSpace)R.outputColorSpace=THREE.LinearSRGBColorSpace;R.useLegacyLights=true;
@@ -143,7 +144,7 @@ ada('kk',-60,60,v=>o.Rh=-v*DEG);ada('kl',-60,60,v=>o.Lh=-v*DEG);ada('tek',0,90,v
 ada('naik',-0.6,0.9,v=>o.y=v>0?v*.5:v);ada('putar',-180,180,v=>o.ry=v*DEG);ada('miring',-25,25,v=>o.rz=v*DEG);ada('bungkuk',-15,35,v=>o.rx=v*DEG)}
 function gestur(dt,o){if(cur=='pusing'){GS=null;fOv=null}if(!GS)return;Object.assign(o,D);const s=GS[gi]||{},ms=lim(s.ms||300,150,800)/1000;nx=Math.max(nx,TT+1);
 terapkan(s,o);
-fOv=FACE[s.wajah]||null;gt+=dt;if(gt>=ms){gt=0;gi++;if(gi>=GS.length){gi=0;if(!gSel)gSel=selesai;if(Date.now()>=selesai||selesai!=gSel){GS=null;fOv=null}}}}
+fOv=FX(s.wajah)||null;gt+=dt;if(gt>=ms){gt=0;gi++;if(gi>=GS.length){gi=0;if(!gSel)gSel=selesai;if(Date.now()>=selesai||selesai!=gSel){GS=null;fOv=null}}}}
 // ===== Sutradara: robot bermain sendiri. Tiap gerakan diiringi gelembung teks. =====
 const ADEGAN_MAKS=30000,TIDUR_MS=20000,ULANG_MS=300000,MAIN_SEBELUM_TIDUR=3,MINTA_MS=120000;
 // Format babak: [teks, '+benda benda', gerak1, gerak2, ...]. Gerak: "sendi nilai" dipisah koma.
@@ -201,10 +202,16 @@ if(n<tunggu||n<selesai){if(TT>nx&&cur!='stand')diam();return}
 minta();
 if(hitung>=MAIN_SEBELUM_TIDUR){hitung=0;diam();bangun=n+TIDUR_MS;cur='tidur';nx=TT+TIDUR_MS/1000;speak=0;if(window.NikoBola)NikoBola.gelembung('😴 Bobo 20 detik ya... zzz',TIDUR_MS);return}
 const a=ambil();diam();adg=a;bi=0;tAdg=n;kunci(a).forEach(k=>dulu[k]=n);bicaraBabak()}
-function gayaAdegan(o){if(!adg)return null;const g=adg.babak[bi].gerak[gm];Object.assign(o,D);terapkan(g,o);return FACE[g.wajah]||'open'}
+function gayaAdegan(o){if(!adg)return null;const g=adg.babak[bi].gerak[gm];Object.assign(o,D);terapkan(g,o);return FX(g.wajah)||'open'}
 const BND=buatBenda({holder,robot,head,arms,M});
 // Benda yang sedang dipakai: dari babak adegan, saat tidur, atau saat latihan tinju.
 function bendaKini(){if(adg)return adg.babak[bi].benda||[];if(bangun)return['bantal','zzz'];return cur=='tinju'?['sarung']:cur=='tidur'?['zzz']:[]}
+// ===== Wajah ekspresi (RobotFace) =====
+const RF=window.RF=new RobotFace();
+function FX(w){return FACE[w]||(window.RF&&window.RF.ex[w]?w:null)}
+const XM={open:'neutral',biasa:'neutral',happy:'happy',senang:'happy',wow:'surprised',kaget:'surprised',blink:'wink',kedip:'wink',
+sleep:'sleeping',tidur:'sleeping',zzz:'sleeping',sad:'sad',sedih:'sad',angry:'angry',marah:'angry',love:'love',cinta:'love',
+think:'thinking',berpikir:'thinking',laugh:'laughing',tawa:'laughing',cry:'crying',nangis:'crying'};
 const clk=new THREE.Clock();let jauh=1;
 (function tick(){requestAnimationFrame(tick);const dt=Math.min(clk.getDelta(),.05);T+=dt;TT+=dt;sutradara();
 const pd=POSES[cur],o=Object.assign({},D);pd.fn(T,o);gestur(dt,o);const fm=gayaAdegan(o);const fs=fm||fOv||pd.f;let mo=o.mo||0;if(fs=='happy')mo=Math.max(mo,.35);if(speak>0){speak-=dt;mo=.15+.85*ab(sn(TT*13))}
@@ -212,6 +219,9 @@ const k=1-Math.pow(.0005,dt);for(const key in D)P[key]+=(o[key]-P[key])*k;
 holder.rotation.y=.2;robot.position.y=P.y;robot.rotation.set(P.rx,P.ry,P.rz);head.rotation.set(P.hx,P.hy,P.hz);
 arms[0].sh.rotation.set(P.Lsx,0,-P.Lsz);arms[1].sh.rotation.set(P.Rsx,0,P.Rsz);arms[0].el.rotation.x=P.Lex;arms[1].el.rotation.x=P.Rex;
 legs[0].h.rotation.x=P.Lh;legs[1].h.rotation.x=P.Rh;legs[0].k.rotation.x=P.Lk;legs[1].k.rotation.x=P.Rk;
-const bl=TT%3.3<.14,key=fs+bl+Math.round(mo*6)+gc;if(key!=last){last=key;drawFace(fs,bl,mo)}
+const bl=TT%3.3<.14,key=fs+bl+Math.round(mo*6)+gc;{const nm=RF.ex[fs]?fs:(XM[fs]||'neutral');if(nm!=RF.name)RF.set(nm,{duration:.35});
+const sk=speak>0;if(sk!==RF._k){RF._k=sk;if(sk)RF.setSpeaking(true);else RF.stop()}
+RF._a=(RF._a||0)+dt;if(RF._a>=.033){RF.update(RF._a);RF._a=0;const fx=fc.getContext('2d');
+fx.clearRect(0,0,fc.width,fc.height);fx.drawImage(RF.canvas,0,0,fc.width,fc.height);ftex.needsUpdate=true}}
 const asp=innerWidth/innerHeight,bd=bendaKini();jauh+=((bd.length?1.08:1)-jauh)*k;C.position.set(0,1.75,Math.max(6.4,4.9/asp)*jauh);C.lookAt(0,1.7,0);benda();BND.tampil(bd,TT,adg?(Date.now()-tBabak)/1000:0,adg?bi:0);R.render(S,C)})();
 </script></body></html>
