@@ -115,16 +115,25 @@ public class NikoOtak {
           + "JANGAN memakai nama atau ide ini: " + hindari + ". "
           + "Tiap adegan punya 3 atau 4 babak berurutan. Tiap babak: teks (isi gelembung bicara, bahasa Indonesia santai, maks 30 karakter, awali 1 emoji, HARUS cocok dengan gerakannya, tanpa nama orang), "
           + "detik (6 sampai 9), gerak (2 pose yang diulang bergantian). Total satu adegan 20 sampai 28 detik. "
+          + "Tiap babak juga punya benda: 0..4 nama benda 3D yang dipegang atau dipakai robot, HANYA dari daftar ini: " + BENDA + ". "
+          + "Setiap benda yang disebut atau dipakai dalam gerakan WAJIB ditulis di benda. Jangan membuat cerita yang butuh benda di luar daftar. "
+          + "Kalau memegang benda, arahkan tangan agak ke depan (mka atau mki 40..80); tangan kanan memegang benda satu tangan. "
           + "Sendi tiap pose, isi 3 sampai 5 saja (angka derajat): tka,tki angkat tangan kanan/kiri ke samping 0..170; mka,mki ayun tangan kanan/kiri ke depan -40..170; "
           + "ska,ski tekuk siku 0..120; kk,kl ayun kaki kanan/kiri -60..60; tek tekuk lutut 0..90; kpl miringkan kepala -25..25; ang angguk -25..25; gel tengok -50..50; "
           + "putar putar badan -180..180; miring badan -25..25; bungkuk -15..35; naik tinggi badan -0.6..0.9 (lompat positif, jongkok negatif). "
           + "Tambahan: ms lama pose 200..900, wajah salah satu senang, biasa, kaget, kedip. "
-          + "Balas HANYA JSON ringkas tanpa spasi berlebih: {\"adegan\":[{\"nama\":\"mancing\",\"babak\":[{\"teks\":\"...\",\"detik\":6,\"gerak\":[{\"mka\":70,\"bungkuk\":8,\"ms\":500},{\"mka\":120,\"wajah\":\"senang\",\"ms\":500}]}]}]}";
+          + "Balas HANYA JSON ringkas tanpa spasi berlebih: {\"adegan\":[{\"nama\":\"mancing\",\"babak\":[{\"teks\":\"...\",\"detik\":6,\"benda\":[\"pancing\",\"air\"],\"gerak\":[{\"mka\":70,\"bungkuk\":8,\"ms\":500},{\"mka\":120,\"wajah\":\"senang\",\"ms\":500}]}]}]}";
         JSONArray a = kirim(token, prompt).optJSONArray("adegan");
         if (a != null && a.length() > 0) hasil.accept(a.toString());
       } catch (Exception e) { }
     }}).start();
   }
+
+  // Harus sama dengan nama benda di assets/benda.js
+  private static final String BENDA = "pancing,ikan,air,kolam,pelampung,gitar,drum,stik,sepeda,balon,balontali,meletus,kamera,kacamata,"
+    + "topikoki,panci,sendok,sapu,sayap,awan,roket,helm,bulan,bendera,ikatkepala,pedang,kanvas,kuas,palet,layangan,raket,kok,barbel,"
+    + "topisulap,kelinci,tongkat,baton,not,telinga,ekor,benang,payung,hujan,buku,eskrim,bunga,mikrofon,hp,palu,teropong,piala,kado,"
+    + "kue,gelas,senter,mahkota,jubah,pohon,api,bola,bantal,zzz,sarung";
 
   private static final String[] MAIN = { "profesi", "olahraga", "hewan", "alam", "luar angkasa", "musik", "memasak",
     "petualangan", "sekolah", "pahlawan super", "kendaraan", "permainan tradisional", "cuaca", "bawah laut" };
