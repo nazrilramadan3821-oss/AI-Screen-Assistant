@@ -961,5 +961,70 @@ w.querySelector("#krTutup").onclick=function(){ w.remove(); };
 };
 })();
 </script>
+<script id="akun-google">
+(function(){
+  var data = {masuk:false};
+  function el(t, css, tx){ var e = document.createElement(t); if (css) e.style.cssText = css; if (tx != null) e.textContent = tx; return e; }
+  var TB = "margin-top:12px;width:100%;padding:11px;border:0;border-radius:10px;font-size:15px;";
+  function galat(m){ var e = document.getElementById("akun-err"); if (e) e.textContent = m || ""; else if (m) alert(m); }
+  function isi(){
+    var k = document.getElementById("akun-kotak"); if (!k) return;
+    k.textContent = "";
+    k.appendChild(el("b", "font-size:17px", "Akun"));
+    if (data.masuk) {
+      var av = el("div", "width:72px;height:72px;margin:14px auto 8px;border-radius:50%;background:#3b82f6;display:flex;align-items:center;justify-content:center;font-size:30px;overflow:hidden", String(data.nama || data.email || "?").charAt(0).toUpperCase());
+      if (data.foto) { var im = document.createElement("img"); im.referrerPolicy = "no-referrer"; im.style.cssText = "width:100%;height:100%;object-fit:cover"; im.onload = function(){ av.textContent = ""; av.appendChild(im); }; im.src = data.foto; }
+      k.appendChild(av);
+      k.appendChild(el("div", "font-size:18px", data.nama || "Pengguna"));
+      k.appendChild(el("div", "opacity:.7;font-size:13px;margin-top:2px", data.email));
+      k.appendChild(el("div", "opacity:.7;font-size:12px;margin-top:10px", "Nama AI, ukuran, jeda, dan riwayat tersimpan di akun ini."));
+      var kel = el("button", TB + "background:#24304f;color:#fff", "Keluar");
+      kel.onclick = function(){ try { Android.logoutGoogle(); } catch(e){} };
+      k.appendChild(kel);
+    } else {
+      k.appendChild(el("div", "opacity:.75;font-size:13px;margin:12px 0 4px", "Masuk supaya pengaturan dan riwayat ikut tersimpan di akunmu."));
+      var m = el("button", TB + "background:#3b82f6;color:#fff", "Masuk dengan Google");
+      m.onclick = function(){ galat(""); try { Android.loginGoogle(); } catch(e){ galat("Fitur login belum tersedia di versi ini."); } };
+      k.appendChild(m);
+    }
+    var er = el("div", "color:#f87171;font-size:12px;margin-top:10px;min-height:14px", ""); er.id = "akun-err"; k.appendChild(er);
+    var t = el("button", TB + "background:transparent;color:#9fb0e8", "Tutup");
+    t.onclick = function(){ var d = document.getElementById("akun-dlg"); if (d) d.remove(); };
+    k.appendChild(t);
+  }
+  function tampil(){
+    var b = document.getElementById("akunGoogle");
+    if (b) b.textContent = data.masuk ? ("Akun: " + String(data.nama || data.email || "").split(" ")[0]) : "Akun";
+    isi();
+  }
+  function buka(){
+    if (document.getElementById("akun-dlg")) return;
+    try { data = JSON.parse(Android.akun()); } catch(e){}
+    var w = el("div", "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center"); w.id = "akun-dlg";
+    var k = el("div", "background:#111a2e;color:#e8ecff;border:1px solid #24304f;border-radius:16px;padding:20px;width:min(86vw,360px);text-align:center"); k.id = "akun-kotak";
+    w.appendChild(k); document.body.appendChild(w);
+    w.onclick = function(e){ if (e.target === w) w.remove(); };
+    isi();
+  }
+  window.nikoLoginError = function(m){ galat(m); };
+  window.nikoLoginUpdate = function(s){
+    try { data = JSON.parse(s); } catch(e){ return; }
+    if (data.masuk && data.pref) { try {
+      if (data.pref.nama != null) localStorage.setItem("nama_ai", data.pref.nama);
+      if (data.pref.jeda) localStorage.setItem("jeda_sapa", data.pref.jeda);
+      var u = parseInt(data.pref.ukuran, 10); if (u >= 60 && u <= 200) localStorage.setItem("ukuran_pct", String(u));
+    } catch(e){} }
+    tampil();
+  };
+  try { data = JSON.parse(Android.akun()); } catch(e){}
+  var tmr = setInterval(function(){
+    var k = document.getElementById("key");
+    if (k && !document.getElementById("akunGoogle")) {
+      var b = k.cloneNode(false); b.id = "akunGoogle"; b.onclick = buka; k.after(b); tampil(); clearInterval(tmr);
+    }
+  }, 250);
+  setTimeout(function(){ clearInterval(tmr); }, 15000);
+})();
+</script>
 </body>
 </html>
