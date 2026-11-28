@@ -11,3 +11,6 @@ class_name = "Kredit"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Kredit"]
+
+[placement]
+region = "aws:us-east-1"

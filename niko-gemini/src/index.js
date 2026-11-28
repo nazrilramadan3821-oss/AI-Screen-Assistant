@@ -86,6 +86,10 @@ export class KreditInternal extends WorkerEntrypoint {
 
 // Batas waktu tiap panggilan Gemini, supaya tidak menggantung sampai 524.
 function gemini(env, model, isi) {
+  const mulai = Date.now();
+  return gemini2(env, model, isi).then((r) => { console.log("MODEL", model, "status", r.status, "ms", Date.now() - mulai); return r; });
+}
+function gemini2(env, model, isi) {
   return Promise.race([
     geminiAsli(env, model, isi),
     new Promise((ok) => setTimeout(() => ok(new Response(
