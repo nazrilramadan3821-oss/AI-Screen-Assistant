@@ -61,7 +61,7 @@ async function rute(req, env) {
   // Aplikasi memakai Flash Lite untuk scan layar: tidak memotong kredit chat.
   // Jenis ditentukan server dari model, jadi tidak bisa diakali untuk chat 3.6 Flash.
   const jenis = model === "gemini-flash-lite-latest" ? "layar" : "chat";
-  return denganKredit(req, env, jenis, () => gemini(env, model, isi));
+  return denganKredit(req, env, jenis, async () => { let utama; for (const m of [...new Set([model, ...(jenis === "chat" ? ["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.5-flash", "gemini-flash-lite-latest"] : ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-flash-latest"])])]) { const r = await gemini(env, m, isi); if (![404, 429, 500, 503].includes(r.status)) return r; utama ||= r; } return utama; });
 }
 
 export default {
