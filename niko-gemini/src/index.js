@@ -1,5 +1,5 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { akun, tokenDari } from "./auth.js";
+import { akun, tokenDari, bebas } from "./auth.js";
 import { dompet } from "./kredit.js";
 import { CORS, reply, galat } from "./balas.js";
 import { denganKredit, belumMasuk } from "./potong.js";
@@ -76,11 +76,12 @@ export class KreditInternal extends WorkerEntrypoint {
   async pakaiGambar(token) {
     const uid = await akun(token);
     if (!uid) return { status: 401 };
+    if (bebas(this.env, uid)) return { status: 200, uid, hari: "bebas" };
     const p = await dompet(this.env, uid).pakai("gambar");
     return p.ok ? { status: 200, uid, hari: p.hari } : { status: 429 };
   }
   async kembalikanGambar(uid, hari) {
-    await dompet(this.env, uid).kembalikan("gambar", hari);
+    if (hari !== "bebas") await dompet(this.env, uid).kembalikan("gambar", hari);
   }
 }
 

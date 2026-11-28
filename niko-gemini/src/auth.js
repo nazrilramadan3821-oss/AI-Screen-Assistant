@@ -35,7 +35,14 @@ export async function akun(token) {
   const kunci = await crypto.subtle.importKey("jwk", jwk, alg, false, ["verify"]);
   const sah = await crypto.subtle.verify(alg, kunci, tanda,
     new TextEncoder().encode(bagian[0] + "." + bagian[1]));
-  return sah ? isi.sub : null;
+  if (!sah) return null; if (EMAIL.size > 500) EMAIL.clear(); EMAIL.set(isi.sub, isi.email_verified === true ? String(isi.email || "").toLowerCase() : ""); return isi.sub;
 }
 
 export const tokenDari = req => (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+
+const EMAIL = new Map();
+export function bebas(env, uid) {
+  const daftar = String((env && env.AKUN_BEBAS) || "").toLowerCase().split(",").map(x => x.trim()).filter(Boolean);
+  const surel = EMAIL.get(uid) || "";
+  return daftar.includes(String(uid).toLowerCase()) || (surel !== "" && daftar.includes(surel));
+}

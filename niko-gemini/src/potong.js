@@ -1,4 +1,4 @@
-import { akun, tokenDari } from "./auth.js";
+import { akun, tokenDari, bebas } from "./auth.js";
 import { dompet } from "./kredit.js";
 import { galat } from "./balas.js";
 
@@ -8,6 +8,7 @@ export const belumMasuk = () => galat(401, "Silakan masuk dengan Google dulu.", 
 export async function denganKredit(req, env, jenis, kerja) {
   const uid = await akun(tokenDari(req));
   if (!uid) return belumMasuk();
+  if (bebas(env, uid)) { try { return await kerja(); } catch (e) { return galat(502, "Gagal menghubungi AI. Coba lagi.", "GAGAL"); } }
   const d = dompet(env, uid);
   const p = await d.pakai(jenis);
   if (!p.ok) {
