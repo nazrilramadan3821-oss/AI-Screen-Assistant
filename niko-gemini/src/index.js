@@ -18,7 +18,7 @@ async function geminiAsli(env, model, isi) {
       body: JSON.stringify(isi),
     }
   );
-  return new Response(await r.text(), {
+  return new Response(bersihkan(await r.text(), r.ok, isi), {
     status: r.status,
     headers: { ...CORS, "Content-Type": "application/json" },
   });
@@ -112,3 +112,35 @@ async function geminiCepat(env, model, isi) {
 }
 
 const MODEL_CEPAT = ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
+
+// Membuang tanda LaTeX ($...$, \times, dll.) dari jawaban teks supaya enak dibaca.
+const SIMBOL = { times: "×", div: "÷", cdot: "·", pm: "±", leq: "≤", le: "≤", geq: "≥", ge: "≥", neq: "≠", ne: "≠", approx: "≈", rightarrow: "→", to: "→", leftarrow: "←", infty: "∞", pi: "π", ldots: "…", dots: "…" };
+function rapikanBagian(t) {
+  return t
+    .replace(/\$\$([\s\S]+?)\$\$/g, (m, x) => x)
+    .replace(/\\\(([\s\S]+?)\\\)/g, (m, x) => x)
+    .replace(/\\\[([\s\S]+?)\\\]/g, (m, x) => x)
+    .replace(/\$([^$\n]{1,200}?)\$/g, (m, x) => (/^\s|\s$/.test(x) ? m : x))
+    .replace(/\\text\{([^{}]*)\}/g, (m, x) => x)
+    .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => (/^[\w.]+$/.test(a) && /^[\w.]+$/.test(b) ? a + "/" + b : "(" + a + ")/(" + b + ")"))
+    .replace(/\\sqrt\{([^{}]*)\}/g, (m, x) => "√(" + x + ")")
+    .replace(/\^\{([^{}]*)\}/g, (m, x) => "^" + x)
+    .replace(/\\(left|right)(?![a-zA-Z])/g, "")
+    .replace(/\\([a-zA-Z]+)(?![a-zA-Z])/g, (m, k) => (SIMBOL[k] !== undefined ? SIMBOL[k] : m))
+    .replace(/\\%/g, "%");
+}
+function rapikanMatematika(t) {
+  return t.split(/(\x60{3}[\s\S]*?\x60{3}|\x60[^\x60\n]*\x60)/).map((b, i) => (i % 2 === 1 ? b : rapikanBagian(b))).join("");
+}
+function bersihkan(teks, ok, isi) {
+  if (!ok || (isi && isi.generationConfig && isi.generationConfig.responseMimeType === "application/json")) return teks;
+  try {
+    const j = JSON.parse(teks);
+    for (const c of j.candidates || []) {
+      for (const p of (c.content && c.content.parts) || []) {
+        if (typeof p.text === "string") p.text = rapikanMatematika(p.text);
+      }
+    }
+    return JSON.stringify(j);
+  } catch (e) { return teks; }
+}
