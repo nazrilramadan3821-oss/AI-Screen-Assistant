@@ -98,7 +98,7 @@ tidur:['Zzz... tidur dulu.','Zzz... zzz...'],geleng:['Bukan, bukan~','Geleng-gel
 function ucap(){const u=UCAP[cur];if(!u||!window.NikoBola||Date.now()<selesai||adg||bangun)return;const t=u[urutUcap[cur]=((urutUcap[cur]??-1)+1)%u.length];
 speak=(3000+70*t.length)/1000;NikoBola.gelembung(t,0)}
 setTimeout(ucap,1500);setInterval(()=>{if(LAMA[cur])ucap()},12000);
-window.setPose=setPose;window.setColor=setColor;window.speak=s=>{speak=s||3};
+window.setPose=setPose;window.setColor=setColor;window.speak=s=>{speak=s||3};window.mulutSuara=function(on){speak=on?1.5:0;};
 const KATA=[
 ['pusing|puyeng|mumet',['pusing']],
 ['bola|gol|tendang',['bola','tendang']],

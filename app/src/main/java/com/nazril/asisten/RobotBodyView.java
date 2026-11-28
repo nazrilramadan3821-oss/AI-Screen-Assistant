@@ -86,6 +86,7 @@ private static RobotBodyView inst;
 public static java.util.function.Consumer<String> bicaraBola;
 public static java.util.function.BiConsumer<String, Integer> bicaraGerak;
 public static java.util.function.BooleanSupplier bolehMain;
+public static void mulutGlobal(final boolean on) { final RobotBodyView v = inst; if (v != null && v.web != null && v.shape == SHAPE3D) v.post(new Runnable() { public void run() { v.web.evaluateJavascript("try{mulutSuara(" + on + ")}catch(e){}", null); } }); }
 public static boolean tigaDimensi() { return inst != null && inst.shape == SHAPE3D && inst.web != null; }
 private static long mintaTerakhir;
 // Robot 3D meminta adegan baru buatan AI (paling cepat tiap 2 menit).

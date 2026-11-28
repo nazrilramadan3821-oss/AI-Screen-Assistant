@@ -140,6 +140,20 @@ let voiceEnabled = false;
 let waitingCommand = false;
 let recognition = null;
 
+let nkMU = null, nkMT = null;
+function nkMulut(u, on) {
+  if (on) {
+    nkMU = u;
+    try { NikoNative.mulut(true); } catch (e) {}
+    clearInterval(nkMT);
+    nkMT = setInterval(function () { try { NikoNative.mulut(true); } catch (e) {} }, 800);
+  } else if (nkMU === u) {
+    nkMU = null;
+    clearInterval(nkMT);
+    try { NikoNative.mulut(false); } catch (e) {}
+  }
+}
+
 function bicaraNiko(teks) {
   if (!voiceEnabled) return;
 
@@ -150,6 +164,8 @@ function bicaraNiko(teks) {
   suara.rate = 1;
   suara.pitch = 1;
 
+  suara.onstart = function () { nkMulut(suara, true); };
+  suara.onend = suara.onerror = function () { nkMulut(suara, false); };
   speechSynthesis.speak(suara);
 }
 
@@ -235,8 +251,8 @@ function nkSpeak(t,done){
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(t);
     u.lang=nk.lang;u.rate=nk.rate;
-    u.onstart=()=>nkState('speak');
-    u.onend=u.onerror=()=>{nkState('');if(done)done();};
+    u.onstart=()=>{nkState('speak');nkMulut(u,true);};
+    u.onend=u.onerror=()=>{nkState('');nkMulut(u,false);if(done)done();};
     speechSynthesis.speak(u);
   }catch(e){if(done)done();}
 }

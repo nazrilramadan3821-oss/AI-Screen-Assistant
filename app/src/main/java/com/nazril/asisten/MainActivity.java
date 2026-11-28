@@ -148,7 +148,9 @@ public String simpanGambar(String data) {
         @JavascriptInterface
         public void openBattery() { runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))); }
 
-        android.speech.SpeechRecognizer sr;
+        @android.webkit.JavascriptInterface
+public void mulut(boolean on) { RobotBodyView.mulutGlobal(on); }
+android.speech.SpeechRecognizer sr;
         void js(final String s) {
             w.post(() -> w.evaluateJavascript("try{window." + s + "}catch(e){}", null));
         }

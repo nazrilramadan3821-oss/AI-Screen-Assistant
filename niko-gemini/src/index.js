@@ -61,7 +61,7 @@ async function rute(req, env) {
   // Aplikasi memakai Flash Lite untuk scan layar: tidak memotong kredit chat.
   // Jenis ditentukan server dari model, jadi tidak bisa diakali untuk chat 3.6 Flash.
   const jenis = model === "gemini-flash-lite-latest" ? "layar" : "chat";
-  return denganKredit(req, env, jenis, async () => { let utama; const t0 = Date.now(); for (const m of (jenis === "chat" ? MODEL_CEPAT : [...new Set([model, "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"])])) { if (utama && Date.now() - t0 > 10000) break; const r = await gemini(env, m, isi); if (![404, 429, 500, 503, 504].includes(r.status)) return r; utama ||= r; } return utama; });
+  return denganKredit(req, env, jenis, async () => { let utama; const t0 = Date.now(); for (const m of (jenis === "chat" ? MODEL_CEPAT : [...new Set([model, "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"])])) { if (utama && Date.now() - t0 > 10000) break; const r = await gemini(env, m, isi); if (![404, 429, 500, 503, 504].includes(r.status)) return r; utama ||= r; } return (jenis === "chat" && utama && [429, 500, 503, 504].includes(utama.status)) ? await cadangan(env, isi, utama) : utama; });
 }
 
 export default {
@@ -143,4 +143,35 @@ function bersihkan(teks, ok, isi) {
     }
     return JSON.stringify(j);
   } catch (e) { return teks; }
+}
+
+// Cadangan saat kuota Gemini habis: teks saja, tanpa gambar.
+async function cadangan(env, isi, gagal) {
+  try {
+    if (!env.AI) return gagal;
+    const pesan = [];
+    const sys = (isi.systemInstruction?.parts || []).map((p) => p.text || "").join("");
+    if (sys) pesan.push({ role: "system", content: sys });
+    for (const c of isi.contents) {
+      const parts = c.parts || [];
+      if (parts.some((p) => p.inlineData || p.fileData)) return gagal;
+      pesan.push({
+        role: c.role === "model" ? "assistant" : "user",
+        content: parts.map((p) => p.text || "").join(""),
+      });
+    }
+    const out = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+      messages: pesan,
+      max_tokens: 1024,
+    });
+    if (!out || !out.response) return gagal;
+    return new Response(
+      JSON.stringify({
+        candidates: [{ content: { role: "model", parts: [{ text: rapikanMatematika(out.response) }] }, finishReason: "STOP" }],
+      }),
+      { status: 200, headers: { ...CORS, "Content-Type": "application/json" } }
+    );
+  } catch (e) {
+    return gagal;
+  }
 }

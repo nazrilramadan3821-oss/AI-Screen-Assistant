@@ -4,3 +4,6 @@ local.properties
 *.apk
 .idea/
 node_modules/
+*.bak-mulut
+.wrangler/
+*.bak
