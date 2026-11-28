@@ -115,6 +115,11 @@ ctx.getSharedPreferences("p", 0).registerOnSharedPreferenceChangeListener(ukuran
     bubble = t;
     wm.addView(bubble, lp);
 mulaiSantai();
+RobotBodyView.bolehMain = new java.util.function.BooleanSupplier() { @Override public boolean getAsBoolean() {
+android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+boolean panelBuka = panel != null && panel.isAttachedToWindow() && panel.getVisibility() == View.VISIBLE;
+return jedaSapaan() > 0 && bubble != null && bubble.getVisibility() == View.VISIBLE && !panelBuka && pm.isInteractive();
+} };
 RobotBodyView.bicaraGerak = new java.util.function.BiConsumer<String, Integer>() { @Override public void accept(String x, Integer ms) { OverlayController.this.komentarGerak(x, ms); } };
 RobotBodyView.bicaraBola = new java.util.function.Consumer<String>() { @Override public void accept(String x) { OverlayController.this.komentar(x); } };
   }
@@ -179,12 +184,13 @@ private final Runnable santai = new Runnable() { @Override public void run() {
 if (bubble == null) return;
 boolean panelBuka = panel != null && panel.isAttachedToWindow() && panel.getVisibility() == View.VISIBLE;
 android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(android.content.Context.POWER_SERVICE);
-if (jedaSapaan() > 0 && bubble.getVisibility() == View.VISIBLE && !panelBuka && pm.isInteractive() && android.os.SystemClock.uptimeMillis() - terakhirBicara > 25000 && android.os.SystemClock.uptimeMillis() > istirahatSampai) {
+if (jedaSapaan() > 0 && bubble.getVisibility() == View.VISIBLE && !panelBuka && pm.isInteractive() && android.os.SystemClock.uptimeMillis() - terakhirBicara > 25000) {
 int i; do { i = acak.nextInt(kataSantai.length); } while (i == kataTerakhir);
 kataTerakhir = i;
 String n = ctx.getSharedPreferences("p", 0).getString("nama", "").trim();
 String k = acak.nextInt(3) == 0 ? sapaanWaktu() : kataSantai[i];
-NikoOtak.santai(ctx, aksiUntuk(k), k.replace("{nama}", n.isEmpty() ? "Nino" : n));
+// Robot 3D sudah bermain sendiri lewat sutradara di robot3d.html.
+if (!RobotBodyView.tigaDimensi()) NikoOtak.santai(ctx, aksiUntuk(k), k.replace("{nama}", n.isEmpty() ? "Nino" : n));
 }
 int j = jedaSapaan();
 ui.postDelayed(this, j == 0 ? 15000L : j * 1000L + acak.nextInt(10000));
@@ -302,18 +308,21 @@ resultView.setText("Riwayat " + (i + 1) + "/" + a.length() + " (" + jam + ")\n\n
 } catch (Exception e) { resultView.setText("Riwayat tidak bisa dibaca."); }
 }
 private void mulaiSantai() { ui.removeCallbacks(santai); ui.postDelayed(santai, 20000); }
-private long istirahatSampai;
-private void komentarGerak(String teks, int istirahat) {
-istirahatSampai = istirahat > 0 ? android.os.SystemClock.uptimeMillis() + istirahat : 0;
+private long jawabanSampai;
+// Gelembung dari robot 3D saat bermain; "lama" = berapa milidetik ditampilkan.
+private void komentarGerak(String teks, int lama) {
 android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
 boolean panelBuka = panel != null && panel.isAttachedToWindow() && panel.getVisibility() == View.VISIBLE;
 if (jedaSapaan() == 0 || bubble == null || bubble.getVisibility() != View.VISIBLE || panelBuka || !pm.isInteractive()) return;
-long sebelum = terakhirBicara;
-komentar(teks);
-terakhirBicara = sebelum;
+if (android.os.SystemClock.uptimeMillis() < jawabanSampai) return;
+tampilGelembung(teks, lama);
 }
 public void komentar(final String teks) {
 terakhirBicara = android.os.SystemClock.uptimeMillis();
+if (teks != null) jawabanSampai = terakhirBicara + Math.min(9000, 3000 + 70L * teks.length());
+tampilGelembung(teks, 0);
+}
+private void tampilGelembung(final String teks, final int lama) {
 ui.post(new Runnable() { @Override public void run() {
 try {
 tutupGelembung();
@@ -340,7 +349,7 @@ wm.addView(tv, gp);
 gelembung = tv;
 ikutiBola(tv, gp);
 gelembungTutup = new Runnable() { @Override public void run() { tutupGelembung(); } };
-ui.postDelayed(gelembungTutup, Math.min(9000, 3000 + 70L * teks.length()));
+ui.postDelayed(gelembungTutup, lama > 0 ? Math.min(20000, lama) : Math.min(9000, 3000 + 70L * teks.length()));
 } catch (Exception e) { }
 } });
 }
@@ -414,6 +423,7 @@ public void showPanel(String text) {
     tutupGelembung();
     RobotBodyView.bicaraBola = null;
     RobotBodyView.bicaraGerak = null;
+    RobotBodyView.bolehMain = null;
     ui.removeCallbacksAndMessages(null);
     hidePanel();
     if (bubble != null) {

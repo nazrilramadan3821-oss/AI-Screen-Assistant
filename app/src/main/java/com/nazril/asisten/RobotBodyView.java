@@ -85,6 +85,19 @@ p.setTextAlign(Paint.Align.LEFT);
 private static RobotBodyView inst;
 public static java.util.function.Consumer<String> bicaraBola;
 public static java.util.function.BiConsumer<String, Integer> bicaraGerak;
+public static java.util.function.BooleanSupplier bolehMain;
+public static boolean tigaDimensi() { return inst != null && inst.shape == SHAPE3D && inst.web != null; }
+private static long mintaTerakhir;
+// Robot 3D meminta adegan baru buatan AI (paling cepat tiap 2 menit).
+private void mintaAdeganAI(String bekas) {
+long n = android.os.SystemClock.uptimeMillis();
+if (shape != SHAPE3D || bolehMain == null || !bolehMain.getAsBoolean()) return;
+if (mintaTerakhir != 0 && n - mintaTerakhir < 110000L) return;
+mintaTerakhir = n;
+NikoOtak.adegan(getContext().getApplicationContext(), bekas, json -> post(() -> {
+if (web != null) web.evaluateJavascript("try{tambahAdegan(" + json + ")}catch(e){}", null);
+}));
+}
 @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); inst = this; }
 @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); if (inst == this) inst = null; }
 public static void aksiGlobal(String nama, String teks) { if (inst != null) inst.aksi(nama, teks); }
@@ -175,6 +188,10 @@ public static void aksiAIGlobal(String teks, org.json.JSONArray langkah) {
                 post(new Runnable() { public void run() {
                     if (shape == SHAPE3D && bicaraGerak != null) bicaraGerak.accept(t, istirahat);
                 } });
+            }
+            @android.webkit.JavascriptInterface
+            public void mintaAdegan(final String bekas) {
+                post(new Runnable() { public void run() { mintaAdeganAI(bekas); } });
             }
         }, "NikoBola");
         web.loadUrl("file:///android_asset/robot3d.html");

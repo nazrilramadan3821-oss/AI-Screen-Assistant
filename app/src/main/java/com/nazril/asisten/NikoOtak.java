@@ -100,6 +100,36 @@ public class NikoOtak {
       + "Aturan: 3 sampai 7 langkah; x dan y antara -30 dan 30; putar antara -40 dan 40; skala antara 0.8 dan 1.3; ms antara 150 dan 800."
       + " Robot 3D: ciptakan gerakan BARU yang unik, tiap langkah WAJIB punya minimal 2 sendi (sudut derajat): kpl kepala miring -25..25, ang kepala angguk -25..25, tka tangan kanan diangkat 0..170, tki tangan kiri diangkat 0..170, ska siku kanan ditekuk 0..120, ski siku kiri ditekuk 0..120, kk kaki kanan diayun -40..40, kl kaki kiri diayun -40..40, tek lutut ditekuk 0..80, wajah salah satu dari senang, biasa, kaget, kedip, tidur."
       + " Pilih sendi yang cocok dengan teksnya, misalnya sapaan: tka 150 dan wajah senang; kaget: tka 120, tki 120, wajah kaget; mengantuk: kpl 20, wajah tidur.";
+    return kirim(token, prompt);
+  }
+
+  // Adegan bermain buatan AI untuk robot 3D. Kalau gagal, robot memakai adegan bawaannya.
+  public static void adegan(final Context ctx, final String bekas, final java.util.function.Consumer<String> hasil) {
+    new Thread(new Runnable() { public void run() {
+      try {
+        String token = NikoLogin.token();
+        if (token.isEmpty()) return;
+        String hindari = bekas == null ? "" : bekas.substring(0, Math.min(bekas.length(), 500));
+        String prompt = "Kamu sutradara robot 3D kecil yang lucu bernama NIKO. Buat 2 adegan BARU yang robot mainkan sendiri, "
+          + "misalnya pura-pura jadi sesuatu, olahraga, bermain, atau cerita kecil. Tema kali ini: " + MAIN[RD.nextInt(MAIN.length)] + " dan satu ide bebas lain. "
+          + "JANGAN memakai nama atau ide ini: " + hindari + ". "
+          + "Tiap adegan punya 3 atau 4 babak berurutan. Tiap babak: teks (isi gelembung bicara, bahasa Indonesia santai, maks 30 karakter, awali 1 emoji, HARUS cocok dengan gerakannya, tanpa nama orang), "
+          + "detik (6 sampai 9), gerak (2 pose yang diulang bergantian). Total satu adegan 20 sampai 28 detik. "
+          + "Sendi tiap pose, isi 3 sampai 5 saja (angka derajat): tka,tki angkat tangan kanan/kiri ke samping 0..170; mka,mki ayun tangan kanan/kiri ke depan -40..170; "
+          + "ska,ski tekuk siku 0..120; kk,kl ayun kaki kanan/kiri -60..60; tek tekuk lutut 0..90; kpl miringkan kepala -25..25; ang angguk -25..25; gel tengok -50..50; "
+          + "putar putar badan -180..180; miring badan -25..25; bungkuk -15..35; naik tinggi badan -0.6..0.9 (lompat positif, jongkok negatif). "
+          + "Tambahan: ms lama pose 200..900, wajah salah satu senang, biasa, kaget, kedip. "
+          + "Balas HANYA JSON ringkas tanpa spasi berlebih: {\"adegan\":[{\"nama\":\"mancing\",\"babak\":[{\"teks\":\"...\",\"detik\":6,\"gerak\":[{\"mka\":70,\"bungkuk\":8,\"ms\":500},{\"mka\":120,\"wajah\":\"senang\",\"ms\":500}]}]}]}";
+        JSONArray a = kirim(token, prompt).optJSONArray("adegan");
+        if (a != null && a.length() > 0) hasil.accept(a.toString());
+      } catch (Exception e) { }
+    }}).start();
+  }
+
+  private static final String[] MAIN = { "profesi", "olahraga", "hewan", "alam", "luar angkasa", "musik", "memasak",
+    "petualangan", "sekolah", "pahlawan super", "kendaraan", "permainan tradisional", "cuaca", "bawah laut" };
+
+  private static JSONObject kirim(String token, String prompt) throws Exception {
     JSONObject body = new JSONObject()
       .put("contents", new JSONArray().put(new JSONObject().put("role", "user")
         .put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))))
