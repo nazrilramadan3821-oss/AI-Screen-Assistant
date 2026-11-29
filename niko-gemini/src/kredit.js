@@ -37,6 +37,12 @@ export class Kredit extends DurableObject {
   async semua() {
     return (await this.ctx.storage.get("daftar")) || {};
   }
+  async cekStatus() {
+    return (await this.ctx.storage.get("status")) || "menunggu";
+  }
+  async aturStatus(s) {
+    if (["menunggu", "disetujui", "diblokir"].includes(s)) await this.ctx.storage.put("status", s);
+  }
   async sisa() {
     const d = await this.data();
     const satu = j => ({ sisa: Math.max(0, BATAS[j] - d[j]), batas: BATAS[j] });

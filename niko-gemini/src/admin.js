@@ -12,10 +12,15 @@ const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, header
 async function daftarPengguna(env) {
   const buku = await env.KREDIT.get(env.KREDIT.idFromName("__daftar__")).semua();
   const urut = Object.entries(buku).sort((x, y) => String(y[1].terakhir).localeCompare(String(x[1].terakhir))).slice(0, 40);
-  return Promise.all(urut.map(async ([uid, v]) => {
-    const s = await dompet(env, uid).sisa();
-    return { email: v.email || uid, chat: s.chat.batas - s.chat.sisa, gambar: s.gambar.batas - s.gambar.sisa, terakhir: String(v.terakhir).slice(0, 10) };
+  const bebasList = String(env.AKUN_BEBAS || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
+  const hasil = await Promise.all(urut.map(async ([uid, v]) => {
+    const d = dompet(env, uid);
+    const [s, st] = await Promise.all([d.sisa(), d.cekStatus()]);
+    const gratis = bebasList.includes(String(uid).toLowerCase()) || bebasList.includes(String(v.email || "").toLowerCase());
+    return { uid, status: gratis ? "disetujui" : st, email: v.email || uid, chat: s.chat.batas - s.chat.sisa, gambar: s.gambar.batas - s.gambar.sisa, terakhir: String(v.terakhir).slice(0, 10) };
   }));
+  const rank = { menunggu: 0, disetujui: 1, diblokir: 2 };
+  return hasil.sort((a, b) => rank[a.status] - rank[b.status]);
 }
 export async function catatPengguna(request, env) {
   const token = tokenDari(request);
@@ -31,6 +36,15 @@ export async function adminHandler(request, env) {
     const k = request.headers.get("X-Admin-Key") || "";
     if (!env.ADMIN_KEY || !(await samaKunci(k, env.ADMIN_KEY))) return json({ error: "Kunci salah" }, 403);
     return json({ users: await daftarPengguna(env) });
+  }
+  if (p === "/api/admin/status" && request.method === "POST") {
+    const k = request.headers.get("X-Admin-Key") || "";
+    if (!env.ADMIN_KEY || !(await samaKunci(k, env.ADMIN_KEY))) return json({ error: "Kunci salah" }, 403);
+    let b;
+    try { b = await request.json(); } catch (e) { return json({ error: "Data tidak sah" }, 400); }
+    if (!b || typeof b.uid !== "string" || !["menunggu", "disetujui", "diblokir"].includes(b.status)) return json({ error: "Data tidak sah" }, 400);
+    await dompet(env, b.uid).aturStatus(b.status);
+    return json({ ok: true });
   }
   return null;
 }
@@ -64,25 +78,28 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--g)}
 <section id="isi" hidden>
 <div class="k r"><div><b id="jp">0</b><span>pengguna</span></div><div><b id="jc">0</b><span>chat</span></div><div><b id="jg">0</b><span>gambar</span></div></div>
 <div class="k"><label for="cari">Cari email</label><input id="cari" type="search">
-<div class="w"><table><thead><tr><th>Email</th><th class="n">Chat hari ini</th><th class="n">Gambar hari ini</th><th>Terakhir</th></tr></thead><tbody id="baris"></tbody></table></div></div>
+<div class="w"><table><thead><tr><th>Email</th><th class="n">Chat hari ini</th><th class="n">Gambar hari ini</th><th>Terakhir</th><th>Status</th></tr></thead><tbody id="baris"></tbody></table></div></div>
 <button id="keluar" type="button">Kunci kembali</button></section></main>
 <script>
-const $=i=>document.getElementById(i);let semua=[];
+const $=i=>document.getElementById(i);let semua=[];let kunciAktif="";
 async function muat(){
 $("galat").textContent="";const k=$("kunci").value;
 if(!k){$("galat").textContent="Isi kunci admin dulu.";return}
 try{const r=await fetch("/api/admin/users",{headers:{"X-Admin-Key":k},cache:"no-store"});
 if(r.status===403)throw new Error("Kunci salah.");
 if(!r.ok)throw new Error("Server error ("+r.status+").");
-semua=(await r.json()).users||[];$("kunci").value="";
+semua=(await r.json()).users||[];kunciAktif=k;$("kunci").value="";
 $("masuk").hidden=true;$("isi").hidden=false;gambar()}
 catch(e){$("galat").textContent=e.message}}
 function sel(t,c){const d=document.createElement("td");if(c)d.className=c;d.textContent=t;return d}
+function aksi(u){const d=document.createElement("td");const l=document.createElement("div");l.textContent=u.status;d.append(l);
+for(const x of [["disetujui","Setujui"],["diblokir","Blokir"]]){if(u.status===x[0])continue;const t=document.createElement("button");t.type="button";t.textContent=x[1];t.style.cssText="margin:2px 6px 2px 0;padding:4px 10px;font-size:.8rem";t.onclick=()=>ubah(u.uid,x[0]);d.append(t)}return d}
+async function ubah(uid,st){try{const r=await fetch("/api/admin/status",{method:"POST",headers:{"X-Admin-Key":kunciAktif,"Content-Type":"application/json"},body:JSON.stringify({uid:uid,status:st})});if(!r.ok)throw new Error("gagal");const u=semua.find(x=>x.uid===uid);if(u)u.status=st;gambar()}catch(e){alert("Gagal mengubah status.")}}
 function gambar(){const q=$("cari").value.trim().toLowerCase();
 const t=semua.filter(u=>String(u.email||"").toLowerCase().includes(q));
 const b=$("baris");b.replaceChildren();
 for(const u of t){const tr=document.createElement("tr");
-tr.append(sel(u.email||"-"),sel(String(u.chat??0),"n"),sel(String(u.gambar??0),"n"),sel(u.terakhir||"-"));b.append(tr)}
+tr.append(sel(u.email||"-"),sel(String(u.chat??0),"n"),sel(String(u.gambar??0),"n"),sel(u.terakhir||"-"),aksi(u));b.append(tr)}
 $("jp").textContent=semua.length;
 $("jc").textContent=semua.reduce((n,u)=>n+(Number(u.chat)||0),0);
 $("jg").textContent=semua.reduce((n,u)=>n+(Number(u.gambar)||0),0)}

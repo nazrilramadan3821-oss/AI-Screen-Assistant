@@ -10,6 +10,8 @@ export async function denganKredit(req, env, jenis, kerja) {
   if (!uid) return belumMasuk();
   if (bebas(env, uid)) { try { return await kerja(); } catch (e) { return galat(502, "Gagal menghubungi AI. Coba lagi.", "GAGAL"); } }
   const d = dompet(env, uid);
+  const st = await d.cekStatus();
+  if (st !== "disetujui") return galat(403, st === "diblokir" ? "Akun kamu diblokir oleh admin." : "Akun kamu menunggu persetujuan admin.", "MENUNGGU");
   const p = await d.pakai(jenis);
   if (!p.ok) {
     const nama = jenis === "layar" ? "Batas scan layar" : "Kredit " + jenis;

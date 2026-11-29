@@ -81,6 +81,7 @@ export class KreditInternal extends WorkerEntrypoint {
     const uid = await akun(token);
     if (!uid) return { status: 401 };
     if (bebas(this.env, uid)) return { status: 200, uid, hari: "bebas" };
+    if ((await dompet(this.env, uid).cekStatus()) !== "disetujui") return { status: 403, uid };
     const p = await dompet(this.env, uid).pakai("gambar");
     return p.ok ? { status: 200, uid, hari: p.hari } : { status: 429 };
   }
