@@ -27,6 +27,16 @@ export class Kredit extends DurableObject {
     d[jenis]--;
     await this.ctx.storage.put("data", d);
   }
+  async catat(uid, email) {
+    const l = (await this.ctx.storage.get("daftar")) || {};
+    const lama = l[uid];
+    if (lama && lama.email === email && Date.now() - Date.parse(lama.terakhir) < 600000) return;
+    l[uid] = { email, terakhir: new Date().toISOString() };
+    await this.ctx.storage.put("daftar", l);
+  }
+  async semua() {
+    return (await this.ctx.storage.get("daftar")) || {};
+  }
   async sisa() {
     const d = await this.data();
     const satu = j => ({ sisa: Math.max(0, BATAS[j] - d[j]), batas: BATAS[j] });

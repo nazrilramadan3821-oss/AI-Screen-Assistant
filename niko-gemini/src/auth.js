@@ -46,3 +46,4 @@ export function bebas(env, uid) {
   const surel = EMAIL.get(uid) || "";
   return daftar.includes(String(uid).toLowerCase()) || (surel !== "" && daftar.includes(surel));
 }
+export const emailDari = (uid) => EMAIL.get(uid) || "";

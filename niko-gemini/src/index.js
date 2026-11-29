@@ -1,3 +1,4 @@
+import { adminHandler, catatPengguna } from "./admin.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { akun, tokenDari, bebas } from "./auth.js";
 import { dompet } from "./kredit.js";
@@ -65,7 +66,10 @@ async function rute(req, env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
+    const adm = await adminHandler(req, env);
+    if (adm) return adm;
+    ctx.waitUntil(catatPengguna(req, env).catch(() => {}));
     try { return await rute(req, env); }
     catch (e) { return galat(503, "Server sedang bermasalah. Coba lagi.", "GAGAL"); }
   },
