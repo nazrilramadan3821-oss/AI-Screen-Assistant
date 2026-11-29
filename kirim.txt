@@ -1,0 +1,1355 @@
+=== niko-gemini/wrangler.toml ===
+name = "niko-gemini"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+keep_vars = true
+
+# Penyimpanan kredit per akun
+[[durable_objects.bindings]]
+name = "KREDIT"
+class_name = "Kredit"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Kredit"]
+
+[placement]
+region = "aws:us-east-1"
+=== niko-gemini/src/index.js ===
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { akun, tokenDari, bebas } from "./auth.js";
+import { dompet } from "./kredit.js";
+import { CORS, reply, galat } from "./balas.js";
+import { denganKredit, belumMasuk } from "./potong.js";
+import { solve } from "./solve.js";
+export { Kredit } from "./kredit.js";
+
+// Hanya model ini yang boleh dipakai lewat chat dan pindai layar.
+const MODEL_CHAT = ["gemini-3.6-flash", "gemini-flash-lite-latest"];
+
+async function geminiAsli(env, model, isi) {
+  const r = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+      body: JSON.stringify(isi),
+    }
+  );
+  return new Response(bersihkan(await r.text(), r.ok, isi), {
+    status: r.status,
+    headers: { ...CORS, "Content-Type": "application/json" },
+  });
+}
+
+async function bacaIsi(req, maks) {
+  const teks = await req.text();
+  if (teks.length > maks) return null;
+  try { return JSON.parse(teks); } catch (e) { return null; }
+}
+
+async function rute(req, env) {
+  const url = new URL(req.url);
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (url.pathname === "/api/kredit") {
+    const uid = await akun(tokenDari(req));
+    return uid ? reply(await dompet(env, uid).sisa()) : belumMasuk();
+  }
+  if (url.pathname === "/api/solve") return solve(req, env);
+  if (req.method !== "POST") return new Response("NIKO Gemini OK");
+
+  // Celetukan robot: tidak memakai kredit chat, tapi dibatasi dan hanya teks pendek.
+  if (url.pathname === "/api/sapa") {
+    const b = await bacaIsi(req, 8000);
+    const teks = b?.contents?.[0]?.parts?.[0]?.text;
+    if (typeof teks !== "string" || teks.length > 4000) return galat(400, "Permintaan tidak sah.", "SALAH");
+    return denganKredit(req, env, "sapaan", () => gemini(env, "gemini-flash-lite-latest", {
+      contents: [{ role: "user", parts: [{ text: teks }] }],
+      generationConfig: { temperature: 1.1, responseMimeType: "application/json", maxOutputTokens: 2048 },
+    }));
+  }
+
+  if (url.pathname !== "/") return galat(404, "Alamat tidak ada.", "SALAH");
+  const model = url.searchParams.get("model");
+  if (!MODEL_CHAT.includes(model)) return galat(400, "Model tidak diizinkan.", "SALAH");
+  const b = await bacaIsi(req, 4000000);
+  if (!b || !Array.isArray(b.contents)) return galat(400, "Permintaan tidak sah atau terlalu besar.", "SALAH");
+  const isi = { contents: b.contents, systemInstruction: b.systemInstruction, generationConfig: b.generationConfig };
+  if (isi.generationConfig) delete isi.generationConfig.candidateCount;
+  // Aplikasi memakai Flash Lite untuk scan layar: tidak memotong kredit chat.
+  // Jenis ditentukan server dari model, jadi tidak bisa diakali untuk chat 3.6 Flash.
+  const jenis = model === "gemini-flash-lite-latest" ? "layar" : "chat";
+  return denganKredit(req, env, jenis, async () => { let utama; const t0 = Date.now(); for (const m of (jenis === "chat" ? MODEL_CEPAT : [...new Set([model, "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"])])) { if (utama && Date.now() - t0 > 10000) break; const r = await gemini(env, m, isi); if (![404, 429, 500, 503, 504].includes(r.status)) return r; utama ||= r; } return utama; });
+}
+
+export default {
+  async fetch(req, env) {
+    try { return await rute(req, env); }
+    catch (e) { return galat(503, "Server sedang bermasalah. Coba lagi.", "GAGAL"); }
+  },
+};
+
+// Hanya bisa dipanggil worker niko-gambar lewat service binding, tidak dari internet.
+export class KreditInternal extends WorkerEntrypoint {
+  async pakaiGambar(token) {
+    const uid = await akun(token);
+    if (!uid) return { status: 401 };
+    if (bebas(this.env, uid)) return { status: 200, uid, hari: "bebas" };
+    const p = await dompet(this.env, uid).pakai("gambar");
+    return p.ok ? { status: 200, uid, hari: p.hari } : { status: 429 };
+  }
+  async kembalikanGambar(uid, hari) {
+    if (hari !== "bebas") await dompet(this.env, uid).kembalikan("gambar", hari);
+  }
+}
+
+// Batas waktu tiap panggilan Gemini, supaya tidak menggantung sampai 524.
+function gemini(env, model, isi) {
+  const mulai = Date.now();
+  return gemini2(env, model, isi).then((r) => { console.log("MODEL", model, "status", r.status, "ms", Date.now() - mulai); return r; });
+}
+function gemini2(env, model, isi) {
+  return Promise.race([
+    geminiCepat(env, model, isi),
+    new Promise((ok) => setTimeout(() => ok(new Response(
+      JSON.stringify({ error: { code: 504, status: "TIMEOUT", message: "Gemini terlalu lama menjawab. Coba lagi." } }),
+      { status: 504, headers: { ...CORS, "Content-Type": "application/json" } }
+    )), 8000)),
+  ]);
+}
+
+// gemini-3.6-flash: coba level berpikir rendah; kalau ditolak (400), ulangi seperti biasa.
+async function geminiCepat(env, model, isi) {
+  if (model !== "gemini-3.6-flash" || (isi.generationConfig && isi.generationConfig.thinkingConfig)) {
+    return geminiAsli(env, model, isi);
+  }
+  const cepat = { ...isi, generationConfig: { ...(isi.generationConfig || {}), thinkingConfig: { thinkingLevel: "low" } } };
+  const r = await geminiAsli(env, model, cepat);
+  if (r.status === 400) return geminiAsli(env, model, isi);
+  return r;
+}
+
+const MODEL_CEPAT = ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
+
+// Membuang tanda LaTeX ($...$, \times, dll.) dari jawaban teks supaya enak dibaca.
+const SIMBOL = { times: "×", div: "÷", cdot: "·", pm: "±", leq: "≤", le: "≤", geq: "≥", ge: "≥", neq: "≠", ne: "≠", approx: "≈", rightarrow: "→", to: "→", leftarrow: "←", infty: "∞", pi: "π", ldots: "…", dots: "…" };
+function rapikanBagian(t) {
+  return t
+    .replace(/\$\$([\s\S]+?)\$\$/g, (m, x) => x)
+    .replace(/\\\(([\s\S]+?)\\\)/g, (m, x) => x)
+    .replace(/\\\[([\s\S]+?)\\\]/g, (m, x) => x)
+    .replace(/\$([^$\n]{1,200}?)\$/g, (m, x) => (/^\s|\s$/.test(x) ? m : x))
+    .replace(/\\text\{([^{}]*)\}/g, (m, x) => x)
+    .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => (/^[\w.]+$/.test(a) && /^[\w.]+$/.test(b) ? a + "/" + b : "(" + a + ")/(" + b + ")"))
+    .replace(/\\sqrt\{([^{}]*)\}/g, (m, x) => "√(" + x + ")")
+    .replace(/\^\{([^{}]*)\}/g, (m, x) => "^" + x)
+    .replace(/\\(left|right)(?![a-zA-Z])/g, "")
+    .replace(/\\([a-zA-Z]+)(?![a-zA-Z])/g, (m, k) => (SIMBOL[k] !== undefined ? SIMBOL[k] : m))
+    .replace(/\\%/g, "%");
+}
+function rapikanMatematika(t) {
+  return t.split(/(\x60{3}[\s\S]*?\x60{3}|\x60[^\x60\n]*\x60)/).map((b, i) => (i % 2 === 1 ? b : rapikanBagian(b))).join("");
+}
+function bersihkan(teks, ok, isi) {
+  if (!ok || (isi && isi.generationConfig && isi.generationConfig.responseMimeType === "application/json")) return teks;
+  try {
+    const j = JSON.parse(teks);
+    for (const c of j.candidates || []) {
+      for (const p of (c.content && c.content.parts) || []) {
+        if (typeof p.text === "string") p.text = rapikanMatematika(p.text);
+      }
+    }
+    return JSON.stringify(j);
+  } catch (e) { return teks; }
+}
+=== niko-gemini/src/solve.js ===
+import { reply, CORS } from "./balas.js";
+import { denganKredit } from "./potong.js";
+
+export async function solve(req, env) {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (req.method !== "POST") return reply({ error: "Harus POST" }, 405);
+  return denganKredit(req, env, "chat", () => jawab(req, env));
+}
+
+async function jawab(req, env) {
+  try {
+    const body = await req.text();
+    if (body.length > 100000) return reply({ error: "Terlalu besar" }, 413);
+    const { questions } = JSON.parse(body);
+    if (!Array.isArray(questions) || !questions.length)
+      return reply({ error: "Soal kosong" }, 400);
+
+    const prompt = 'Jawab soal latihan pilihan ganda ini. Balas JSON {"answers":[{"answer":"..."}]} ' +
+      "dengan urutan sama. answer harus sama persis dengan salah satu options.\n" +
+      JSON.stringify(questions);
+    const r = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json" },
+        }),
+      }
+    );
+    if (!r.ok) return reply({ error: "Gemini error " + r.status }, 502);
+    const data = await r.json();
+    const text = data.candidates[0].content.parts.map(p => p.text || "").join("");
+    const { answers } = JSON.parse(text);
+    if (!Array.isArray(answers)) throw new Error("format");
+    return reply({ answers });
+  } catch (e) {
+    return reply({ error: "Gagal memproses" }, 500);
+  }
+}
+=== app/src/main/assets/niko-engine/auto-solver.js ===
+/**
+ * NIKO AI AUTO SOLVER V2
+ * Question scanning, AI solving and answer matching.
+ * Compatible with browser-based NIKO projects.
+ */
+
+(function () {
+  "use strict";
+
+  if (window.NIKO_SOLVER) return;
+
+  const NIKO = {
+    questions: [],
+    answers: [],
+    apiUrl: "https://niko-gemini.nazril-niko.workers.dev/api/solve",
+    scanning: false,
+
+    log(...args) {
+      console.log("[NIKO SOLVER]", ...args);
+    },
+
+    // 1. Read visible questions
+    scanScreen() {
+      const selectors = [
+        '[role="radiogroup"]',
+        'fieldset',
+        '.question',
+        '[data-question]',
+        '.Qr7Oae'
+      ];
+
+      const elements = [
+        ...new Set(
+          selectors.flatMap(s =>
+            [...document.querySelectorAll(s)]
+          )
+        )
+      ];
+
+      const questions = elements.map((el, index) => {
+        const options = [
+          ...el.querySelectorAll(
+            'input[type="radio"], [role="radio"]'
+          )
+        ].map((item, i) => ({
+          index: i,
+          text:
+            item.labels?.[0]?.innerText ||
+            item.getAttribute("aria-label") ||
+            item.parentElement?.innerText ||
+            "",
+          element: item
+        })).filter(x => x.text.trim());
+
+        return {
+          id: index,
+          text: el.innerText.trim(),
+          options
+        };
+      }).filter(q => q.text && q.options.length);
+
+      this.questions = questions;
+      this.log("Questions detected:", questions.length);
+
+      return questions.map(q => ({
+        id: q.id,
+        question: q.text,
+        options: q.options.map(o => o.text)
+      }));
+    },
+
+    // 2. Send questions to AI backend
+    async solve() {
+      const questions = this.scanScreen();
+
+      if (!questions.length) {
+        throw new Error("Tidak ada soal yang ditemukan.");
+      }
+
+      const response = await fetch(this.apiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + getToken()
+        },
+        body: JSON.stringify({ questions })
+      });
+
+      if (!response.ok) {
+        const d = await response.json().catch(() => ({}));
+        throw new Error((d.error && d.error.message) || "AI gagal (" + response.status + ")");
+      }
+
+      const result = await response.json();
+
+      this.answers = result.answers || [];
+
+      this.log("AI answers received:", this.answers);
+
+      return this.answers;
+    },
+
+    // 3. Match AI answer with available options
+    matchAnswer(answer, options) {
+      const normalize = value =>
+        String(value || "")
+          .toLowerCase()
+          .trim()
+          .replace(/^[a-e][.)]\s*/, "")
+          .replace(/\s+/g, " ");
+
+      const target = normalize(answer);
+
+      return options.find(option =>
+        normalize(option.text) === target
+      ) || null;
+    },
+
+    // 4. Preview matched answers before filling
+    preview() {
+      return this.answers.map((answer, index) => {
+        const question = this.questions[index];
+
+        if (!question) {
+          return { index, matched: false };
+        }
+
+        const match = this.matchAnswer(
+          answer.answer,
+          question.options
+        );
+
+        return {
+          index,
+          question: question.text,
+          answer: answer.answer,
+          matched: Boolean(match),
+          selectedText: match?.text || null
+        };
+      });
+    },
+
+    // 5. Fill matched answers after user approval
+    fillAnswers() {
+      const preview = this.preview();
+
+      let filled = 0;
+
+      preview.forEach((item, index) => {
+        if (!item.matched) return;
+
+        const question = this.questions[index];
+
+        const selected = this.matchAnswer(
+          this.answers[index].answer,
+          question.options
+        );
+
+        if (!selected || selected.element.disabled) return;
+
+        selected.element.click();
+        filled++;
+      });
+
+      this.log("Filled:", filled);
+
+      return filled;
+    },
+
+    // 6. Reset current session
+    reset() {
+      this.questions = [];
+      this.answers = [];
+      this.log("Session reset");
+    }
+  };
+
+  window.NIKO_SOLVER = NIKO;
+
+  NIKO.log("NIKO AUTO SOLVER V2 READY");
+})();
+=== app/src/main/java/com/nazril/asisten/AutoFillService.java ===
+package com.nazril.asisten;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Scanner;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class AutoFillService extends AccessibilityService {
+
+    // Tidak ada kunci API di aplikasi: permintaan lewat server dengan login Google.
+    private static final String MODEL = "gemini-flash-lite-latest";
+
+    private static AutoFillService instance;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService bg = Executors.newSingleThreadExecutor();
+    private volatile boolean running = false;
+
+    @Override
+    protected void onServiceConnected() {
+        instance = this;
+    }
+
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) { }
+
+    @Override
+    public void onInterrupt() {
+        running = false;
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        instance = null;
+        running = false;
+        return super.onUnbind(intent);
+    }
+
+    public static boolean isActive() {
+        return instance != null;
+    }
+
+    public static boolean start(int delayDetik, int maxHalaman) {
+        if (instance == null) return false;
+        instance.begin(delayDetik, maxHalaman);
+        return true;
+    }
+
+    public static void stop() {
+        if (instance != null) instance.running = false;
+    }
+
+    private void begin(final int delayDetik, final int maxHalaman) {
+        if (running) return;
+        running = true;
+        toast("Buka halaman soal. Mulai dalam " + delayDetik + " detik");
+        bg.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Thread.sleep(delayDetik * 1000L);
+                    for (int h = 0; h < maxHalaman && running; h++) {
+                        isiLayar();
+                        Thread.sleep(1000);
+                        if (!running || !scrollKeBawah()) break;
+                        Thread.sleep(1200);
+                    }
+                    toast("Selesai");
+                } catch (Exception e) {
+                    toast("Gagal: " + e.getMessage());
+                }
+                running = false;
+            }
+        });
+    }
+
+    private void isiLayar() throws Exception {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return;
+        if (getPackageName().contentEquals(String.valueOf(root.getPackageName()))) {
+            toast("Buka halaman soal dulu");
+            running = false;
+            return;
+        }
+
+        List<AccessibilityNodeInfo> nodes = new ArrayList<>();
+        StringBuilder sb = new StringBuilder();
+        kumpulkan(root, nodes, sb);
+        if (nodes.isEmpty()) return;
+
+        JSONArray aksi = new JSONArray(tanyaAi(sb.toString()));
+        for (int i = 0; i < aksi.length() && running; i++) {
+            JSONObject o = aksi.getJSONObject(i);
+            int id = o.optInt("id", -1);
+            if (id < 0 || id >= nodes.size()) continue;
+            AccessibilityNodeInfo n = nodes.get(id);
+            n.refresh();
+            String jenis = o.optString("aksi");
+            if ("klik".equals(jenis)) {
+                klik(n);
+            } else if ("isi".equals(jenis)) {
+                isi(n, o.optString("nilai"));
+            }
+            Thread.sleep(400);
+        }
+    }
+
+    private void kumpulkan(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> out, StringBuilder sb) {
+        if (n == null || !n.isVisibleToUser()) return;
+
+        CharSequence t = n.getText();
+        CharSequence d = n.getContentDescription();
+        String label = t != null ? t.toString() : (d != null ? d.toString() : "");
+        boolean isian = n.isEditable();
+
+        if (!label.isEmpty() || isian) {
+            if (label.length() > 300) label = label.substring(0, 300);
+            sb.append('[').append(out.size()).append("] ");
+            if (isian) sb.append("(isian) ");
+            else if (n.isCheckable()) sb.append(n.isChecked() ? "(pilihan, sudah dipilih) " : "(pilihan) ");
+            else if (n.isClickable()) sb.append("(tombol) ");
+            sb.append(label.replace('\n', ' ')).append('\n');
+            out.add(n);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) {
+            kumpulkan(n.getChild(i), out, sb);
+        }
+    }
+
+    private void klik(AccessibilityNodeInfo n) {
+        if (n.isCheckable() && n.isChecked()) return;
+        AccessibilityNodeInfo x = n;
+        while (x != null && !x.isClickable()) x = x.getParent();
+        if (x != null) x.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    }
+
+    private void isi(AccessibilityNodeInfo n, String nilai) {
+        n.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        Bundle b = new Bundle();
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, nilai);
+        n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b);
+    }
+
+    private boolean scrollKeBawah() {
+        AccessibilityNodeInfo s = cariScroll(getRootInActiveWindow());
+        return s != null && s.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+    }
+
+    private AccessibilityNodeInfo cariScroll(AccessibilityNodeInfo n) {
+        if (n == null) return null;
+        if (n.isScrollable()) return n;
+        for (int i = 0; i < n.getChildCount(); i++) {
+            AccessibilityNodeInfo r = cariScroll(n.getChild(i));
+            if (r != null) return r;
+        }
+        return null;
+    }
+
+    private String tanyaAi(String layar) throws Exception {
+        String prompt = "Ini daftar elemen di layar HP. Tiap baris: [nomor] jenis teks.\n"
+                + "Jawab semua soal yang terlihat. Balas HANYA berupa JSON array, contoh:\n"
+                + "[{\"id\":3,\"aksi\":\"klik\"},{\"id\":7,\"aksi\":\"isi\",\"nilai\":\"42\"}]\n"
+                + "Pilihan ganda: klik satu pilihan jawaban per soal. Kolom (isian): aksi isi. "
+                + "Jangan klik pilihan yang sudah dipilih, dan jangan klik tombol Kirim/Submit.\n\n"
+                + layar;
+
+        JSONObject body = new JSONObject()
+                .put("contents", new JSONArray().put(new JSONObject()
+                        .put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))))
+                .put("generationConfig", new JSONObject().put("responseMimeType", "application/json"));
+
+        String token = NikoLogin.token();
+        if (token.isEmpty()) throw new Exception("masuk dengan Google dulu");
+
+        URL url = new URL("https://niko-gemini.nazril-niko.workers.dev/?model=" + MODEL);
+        HttpURLConnection c = (HttpURLConnection) url.openConnection();
+        c.setRequestMethod("POST");
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("Authorization", "Bearer " + token);
+        c.setDoOutput(true);
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(60000);
+        try (OutputStream os = c.getOutputStream()) {
+            os.write(body.toString().getBytes("UTF-8"));
+        }
+
+        int kode = c.getResponseCode();
+        InputStream is = kode < 400 ? c.getInputStream() : c.getErrorStream();
+        String resp = new Scanner(is, "UTF-8").useDelimiter("\\A").next();
+        if (kode == 429) throw new Exception("batas scan layar habis atau server sibuk");
+        if (kode >= 400) throw new Exception("AI error " + kode);
+
+        return new JSONObject(resp)
+                .getJSONArray("candidates").getJSONObject(0)
+                .getJSONObject("content").getJSONArray("parts").getJSONObject(0)
+                .getString("text");
+    }
+
+    private void toast(final String pesan) {
+        ui.post(new Runnable() {
+            @Override
+            public void run() {
+                Toast.makeText(AutoFillService.this, pesan, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+}
+=== app/src/main/java/com/nazril/asisten/MainActivity.java ===
+package com.nazril.asisten;
+
+import android.webkit.JavascriptInterface;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import androidx.webkit.WebViewAssetLoader;
+
+public class MainActivity extends Activity {
+
+    private static final int REQ_FILE_CHOOSER = 1;
+        private static final int REQ_SCREEN_CAPTURE = 1001;
+
+            private WebView w;
+                private ValueCallback<Uri[]> cb;
+                    private WebViewAssetLoader loader;
+                        private MediaProjectionManager projectionManager;
+
+                            @Override
+                                protected void onCreate(Bundle b) {
+                                        super.onCreate(b);
+
+                                                loader = new WebViewAssetLoader.Builder()
+                                                                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                                                                                .build();
+
+                                                                                        w = new WebView(this);
+                                                                                                setContentView(w);
+
+                                                                                                        WebSettings s = w.getSettings();
+                                                                                                                s.setJavaScriptEnabled(true);
+                                                                                                                        s.setDomStorageEnabled(true);
+
+                                                                                                                                // Jembatan agar JavaScript bisa memanggil Android.startScreenCapture()
+                                                                                                                                        w.addJavascriptInterface(this, "Android");
+
+                                                                                                                                                w.setWebViewClient(new WebViewClient() {
+                                                                                                                                                            @Override
+                                                                                                                                                                        public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                                                                                                                                                                                        return loader.shouldInterceptRequest(r.getUrl());
+                                                                                                                                                                                                    }
+                                                                                                                                                                                                            });
+
+                                                                                                                                                                                                                    w.setWebChromeClient(new WebChromeClient() {
+                                                                                                                                                                                                                     @Override
+                                                                                                                                                                                                                     public void onPermissionRequest(final android.webkit.PermissionRequest request) {
+                                                                                                                                                                                                                         runOnUiThread(() -> request.grant(request.getResources()));
+                                                                                                                                                                                                                         }   
+                                                                                                                                                                                                                                @Override
+                                                                                                                                                                                                                                            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> c,
+                                                                                                                                                                                                                                                                                         FileChooserParams p) {
+                                                                                                                                                                                                                                                                                                         if (cb != null) cb.onReceiveValue(null);
+                                                                                                                                                                                                                                                                                                                         cb = c;
+                                                                                                                                                                                                                                                                                                                                         try {
+                                                                                                                                                                                                                                                                                                                                                             startActivityForResult(p.createIntent(), REQ_FILE_CHOOSER);
+                                                                                                                                                                                                                                                                                                                                                                             } catch (ActivityNotFoundException e) {
+                                                                                                                                                                                                                                                                                                                                                                                                 cb = null;
+                                                                                                                                                                                                                                                                                                                                                                                                                     return false;
+                                                                                                                                                                                                                                                                                                                                                                                                                                     }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                     return true;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                 }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                         });
+
+                                                                                                                                                                                                                                                                                                                                                                                                     if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                                                                                                                                                                                                                                                                                                                                                                                                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                                                                                                                                                                                                                                                                                                                                                                                            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 77);
+                                                                                                                                                                                                                                                                                                                                                                                                            }                                                                    
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 w.addJavascriptInterface(new NikoBridge(), "NikoNative");
+        w.addJavascriptInterface(new Object() {
+            
+    
+    
+    @android.webkit.JavascriptInterface
+            public void kostum(int sh, int col, String isi) {
+MainActivity.this.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit()
+.putInt("k_shape", sh).putInt("k_color", col == 0 ? 0 : (0xFF000000 | col)).putString("k_isi", isi == null ? "" : isi).apply();
+}
+@android.webkit.JavascriptInterface
+public String simpanGambar(String data) {
+                try {
+                    if (android.os.Build.VERSION.SDK_INT < 29) return "Gagal: butuh Android 10 ke atas";
+                    int k = data.indexOf(",");
+                    byte[] b = android.util.Base64.decode(k >= 0 ? data.substring(k + 1) : data, android.util.Base64.DEFAULT);
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "niko-gambar-" + System.currentTimeMillis() + ".jpg");
+                    cv.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                    cv.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/AI Asisten");
+                    android.net.Uri u = MainActivity.this.getContentResolver().insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                    if (u == null) return "Gagal: tidak bisa membuat file";
+                    java.io.OutputStream o = MainActivity.this.getContentResolver().openOutputStream(u);
+                    o.write(b);
+                    o.close();
+                    return "OK";
+                } catch (Exception e) {
+                    return "Gagal: " + e.getMessage();
+                }
+            }
+        }, "NikoSimpan");
+        w.setDownloadListener(new android.webkit.DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String userAgent, String contentDisposition, String mimeType, long contentLength) {
+                try {
+                    String name = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType);
+                    android.app.DownloadManager.Request rq = new android.app.DownloadManager.Request(android.net.Uri.parse(url));
+                    rq.setMimeType(mimeType);
+                    String cookie = android.webkit.CookieManager.getInstance().getCookie(url);
+                    if (cookie != null) rq.addRequestHeader("Cookie", cookie);
+                    rq.addRequestHeader("User-Agent", userAgent);
+                    rq.setTitle(name);
+                    rq.allowScanningByMediaScanner();
+                    rq.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                    rq.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_PICTURES, name);
+                    ((android.app.DownloadManager) getSystemService(android.content.Context.DOWNLOAD_SERVICE)).enqueue(rq);
+                    android.widget.Toast.makeText(MainActivity.this, "Mengunduh gambar ke galeri...", android.widget.Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {
+                    android.widget.Toast.makeText(MainActivity.this, "Gagal menyimpan: " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        w.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     }
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         class NikoBridge {
+        @JavascriptInterface
+        public void startBg() {
+            runOnUiThread(() -> { try {
+                Intent i = new Intent(MainActivity.this, VoiceService.class);
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+            } catch (Exception e) {} });
+        }
+        @JavascriptInterface
+        public void stopBg() { runOnUiThread(() -> stopService(new Intent(MainActivity.this, VoiceService.class))); }
+        @JavascriptInterface
+        public void openAccess() { runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))); }
+        @JavascriptInterface
+        public void openBattery() { runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))); }
+
+        android.speech.SpeechRecognizer sr;
+        void js(final String s) {
+            w.post(() -> w.evaluateJavascript("try{window." + s + "}catch(e){}", null));
+        }
+        @JavascriptInterface
+        public void listen(final String lang) {
+            runOnUiThread(() -> {
+                try {
+                    if (!android.speech.SpeechRecognizer.isRecognitionAvailable(MainActivity.this)) {
+                        js("onNikoError('tidak tersedia')");
+                        return;
+                    }
+                    if (sr != null) sr.destroy();
+                    sr = android.speech.SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
+                    sr.setRecognitionListener(new android.speech.RecognitionListener() {
+                        public void onReadyForSpeech(android.os.Bundle b) { js("onNikoState('listen')"); }
+                        public void onBeginningOfSpeech() {}
+                        public void onRmsChanged(float v) {}
+                        public void onBufferReceived(byte[] b) {}
+                        public void onEndOfSpeech() {}
+                        public void onError(int e) { js("onNikoError('" + e + "')"); }
+                        public void onResults(android.os.Bundle b) {
+                            java.util.ArrayList<String> l = b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                            if (l != null && !l.isEmpty()) js("onNikoResult(" + org.json.JSONObject.quote(l.get(0)) + ")");
+                            else js("onNikoError('7')");
+                        }
+                        public void onPartialResults(android.os.Bundle b) {}
+                        public void onEvent(int t, android.os.Bundle b) {}
+                    });
+                    Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, lang);
+                    sr.startListening(i);
+                } catch (Exception e) {
+                    js("onNikoError('tidak tersedia')");
+                }
+            });
+        }
+        @JavascriptInterface
+        public void stop() {
+            runOnUiThread(() -> { if (sr != null) { sr.destroy(); sr = null; } });
+        }
+    }
+
+    // Dipanggil dari JavaScript: Android.startScreenCapture()
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             @JavascriptInterface
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 public void startScreenCapture() {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         runOnUiThread(() -> {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     projectionManager = (MediaProjectionManager)
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         getSystemService(MEDIA_PROJECTION_SERVICE);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     startActivityForResult(projectionManager.createScreenCaptureIntent(),
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         REQ_SCREEN_CAPTURE);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 });
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     }
+@android.webkit.JavascriptInterface
+public void saveName(String n) {
+MainActivity.this.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit().putString("nama", n == null ? "" : n.trim()).apply();
+}
+@android.webkit.JavascriptInterface
+public void saveJeda(String n) {
+MainActivity.this.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit().putString("jeda", n).apply();
+}
+@android.webkit.JavascriptInterface
+public String token() { return NikoLogin.token(); }
+@android.webkit.JavascriptInterface
+public void saveUkuran(String n) {
+MainActivity.this.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit().putString("ukuran", n).apply();
+}
+@android.webkit.JavascriptInterface
+public String ambilRiwayat() {
+return getSharedPreferences("p", 0).getString("riwayat_bola", "[]");
+}
+@android.webkit.JavascriptInterface
+public void reaksi(final String aksi, final String teks) {
+runOnUiThread(() -> RobotBodyView.aksiGlobal(aksi, teks));
+}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         @Override
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             protected void onActivityResult(int rc, int res, Intent d) {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     super.onActivityResult(rc, res, d);
+        NikoLogin.hasil(MainActivity.this, rc, d);
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             if (rc == REQ_FILE_CHOOSER) {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         if (cb != null) {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         cb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, d));
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         cb = null;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 return;
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         }
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 if (rc == REQ_SCREEN_CAPTURE) {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             if (res == RESULT_OK && d != null) {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             Intent svc = new Intent(this, AssistService.class);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             svc.putExtra("resultCode", res);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             svc.putExtra("data", d);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             if (Build.VERSION.SDK_INT >= 26) {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 startForegroundService(svc);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 } else {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     startService(svc);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 } else {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 w.evaluateJavascript("onScreenCaptureDenied()", null);
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         }
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             @Override
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 public void onBackPressed() {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         if (w.canGoBack()) {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     w.goBack();
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             } else {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         super.onBackPressed();
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     
+    // NIKO_LOGIN_PINDAH
+    @android.webkit.JavascriptInterface
+    public void loginGoogle() { NikoLogin.mulai(MainActivity.this, MainActivity.this.w); }
+    @android.webkit.JavascriptInterface
+    public void logoutGoogle() { NikoLogin.keluar(MainActivity.this, MainActivity.this.w); }
+    @android.webkit.JavascriptInterface
+    public String akun() { return NikoLogin.akun(MainActivity.this, MainActivity.this.w); }
+}
+=== app/src/main/java/com/nazril/asisten/RobotBodyView.java ===
+package com.nazril.asisten;
+
+import android.content.Context;
+import android.graphics.*;
+import android.view.MotionEvent;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+import java.util.Random;
+
+public class RobotBodyView extends FrameLayout {
+    public static final int BALL = 0, ROUND = 1, BOX = 2, SHAPE3D = 3;
+    private static final int SANTAI = 0, MAIN = 1, LAMBAI = 2, MENARI = 3,
+        CELINGAK = 4, REGANG = 5, PUTAR = 6, TIDUR = 7, LOMPAT = 8, GULING = 9;
+
+    private int shape;
+    private long lastTouch = System.currentTimeMillis();
+    private int act = SANTAI;
+    private long actStart = 0, actEnd = 0;
+    private float lie = 0f;
+    private Bitmap bmp;
+    private WebView web;
+    private boolean webOn = false, webLoading = false;
+    private final Random rnd = new Random();
+    private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+    public RobotBodyView(Context ctx) {
+        super(ctx);
+        setWillNotDraw(false);
+        shape = ctx.getSharedPreferences("robot", Context.MODE_PRIVATE).getInt("shape", ROUND);
+        int id = ctx.getResources().getIdentifier("robot_biru", "drawable", ctx.getPackageName());
+        if (id != 0) bmp = BitmapFactory.decodeResource(ctx.getResources(), id);
+    }
+
+    public void setShape(int s) {
+        shape = s;
+        getContext().getSharedPreferences("robot", Context.MODE_PRIVATE)
+            .edit().putInt("shape", s).apply();
+        invalidate();
+    }
+    public int getShape() { return shape; }
+
+    private int kShape = 0, kColor = 0; private String kIsi = ""; private long kLoad = 0;
+private void kMuat() {
+long n = System.currentTimeMillis();
+if (n - kLoad < 1000) return;
+kLoad = n;
+try { android.content.SharedPreferences sp = getContext().getSharedPreferences("p", 0);
+kShape = sp.getInt("k_shape", 0); kColor = sp.getInt("k_color", 0); kIsi = sp.getString("k_isi", ""); } catch (Exception e) { }
+}
+private boolean isiAda() { kMuat(); return kIsi != null && kIsi.length() > 0; }
+private void poly(Canvas c, int n, float r1, float r2, Paint p) {
+android.graphics.Path pa = new android.graphics.Path();
+int tot = r2 > 0 ? n * 2 : n;
+for (int i = 0; i < tot; i++) {
+double a = -Math.PI / 2 + 2 * Math.PI * i / tot;
+float rr = (r2 > 0 && i % 2 == 1) ? r2 : r1;
+float x = (float) Math.cos(a) * rr, y = (float) Math.sin(a) * rr;
+if (i == 0) pa.moveTo(x, y); else pa.lineTo(x, y);
+}
+pa.close(); c.drawPath(pa, p);
+}
+private void drawBodyKostum(Canvas c, float s, float br, Paint p) {
+kMuat();
+float r = s * 0.36f * br;
+p.setStyle(Paint.Style.FILL);
+p.setColor(kColor == 0 ? 0xFF3B82F6 : kColor);
+switch (kShape) {
+case 1: c.drawRoundRect(new RectF(-r, -r, r, r), r * 0.4f, r * 0.4f, p); break;
+case 2: c.drawRect(-r * 0.95f, -r * 0.95f, r * 0.95f, r * 0.95f, p); break;
+case 3: c.drawOval(new RectF(-r * 0.85f, -r * 1.1f, r * 0.85f, r * 1.0f), p); break;
+case 4: poly(c, 6, r * 1.05f, 0, p); break;
+case 5: poly(c, 4, r * 1.2f, 0, p); break;
+case 6: poly(c, 5, r * 1.2f, r * 0.55f, p); break;
+default: c.drawCircle(0, 0, r, p);
+}
+if (kIsi != null && kIsi.length() > 0) {
+int len = kIsi.codePointCount(0, kIsi.length());
+p.setColor(0xFFFFFFFF); p.setTextAlign(Paint.Align.CENTER);
+p.setTextSize(r * (len <= 1 ? 1.1f : Math.min(1.0f, 1.8f / len)));
+c.drawText(kIsi, 0, -(p.ascent() + p.descent()) / 2, p);
+p.setTextAlign(Paint.Align.LEFT);
+}
+}
+private static RobotBodyView inst;
+public static java.util.function.Consumer<String> bicaraBola;
+public static java.util.function.BiConsumer<String, Integer> bicaraGerak;
+public static java.util.function.BooleanSupplier bolehMain;
+public static boolean tigaDimensi() { return inst != null && inst.shape == SHAPE3D && inst.web != null; }
+private static long mintaTerakhir;
+// Robot 3D meminta adegan baru buatan AI (paling cepat tiap 2 menit).
+private void mintaAdeganAI(String bekas) {
+long n = android.os.SystemClock.uptimeMillis();
+if (shape != SHAPE3D || bolehMain == null || !bolehMain.getAsBoolean()) return;
+if (mintaTerakhir != 0 && n - mintaTerakhir < 110000L) return;
+mintaTerakhir = n;
+NikoOtak.adegan(getContext().getApplicationContext(), bekas, json -> post(() -> {
+if (web != null) web.evaluateJavascript("try{tambahAdegan(" + json + ")}catch(e){}", null);
+}));
+}
+@Override protected void onAttachedToWindow() { super.onAttachedToWindow(); inst = this; }
+@Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); if (inst == this) inst = null; }
+public static void aksiGlobal(String nama, String teks) { if (inst != null) inst.aksi(nama, teks); }
+public void aksi(String nama, String teks) {
+long now = System.currentTimeMillis();
+boolean td = (shape == SHAPE3D);
+if (nama != null) {
+int n = -1;
+switch (nama.toLowerCase()) {
+case "santai": n = 0; break; case "main": n = 1; break; case "lambai": n = 2; break;
+case "menari": n = 3; break; case "celingak": n = 4; break; case "regang": n = 5; break;
+case "putar": n = 6; break; case "tidur": n = 7; break; case "lompat": n = 8; break;
+case "lari": n = 11; break; case "bola": n = 12; break; case "kupu": n = 13; break;
+case "guling": n = td ? 6 : 9; break;
+case "goyang": n = td ? 9 : 3; break;
+case "angguk": n = td ? 10 : 2; break;
+}
+if (n >= 0) {
+long dur = n >= 11 ? 8000 : n == 6 ? 2500 : n == 7 ? 10000 : n == 8 ? 4000 : (n == 9 && !td) ? 3000 : 6000;
+lastTouch = 0; act = n; actStart = now; actEnd = now + dur;
+if (td && web != null) web.evaluateJavascript("try{setAksi(" + n + "," + dur + ")}catch(e){}", null);
+}
+}
+if (teks != null && !teks.trim().isEmpty() && bicaraBola != null) bicaraBola.accept(teks);
+if (teks != null && !teks.trim().isEmpty() && web != null && shape == SHAPE3D) {
+long ms = 3000 + 70L * teks.length();
+web.evaluateJavascript("try{robotBicara(" + org.json.JSONObject.quote(teks) + "," + ms + ")}catch(e){}", null);
+}
+}
+public static void sendiGlobal(org.json.JSONArray l) { if (inst != null) inst.sendi(l); }
+public void sendi(org.json.JSONArray l) {
+if (web == null || shape != SHAPE3D || l == null || l.length() == 0) return;
+web.evaluateJavascript("try{robotLangkah(" + l.toString() + ")}catch(e){}", null);
+}
+public static void aksiAIGlobal(String teks, org.json.JSONArray langkah) {
+        if (inst != null) inst.aksiAI(teks, langkah);
+    }
+
+    public void aksiAI(String teks, org.json.JSONArray langkah) {
+        sendi(langkah);
+        aksi(null, teks);
+        if (langkah == null || langkah.length() == 0) return;
+        animate().cancel();
+        jalankanLangkah(langkah, 0, getResources().getDisplayMetrics().density);
+    }
+
+    private void jalankanLangkah(final org.json.JSONArray a, final int i, final float d) {
+        if (i >= a.length() || i >= 8) {
+            animate().translationX(0).translationY(0).rotation(0).scaleX(1f).scaleY(1f).setDuration(300).start();
+            return;
+        }
+        org.json.JSONObject o = a.optJSONObject(i);
+        if (o == null) { jalankanLangkah(a, i + 1, d); return; }
+        float f = getWidth() > 0 ? Math.max(0.5f, Math.min(3f, getWidth() / (56f * d))) : 1f;
+        float x = (float) Math.max(-30, Math.min(30, o.optDouble("x", 0))) * d * f;
+        float y = (float) Math.max(-30, Math.min(30, o.optDouble("y", 0))) * d * f;
+        float r = (float) Math.max(-40, Math.min(40, o.optDouble("putar", 0)));
+        float sk = (float) Math.max(0.8, Math.min(1.3, o.optDouble("skala", 1)));
+        long ms = Math.max(150, Math.min(800, o.optLong("ms", 300)));
+        animate().translationX(x).translationY(y).rotation(r).scaleX(sk).scaleY(sk)
+            .setDuration(ms).withEndAction(new Runnable() {
+                public void run() { jalankanLangkah(a, i + 1, d); }
+            }).start();
+    }
+
+    public void poke() {
+        lastTouch = System.currentTimeMillis();
+        if (web != null && shape == SHAPE3D) web.evaluateJavascript("poke()", null);
+    }
+
+    @Override public boolean onInterceptTouchEvent(MotionEvent e) { return true; }
+
+    private void ensureWeb() {
+        if (web != null) return;
+        web = new WebView(getContext());
+        web.setBackgroundColor(Color.TRANSPARENT);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setAllowFileAccess(true);
+        web.setHorizontalScrollBarEnabled(false);
+        web.setVerticalScrollBarEnabled(false);
+        web.setClickable(false);
+        web.setFocusable(false);
+        addView(web, new FrameLayout.LayoutParams(-1, -1));
+        web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void gelembung(final String t, final int istirahat) {
+                post(new Runnable() { public void run() {
+                    if (shape == SHAPE3D && bicaraGerak != null) bicaraGerak.accept(t, istirahat);
+                } });
+            }
+            @android.webkit.JavascriptInterface
+            public void mintaAdegan(final String bekas) {
+                post(new Runnable() { public void run() { mintaAdeganAI(bekas); } });
+            }
+        }, "NikoBola");
+        web.loadUrl("file:///android_asset/robot3d.html");
+        webOn = true;
+    }
+
+    private void pickNext(long now) {
+        int n;
+        do { n = rnd.nextInt(14); } while (n == act || n == 10);
+        act = n;
+        actStart = now;
+        long dur = 6000 + rnd.nextInt(8000);
+        if (n == TIDUR) dur = 20000 + rnd.nextInt(20000);
+        if (n == PUTAR) dur = 2500; if (n == GULING) dur = 3000; if (n == LOMPAT) dur = 4000;
+        actEnd = now + dur;
+    }
+
+    @Override protected void onDraw(Canvas c) {
+kMuat(); if (kShape == 7) shape = SHAPE3D; else if (shape == SHAPE3D) shape = BALL;
+        long now = System.currentTimeMillis();
+        shape = getContext().getSharedPreferences("robot", Context.MODE_PRIVATE).getInt("shape", shape);
+
+        if (shape == SHAPE3D) {
+            if (web == null && !webLoading) { webLoading = true; post(this::ensureWeb); }
+            if (web != null) {
+                web.setVisibility(VISIBLE);
+                if (!webOn) { web.onResume(); webOn = true; }
+            }
+            postInvalidateDelayed(400);
+            return;
+        }
+        if (web != null) {
+            web.setVisibility(GONE);
+            if (webOn) { web.onPause(); webOn = false; }
+        }
+
+        long idle = now - lastTouch;
+        if (idle < 8000) { act = SANTAI; actStart = now; actEnd = now; }
+        else if (now >= actEnd) pickNext(now);
+
+        float t = (now % 100000) / 1000f;
+        float at = (now - actStart) / 1000f;
+        boolean sleep = (act == TIDUR);
+        lie += ((sleep ? 1f : 0f) - lie) * 0.08f;
+
+        float w = getWidth(), h = getHeight(), s = Math.min(w, h);
+        float dx = 0, dy = 0, rot = 0, sx = 1, sy = 1;
+        switch (act) {
+            case MAIN:
+                dy = -Math.abs((float) Math.sin(at * 5)) * s * 0.08f;
+                rot = (float) Math.sin(at * 5) * 4f; break;
+            case LAMBAI:
+                rot = (float) Math.sin(at * 7) * 12f; break;
+            case MENARI:
+                dx = (float) Math.sin(at * 3) * s * 0.05f;
+                rot = (float) Math.sin(at * 3) * 10f;
+                dy = -Math.abs((float) Math.sin(at * 6)) * s * 0.03f; break;
+            case CELINGAK:
+                dx = (float) Math.sin(at * 0.9f) * s * 0.05f;
+                rot = (float) Math.sin(at * 0.9f) * 6f; break;
+            case REGANG:
+                sy = 1f + 0.08f * (float) Math.sin(at * 2.5f);
+                sx = 1f - 0.04f * (float) Math.sin(at * 2.5f); break;
+            case LOMPAT: { float j = (float) Math.abs(Math.sin(at * 4)); dy = -j * s * 0.15f; sy = 0.85f + 0.3f * j; sx = 1.15f - 0.2f * j; break; } case GULING: { float g = Math.min(at / 3f, 1f); rot = 720f * g; dy = -(float) Math.sin(Math.PI * g) * s * 0.06f; break; } case PUTAR: {
+                float k = Math.min(at / 2.5f, 1f);
+                rot = 360f * k;
+                dy = -(float) Math.sin(Math.PI * k) * s * 0.08f; break; }
+            case 11: // lari
+                dx = (float) Math.sin(at * 3) * s * 0.11f;
+                dy = -Math.abs((float) Math.sin(at * 12)) * s * 0.06f;
+                rot = (float) Math.cos(at * 3) * 14f; break;
+            case 12: // main bola
+                dx = -s * 0.07f + (float) Math.sin(at * 5) * s * 0.03f;
+                rot = (float) Math.sin(at * 5) * 8f; break;
+            case 13: // tangkap kupu-kupu
+                dx = (float) Math.sin(at * 1.7f) * s * 0.08f;
+                dy = -Math.max(0f, (float) Math.sin(at * 3.4f)) * s * 0.1f;
+                rot = (float) Math.sin(at * 1.7f) * 10f; break;
+            default:
+                rot = (float) Math.sin(t * 1.5f) * 2f;
+        }
+        float breathe = 1f + 0.02f * (float) Math.sin(t * 2);
+
+        c.save();
+        c.translate(w / 2f, h / 2f);
+
+        if (shape == BALL || bmp == null) {
+            c.translate(dx, dy + lie * s * 0.1f);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFF3B82F6);
+            drawBodyKostum(c, s, breathe, p);
+            p.setColor(isiAda() ? 0x00FFFFFF : 0xFFFFFFFF);
+            if (sleep || (t % 4f) < 0.15f) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(s * 0.025f);
+                c.drawLine(-s * 0.2f, -s * 0.05f, -s * 0.08f, -s * 0.05f, p);
+                c.drawLine(s * 0.08f, -s * 0.05f, s * 0.2f, -s * 0.05f, p);
+            } else {
+                c.drawCircle(-s * 0.14f, -s * 0.05f, s * 0.05f, p);
+                c.drawCircle(s * 0.14f, -s * 0.05f, s * 0.05f, p);
+            }
+        } else {
+            if (shape == BOX) {
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(0xFF1E3A8A);
+                c.drawCircle(0, 0, s * 0.48f, p);
+            }
+            float fit = (shape == BOX) ? 0.78f : 0.88f;
+            float bh = s * fit;
+            float bw = bh * bmp.getWidth() / bmp.getHeight();
+            c.translate(dx, dy + lie * s * 0.1f);
+            c.rotate(rot + lie * 80f);
+            c.scale(sx * breathe, sy * breathe);
+            p.setAlpha(sleep ? 190 : 255);
+            c.drawBitmap(bmp, null, new RectF(-bw / 2, -bh / 2, bw / 2, bh / 2), p);
+            p.setAlpha(255);
+        }
+        c.restore();
+
+        float at2 = (now - actStart) / 1000f;
+        p.setStyle(Paint.Style.FILL);
+        if (act == 11) {
+            p.setColor(0xCCFFFFFF);
+            float arah = Math.cos(at2 * 3) > 0 ? 0.06f : 0.80f;
+            for (int i = 0; i < 3; i++)
+                c.drawRect(w * arah, h * (0.38f + i * 0.14f), w * (arah + 0.14f), h * (0.40f + i * 0.14f), p);
+        } else if (act == 12) {
+            float bx = w * 0.82f, by = h * 0.84f - Math.abs((float) Math.sin(at2 * 5)) * h * 0.4f;
+            p.setColor(0xFFFFFFFF); c.drawCircle(bx, by, s * 0.12f, p);
+            p.setColor(0xFF111111); c.drawCircle(bx, by, s * 0.045f, p);
+        } else if (act == 13) {
+            float kx = w * 0.5f + (float) Math.sin(at2 * 1.7f) * w * 0.34f;
+            float ky = h * 0.2f + (float) Math.sin(at2 * 4.1f) * h * 0.08f;
+            float kw = s * (0.05f + 0.07f * Math.abs((float) Math.sin(at2 * 14)));
+            p.setColor(0xFFFF8A1F);
+            c.drawOval(new RectF(kx - kw * 2, ky - s * 0.08f, kx, ky + s * 0.06f), p);
+            c.drawOval(new RectF(kx, ky - s * 0.08f, kx + kw * 2, ky + s * 0.06f), p);
+            p.setColor(0xFF222222);
+            c.drawRect(kx - s * 0.012f, ky - s * 0.08f, kx + s * 0.012f, ky + s * 0.08f, p);
+        }
+        if (lie > 0.8f) {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xFFFFFFFF);
+            p.setTextSize(s * 0.2f);
+            c.drawText("z", w * 0.7f, h * 0.3f - (t % 2) * 4, p);
+        }
+        postInvalidateOnAnimation();
+    }
+
+    @Override protected void onMeasure(int w, int h) {
+        int d = (int) (getResources().getDisplayMetrics().density * 96);
+        int mw = resolveSize(d, w), mh = resolveSize(d, h);
+        setMeasuredDimension(mw, mh);
+        if (web != null) web.measure(
+            MeasureSpec.makeMeasureSpec(mw, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(mh, MeasureSpec.EXACTLY));
+    }
+
+    public void setText(CharSequence s) { }
+    public void setTextColor(int c) { }
+    public void setTextSize(float s) { }
+    public void setGravity(int g) { }
+}
+=== index.html 135-245 ===
+}
+showEmpty();
+  
+// ===== FITUR SUARA NIKO =====
+let voiceEnabled = false;
+let waitingCommand = false;
+let recognition = null;
+
+function bicaraNiko(teks) {
+  if (!voiceEnabled) return;
+
+  speechSynthesis.cancel();
+
+  const suara = new SpeechSynthesisUtterance(teks);
+  suara.lang = "id-ID";
+  suara.rate = 1;
+  suara.pitch = 1;
+
+  speechSynthesis.speak(suara);
+}
+
+function mulaiNiko() {
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    alert("Browser belum mendukung pengenalan suara.");
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.lang = "id-ID";
+  recognition.continuous = true;
+  recognition.interimResults = false;
+
+  recognition.onresult = function(event) {
+    const hasil = event.results[event.results.length - 1];
+
+    if (!hasil.isFinal) return;
+
+    const ucapan = hasil[0].transcript.toLowerCase().trim();
+
+    if (!waitingCommand && ucapan.includes("niko")) {
+      const perintah = ucapan.replace(/.*?niko/, "").trim();
+
+      if (perintah) {
+        txt.value = perintah;
+        kirim();
+      } else {
+        waitingCommand = true;
+        bicaraNiko("Ya, saya mendengarkan.");
+      }
+
+    } else if (waitingCommand) {
+      waitingCommand = false;
+      txt.value = ucapan;
+      kirim();
+    }
+  };
+
+  recognition.onend = function() {
+    if (voiceEnabled) {
+      try { recognition.start(); } catch(e) {}
+    }
+  };
+
+  recognition.start();
+}
+
+function hentikanNiko() {
+  voiceEnabled = false;
+  waitingCommand = false;
+
+  if (recognition) recognition.stop();
+
+  speechSynthesis.cancel();
+}
+// ===== AKHIR FITUR NIKO =====
+
+// ===== NIKO NATIVE =====
+let nk={speak:true,always:true,wake:'niko',lang:'id-ID',rate:1};
+try{Object.assign(nk,JSON.parse(localStorage.getItem('nkset')||'{}'));}catch(e){}
+function nkSave(){try{localStorage.setItem('nkset',JSON.stringify(nk));}catch(e){}}
+const nkOrb=document.getElementById('nkOrb');
+let nkManual=false,nkStopped=false;
+function nkState(s){nkOrb.className=s||'';}
+function nkListen(manual){
+  if(!window.NikoNative){if(manual)alert('Fitur suara hanya jalan di aplikasi Android');return;}
+  nkManual=manual;nkStopped=false;nkState('listen');
+  NikoNative.listen(nk.lang);
+}
+function nkStop(){
+  nkStopped=true;
+  try{NikoNative.stop();}catch(e){}
+  try{speechSynthesis.cancel();}catch(e){}
+  nkState('');
+}
+function nkSpeak(t,done){
+  if(!nk.speak||!window.speechSynthesis||!t){if(done)done();return;}
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t);
+    u.lang=nk.lang;u.rate=nk.rate;
+    u.onstart=()=>nkState('speak');
+    u.onend=u.onerror=()=>{nkState('');if(done)done();};
+    speechSynthesis.speak(u);
+  }catch(e){if(done)done();}
+}
+async function nkSend(cmd){
+  txt.value=cmd;
+  await kirim();

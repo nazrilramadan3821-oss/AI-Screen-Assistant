@@ -1,0 +1,1168 @@
+diff --git a/.github/workflows/build-apk.yml b/.github/workflows/build-apk.yml
+index ec7be96..759f84d 100644
+--- a/.github/workflows/build-apk.yml
++++ b/.github/workflows/build-apk.yml
+@@ -10,9 +10,6 @@ jobs:
+     runs-on: ubuntu-latest
+     steps:
+       - uses: actions/checkout@v4
+-      - name: Pasang kunci Gemini
+-        run: sed -i "s#GANTI_API_KEY#${{ secrets.GEMINI_KEY }}#" app/src/main/java/com/nazril/asisten/AutoFillService.java
+-
+       - uses: actions/setup-java@v4
+         with:
+           distribution: temurin
+diff --git a/.github/workflows/build.yml b/.github/workflows/build.yml
+index f97d194..cdb8178 100644
+--- a/.github/workflows/build.yml
++++ b/.github/workflows/build.yml
+@@ -5,8 +5,6 @@ jobs:
+     runs-on: ubuntu-latest
+     steps:
+       - uses: actions/checkout@v4
+-      - name: Pasang kunci Gemini
+-        run: sed -i "s#GANTI_API_KEY#${{ secrets.GEMINI_KEY }}#" app/src/main/java/com/nazril/asisten/AutoFillService.java
+       - uses: actions/setup-java@v4
+         with:
+           distribution: temurin
+diff --git a/.github/workflows/deploy-server.yml b/.github/workflows/deploy-server.yml
+new file mode 100644
+index 0000000..c304e60
+--- /dev/null
++++ b/.github/workflows/deploy-server.yml
+@@ -0,0 +1,22 @@
++name: Deploy Server
++
++# Dijalankan manual: tab Actions > Deploy Server > Run workflow
++on: workflow_dispatch
++
++jobs:
++  deploy:
++    runs-on: ubuntu-latest
++    env:
++      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
++      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-node@v4
++        with:
++          node-version: 22
++      - name: Deploy niko-gemini (login dan kredit)
++        working-directory: niko-gemini
++        run: npx --yes wrangler@4 deploy
++      - name: Deploy niko-gambar
++        working-directory: niko-gambar
++        run: npx --yes wrangler@4 deploy
+diff --git a/app/src/main/assets/index.html b/app/src/main/assets/index.html
+index b1c9da5..9208dbf 100644
+--- a/app/src/main/assets/index.html
++++ b/app/src/main/assets/index.html
+@@ -76,7 +76,7 @@ header button,.top button,#skinBtn,button[id*="kin"]{
+ <style>header{flex-wrap:wrap!important;row-gap:8px}header>span{display:none!important}header button{white-space:nowrap}</style>
+ </head>
+ <body>
+-<header><b><svg class="logo" viewBox="0 0 128 128" width="26" height="26" style="vertical-align:middle;margin-right:8px"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="128" height="128" rx="28" fill="url(#lg)"/><rect x="26" y="34" width="76" height="52" rx="10" fill="none" stroke="#fff" stroke-width="7"/><path d="M64 44L69 60L85 65L69 70L64 86L59 70L43 65L59 60Z" fill="#fff"/><rect x="48" y="96" width="32" height="7" rx="3.5" fill="#fff"/></svg>AI Asisten</b><span>tanya, foto soal, pindai layar</span><button id="key">Kunci</button><button id="clear">Hapus</button></header>
++<header><b><svg class="logo" viewBox="0 0 128 128" width="26" height="26" style="vertical-align:middle;margin-right:8px"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs><rect width="128" height="128" rx="28" fill="url(#lg)"/><rect x="26" y="34" width="76" height="52" rx="10" fill="none" stroke="#fff" stroke-width="7"/><path d="M64 44L69 60L85 65L69 70L64 86L59 70L43 65L59 60Z" fill="#fff"/><rect x="48" y="96" width="32" height="7" rx="3.5" fill="#fff"/></svg>AI Asisten</b><span>tanya, foto soal, pindai layar</span><button id="clear">Hapus</button></header>
+ <main id="chat"></main>
+ <div id="hsPanel" hidden>
+   <h3>Histori Obrolan</h3>
+@@ -115,9 +115,8 @@ header button,.top button,#skinBtn,button[id*="kin"]{
+ </div>
+ <script>
+ const MODEL = "gemini-3.6-flash";
+-function getKey(){ try{return localStorage.getItem("gkey")||""}catch(e){return ""} }
++function getToken(){ try{return Android.token()||""}catch(e){return ""} }
+ function getNama(){ try{return (localStorage.getItem("nama_ai")||"").trim()||"Nino"}catch(e){return "Nino"} }
+-function askKey(){ const k = prompt("Tempel token NIKO. Disimpan hanya di HP ini.", getKey()); if (k !== null) { try{Android.saveKey(k.trim()); Android.saveKey(k.trim()); localStorage.setItem("gkey", k.trim())}catch(e){} } return getKey(); }
+ 
+ const chat = document.getElementById("chat"), txt = document.getElementById("txt"),
+   send = document.getElementById("send"), file = document.getElementById("file"),
+@@ -399,7 +398,7 @@ document.getElementById("scr").onclick = async () => {
+ 
+ function pesanJelas(m){ const k=String(m).toLowerCase();
+   if(k.includes("failed to fetch")||k.includes("network")) return "Tidak ada koneksi internet. Periksa data atau Wi-Fi.";
+-  if(k.includes("api key not valid")||k.includes("api_key_invalid")) return "API key salah atau tidak berlaku. Periksa tombol Kunci.";
++  if(k.includes("api key not valid")||k.includes("api_key_invalid")) return "Kunci Gemini di server bermasalah. Hubungi pembuat aplikasi.";
+   if(k.includes("quota")||k.includes("exhausted")) return "Kuota Gemini habis atau terlalu sering. Tunggu sebentar lalu coba lagi.";
+   if(k.includes("overloaded")||k.includes("high demand")) return "Server Gemini sedang sibuk. Coba lagi sebentar.";
+   return m; }
+@@ -416,8 +415,8 @@ async function kirim(){
+   const wait = add("ai", "", null);
+   wait.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
+   try{
+-    let key = getKey() || askKey();
+-    if (!key) throw new Error("API Key belum diisi (tekan tombol Kunci)");
++    const token = getToken();
++    if (!token) throw new Error("Masuk dengan Google dulu (cek juga internet).");
+     const contents = [];
+     history.forEach((m,i)=>{
+       const parts = [{text: m.text || (m.image ? "Jelaskan gambar ini." : "")}];
+@@ -427,7 +426,7 @@ async function kirim(){
+     });
+     const r = await fetch("https://niko-gemini.nazril-niko.workers.dev/?api=generativelanguage&model=" + MODEL, {
+       method:"POST",
+-      headers:{"Content-Type":"application/json","x-app-token":key},
++      headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+       body: JSON.stringify({
+         systemInstruction:{parts:[{text:"Namamu "+getNama()+". Kamu asisten AI yang menjawab dalam bahasa Indonesia dengan jelas dan ringkas. Kalau pertanyaannya soal matematika, fisika, kimia, atau pelajaran lain, jangan hanya beri jawaban akhir: jelaskan cara pengerjaannya langkah demi langkah dengan bahasa sederhana, tulis rumus yang dipakai, lalu tutup dengan jawaban akhir yang jelas."}]},
+         contents
+@@ -451,15 +450,14 @@ async function kirim(){
+ send.onclick = kirim;
+ txt.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !/Mobi|Android/i.test(navigator.userAgent)){ e.preventDefault(); kirim(); } });
+ txt.addEventListener("input", () => { txt.style.height = "auto"; txt.style.height = Math.min(txt.scrollHeight,120) + "px"; });
+-document.getElementById("key").onclick = () => askKey();
+-{ const k=document.getElementById("key"), b=k.cloneNode(false); b.id="ukuranbola"; b.textContent="Ukuran"; k.after(b); k.parentElement.style.flexWrap="wrap";
++{ const k=document.getElementById("clear"), b=k.cloneNode(false); b.id="ukuranbola"; b.textContent="Ukuran"; k.after(b); k.parentElement.style.flexWrap="wrap";
+ b.onclick=()=>{ const n=prompt("Ukuran bola: 1 = Kecil, 2 = Sedang, 3 = Besar","2"); if(!["1","2","3"].includes(n)) return;
+ try{Android.saveUkuran(n)}catch(e){} }; }
+-{ const k=document.getElementById("key"), b=k.cloneNode(false); b.id="sapaan"; b.textContent="Sapaan"; k.after(b);
++{ const k=document.getElementById("clear"), b=k.cloneNode(false); b.id="sapaan"; b.textContent="Sapaan"; k.after(b);
+ b.onclick=()=>{ let l="45"; try{l=localStorage.getItem("jeda_sapa")||"45"}catch(e){}
+ const n=prompt("Jeda sapaan dalam detik (minimal 30, isi 0 untuk mematikan):",l); if(n===null) return; const v=String(Math.max(0,parseInt(n,10)||0));
+ try{localStorage.setItem("jeda_sapa",v)}catch(e){} try{Android.saveJeda(v)}catch(e){} }; }
+-{ const k=document.getElementById("key"), b=k.cloneNode(false); b.id="namaai"; b.textContent="Nama AI"; k.after(b);
++{ const k=document.getElementById("clear"), b=k.cloneNode(false); b.id="namaai"; b.textContent="Nama AI"; k.after(b);
+ b.onclick=()=>{ const n=prompt("Nama AI (kosongkan untuk Nino):",getNama()); if(n===null) return; const v=n.trim().slice(0,30);
+ try{localStorage.setItem("nama_ai",v)}catch(e){} try{Android.saveName(v)}catch(e){} }; }
+ document.getElementById("clear").onclick = () => { history = []; setImage(null); showEmpty(); };
+@@ -797,7 +795,6 @@ header #menuBtn{background:var(--panel);border:1px solid var(--line);color:var(-
+ #menuAtur{position:fixed;right:12px;top:64px;width:min(300px,calc(100vw - 24px));max-height:70vh;overflow:auto;z-index:19;display:flex;flex-direction:column;gap:6px;padding:10px;background:#121a33;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px #000a}
+ #menuAtur[hidden]{display:none}
+ #menuAtur button{display:block;width:100%;margin:0!important;text-align:left;background:#0b1020!important;border:1px solid var(--line)!important;color:var(--text)!important;border-radius:12px!important;padding:12px 14px!important;font:15px system-ui!important}
+-#menuAtur #key::before{content:"\1F511  "}
+ #menuAtur #namaai::before{content:"\1F916  "}
+ #menuAtur #sapaan::before{content:"\1F4AC  "}
+ #menuAtur #ukuranbola::before{content:"\1F4CF  "}
+@@ -819,11 +816,11 @@ header #menuBtn{background:var(--panel);border:1px solid var(--line);color:var(-
+ var h=document.querySelector("header"); if(!h) return;
+ var m=document.createElement("div"); m.id="menuAtur"; m.hidden=true;
+ var t=document.createElement("button"); t.id="menuBtn"; t.type="button"; t.textContent="\u2630 Menu";
+-["key","namaai","sapaan","ukuranbola","sk-btn","kostum-btn","clear"].forEach(function(id){
++["namaai","sapaan","ukuranbola","sk-btn","kostum-btn","clear"].forEach(function(id){
+ var b=document.getElementById(id); if(b) m.appendChild(b); });
+ [].slice.call(h.querySelectorAll("button")).forEach(function(b){ m.appendChild(b); });
+ h.appendChild(t); document.body.appendChild(m);
+-var n={key:"Kunci API",namaai:"Nama AI",sapaan:"Jeda sapaan",ukuranbola:"Ukuran bola","sk-btn":"Tampilan aplikasi","kostum-btn":"Kostum bola",clear:"Hapus obrolan"};
++var n={namaai:"Nama AI",sapaan:"Jeda sapaan",ukuranbola:"Ukuran bola","sk-btn":"Tampilan aplikasi","kostum-btn":"Kostum bola",clear:"Hapus obrolan"};
+ for(var id in n){ var b=document.getElementById(id); if(b) b.textContent=n[id]; }
+ t.addEventListener("click",function(e){ e.stopPropagation(); m.hidden=!m.hidden; });
+ m.addEventListener("click",function(e){ if(e.target.closest("button")) m.hidden=true; });
+@@ -867,10 +864,10 @@ var b=el("button","Buat dari topik","utama"); b.onclick=function(){ if(t.value.t
+ async function buat(bahan){
+ var ini=++sesi; kepala("Kuis latihan"); el("p","Nino sedang membuat soal...","redup"); reaksi("celingak","Aku siapkan soalnya, ya!");
+ try{
+-var key=getKey()||askKey(); if(!key) throw new Error("API Key belum diisi (Menu, Kunci API)");
++var token=getToken(); if(!token) throw new Error("Masuk dengan Google dulu (cek juga internet).");
+ var perintah="Buat 5 soal latihan pilihan ganda BARU dalam bahasa Indonesia yang setingkat dan setopik dengan bahan di bawah. Ubah angka atau konteksnya, jangan menyalin soal aslinya. Pastikan hanya satu pilihan yang benar. Balas HANYA JSON array berbentuk [{\"soal\":\"...\",\"pilihan\":[\"...\",\"...\",\"...\",\"...\"],\"benar\":0,\"penjelasan\":\"...\"}] dengan benar berupa nomor pilihan 0 sampai 3. Tulis rumus dengan simbol biasa.\n\nBahan:\n"+bahan.slice(0,4000);
+ var r=await fetch("https://niko-gemini.nazril-niko.workers.dev/?api=generativelanguage&model=" + MODEL,{method:"POST",
+-headers:{"Content-Type":"application/json","x-app-token":key},
++headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+ body:JSON.stringify({contents:[{role:"user",parts:[{text:perintah}]}],generationConfig:{responseMimeType:"application/json"}})});
+ var d=await r.json(); if(!r.ok) throw new Error((d.error&&d.error.message)||"Terjadi kesalahan");
+ var teks=d.candidates[0].content.parts.map(function(p){return p.text||""}).join("");
+@@ -937,28 +934,30 @@ tb.onclick=function(){ awal(); }; menu.insertBefore(tb,menu.firstChild);
+   setTimeout(function(){ clearInterval(t); },10000);
+ })();
+ </script>
+-<script>
++<script id="kredit-saya">
+ (function(){
+-var asli=window.fetch;
+-window.fetch=function(u,o){
+-var janji=asli.apply(this,arguments);
+-if(String(u&&u.url||u).indexOf("generativelanguage")>-1) janji.then(function(r){ try{Android.catatKredit(String(u&&u.url||u),r.status)}catch(e){} },function(){});
+-return janji;
+-};
+ var menu=document.getElementById("menuAtur"); if(!menu) return;
+-var b=document.createElement("button"); b.id="kreditBtn"; b.type="button"; b.textContent="\uD83D\uDCB3 Kredit Gemini"; menu.appendChild(b);
++var b=document.createElement("button"); b.id="kreditBtn"; b.type="button"; b.textContent="\uD83D\uDCB3 Kredit Saya"; menu.appendChild(b);
+ b.onclick=function(){
+-var w=document.createElement("div");
++if(document.getElementById("kr-dlg")) return;
++var w=document.createElement("div"); w.id="kr-dlg";
+ w.style.cssText="position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:20px";
+-w.innerHTML='<div style="background:#131a30;color:#fff;border:1px solid #24304f;border-radius:16px;padding:18px;width:100%;max-width:340px;font:15px system-ui"><div id="krIsi" style="white-space:pre-wrap;line-height:1.6"></div><p style="margin:14px 0 6px">Batas harian Chat:</p><input id="krChat" type="number" min="1" style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border-radius:10px;border:1px solid #24304f"><p style="margin:10px 0 6px">Batas harian Layar &amp; robot:</p><input id="krLite" type="number" min="1" style="width:100%;box-sizing:border-box;padding:10px;font-size:16px;border-radius:10px;border:1px solid #24304f"><div style="display:flex;gap:8px;margin-top:12px"><button id="krSimpan" style="flex:1;padding:12px;border-radius:10px;border:0;background:#2563eb;color:#fff">Simpan</button><button id="krTutup" style="flex:1;padding:12px;border-radius:10px;border:0;background:#334155;color:#fff">Tutup</button></div></div>';
++w.innerHTML='<div style="background:#131a30;color:#fff;border:1px solid #24304f;border-radius:16px;padding:18px;width:100%;max-width:340px;font:15px system-ui"><div id="krIsi" style="white-space:pre-wrap;line-height:1.7"></div><button id="krTutup" style="width:100%;margin-top:14px;padding:12px;border-radius:10px;border:0;background:#334155;color:#fff">Tutup</button></div>';
+ w.onclick=function(e){ e.stopPropagation(); };
+ document.body.appendChild(w);
+-var t=w.querySelector("#krIsi"), c=w.querySelector("#krChat"), l=w.querySelector("#krLite");
+-function muat(){ try{ var d=JSON.parse(Android.infoKredit()); t.textContent=d.teks; c.value=d.chat; l.value=d.lite; }catch(e){ t.textContent="Kredit hanya bisa dilihat di aplikasi."; } }
+-muat();
+-w.querySelector("#krSimpan").onclick=function(){ var a=parseInt(c.value,10), z=parseInt(l.value,10); if(a>0&&z>0){ try{Android.aturBatas(a,z)}catch(e){} muat(); } };
++var t=w.querySelector("#krIsi");
+ w.querySelector("#krTutup").onclick=function(){ w.remove(); };
++muat(t);
+ };
++async function muat(t){
++t.textContent="Memuat kredit...";
++try{
++var token=getToken(); if(!token) throw new Error("Masuk dengan Google dulu (cek juga internet).");
++var r=await fetch("https://niko-gemini.nazril-niko.workers.dev/api/kredit",{headers:{"Authorization":"Bearer "+token}});
++var d=await r.json(); if(!r.ok) throw new Error((d.error&&d.error.message)||"Terjadi kesalahan");
++t.textContent="Kredit Saya\n\n\uD83D\uDCAC Chat: sisa "+d.chat.sisa+" dari "+d.chat.batas+"\n\uD83C\uDFA8 Gambar: sisa "+d.gambar.sisa+" dari "+d.gambar.batas+"\n\nReset tiap hari pukul 00.00 WITA.";
++}catch(e){ t.textContent="Gagal: "+pesanJelas(e.message); }
++}
+ })();
+ </script>
+ <script id="akun-google">
+@@ -966,7 +965,22 @@ w.querySelector("#krTutup").onclick=function(){ w.remove(); };
+   var data = {masuk:false};
+   function el(t, css, tx){ var e = document.createElement(t); if (css) e.style.cssText = css; if (tx != null) e.textContent = tx; return e; }
+   var TB = "margin-top:12px;width:100%;padding:11px;border:0;border-radius:10px;font-size:15px;";
+-  function galat(m){ var e = document.getElementById("akun-err"); if (e) e.textContent = m || ""; else if (m) alert(m); }
++  function galat(m){ var e = document.getElementById("akun-err") || document.getElementById("gerbang-err"); if (e) e.textContent = m || ""; else if (m) alert(m); }
++  // Layar wajib masuk: aplikasi baru bisa dipakai setelah login.
++  function gerbang(){
++    var g = document.getElementById("gerbang");
++    if (data.masuk) { if (g) g.remove(); return; }
++    if (g) return;
++    var d = document.getElementById("akun-dlg"); if (d) d.remove();
++    g = el("div", "position:fixed;inset:0;z-index:99998;background:#0b1020;color:#e8ecff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center"); g.id = "gerbang";
++    g.appendChild(el("b", "font-size:24px", "AI Asisten"));
++    g.appendChild(el("div", "opacity:.75;margin:10px 0 8px", "Masuk untuk mulai. Tiap akun dapat 20 chat dan 10 gambar per hari."));
++    var m = el("button", TB + "max-width:320px;background:#3b82f6;color:#fff", "Masuk dengan Google");
++    m.onclick = function(){ galat(""); try { Android.loginGoogle(); } catch(e){ galat("Fitur login belum tersedia di versi ini."); } };
++    g.appendChild(m);
++    var er = el("div", "color:#f87171;font-size:13px;margin-top:12px;min-height:16px", ""); er.id = "gerbang-err"; g.appendChild(er);
++    document.body.appendChild(g);
++  }
+   function isi(){
+     var k = document.getElementById("akun-kotak"); if (!k) return;
+     k.textContent = "";
+@@ -993,6 +1007,7 @@ w.querySelector("#krTutup").onclick=function(){ w.remove(); };
+     k.appendChild(t);
+   }
+   function tampil(){
++    gerbang();
+     var b = document.getElementById("akunGoogle");
+     if (b) b.textContent = data.masuk ? ("Akun: " + String(data.nama || data.email || "").split(" ")[0]) : "Akun";
+     isi();
+@@ -1017,10 +1032,11 @@ w.querySelector("#krTutup").onclick=function(){ w.remove(); };
+     tampil();
+   };
+   try { data = JSON.parse(Android.akun()); } catch(e){}
++  gerbang();
+   var tmr = setInterval(function(){
+-    var k = document.getElementById("key");
++    var k = document.getElementById("namaai");
+     if (k && !document.getElementById("akunGoogle")) {
+-      var b = k.cloneNode(false); b.id = "akunGoogle"; b.onclick = buka; k.after(b); tampil(); clearInterval(tmr);
++      var b = k.cloneNode(false); b.id = "akunGoogle"; b.onclick = buka; k.before(b); tampil(); clearInterval(tmr);
+     }
+   }, 250);
+   setTimeout(function(){ clearInterval(tmr); }, 15000);
+diff --git a/app/src/main/assets/niko-engine/auto-solver.js b/app/src/main/assets/niko-engine/auto-solver.js
+index afc2876..834a01d 100644
+--- a/app/src/main/assets/niko-engine/auto-solver.js
++++ b/app/src/main/assets/niko-engine/auto-solver.js
+@@ -13,7 +13,6 @@
+     questions: [],
+     answers: [],
+     apiUrl: "https://niko-gemini.nazril-niko.workers.dev/api/solve",
+-    token: "",
+     scanning: false,
+ 
+     log(...args) {
+@@ -82,13 +81,14 @@
+         method: "POST",
+         headers: {
+           "Content-Type": "application/json",
+-          "x-app-token": this.token
++          "Authorization": "Bearer " + getToken()
+         },
+         body: JSON.stringify({ questions })
+       });
+ 
+       if (!response.ok) {
+-        throw new Error("AI gagal (" + response.status + ")");
++        const d = await response.json().catch(() => ({}));
++        throw new Error((d.error && d.error.message) || "AI gagal (" + response.status + ")");
+       }
+ 
+       const result = await response.json();
+diff --git a/app/src/main/assets/niko-engine/intro.js b/app/src/main/assets/niko-engine/intro.js
+index 372d20a..87b759d 100644
+--- a/app/src/main/assets/niko-engine/intro.js
++++ b/app/src/main/assets/niko-engine/intro.js
+@@ -6,7 +6,7 @@
+     "<p>NIKO membantu menjelaskan materi dan soal latihan.</p>" +
+     "<p>Izin: tangkap layar, tampil di atas aplikasi, dan Aksesibilitas (geser dan ketuk).</p>" +
+     "<p>Tangkapan layar dikirim ke server dan Google Gemini. Jangan scan password, OTP, atau mobile banking.</p>" +
+-    "<p>Jangan bagikan token. Jangan dipakai saat ujian. Jawaban AI bisa salah.</p>" +
++    "<p>Jangan bagikan akunmu. Jangan dipakai saat ujian. Jawaban AI bisa salah.</p>" +
+     "<button style='width:100%;padding:14px'>Saya mengerti</button>";
+   d.querySelector("button").onclick = () => {
+     try { localStorage.setItem("nikoIntro", "1"); } catch (e) {}
+diff --git a/app/src/main/assets/niko-engine/ui.js b/app/src/main/assets/niko-engine/ui.js
+index c5dae2e..d7cfbaf 100644
+--- a/app/src/main/assets/niko-engine/ui.js
++++ b/app/src/main/assets/niko-engine/ui.js
+@@ -6,17 +6,13 @@
+   box.style.cssText = "position:fixed;right:12px;bottom:90px;z-index:999999;text-align:right";
+   box.innerHTML =
+     '<div hidden style="width:260px;max-height:50vh;overflow:auto;background:#111;color:#fff;padding:10px;border-radius:10px;text-align:left">' +
+-    '<input type="password" placeholder="APP_TOKEN" style="width:100%;box-sizing:border-box;padding:8px">' +
+     '<button id="niko-solve">Pindai & Jawab</button> <button id="niko-fill" disabled>Isi Jawaban</button>' +
+     '<pre style="white-space:pre-wrap"></pre></div><button id="niko-open">NIKO</button>';
+   document.body.appendChild(box);
+   const q = s => box.querySelector(s);
+-  const input = q("input"), out = q("pre"), fill = q("#niko-fill"), solve = q("#niko-solve");
+-  try { input.value = localStorage.getItem("nikoToken") || ""; } catch (e) {}
++  const out = q("pre"), fill = q("#niko-fill"), solve = q("#niko-solve");
+   q("#niko-open").onclick = () => { q("div").hidden = !q("div").hidden; };
+   solve.onclick = async () => {
+-    S.token = input.value.trim();
+-    try { localStorage.setItem("nikoToken", S.token); } catch (e) {}
+     S.reset(); fill.disabled = true; solve.disabled = true;
+     out.textContent = "Memproses...";
+     try {
+diff --git a/app/src/main/assets/niko-gambar.js b/app/src/main/assets/niko-gambar.js
+index 4f5f0e2..15b92b5 100644
+--- a/app/src/main/assets/niko-gambar.js
++++ b/app/src/main/assets/niko-gambar.js
+@@ -36,9 +36,9 @@
+       var kendali = new AbortController();
+       var waktu = setTimeout(function () { kendali.abort(); }, 90000);
+       try {
+-        var r = await fetch(URL_GAMBAR, { method: "POST", headers: { "Content-Type": "application/json", "x-app-token": String(localStorage.getItem("gkey") || "").replace(/\s+/g, "") }, body: JSON.stringify({ prompt: teks }), signal: kendali.signal });
++        var r = await fetch(URL_GAMBAR, { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + getToken() }, body: JSON.stringify({ prompt: teks }), signal: kendali.signal });
+         var d = await r.json();
+-        if (!r.ok || d.error) throw new Error(d.error || "Gagal membuat gambar");
++        if (!r.ok || d.error) throw new Error((d.error && d.error.message) || d.error || "Gagal membuat gambar");
+         data = "data:image/jpeg;base64," + d.image;
+         var img = $("ngImg"); img.src = data; img.style.display = "block";
+         $("ngInfo").textContent = "Selesai.";
+diff --git a/app/src/main/java/com/nazril/asisten/AssistService.java b/app/src/main/java/com/nazril/asisten/AssistService.java
+index 7b33d86..89ccfb5 100644
+--- a/app/src/main/java/com/nazril/asisten/AssistService.java
++++ b/app/src/main/java/com/nazril/asisten/AssistService.java
+@@ -191,7 +191,7 @@ String k = m.toLowerCase(java.util.Locale.US);
+ if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException)
+ return "Tidak ada koneksi internet. Periksa data atau Wi-Fi.";
+ if (e instanceof java.net.SocketTimeoutException) return "Internet terlalu lambat. Coba lagi.";
+-if (k.contains("api key") || k.contains("api_key")) return "API key salah atau tidak berlaku. Periksa tombol Kunci.";
++if (k.contains("api key") || k.contains("api_key")) return "Kunci Gemini di server bermasalah. Hubungi pembuat aplikasi.";
+ if (k.contains("quota") || k.contains("exhausted") || k.contains("429")) return "Kuota Gemini habis atau terlalu sering. Tunggu sebentar lalu coba lagi.";
+ if (k.contains("overloaded") || k.contains("high demand") || k.contains("503")) return "Server Gemini sedang sibuk. Coba lagi sebentar.";
+ return m;
+diff --git a/app/src/main/java/com/nazril/asisten/AutoFillService.java b/app/src/main/java/com/nazril/asisten/AutoFillService.java
+index e4b750e..5a0e33e 100644
+--- a/app/src/main/java/com/nazril/asisten/AutoFillService.java
++++ b/app/src/main/java/com/nazril/asisten/AutoFillService.java
+@@ -24,9 +24,8 @@ import java.util.concurrent.Executors;
+ 
+ public class AutoFillService extends AccessibilityService {
+ 
+-    // GANTI dengan kunci API Gemini yang sama seperti di GeminiVisionClient
+-    private static final String API_KEY = "GANTI_API_KEY";
+-    private static final String MODEL = "gemini-2.0-flash";
++    // Tidak ada kunci API di aplikasi: permintaan lewat server dengan login Google.
++    private static final String MODEL = "gemini-flash-lite-latest";
+ 
+     private static AutoFillService instance;
+     private final Handler ui = new Handler(Looper.getMainLooper());
+@@ -186,11 +185,14 @@ public class AutoFillService extends AccessibilityService {
+                         .put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))))
+                 .put("generationConfig", new JSONObject().put("responseMimeType", "application/json"));
+ 
+-        URL url = new URL("https://generativelanguage.googleapis.com/v1beta/models/"
+-                + MODEL + ":generateContent?key=" + API_KEY);
++        String token = NikoLogin.token();
++        if (token.isEmpty()) throw new Exception("masuk dengan Google dulu");
++
++        URL url = new URL("https://niko-gemini.nazril-niko.workers.dev/?model=" + MODEL);
+         HttpURLConnection c = (HttpURLConnection) url.openConnection();
+         c.setRequestMethod("POST");
+         c.setRequestProperty("Content-Type", "application/json");
++        c.setRequestProperty("Authorization", "Bearer " + token);
+         c.setDoOutput(true);
+         c.setConnectTimeout(15000);
+         c.setReadTimeout(60000);
+@@ -199,9 +201,9 @@ public class AutoFillService extends AccessibilityService {
+         }
+ 
+         int kode = c.getResponseCode();
+-        Kredit.siap(this); Kredit.catat(MODEL, kode);
+         InputStream is = kode < 400 ? c.getInputStream() : c.getErrorStream();
+         String resp = new Scanner(is, "UTF-8").useDelimiter("\\A").next();
++        if (kode == 429) throw new Exception("batas scan layar habis atau server sibuk");
+         if (kode >= 400) throw new Exception("AI error " + kode);
+ 
+         return new JSONObject(resp)
+diff --git a/app/src/main/java/com/nazril/asisten/GeminiImageGenerator.java b/app/src/main/java/com/nazril/asisten/GeminiImageGenerator.java
+deleted file mode 100644
+index 9d1a74a..0000000
+--- a/app/src/main/java/com/nazril/asisten/GeminiImageGenerator.java
++++ /dev/null
+@@ -1,177 +0,0 @@
+-package com.nazril.asisten;
+-
+-import android.graphics.Bitmap;
+-import android.graphics.BitmapFactory;
+-import android.util.Base64;
+-
+-import org.json.JSONArray;
+-import org.json.JSONObject;
+-
+-import java.io.ByteArrayOutputStream;
+-import java.io.InputStream;
+-import java.io.OutputStream;
+-import java.net.HttpURLConnection;
+-import java.net.URL;
+-import java.nio.charset.StandardCharsets;
+-
+-public final class GeminiImageGenerator {
+-
+-    private GeminiImageGenerator() {}
+-
+-    public static Bitmap generate(String apiKey, String prompt)
+-            throws Exception {
+-
+-        if (apiKey == null || apiKey.trim().isEmpty()) {
+-            throw new IllegalArgumentException("API key belum diatur.");
+-        }
+-
+-        if (prompt == null || prompt.trim().isEmpty()) {
+-            throw new IllegalArgumentException(
+-                "Deskripsi gambar tidak boleh kosong."
+-            );
+-        }
+-
+-        String endpoint =
+-            "https://niko-gemini.nazril-niko.workers.dev/?model=gemini-3.1-flash-image";
+-
+-        URL url = new URL(endpoint);
+-        HttpURLConnection conn =
+-            (HttpURLConnection) url.openConnection();
+-
+-        try {
+-            conn.setRequestMethod("POST");
+-            conn.setConnectTimeout(20000);
+-            conn.setReadTimeout(90000);
+-            conn.setDoOutput(true);
+-            conn.setRequestProperty(
+-                "Content-Type", "application/json; charset=UTF-8"
+-            );
+-            conn.setRequestProperty("x-app-token", apiKey);
+-
+-            JSONObject part = new JSONObject();
+-            part.put("text",
+-                "Buat satu gambar berdasarkan deskripsi berikut: "
+-                + prompt.trim()
+-            );
+-
+-            JSONArray parts = new JSONArray();
+-            parts.put(part);
+-
+-            JSONObject content = new JSONObject();
+-            content.put("parts", parts);
+-
+-            JSONArray contents = new JSONArray();
+-            contents.put(content);
+-
+-            JSONObject body = new JSONObject();
+-            body.put("contents", contents);
+-
+-            JSONObject imageConfig = new JSONObject();
+-            imageConfig.put("responseModalities",
+-                new JSONArray().put("IMAGE"));
+-
+-            JSONObject generationConfig = new JSONObject();
+-            generationConfig.put("responseModalities",
+-                new JSONArray().put("IMAGE").put("TEXT"));
+-
+-            body.put("generationConfig", generationConfig);
+-
+-            byte[] payload =
+-                body.toString().getBytes(StandardCharsets.UTF_8);
+-
+-            try (OutputStream os = conn.getOutputStream()) {
+-                os.write(payload);
+-            }
+-
+-            int status = conn.getResponseCode();
+-
+-            InputStream stream = status >= 200 && status < 300
+-                ? conn.getInputStream()
+-                : conn.getErrorStream();
+-
+-            String response;
+-            try (InputStream is = stream;
+-                 ByteArrayOutputStream out =
+-                     new ByteArrayOutputStream()) {
+-
+-                byte[] buffer = new byte[8192];
+-                int count;
+-
+-                while ((count = is.read(buffer)) != -1) {
+-                    out.write(buffer, 0, count);
+-                }
+-
+-                response = out.toString("UTF-8");
+-            }
+-
+-            if (status < 200 || status >= 300) {
+-                throw new Exception(
+-                    "Gemini API HTTP " + status + ": " + response
+-                );
+-            }
+-
+-            JSONObject result = new JSONObject(response);
+-            JSONArray candidates = result.optJSONArray("candidates");
+-
+-            if (candidates == null || candidates.length() == 0) {
+-                throw new Exception(
+-                    "AI tidak mengembalikan gambar: " + response
+-                );
+-            }
+-
+-            JSONObject candidate = candidates.getJSONObject(0);
+-            JSONObject resultContent = candidate.optJSONObject("content");
+-
+-            if (resultContent == null) {
+-                throw new Exception("Respons gambar tidak tersedia.");
+-            }
+-
+-            JSONArray resultParts = resultContent.optJSONArray("parts");
+-
+-            if (resultParts != null) {
+-                for (int i = 0; i < resultParts.length(); i++) {
+-                    JSONObject resultPart =
+-                        resultParts.getJSONObject(i);
+-
+-                    JSONObject inlineData =
+-                        resultPart.optJSONObject("inlineData");
+-
+-                    if (inlineData == null) {
+-                        inlineData = resultPart.optJSONObject("inline_data");
+-                    }
+-
+-                    if (inlineData != null) {
+-                        String mimeType =
+-                            inlineData.optString("mimeType",
+-                                inlineData.optString("mime_type", ""));
+-
+-                        String encoded = inlineData.optString("data", "");
+-
+-                        if (mimeType.startsWith("image/")
+-                                && !encoded.isEmpty()) {
+-                            byte[] imageBytes =
+-                                Base64.decode(encoded, Base64.DEFAULT);
+-
+-                            Bitmap bitmap = BitmapFactory.decodeByteArray(
+-                                imageBytes, 0, imageBytes.length
+-                            );
+-
+-                            if (bitmap != null) {
+-                                return bitmap;
+-                            }
+-                        }
+-                    }
+-                }
+-            }
+-
+-            throw new Exception(
+-                "Gambar tidak ditemukan dalam respons. "
+-                + "Pastikan model mendukung pembuatan gambar. "
+-                + response
+-            );
+-
+-        } finally {
+-            conn.disconnect();
+-        }
+-    }
+-}
+diff --git a/app/src/main/java/com/nazril/asisten/GeminiVisionClient.java b/app/src/main/java/com/nazril/asisten/GeminiVisionClient.java
+index 90fbfa7..2859463 100644
+--- a/app/src/main/java/com/nazril/asisten/GeminiVisionClient.java
++++ b/app/src/main/java/com/nazril/asisten/GeminiVisionClient.java
+@@ -40,8 +40,8 @@ public String analyzeScreenshot(Bitmap bmp) throws Exception {
+   }
+ 
+   private String request(String b64) throws Exception {
+-    String key = ctx.getSharedPreferences("p", Context.MODE_PRIVATE).getString("key", "");
+-    if (key.isEmpty()) throw new Exception("Kunci API belum diisi di aplikasi");
++    String token = NikoLogin.token();
++    if (token.isEmpty()) throw new Exception("Buka aplikasi dan masuk dengan Google dulu (cek juga internet).");
+ 
+     JSONObject body = new JSONObject();
+     body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(
+@@ -72,14 +72,13 @@ public String analyzeScreenshot(Bitmap bmp) throws Exception {
+         c.setConnectTimeout(20000);
+         c.setReadTimeout(60000);
+         c.setRequestProperty("Content-Type", "application/json");
+-        c.setRequestProperty("x-app-token", key);
++        c.setRequestProperty("Authorization", "Bearer " + token);
+ 
+         try (OutputStream os = c.getOutputStream()) {
+           os.write(payload);
+         }
+ 
+         code = c.getResponseCode();
+-        Kredit.siap(ctx); Kredit.catat(MODEL, code);
+         InputStream is = code < 400 ? c.getInputStream() : c.getErrorStream();
+         txt = read(is);
+       } finally {
+@@ -109,6 +108,7 @@ public String analyzeScreenshot(Bitmap bmp) throws Exception {
+ 
+       JSONObject er = j.optJSONObject("error");
+       last = er != null ? er.optString("message", "HTTP " + code) : "HTTP " + code;
++      if (er != null && "KREDIT_HABIS".equals(er.optString("status"))) break;
+       if (code != 503 && code != 429) break;
+       Thread.sleep(2500);
+     }
+diff --git a/app/src/main/java/com/nazril/asisten/Kredit.java b/app/src/main/java/com/nazril/asisten/Kredit.java
+deleted file mode 100644
+index f7af356..0000000
+--- a/app/src/main/java/com/nazril/asisten/Kredit.java
++++ /dev/null
+@@ -1,69 +0,0 @@
+-package com.nazril.asisten;
+-
+-import android.content.Context;
+-import android.content.SharedPreferences;
+-import java.text.SimpleDateFormat;
+-import java.util.Calendar;
+-import java.util.Date;
+-import java.util.Locale;
+-import java.util.TimeZone;
+-
+-public final class Kredit {
+-  private static Context app;
+-  private static final TimeZone PASIFIK = TimeZone.getTimeZone("America/Los_Angeles");
+-
+-  public static void siap(Context c) { if (c != null) app = c.getApplicationContext(); }
+-
+-  private static SharedPreferences data() {
+-    SharedPreferences s = app.getSharedPreferences("kredit", Context.MODE_PRIVATE);
+-    SimpleDateFormat f = new SimpleDateFormat("yyyyMMdd", Locale.US);
+-    f.setTimeZone(PASIFIK);
+-    String hari = f.format(new Date());
+-    if (!hari.equals(s.getString("hari", "")))
+-      s.edit().putString("hari", hari).putInt("pakai_chat", 0).putInt("tolak_chat", 0)
+-        .putInt("pakai_lite", 0).putInt("tolak_lite", 0).apply();
+-    return s;
+-  }
+-
+-  private static String kelompok(String model) {
+-    if (model == null) return null;
+-    if (model.contains("lite")) return "lite";
+-    if (model.contains("3.6-flash")) return "chat";
+-    return null;
+-  }
+-
+-  public static synchronized void catat(String model, int kode) {
+-    String k = kelompok(model);
+-    if (app == null || k == null) return;
+-    SharedPreferences s = data();
+-    String kunci = kode >= 200 && kode < 300 ? "pakai_" + k : kode == 429 ? "tolak_" + k : null;
+-    if (kunci != null) s.edit().putInt(kunci, s.getInt(kunci, 0) + 1).apply();
+-  }
+-
+-  public static synchronized void aturBatas(int chat, int lite) {
+-    if (app != null && chat > 0 && lite > 0)
+-      data().edit().putInt("batas_chat", chat).putInt("batas_lite", lite).apply();
+-  }
+-
+-  private static String baris(SharedPreferences s, String judul, String k, int batas) {
+-    int pakai = s.getInt("pakai_" + k, 0), tolak = s.getInt("tolak_" + k, 0);
+-    return judul + "\nSisa: " + Math.max(0, batas - pakai) + " dari " + batas + " (terpakai " + pakai + ")"
+-      + (tolak > 0 ? "\nDitolak Google: " + tolak + " kali" : "") + "\n\n";
+-  }
+-
+-  public static synchronized String ringkasan() {
+-    SharedPreferences s = data();
+-    int chat = s.getInt("batas_chat", 20), lite = s.getInt("batas_lite", 500);
+-    Calendar c = Calendar.getInstance(PASIFIK);
+-    c.add(Calendar.DAY_OF_MONTH, 1);
+-    c.set(Calendar.HOUR_OF_DAY, 0);
+-    c.set(Calendar.MINUTE, 0);
+-    String reset = new SimpleDateFormat("dd/MM HH:mm", Locale.US).format(c.getTime());
+-    String teks = "Kredit Gemini (perkiraan)\n\n"
+-      + baris(s, "\uD83D\uDCAC Chat (3.6 Flash)", "chat", chat)
+-      + baris(s, "\uD83E\uDD16 Layar & robot (Flash Lite)", "lite", lite)
+-      + "Reset: " + reset + "\nHanya menghitung HP ini.";
+-    try { return new org.json.JSONObject().put("teks", teks).put("chat", chat).put("lite", lite).toString(); }
+-    catch (Exception e) { return "{}"; }
+-  }
+-}
+diff --git a/app/src/main/java/com/nazril/asisten/MainActivity.java b/app/src/main/java/com/nazril/asisten/MainActivity.java
+index 2fada68..0149552 100644
+--- a/app/src/main/java/com/nazril/asisten/MainActivity.java
++++ b/app/src/main/java/com/nazril/asisten/MainActivity.java
+@@ -211,11 +211,7 @@ public void saveJeda(String n) {
+ MainActivity.this.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit().putString("jeda", n).apply();
+ }
+ @android.webkit.JavascriptInterface
+-public void catatKredit(String alamat, int kode) { Kredit.siap(MainActivity.this); Kredit.catat(alamat, kode); }
+-@android.webkit.JavascriptInterface
+-public String infoKredit() { Kredit.siap(MainActivity.this); return Kredit.ringkasan(); }
+-@android.webkit.JavascriptInterface
+-public void aturBatas(int chat, int lite) { Kredit.siap(MainActivity.this); Kredit.aturBatas(chat, lite); }
++public String token() { return NikoLogin.token(); }
+ @android.webkit.JavascriptInterface
+ public void saveUkuran(String n) {
+ MainActivity.this.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).edit().putString("ukuran", n).apply();
+@@ -228,11 +224,6 @@ return getSharedPreferences("p", 0).getString("riwayat_bola", "[]");
+ public void reaksi(final String aksi, final String teks) {
+ runOnUiThread(() -> RobotBodyView.aksiGlobal(aksi, teks));
+ }
+-@JavascriptInterface
+-public void saveKey(String k) {
+-  getSharedPreferences("p", MODE_PRIVATE).edit()
+-      .putString("key", k == null ? "" : k.trim()).apply();
+-      }
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          @Override
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              protected void onActivityResult(int rc, int res, Intent d) {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      super.onActivityResult(rc, res, d);
+diff --git a/app/src/main/java/com/nazril/asisten/NikoLogin.java b/app/src/main/java/com/nazril/asisten/NikoLogin.java
+index d2ce35a..7cde3c6 100644
+--- a/app/src/main/java/com/nazril/asisten/NikoLogin.java
++++ b/app/src/main/java/com/nazril/asisten/NikoLogin.java
+@@ -9,6 +9,7 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn;
+ import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+ import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+ import com.google.android.gms.common.api.ApiException;
++import com.google.android.gms.tasks.Tasks;
+ import com.google.firebase.auth.AuthCredential;
+ import com.google.firebase.auth.FirebaseAuth;
+ import com.google.firebase.auth.FirebaseUser;
+@@ -19,6 +20,7 @@ import com.google.firebase.firestore.SetOptions;
+ import java.lang.ref.WeakReference;
+ import java.util.HashMap;
+ import java.util.Map;
++import java.util.concurrent.TimeUnit;
+ import org.json.JSONObject;
+ 
+ public class NikoLogin {
+@@ -65,6 +67,16 @@ public class NikoLogin {
+     } catch (Throwable e) { return "{\"masuk\":false}"; }
+   }
+ 
++  // Token login untuk server. Jangan dipanggil dari thread utama.
++  public static String token() {
++    try {
++      FirebaseUser u = FirebaseAuth.getInstance().getCurrentUser();
++      if (u == null) return "";
++      String t = Tasks.await(u.getIdToken(false), 15, TimeUnit.SECONDS).getToken();
++      return t == null ? "" : t;
++    } catch (Exception e) { return ""; }
++  }
++
+   public static void mulai(final Activity a, WebView w) {
+     halaman = new WeakReference<WebView>(w);
+     a.runOnUiThread(new Runnable() { public void run() {
+diff --git a/app/src/main/java/com/nazril/asisten/NikoOtak.java b/app/src/main/java/com/nazril/asisten/NikoOtak.java
+index cf55896..0523fd7 100644
+--- a/app/src/main/java/com/nazril/asisten/NikoOtak.java
++++ b/app/src/main/java/com/nazril/asisten/NikoOtak.java
+@@ -13,7 +13,6 @@ import java.net.HttpURLConnection;
+ import java.net.URL;
+ 
+ public class NikoOtak {
+-  private static final String MODEL = "gemini-flash-lite-latest";
+   private static final Handler UI = new Handler(Looper.getMainLooper());
+   private static final java.util.Random RD = new java.util.Random();
+   private static final String[] TEMA = { "semangatin belajar", "ingetin minum air", "tanya lagi ngapain",
+@@ -25,14 +24,13 @@ public class NikoOtak {
+       String t = null; JSONArray l = null;
+       try {
+         SharedPreferences sp = ctx.getSharedPreferences("p", Context.MODE_PRIVATE);
+-        String key = sp.getString("key", "");
+-        if (!key.isEmpty()) {
++        String token = NikoLogin.token();
++        if (!token.isEmpty()) {
+           int hh = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+           String per = hh >= 4 && hh < 11 ? "pagi" : hh >= 11 && hh < 15 ? "siang" : hh >= 15 && hh < 18 ? "sore" : "malam";
+           String tag = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new java.util.Date()) + per;
+           boolean boleh = !tag.equals(sp.getString("sapa_terakhir", ""));
+-          Kredit.siap(ctx);
+-          JSONObject h = tanya(key, per, boleh);
++          JSONObject h = tanya(token, per, boleh);
+           t = h.optString("teks", "").trim();
+           l = h.optJSONArray("langkah");
+           String em = h.optString("emosi", "").toLowerCase();
+@@ -88,7 +86,7 @@ public class NikoOtak {
+     }
+   }
+ 
+-  private static JSONObject tanya(String key, String per, boolean boleh) throws Exception {
++  private static JSONObject tanya(String token, String per, boolean boleh) throws Exception {
+     String jam = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date());
+     String prompt = "Kamu NIKO, robot kecil lucu di layar HP pelajar. Buat satu celetukan SANGAT singkat (maks 5 kata, maks 30 karakter), bahasa Indonesia gaul. "
+       + "DILARANG menyebut nama orang atau nama pengguna, dan DILARANG menyapa dengan kata halo atau hai. "
+@@ -107,15 +105,14 @@ public class NikoOtak {
+         .put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))))
+       .put("generationConfig", new JSONObject().put("temperature", 1.1).put("responseMimeType", "application/json"));
+     HttpURLConnection c = (HttpURLConnection) new URL(
+-      "https://niko-gemini.nazril-niko.workers.dev/?api=generativelanguage&model=" + MODEL).openConnection();
++      "https://niko-gemini.nazril-niko.workers.dev/api/sapa").openConnection();
+     try {
+       c.setRequestMethod("POST"); c.setDoOutput(true);
+       c.setConnectTimeout(10000); c.setReadTimeout(20000);
+       c.setRequestProperty("Content-Type", "application/json");
+-      c.setRequestProperty("x-app-token", key);
++      c.setRequestProperty("Authorization", "Bearer " + token);
+       try (OutputStream os = c.getOutputStream()) { os.write(body.toString().getBytes("UTF-8")); }
+       int code = c.getResponseCode();
+-      Kredit.catat(MODEL, code);
+       if (code >= 400) throw new Exception("HTTP " + code);
+       InputStream is = c.getInputStream();
+       ByteArrayOutputStream bo = new ByteArrayOutputStream();
+diff --git a/niko-gambar/src/index.js b/niko-gambar/src/index.js
+index d9e42c2..4255d4e 100644
+--- a/niko-gambar/src/index.js
++++ b/niko-gambar/src/index.js
+@@ -3,17 +3,23 @@ export default {
+     const cors = {
+       "Access-Control-Allow-Origin": "*",
+       "Access-Control-Allow-Methods": "POST, OPTIONS",
+-      "Access-Control-Allow-Headers": "Content-Type, x-app-token",
++      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+     };
+     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+     if (req.method !== "POST") return new Response("NIKO gambar", { headers: cors });
+-    const cek = await env.AUTH.fetch("https://auth/api/cek", { headers: { "x-app-token": req.headers.get("x-app-token") || "" } });
+-    if (cek.status !== 204) return Response.json({ error: "Token salah" }, { status: 401, headers: cors });
++    let potongan = null;
+     try {
+       const { prompt } = await req.json();
+-      if (!prompt || !prompt.trim()) {
+-        return Response.json({ error: "Prompt kosong" }, { status: 400, headers: cors });
++      if (!prompt || !prompt.trim() || prompt.length > 1000) {
++        return Response.json({ error: "Prompt kosong atau terlalu panjang" }, { status: 400, headers: cors });
+       }
++      const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
++      const k = await env.AUTH.pakaiGambar(token);
++      if (k.status !== 200) {
++        const pesan = k.status === 429 ? "Kredit gambar hari ini habis. Reset pukul 00.00 WITA." : "Silakan masuk dengan Google dulu.";
++        return Response.json({ error: pesan }, { status: k.status, headers: cors });
++      }
++      potongan = k;
+       let inggris = prompt.trim();
+       try {
+         const h = await env.AI.run("@cf/meta/m2m100-1.2b", { text: inggris, source_lang: "id", target_lang: "en" });
+@@ -23,8 +29,11 @@ export default {
+         prompt: inggris,
+         steps: 4,
+       });
++      if (!out || !out.image) throw new Error("Gambar tidak dihasilkan");
+       return Response.json({ image: out.image }, { headers: cors });
+     } catch (e) {
++      // Gagal membuat gambar: kredit dikembalikan.
++      if (potongan) await env.AUTH.kembalikanGambar(potongan.uid, potongan.hari);
+       return Response.json({ error: String(e.message || e) }, { status: 500, headers: cors });
+     }
+   },
+diff --git a/niko-gambar/wrangler.toml b/niko-gambar/wrangler.toml
+index 0347d0f..95ff93d 100644
+--- a/niko-gambar/wrangler.toml
++++ b/niko-gambar/wrangler.toml
+@@ -1,6 +1,7 @@
+ name = "niko-gambar"
+ main = "src/index.js"
+ compatibility_date = "2025-01-01"
++keep_vars = true
+ 
+ [ai]
+ binding = "AI"
+@@ -9,3 +10,4 @@ binding = "AI"
+ [[services]]
+ binding = "AUTH"
+ service = "niko-gemini"
++entrypoint = "KreditInternal"
+diff --git a/niko-gemini/src/auth.js b/niko-gemini/src/auth.js
+index 254b11d..428745d 100644
+--- a/niko-gemini/src/auth.js
++++ b/niko-gemini/src/auth.js
+@@ -1,6 +1,41 @@
+-export function boleh(req, env) {
+-  const t = req.headers.get("x-app-token");
+-  if (!t) return false;
+-  if (t === env.APP_TOKEN) return true;
+-  return (env.APP_TOKENS || "").split(",").map(x => x.split(":")[1]?.trim()).includes(t);
++// Memeriksa token login Google (Firebase ID token) yang dikirim aplikasi.
++const PROYEK = "niko-asisten";
++const URL_KUNCI = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
++let simpanan = { kunci: [], diambil: 0 };
++
++const keByte = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
++const keJson = s => JSON.parse(new TextDecoder().decode(keByte(s)));
++
++async function cariKunci(kid) {
++  const umur = Date.now() - simpanan.diambil;
++  let k = simpanan.kunci.find(x => x.kid === kid);
++  if ((k && umur < 3600000) || (!k && umur < 60000)) return k;
++  const r = await fetch(URL_KUNCI);
++  if (!r.ok) throw new Error("Kunci Google tidak bisa diambil");
++  simpanan = { kunci: (await r.json()).keys, diambil: Date.now() };
++  return simpanan.kunci.find(x => x.kid === kid);
+ }
++
++// Hasil: uid akun, atau null kalau token tidak sah.
++export async function akun(token) {
++  const bagian = String(token || "").split(".");
++  if (bagian.length !== 3) return null;
++  let kepala, isi, tanda;
++  try { kepala = keJson(bagian[0]); isi = keJson(bagian[1]); tanda = keByte(bagian[2]); }
++  catch (e) { return null; }
++  const kini = Math.floor(Date.now() / 1000);
++  if (!kepala || !isi || kepala.alg !== "RS256") return null;
++  if (isi.aud !== PROYEK || isi.iss !== "https://securetoken.google.com/" + PROYEK) return null;
++  if (!(isi.exp > kini) || !(isi.iat <= kini + 300)) return null;
++  if (typeof isi.sub !== "string" || !isi.sub) return null;
++  if (!isi.firebase || isi.firebase.sign_in_provider !== "google.com") return null;
++  const jwk = await cariKunci(kepala.kid);
++  if (!jwk) return null;
++  const alg = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
++  const kunci = await crypto.subtle.importKey("jwk", jwk, alg, false, ["verify"]);
++  const sah = await crypto.subtle.verify(alg, kunci, tanda,
++    new TextEncoder().encode(bagian[0] + "." + bagian[1]));
++  return sah ? isi.sub : null;
++}
++
++export const tokenDari = req => (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+diff --git a/niko-gemini/src/balas.js b/niko-gemini/src/balas.js
+new file mode 100644
+index 0000000..ffbe293
+--- /dev/null
++++ b/niko-gemini/src/balas.js
+@@ -0,0 +1,7 @@
++export const CORS = {
++  "Access-Control-Allow-Origin": "https://appassets.androidplatform.net",
++  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
++  "Access-Control-Allow-Headers": "Content-Type, Authorization",
++};
++export const reply = (data, status = 200) => Response.json(data, { status, headers: CORS });
++export const galat = (status, message, kode) => reply({ error: { message, status: kode } }, status);
+diff --git a/niko-gemini/src/index.js b/niko-gemini/src/index.js
+index 27a3d29..98ffb5c 100644
+--- a/niko-gemini/src/index.js
++++ b/niko-gemini/src/index.js
+@@ -1,29 +1,85 @@
+-import { boleh } from "./auth.js";
++import { WorkerEntrypoint } from "cloudflare:workers";
++import { akun, tokenDari } from "./auth.js";
++import { dompet } from "./kredit.js";
++import { CORS, reply, galat } from "./balas.js";
++import { denganKredit, belumMasuk } from "./potong.js";
+ import { solve } from "./solve.js";
++export { Kredit } from "./kredit.js";
++
++// Hanya model ini yang boleh dipakai lewat chat dan pindai layar.
++const MODEL_CHAT = ["gemini-3.6-flash", "gemini-flash-lite-latest"];
++
++async function gemini(env, model, isi) {
++  const r = await fetch(
++    "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
++    {
++      method: "POST",
++      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
++      body: JSON.stringify(isi),
++    }
++  );
++  return new Response(await r.text(), {
++    status: r.status,
++    headers: { ...CORS, "Content-Type": "application/json" },
++  });
++}
++
++async function bacaIsi(req, maks) {
++  const teks = await req.text();
++  if (teks.length > maks) return null;
++  try { return JSON.parse(teks); } catch (e) { return null; }
++}
++
++async function rute(req, env) {
++  const url = new URL(req.url);
++  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
++  if (url.pathname === "/api/kredit") {
++    const uid = await akun(tokenDari(req));
++    return uid ? reply(await dompet(env, uid).sisa()) : belumMasuk();
++  }
++  if (url.pathname === "/api/solve") return solve(req, env);
++  if (req.method !== "POST") return new Response("NIKO Gemini OK");
++
++  // Celetukan robot: tidak memakai kredit chat, tapi dibatasi dan hanya teks pendek.
++  if (url.pathname === "/api/sapa") {
++    const b = await bacaIsi(req, 8000);
++    const teks = b?.contents?.[0]?.parts?.[0]?.text;
++    if (typeof teks !== "string" || teks.length > 4000) return galat(400, "Permintaan tidak sah.", "SALAH");
++    return denganKredit(req, env, "sapaan", () => gemini(env, "gemini-flash-lite-latest", {
++      contents: [{ role: "user", parts: [{ text: teks }] }],
++      generationConfig: { temperature: 1.1, responseMimeType: "application/json", maxOutputTokens: 2048 },
++    }));
++  }
++
++  if (url.pathname !== "/") return galat(404, "Alamat tidak ada.", "SALAH");
++  const model = url.searchParams.get("model");
++  if (!MODEL_CHAT.includes(model)) return galat(400, "Model tidak diizinkan.", "SALAH");
++  const b = await bacaIsi(req, 4000000);
++  if (!b || !Array.isArray(b.contents)) return galat(400, "Permintaan tidak sah atau terlalu besar.", "SALAH");
++  const isi = { contents: b.contents, systemInstruction: b.systemInstruction, generationConfig: b.generationConfig };
++  if (isi.generationConfig) delete isi.generationConfig.candidateCount;
++  // Aplikasi memakai Flash Lite untuk scan layar: tidak memotong kredit chat.
++  // Jenis ditentukan server dari model, jadi tidak bisa diakali untuk chat 3.6 Flash.
++  const jenis = model === "gemini-flash-lite-latest" ? "layar" : "chat";
++  return denganKredit(req, env, jenis, () => gemini(env, model, isi));
++}
++
+ export default {
+   async fetch(req, env) {
+-    if (new URL(req.url).pathname === "/api/cek") return new Response(null, { status: boleh(req, env) ? 204 : 401 });
+-    if (new URL(req.url).pathname === "/api/solve") return solve(req, env);
+-    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { "Access-Control-Allow-Origin": "https://appassets.androidplatform.net", "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type, x-app-token" } });
+-    if (req.method !== "POST") return new Response("NIKO Gemini OK");
+-    if (!boleh(req, env)) {
+-      return new Response("Unauthorized", { status: 401 });
+-    }
+-    const body = await req.text();
+-    if (body.length > 4000000) return new Response("Too large", { status: 413 });
+-    const model = new URL(req.url).searchParams.get("model") || "gemini-2.0-flash";
+-    const r = await fetch(
+-      "https://generativelanguage.googleapis.com/v1beta/models/" +
+-        encodeURIComponent(model) + ":generateContent",
+-      {
+-        method: "POST",
+-        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+-        body,
+-      }
+-    );
+-    return new Response(await r.text(), {
+-      status: r.status,
+-      headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "https://appassets.androidplatform.net" },
+-    });
++    try { return await rute(req, env); }
++    catch (e) { return galat(503, "Server sedang bermasalah. Coba lagi.", "GAGAL"); }
+   },
+ };
++
++// Hanya bisa dipanggil worker niko-gambar lewat service binding, tidak dari internet.
++export class KreditInternal extends WorkerEntrypoint {
++  async pakaiGambar(token) {
++    const uid = await akun(token);
++    if (!uid) return { status: 401 };
++    const p = await dompet(this.env, uid).pakai("gambar");
++    return p.ok ? { status: 200, uid, hari: p.hari } : { status: 429 };
++  }
++  async kembalikanGambar(uid, hari) {
++    await dompet(this.env, uid).kembalikan("gambar", hari);
++  }
++}
+diff --git a/niko-gemini/src/kredit.js b/niko-gemini/src/kredit.js
+new file mode 100644
+index 0000000..bc42b2f
+--- /dev/null
++++ b/niko-gemini/src/kredit.js
+@@ -0,0 +1,37 @@
++import { DurableObject } from "cloudflare:workers";
++
++// Jatah harian tiap akun. Ubah angkanya di sini, lalu deploy ulang.
++// "layar" (scan layar) dan "sapaan" tidak memotong kredit chat; angkanya hanya pengaman.
++export const BATAS = { chat: 20, gambar: 10, layar: 100, sapaan: 100 };
++
++// Tanggal menurut WITA (UTC+8), jadi kredit reset pukul 00.00 WITA.
++export const hariWITA = (t = Date.now()) => new Date(t + 8 * 3600000).toISOString().slice(0, 10);
++
++// Satu objek untuk satu akun. Hitungannya tidak bisa diubah dari HP.
++export class Kredit extends DurableObject {
++  async data() {
++    const hari = hariWITA();
++    const d = await this.ctx.storage.get("data");
++    return d && d.hari === hari ? d : { hari, chat: 0, gambar: 0, layar: 0, sapaan: 0 };
++  }
++  async pakai(jenis) {
++    const d = await this.data();
++    if (d[jenis] >= BATAS[jenis]) return { ok: false, hari: d.hari };
++    d[jenis]++;
++    await this.ctx.storage.put("data", d);
++    return { ok: true, hari: d.hari };
++  }
++  async kembalikan(jenis, hari) {
++    const d = await this.data();
++    if (d.hari !== hari || d[jenis] <= 0) return;
++    d[jenis]--;
++    await this.ctx.storage.put("data", d);
++  }
++  async sisa() {
++    const d = await this.data();
++    const satu = j => ({ sisa: Math.max(0, BATAS[j] - d[j]), batas: BATAS[j] });
++    return { chat: satu("chat"), gambar: satu("gambar") };
++  }
++}
++
++export const dompet = (env, uid) => env.KREDIT.get(env.KREDIT.idFromName(uid));
+diff --git a/niko-gemini/src/potong.js b/niko-gemini/src/potong.js
+new file mode 100644
+index 0000000..3888a12
+--- /dev/null
++++ b/niko-gemini/src/potong.js
+@@ -0,0 +1,22 @@
++import { akun, tokenDari } from "./auth.js";
++import { dompet } from "./kredit.js";
++import { galat } from "./balas.js";
++
++export const belumMasuk = () => galat(401, "Silakan masuk dengan Google dulu.", "BELUM_MASUK");
++
++// Cek login, potong 1 kredit, jalankan AI. Kalau AI gagal, kredit dikembalikan.
++export async function denganKredit(req, env, jenis, kerja) {
++  const uid = await akun(tokenDari(req));
++  if (!uid) return belumMasuk();
++  const d = dompet(env, uid);
++  const p = await d.pakai(jenis);
++  if (!p.ok) {
++    const nama = jenis === "layar" ? "Batas scan layar" : "Kredit " + jenis;
++    return galat(429, nama + " hari ini habis. Reset pukul 00.00 WITA.", "KREDIT_HABIS");
++  }
++  let r;
++  try { r = await kerja(); }
++  catch (e) { r = galat(502, "Gagal menghubungi AI. Coba lagi.", "GAGAL"); }
++  if (!r.ok) await d.kembalikan(jenis, p.hari);
++  return r;
++}
+diff --git a/niko-gemini/src/solve.js b/niko-gemini/src/solve.js
+index 4c18d04..c27f2bb 100644
+--- a/niko-gemini/src/solve.js
++++ b/niko-gemini/src/solve.js
+@@ -1,18 +1,13 @@
+-import { boleh } from "./auth.js";
+-const CORS = {
+-  "Access-Control-Allow-Origin": "https://appassets.androidplatform.net",
+-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+-  "Access-Control-Allow-Headers": "Content-Type, x-app-token",
+-};
+-const reply = (data, status = 200) =>
+-  Response.json(data, { status, headers: CORS });
++import { reply, CORS } from "./balas.js";
++import { denganKredit } from "./potong.js";
+ 
+ export async function solve(req, env) {
+   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+   if (req.method !== "POST") return reply({ error: "Harus POST" }, 405);
+-  if (!boleh(req, env))
+-    return reply({ error: "Token salah" }, 401);
++  return denganKredit(req, env, "chat", () => jawab(req, env));
++}
+ 
++async function jawab(req, env) {
+   try {
+     const body = await req.text();
+     if (body.length > 100000) return reply({ error: "Terlalu besar" }, 413);
+diff --git a/niko-gemini/wrangler.toml b/niko-gemini/wrangler.toml
+index a23ac8d..58fa0e7 100644
+--- a/niko-gemini/wrangler.toml
++++ b/niko-gemini/wrangler.toml
+@@ -1,3 +1,13 @@
+ name = "niko-gemini"
+ main = "src/index.js"
+ compatibility_date = "2025-01-01"
++keep_vars = true
++
++# Penyimpanan kredit per akun
++[[durable_objects.bindings]]
++name = "KREDIT"
++class_name = "Kredit"
++
++[[migrations]]
++tag = "v1"
++new_sqlite_classes = ["Kredit"]
