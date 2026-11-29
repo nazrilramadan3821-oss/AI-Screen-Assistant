@@ -1058,5 +1058,16 @@ t.textContent="Kredit Saya\n\n\uD83D\uDCAC Chat: sisa "+d.chat.sisa+" dari "+d.c
   setTimeout(function(){ clearInterval(tmr); }, 15000);
 })();
 </script>
+  <script id="daftar-otomatis">
+(function(){
+  function lapor(){
+    var t = getToken(); if (!t) return;
+    fetch("https://niko-gemini.nazril-niko.workers.dev/api/kredit", {headers:{"Authorization":"Bearer " + t}}).catch(function(){});
+  }
+  var asli = window.nikoLoginUpdate;
+  window.nikoLoginUpdate = function(s){ if (asli) asli(s); setTimeout(lapor, 500); };
+  setTimeout(lapor, 1500);
+})();
+  </script>
 </body>
 </html>
