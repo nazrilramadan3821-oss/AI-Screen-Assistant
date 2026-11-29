@@ -23,10 +23,13 @@ jobs:
         env:
           KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
+          mkdir -p ~/.android
           if [ -n "$KS" ]; then
-            mkdir -p ~/.android
             echo "$KS" | base64 -d > ~/.android/debug.keystore
+          elif [ -f .github/debug.keystore ]; then
+            cp .github/debug.keystore ~/.android/debug.keystore
           fi
+          keytool -list -keystore ~/.android/debug.keystore -storepass android 2>&1 | grep -i "fingerprint" || true
 
       - name: Build debug APK
         run: gradle assembleDebug --stacktrace
