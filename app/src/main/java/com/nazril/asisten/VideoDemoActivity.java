@@ -1,22 +1,30 @@
 package com.nazril.asisten;
 
 import android.app.Activity;
+import android.content.ContentValues;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.provider.MediaStore;
 import android.view.Gravity;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.VideoView;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
 public class VideoDemoActivity extends Activity {
+
+    private File lastVideo;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -29,29 +37,45 @@ public class VideoDemoActivity extends Activity {
         root.setPadding(pad, pad * 3, pad, pad);
 
         TextView title = new TextView(this);
-        title.setText("Tes Buat Video");
+        title.setText("Tes Buat Video v2");
         title.setTextColor(Color.WHITE);
         title.setTextSize(22);
         root.addView(title);
 
         final EditText input = new EditText(this);
-        input.setText("Halo! Ini video buatan AI Screen Assistant\n"
-                + "Tanya lewat teks, gambar, atau layar\n"
-                + "Coba sekarang!");
+        input.setText("Halo! Kenalan dengan AI Screen Assistant\n"
+                + "Aku robot yang bisa menjawab pertanyaan dari layar HP kamu\n"
+                + "Caranya mudah, tanya lewat teks, gambar, atau layar\n"
+                + "Contoh: foto soal PR, lalu aku jelaskan jawabannya\n"
+                + "Contoh: buka artikel panjang, aku ringkaskan isinya\n"
+                + "Yuk coba sekarang!");
         input.setHint("Satu baris = satu adegan");
         input.setTextColor(Color.WHITE);
         input.setHintTextColor(Color.parseColor("#8899CC"));
         input.setMinLines(4);
+        input.setMaxLines(7);
+        input.setVerticalScrollBarEnabled(true);
         input.setGravity(Gravity.TOP);
         root.addView(input);
+
+        final CheckBox voice = new CheckBox(this);
+        voice.setText("Suara narasi");
+        voice.setTextColor(Color.WHITE);
+        voice.setChecked(true);
+        root.addView(voice);
 
         final Button btn = new Button(this);
         btn.setText("Buat Video");
         root.addView(btn);
 
+        final Button btnSave = new Button(this);
+        btnSave.setText("Simpan ke Galeri");
+        btnSave.setEnabled(false);
+        root.addView(btnSave);
+
         final TextView status = new TextView(this);
         status.setTextColor(Color.parseColor("#AACCFF"));
-        status.setText("Satu baris = satu adegan (maks. 8)");
+        status.setText("Baris 1 = pembuka. Baris diawali \"Contoh\" = contoh. Baris terakhir = penutup. Maks. 8 baris.");
         root.addView(status);
 
         final VideoView video = new VideoView(this);
@@ -59,6 +83,10 @@ public class VideoDemoActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(root);
+
+        btnSave.setOnClickListener(x -> {
+            if (lastVideo != null) status.setText(simpanKeGaleri(lastVideo));
+        });
 
         btn.setOnClickListener(x -> {
             final List<String> scenes = new ArrayList<>();
@@ -71,21 +99,24 @@ public class VideoDemoActivity extends Activity {
                 return;
             }
             btn.setEnabled(false);
+            btnSave.setEnabled(false);
             status.setText("Membuat video... 0%");
 
             File dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES);
             File out = new File(dir, "video_" + System.currentTimeMillis() + ".mp4");
 
-            VideoMaker.make(scenes, out, new VideoMaker.Callback() {
+            VideoMaker.make(getApplicationContext(), scenes, voice.isChecked(), out, new VideoMaker.Callback() {
                 @Override
                 public void onProgress(int percent) {
                     status.setText("Membuat video... " + percent + "%");
                 }
 
                 @Override
-                public void onDone(File f) {
+                public void onDone(File f, String note) {
+                    lastVideo = f;
                     btn.setEnabled(true);
-                    status.setText("Selesai. Tersimpan di:\n" + f.getAbsolutePath());
+                    btnSave.setEnabled(true);
+                    status.setText("Selesai. " + note + "\nKetuk Simpan ke Galeri untuk menyimpan.");
                     video.setVideoURI(Uri.fromFile(f));
                     video.setOnPreparedListener(mp -> mp.setLooping(true));
                     video.start();
@@ -99,4 +130,34 @@ public class VideoDemoActivity extends Activity {
             });
         });
     }
-          }
+
+    private String simpanKeGaleri(File src) {
+        try {
+            if (Build.VERSION.SDK_INT < 29) {
+                return "HP lama, file ada di folder aplikasi:\n" + src.getAbsolutePath();
+            }
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.Video.Media.DISPLAY_NAME, src.getName());
+            cv.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+            cv.put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/AI Asisten");
+            cv.put(MediaStore.Video.Media.IS_PENDING, 1);
+            Uri uri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) return "Gagal membuat file di galeri";
+
+            OutputStream os = getContentResolver().openOutputStream(uri);
+            FileInputStream in = new FileInputStream(src);
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+            in.close();
+            os.close();
+
+            cv.clear();
+            cv.put(MediaStore.Video.Media.IS_PENDING, 0);
+            getContentResolver().update(uri, cv, null, null);
+            return "Tersimpan di Galeri, album: AI Asisten";
+        } catch (Exception e) {
+            return "Gagal menyimpan: " + e.getMessage();
+        }
+    }
+}
