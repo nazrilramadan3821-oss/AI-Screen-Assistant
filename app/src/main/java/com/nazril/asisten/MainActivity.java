@@ -20,8 +20,7 @@ import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends Activity {
-        @android.webkit.JavascriptInterface
-    public void bukaVideo() {
+        
                 private java.io.OutputStream gOut; private java.io.File gFile;
     @android.webkit.JavascriptInterface
     public void galeriBagian(String b64, boolean awal, String ext) {
@@ -66,10 +65,10 @@ public class MainActivity extends Activity {
             gFile.delete();
             return "OK";
         } catch (Exception e) { return "ERR " + e.getMessage(); }
-    }
-        runOnUiThread(() -> startActivity(new android.content.Intent(MainActivity.this, VideoDemoActivity.class)));
-    }
-
+    }@android.webkit.JavascriptInterface
+public void bukaVideo() {
+        runOnUiThread(() -> startActivity(new android.content.Intent(MainActivity.this, VideoDemoActivity.c
+                                                                     }
     private static final int REQ_FILE_CHOOSER = 1;
         private static final int REQ_SCREEN_CAPTURE = 1001;
 
