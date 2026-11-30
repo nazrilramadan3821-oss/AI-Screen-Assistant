@@ -20,6 +20,10 @@ import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends Activity {
+        @android.webkit.JavascriptInterface
+    public void bukaVideo() {
+        runOnUiThread(() -> startActivity(new android.content.Intent(MainActivity.this, VideoDemoActivity.class)));
+    }
 
     private static final int REQ_FILE_CHOOSER = 1;
         private static final int REQ_SCREEN_CAPTURE = 1001;
