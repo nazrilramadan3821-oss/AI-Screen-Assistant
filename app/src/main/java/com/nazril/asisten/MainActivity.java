@@ -22,6 +22,51 @@ import androidx.webkit.WebViewAssetLoader;
 public class MainActivity extends Activity {
         @android.webkit.JavascriptInterface
     public void bukaVideo() {
+                private java.io.OutputStream gOut; private java.io.File gFile;
+    @android.webkit.JavascriptInterface
+    public void galeriBagian(String b64, boolean awal, String ext) {
+        try {
+            if (awal || gOut == null) {
+                gFile = new java.io.File(getCacheDir(), "robot-tmp." + ext);
+                gOut = new java.io.FileOutputStream(gFile);
+            }
+            gOut.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT));
+        } catch (Exception e) { }
+    }
+    @android.webkit.JavascriptInterface
+    public String galeriSelesai(String ext) {
+        try {
+            gOut.close(); gOut = null;
+            String nama = "robot-" + System.currentTimeMillis() + "." + ext;
+            if (android.os.Build.VERSION.SDK_INT < 29) {
+                java.io.File d = getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES);
+                d.mkdirs();
+                java.io.File t = new java.io.File(d, nama);
+                java.io.FileInputStream in0 = new java.io.FileInputStream(gFile);
+                java.io.FileOutputStream out0 = new java.io.FileOutputStream(t);
+                byte[] b0 = new byte[65536]; int n0;
+                while ((n0 = in0.read(b0)) > 0) out0.write(b0, 0, n0);
+                in0.close(); out0.close();
+                return "HP lama, tersimpan di folder aplikasi: " + t.getAbsolutePath();
+            }
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, nama);
+            cv.put(android.provider.MediaStore.Video.Media.MIME_TYPE, ext.equals("mp4") ? "video/mp4" : "video/webm");
+            cv.put(android.provider.MediaStore.Video.Media.RELATIVE_PATH, "Movies/AI Asisten");
+            cv.put(android.provider.MediaStore.Video.Media.IS_PENDING, 1);
+            android.net.Uri uri = getContentResolver().insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);
+            java.io.OutputStream os = getContentResolver().openOutputStream(uri);
+            java.io.FileInputStream in1 = new java.io.FileInputStream(gFile);
+            byte[] b1 = new byte[65536]; int n1;
+            while ((n1 = in1.read(b1)) > 0) os.write(b1, 0, n1);
+            in1.close(); os.close();
+            cv.clear();
+            cv.put(android.provider.MediaStore.Video.Media.IS_PENDING, 0);
+            getContentResolver().update(uri, cv, null, null);
+            gFile.delete();
+            return "OK";
+        } catch (Exception e) { return "ERR " + e.getMessage(); }
+    }
         runOnUiThread(() -> startActivity(new android.content.Intent(MainActivity.this, VideoDemoActivity.class)));
     }
 
