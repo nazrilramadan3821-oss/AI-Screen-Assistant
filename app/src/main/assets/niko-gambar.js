@@ -1,4 +1,19 @@
-(function () {
+(function(){
+  function pasang(){
+    var row=document.getElementById("row");
+    if(!row||document.getElementById("vidBtn")) return;
+    var b=document.createElement("button");
+    b.className="ic"; b.id="vidBtn"; b.title="Buat video";
+    b.setAttribute("aria-label","Buat video"); b.textContent="🎬";
+    var g=document.getElementById("genBtn");
+    if(g&&g.nextSibling) row.insertBefore(b,g.nextSibling); else row.appendChild(b);
+    var st=document.createElement("style");
+    st.textContent="#bar #row{grid-template-columns:repeat(7,minmax(0,1fr))!important}#bar #row>#send{grid-column:6/8!important}#vidBtn::after{content:'Video'}";
+    document.head.appendChild(st);
+    b.addEventListener("click",function(e){e.preventDefault();try{Android.bukaVideo();}catch(x){alert("Fitur video belum tersedia");}});
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",pasang); else pasang();
+})();(function () {
   var URL_GAMBAR = "https://niko-gambar.nazril-niko.workers.dev";
   function pasang() {
     var tombol = document.getElementById("genBtn");
