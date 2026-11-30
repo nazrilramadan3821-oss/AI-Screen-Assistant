@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return "ERR " + e.getMessage(); }
     }@android.webkit.JavascriptInterface
 public void bukaVideo() {
-        runOnUiThread(() -> startActivity(new android.content.Intent(MainActivity.this, VideoDemoActivity.c
+        runOnUiThread(() -> startActivity(new android.content.Intent(MainActivity.this, VideoDemoActivity.class)));
                                                                      }
     private static final int REQ_FILE_CHOOSER = 1;
         private static final int REQ_SCREEN_CAPTURE = 1001;
