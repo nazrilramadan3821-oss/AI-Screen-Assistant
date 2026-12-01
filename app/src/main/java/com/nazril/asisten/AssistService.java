@@ -106,7 +106,7 @@ private int halaman = 0, ulang = 0; private boolean lanjut = false;
       Image img = r.acquireLatestImage();
       if (img == null) return;
       Bitmap bmp = null;
-      boolean failed = false;
+      boolean failed = false; boolean kosong = false;
       try {
         if (want) {
           want = false;
@@ -116,15 +116,24 @@ private int halaman = 0, ulang = 0; private boolean lanjut = false;
           full.copyPixelsFromBuffer(p.getBuffer());
           bmp = Bitmap.createBitmap(full, 0, 0, sw, sh);
           // createBitmap bisa mengembalikan objek yang sama jika ukurannya identik
-          if (bmp != full) full.recycle();
+          if (bmp != full) full.recycle(); kosong = hitamSemua(bmp);
         }
       } catch (Exception e) {
         failed = true;
       }
       img.close();
-      if (failed) done("Gagal mengambil layar. Coba lagi.");
+      if (kosong) done("Aplikasi ini melindungi layarnya, jadi tidak bisa dipindai. Coba buka aplikasi soal atau dokumen lain."); else if (failed) done("Gagal mengambil layar. Coba lagi.");
       else if (bmp != null) analyze(bmp);
     }, ui);
+  }
+
+  private static boolean hitamSemua(Bitmap b) {
+    if (b == null) return true;
+    int w = b.getWidth(), h = b.getHeight();
+    for (int i = 1; i <= 8; i++) for (int j = 1; j <= 8; j++) {
+      if ((b.getPixel(w * i / 9, h * j / 9) & 0x00FFFFFF) != 0) return false;
+    }
+    return true;
   }
 
   @Override
