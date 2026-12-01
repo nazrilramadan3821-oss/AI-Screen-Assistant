@@ -122,7 +122,7 @@ lastTouch = 0; act = n; actStart = now; actEnd = now + dur;
 if (td && web != null) web.evaluateJavascript("try{setAksi(" + n + "," + dur + ")}catch(e){}", null);
 }
 }
-if (teks != null && !teks.trim().isEmpty() && bicaraBola != null) bicaraBola.accept(teks);
+if (teks != null && !teks.trim().isEmpty() && bicaraBola != null) { bicaraBola.accept(teks); SuaraBola.bicara(teks); }
 if (teks != null && !teks.trim().isEmpty() && web != null && shape == SHAPE3D) {
 long ms = 3000 + 70L * teks.length();
 web.evaluateJavascript("try{robotBicara(" + org.json.JSONObject.quote(teks) + "," + ms + ")}catch(e){}", null);
