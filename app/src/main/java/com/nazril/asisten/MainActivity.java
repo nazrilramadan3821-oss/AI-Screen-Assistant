@@ -131,7 +131,7 @@ public void bukaVideo() {
                 byte[] buf = new byte[4096];
                 int n;
                 while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-                String raw = bo.toString("UTF-8");
+                String raw = bo.toString("UTF-8"); if (c.getResponseCode() >= 400) { String pesanErr = raw; try { org.json.JSONObject ej = new org.json.JSONObject(raw); pesanErr = ej.optString("pesan", ej.optString("error", ej.optString("message", raw))); } catch (Exception z) {} throw new Exception("HTTP " + c.getResponseCode() + ": " + pesanErr); }
                 String t = new org.json.JSONObject(raw).getJSONArray("candidates").getJSONObject(0)
                     .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");
                 try {
@@ -141,7 +141,7 @@ public void bukaVideo() {
                     jawaban = t;
                 }
             } catch (Exception e) {
-                jawaban = "Maaf, aku belum bisa menjawab sekarang. Coba lagi.";
+                jawaban = "Maaf, aku belum bisa menjawab sekarang.\n(" + e.getMessage() + ")";
             }
             final String hasil = org.json.JSONObject.quote(jawaban);
             final String idq = org.json.JSONObject.quote(id);
