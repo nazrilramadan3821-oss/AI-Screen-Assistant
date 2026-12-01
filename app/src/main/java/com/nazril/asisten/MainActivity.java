@@ -78,7 +78,7 @@ public void bukaVideo() {
                         private MediaProjectionManager projectionManager;
 
                             @Override
-                                protected void onCreate(Bundle b) {
+                                protected void onCreate(Bundle b) { SuaraBola.init(this);
                                         super.onCreate(b);
 
                                                 loader = new WebViewAssetLoader.Builder()
