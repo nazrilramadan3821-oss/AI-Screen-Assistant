@@ -141,7 +141,7 @@ public void bukaVideo() {
                     jawaban = t;
                 }
             } catch (Exception e) {
-                jawaban = "Maaf, aku belum bisa menjawab sekarang. Coba lagi.";
+                jawaban = "DEBUG: " + e.toString();
             }
             final String hasil = org.json.JSONObject.quote(jawaban);
             final String idq = org.json.JSONObject.quote(id);
