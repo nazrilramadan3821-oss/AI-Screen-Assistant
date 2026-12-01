@@ -244,6 +244,7 @@ window.getToken=window.getToken||function(){try{return Android.getToken()}catch(
     if(n==='Layar'){
       const B=window.Android||{};
       try{ if(B.aksi){B.aksi('Layar','');return}
+           if(B.aksi){B.aksi('Layar','');return}
            if(B.ambilLayar){B.ambilLayar();return}
            if(B.mulai){B.mulai();return} }catch(e){}
       document.getElementById('hero').hidden=true;tambah('ai','Pemindai layar belum tersambung ke aplikasi.');return;
