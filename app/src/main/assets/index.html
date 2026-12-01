@@ -606,7 +606,7 @@ window.rapikanJawaban=function(t){
     return ambil(JSON.parse(s))||t;
   }catch(e){return t}
 };
-window.__ATURAN_BAHASA='[Aturan: jawab dengan teks biasa, JANGAN pakai JSON, kurung kurawal atau kurung siku. Jawab dalam bahasa yang sama dengan pesan pengguna, bahasa apa pun. Kalau katanya salah ketik, tebak maksudnya dan langsung jawab.] ';
+window.__ATURAN_BAHASA='[Catatan: balas dalam bahasa yang sama dengan pesan pengguna, bahasa apa pun. Tetap ikuti format keluaran sistem.] ';
 window.mintaJawaban=(teks)=>new Promise(res=>{
   const id=String(Date.now())+Math.random().toString(36).slice(2);
   window.__cb[id]=t=>res(window.rapikanJawaban(t));
