@@ -227,7 +227,7 @@ box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();kirim()}};
 send.onclick=()=>kirim();
 
 // ===== Jembatan aksi (patch) =====
-window.getToken=window.getToken||function(){try{return Android.getToken()}catch(e){return ''}};
+window.getToken=window.getToken||function(){try{return Android.token()}catch(e){return ''}};
 (function(){
   const mk=(acc,cap)=>{const i=document.createElement('input');i.type='file';i.accept=acc;if(cap)i.setAttribute('capture',cap);i.hidden=true;document.body.appendChild(i);return i};
   const inp={Foto:mk('image/*','environment'),Gambar:mk('image/*')};
@@ -242,6 +242,7 @@ window.getToken=window.getToken||function(){try{return Android.getToken()}catch(
     }
     if(inp[n]){inp[n].click();return}
     if(n==='Layar'){
+      try{ if(window.Android&&Android.startScreenCapture){Android.startScreenCapture();return} }catch(e){}
       const B=window.Android||{};
       try{ if(B.aksi){B.aksi('Layar','');return}
            if(B.aksi){B.aksi('Layar','');return}
