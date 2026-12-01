@@ -1,20 +1,25 @@
 package com.nazril.asisten;
 
 import android.content.Context;
+import android.media.MediaPlayer;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import org.json.JSONArray;
 
 public class SuaraBola {
     public static volatile boolean aktif = true;
+    public static volatile boolean musik = true;
     private static TextToSpeech tts;
     private static Context app;
     private static boolean siap = false;
     private static String antrian = null;
+    private static MediaPlayer mp;
+    private static final Pattern ORKESTRA = Pattern.compile("o[rs]kest[a-z]*", Pattern.CASE_INSENSITIVE);
     private static final Handler h = new Handler(Looper.getMainLooper());
     private static final Runnable kedip = new Runnable() {
         boolean buka = false;
@@ -70,8 +75,27 @@ public class SuaraBola {
         } catch (Exception e) {}
     }
 
+    public static void musikMulai() {
+        if (!musik || app == null) return;
+        try {
+            if (mp == null) {
+                int id = app.getResources().getIdentifier("orkestra", "raw", app.getPackageName());
+                if (id == 0) return;
+                mp = MediaPlayer.create(app, id);
+                if (mp == null) return;
+                mp.setLooping(false);
+            }
+            mp.setVolume(0.25f, 0.25f);
+            if (!mp.isPlaying()) mp.start();
+        } catch (Exception e) {}
+    }
+
+    public static void musikBerhenti() {
+        try { if (mp != null) { mp.stop(); mp.release(); mp = null; } } catch (Exception e) {}
+    }
+
     private static void selesai() {
-        h.post(() -> { h.removeCallbacks(kedip); RobotBodyView.mulutGlobal(false); });
+        h.post(() -> { h.removeCallbacks(kedip); RobotBodyView.mulutGlobal(false); musikBerhenti(); });
     }
 
     public static void bicara(String teks) {
@@ -80,10 +104,13 @@ public class SuaraBola {
         if (bersih.isEmpty() || tts == null) return;
         if (!siap) { antrian = bersih; return; }
         tts.speak(bersih, TextToSpeech.QUEUE_FLUSH, null, "bola" + System.nanoTime());
+        if (ORKESTRA.matcher(bersih).find()) musikMulai();
+        else musikBerhenti();
     }
 
     public static void berhenti() {
         if (tts != null) tts.stop();
+        musikBerhenti();
         selesai();
     }
 }

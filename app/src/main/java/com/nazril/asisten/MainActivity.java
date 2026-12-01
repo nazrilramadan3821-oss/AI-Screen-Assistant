@@ -109,6 +109,7 @@ public void bukaVideo() {
     @JavascriptInterface public String daftarSuara() { return SuaraBola.daftarSuara(); }
     @JavascriptInterface public void pilihSuara(String n) { SuaraBola.pilihSuara(n); }
     @JavascriptInterface public void tesSuara() { SuaraBola.bicara("Halo, aku NIKO. Suara ini sudah dipilih."); }
+    @JavascriptInterface public void musikBola(boolean on) { SuaraBola.musik = on; if (!on) SuaraBola.musikBerhenti(); }
     @JavascriptInterface public void robotBersuara(boolean on) { SuaraBola.aktif = on; if (!on) SuaraBola.berhenti(); }
     protected void onCreate(Bundle b) { SuaraBola.init(this);
                                         super.onCreate(b);

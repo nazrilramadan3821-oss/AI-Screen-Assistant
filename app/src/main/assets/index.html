@@ -310,7 +310,7 @@ const SEK=[
   {k:'suara',t:'Bacakan jawaban',h:'Jawaban AI dibacakan dengan suara',type:'switch'},
   {k:'kecepatan',t:'Kecepatan bicara',type:'range',min:.5,max:2,step:.1,u:'x'},
   {k:'nada',t:'Nada suara',type:'range',min:.5,max:2,step:.1,u:'x'},
-  {k:'bahasa',t:'Bahasa suara',type:'choice',o:['Indonesia','English']},{k:'robotBersuara',t:'Robot bersuara',h:'Robot membacakan gelembung bicaranya',type:'switch'},{t:'Ganti suara robot',type:'btn',run:()=>bukaPilihSuara()}]],
+  {k:'bahasa',t:'Bahasa suara',type:'choice',o:['Indonesia','English']},{k:'robotBersuara',t:'Robot bersuara',h:'Robot membacakan gelembung bicaranya',type:'switch'},{k:'musikBola',t:'Musik orkestra',h:'Musik terdengar saat robot bicara',type:'switch'},{t:'Ganti suara robot',type:'btn',run:()=>bukaPilihSuara()}]],
  ['jawaban','Jawaban AI',[
   {k:'gaya',t:'Panjang jawaban',type:'choice',o:['Singkat','Normal','Detail']},
   {k:'perNomor',t:'Rapi per nomor soal',h:'Cara kerja dan jawaban dipisah tiap nomor',type:'switch'}]],
@@ -330,7 +330,7 @@ const SEK=[
 ];
 
 function simpan(){try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}}
-function ubah(k,v){cfg[k]=v;simpan();apply();if(k==='robotBersuara'){try{Android.robotBersuara(v!==false)}catch(e){}}window.aksi&&window.aksi('Setelan',{...cfg})}
+function ubah(k,v){cfg[k]=v;simpan();apply();if(k==='robotBersuara'){try{Android.robotBersuara(v!==false)}catch(e){}}if(k==='musikBola'){try{Android.musikBola(v!==false)}catch(e){}}window.aksi&&window.aksi('Setelan',{...cfg})}
 
 function apply(){
   const r=document.documentElement;
@@ -585,7 +585,7 @@ function pasangPintasan(){
   sh.insertBefore(mk('pintasIzin','Izin dan pengaturan',bukaIzin),ref);
   sh.insertBefore(mk('pintasSuara','Ganti suara robot',bukaPilihSuara),ref);
 }
-render();apply();kirimBola();try{pasangPintasan()}catch(e){}try{Android.robotBersuara(cfg.robotBersuara!==false)}catch(e){}
+render();apply();kirimBola();try{pasangPintasan()}catch(e){}try{Android.robotBersuara(cfg.robotBersuara!==false)}catch(e){}try{Android.musikBola(cfg.musikBola!==false)}catch(e){}
 </script>
 </body>
 </html>
