@@ -310,7 +310,7 @@ const SEK=[
   {k:'suara',t:'Bacakan jawaban',h:'Jawaban AI dibacakan dengan suara',type:'switch'},
   {k:'kecepatan',t:'Kecepatan bicara',type:'range',min:.5,max:2,step:.1,u:'x'},
   {k:'nada',t:'Nada suara',type:'range',min:.5,max:2,step:.1,u:'x'},
-  {k:'bahasa',t:'Bahasa suara',type:'choice',o:['Indonesia','English']}]],
+  {k:'bahasa',t:'Bahasa suara',type:'choice',o:['Indonesia','English']},{k:'robotBersuara',t:'Robot bersuara',h:'Robot membacakan gelembung bicaranya',type:'switch'}]],
  ['jawaban','Jawaban AI',[
   {k:'gaya',t:'Panjang jawaban',type:'choice',o:['Singkat','Normal','Detail']},
   {k:'perNomor',t:'Rapi per nomor soal',h:'Cara kerja dan jawaban dipisah tiap nomor',type:'switch'}]],
@@ -329,7 +329,7 @@ const SEK=[
 ];
 
 function simpan(){try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}}
-function ubah(k,v){cfg[k]=v;simpan();apply();window.aksi&&window.aksi('Setelan',{...cfg})}
+function ubah(k,v){cfg[k]=v;simpan();apply();if(k==='robotBersuara'){try{Android.robotBersuara(v!==false)}catch(e){}}window.aksi&&window.aksi('Setelan',{...cfg})}
 
 function apply(){
   const r=document.documentElement;
@@ -495,7 +495,7 @@ $('#kosX').onclick=()=>$('#kostum').hidden=true;
 $('#kostum').onclick=e=>{if(e.target.id==='kostum')e.currentTarget.hidden=true};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#kostum').hidden=true});
 
-render();apply();kirimBola();
+render();apply();kirimBola();try{Android.robotBersuara(cfg.robotBersuara!==false)}catch(e){}
 </script>
 </body>
 </html>
