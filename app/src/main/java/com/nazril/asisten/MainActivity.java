@@ -117,6 +117,8 @@ public void bukaVideo() {
                 java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/sapa").openConnection();
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Content-Type", "application/json");
+                String tk = NikoLogin.token();
+                if (tk != null && !tk.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + tk);
                 c.setDoOutput(true);
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(30000);
