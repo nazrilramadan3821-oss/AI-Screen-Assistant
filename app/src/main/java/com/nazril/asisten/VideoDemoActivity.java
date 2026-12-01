@@ -72,6 +72,10 @@ public class VideoDemoActivity extends Activity {
         btnSave.setText("Simpan ke Galeri");
         btnSave.setEnabled(false);
         root.addView(btnSave);
+                android.widget.Button btn2d = new android.widget.Button(this);
+        btn2d.setText("Video 2D (kartun)");
+        btn2d.setOnClickListener(v2d -> startActivity(new android.content.Intent(this, Video2DActivity.class)));
+        root.addView(btn2d);
 
         final TextView status = new TextView(this);
         status.setTextColor(Color.parseColor("#AACCFF"));
