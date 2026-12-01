@@ -77,7 +77,36 @@ public void bukaVideo() {
                     private WebViewAssetLoader loader;
                         private MediaProjectionManager projectionManager;
 
-                                                            @JavascriptInterface public void robotBersuara(boolean on) { SuaraBola.aktif = on; if (!on) SuaraBola.berhenti(); }
+                                                            @JavascriptInterface public String statusIzin() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            o.put("overlay", android.provider.Settings.canDrawOverlays(this));
+            o.put("notif", androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled());
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            o.put("baterai", pm != null && pm.isIgnoringBatteryOptimizations(getPackageName()));
+            o.put("akses", aksesAktif());
+        } catch (Exception e) {}
+        return o.toString();
+    }
+    private boolean aksesAktif() {
+        String d = android.provider.Settings.Secure.getString(getContentResolver(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return d != null && d.contains(getPackageName() + "/com.nazril.asisten.NikoAccess");
+    }
+    @JavascriptInterface public void bukaIzin(String jenis) {
+        android.content.Intent i;
+        try {
+            switch (jenis) {
+                case "overlay": i = new android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName())); break;
+                case "notif": i = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()); break;
+                case "baterai": i = new android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS); break;
+                case "akses": i = new android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS); break;
+                default: i = new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getPackageName()));
+            }
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {}
+    }
+    @JavascriptInterface public void robotBersuara(boolean on) { SuaraBola.aktif = on; if (!on) SuaraBola.berhenti(); }
     protected void onCreate(Bundle b) { SuaraBola.init(this);
                                         super.onCreate(b);
 
