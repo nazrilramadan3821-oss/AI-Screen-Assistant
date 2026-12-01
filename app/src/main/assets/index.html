@@ -149,6 +149,7 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
     <button data-buka="bola"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg> Ukuran bola</button>
     <button data-buka="tampilan"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg> Tampilan aplikasi</button>
     <button data-buka="kostum"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-1-.8-1.4-.8-2.2 0-.8.6-1.4 1.5-1.4H17a4 4 0 0 0 4-4c0-4.4-4-8.6-9-8.6z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/></svg> Kostum bola</button>
+    <button data-buka="jawaban"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> Bahasa jawaban</button>
     <button id="mHapus"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> <span>Hapus obrolan</span></button>
     <button data-aksi="Kredit"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg> Kredit Saya</button>
   </div>
@@ -287,7 +288,7 @@ async function kirim(teks){
 // ===== Pengaturan =====
 // Setiap perubahan disimpan dan dikirim ke window.aksi('Setelan', semuaPengaturan).
 // Fungsi mintaJawaban(teks, mode, pengaturan) juga menerima semua pengaturan ini.
-const DEF={nama:'AI Asisten',akun:'Nazril',sapaan:true,jedaSapaan:30,tema:'Gelap',aksen:0,teks:100,orbTampil:true,kos:{av:{bentuk:'Bulat',ukuran:52,warna:'asli',isi:'',foto:''},fl:{bentuk:'Bulat',ukuran:56,warna:'asli',isi:'',foto:''}},suara:false,kecepatan:1,nada:1,bahasa:'Indonesia',gaya:'Normal',perNomor:true,isiOtomatis:true,guliHabis:true,jeda:5,cekUlang:true,rasio:'9:16',durasi:60,riwayat:true};
+const DEF={nama:'AI Asisten',akun:'Nazril',sapaan:true,jedaSapaan:30,tema:'Gelap',aksen:0,teks:100,orbTampil:true,kos:{av:{bentuk:'Bulat',ukuran:52,warna:'asli',isi:'',foto:''},fl:{bentuk:'Bulat',ukuran:56,warna:'asli',isi:'',foto:''}},suara:false,kecepatan:1,nada:1,bahasa:'Indonesia',gaya:'Normal',bahasaJawab:'Otomatis',perNomor:true,isiOtomatis:true,guliHabis:true,jeda:5,cekUlang:true,rasio:'9:16',durasi:60,riwayat:true};
 const AKSEN=[['Biru','#3b82f6','#7c5cff'],['Ungu','#8b5cf6','#d946ef'],['Merah','#f43f5e','#fb923c'],['Hijau','#10b981','#06b6d4'],['Oranye','#f59e0b','#ef4444']];
 const KEY='asisten-setelan';
 let cfg=JSON.parse(JSON.stringify(DEF));
@@ -312,7 +313,7 @@ const SEK=[
   {k:'nada',t:'Nada suara',type:'range',min:.5,max:2,step:.1,u:'x'},
   {k:'bahasa',t:'Bahasa suara',type:'choice',o:['Indonesia','English']},{k:'robotBersuara',t:'Robot bersuara',h:'Robot membacakan gelembung bicaranya',type:'switch'},{k:'musikBola',t:'Musik orkestra',h:'Musik terdengar saat robot bicara',type:'switch'},{t:'Ganti suara robot',type:'btn',run:()=>bukaPilihSuara()}]],
  ['jawaban','Jawaban AI',[
-  {k:'gaya',t:'Panjang jawaban',type:'choice',o:['Singkat','Normal','Detail']},
+  {k:'gaya',t:'Panjang jawaban',type:'choice',o:['Singkat','Normal','Detail']},{k:'bahasaJawab',t:'Bahasa jawaban',h:'Otomatis = ikut bahasa pesanmu',type:'choice',o:['Otomatis','Indonesia','English','Español','Français','日本語','中文','한국어','العربية']},
   {k:'perNomor',t:'Rapi per nomor soal',h:'Cara kerja dan jawaban dipisah tiap nomor',type:'switch'}]],
  ['layar','Pemindai layar',[
   {k:'isiOtomatis',t:'Isi jawaban otomatis',type:'switch'},
@@ -606,7 +607,12 @@ window.rapikanJawaban=function(t){
     return ambil(JSON.parse(s))||t;
   }catch(e){return t}
 };
-window.__ATURAN_BAHASA='[Catatan: balas dalam bahasa yang sama dengan pesan pengguna, bahasa apa pun. Tetap ikuti format keluaran sistem.] ';
+Object.defineProperty(window,'__ATURAN_BAHASA',{configurable:true,get:function(){
+  const peta={'Indonesia':'Indonesia','English':'Inggris','Español':'Spanyol','Français':'Prancis','日本語':'Jepang','中文':'Mandarin','한국어':'Korea','العربية':'Arab'};
+  const L=(typeof cfg!=='undefined'&&cfg.bahasaJawab)||'Otomatis';
+  if(L==='Otomatis'||!peta[L])return '[Catatan: balas dalam bahasa yang sama dengan pesan pengguna, bahasa apa pun. Tetap ikuti format keluaran sistem.] ';
+  return '[Catatan: balas selalu dalam bahasa '+peta[L]+', apa pun bahasa pesan pengguna. Tetap ikuti format keluaran sistem.] ';
+}});
 window.mintaJawaban=(teks)=>new Promise(res=>{
   const id=String(Date.now())+Math.random().toString(36).slice(2);
   window.__cb[id]=t=>res(window.rapikanJawaban(t));
