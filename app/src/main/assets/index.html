@@ -614,7 +614,39 @@ window.mintaJawaban=(teks)=>new Promise(res=>{
 });
 render();apply();kirimBola();try{pasangPintasan()}catch(e){}try{Android.robotBersuara(cfg.robotBersuara!==false)}catch(e){}try{Android.musikBola(cfg.musikBola!==false)}catch(e){}
 
-// === PATCH: panel Akun ===
+// === PATCH: panel Akun tersambung ke login Google ===
+window.akunInfo={masuk:false};
+window.nikoLoginUpdate=function(j){
+  try{
+    const o=typeof j==='string'?JSON.parse(j):j;
+    window.akunInfo=o||{masuk:false};
+    cfg.akun=(o&&o.masuk&&o.nama)?o.nama:'Belum masuk';
+    simpan();apply();isiAkun();
+  }catch(e){}
+};
+window.nikoLoginError=function(m){const i=document.getElementById('akunInfo');if(i)i.textContent=String(m)};
+function isiAkun(){
+  const box=document.getElementById('akunBox');if(!box)return;
+  const o=window.akunInfo||{masuk:false};
+  box.textContent='';
+  const gaya='display:block;width:100%;text-align:left;margin:8px 0;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:12px;padding:13px;font:15px system-ui';
+  const h=document.createElement('h3');h.textContent='Akun';h.style.margin='0 0 6px';box.appendChild(h);
+  const sub=document.createElement('div');sub.style.cssText='color:#94a3b8;margin-bottom:10px';
+  sub.textContent=o.masuk?('Masuk sebagai: '+(o.nama||'')+(o.email?' ('+o.email+')':'')):'Belum masuk. Chat butuh login Google.';
+  box.appendChild(sub);
+  const info=document.createElement('div');info.id='akunInfo';info.style.cssText='color:#94a3b8;font-size:13px;margin:6px 0';
+  const btn=document.createElement('button');
+  if(o.masuk){
+    btn.textContent='Ganti akun / keluar';btn.style.cssText=gaya+';color:#f87171';
+    btn.onclick=function(){try{Android.logoutGoogle();info.textContent='Keluar...'}catch(e){info.textContent='Gagal: '+e.message}};
+  }else{
+    btn.textContent='Masuk dengan Google';btn.style.cssText=gaya+';background:linear-gradient(135deg,#3b82f6,#7c5cff);color:#fff';
+    btn.onclick=function(){try{Android.loginGoogle();info.textContent='Membuka layar masuk...'}catch(e){info.textContent='Gagal: '+e.message}};
+  }
+  box.appendChild(btn);box.appendChild(info);
+  const tutup=document.createElement('button');tutup.textContent='Tutup';tutup.style.cssText=gaya;
+  tutup.onclick=function(){document.getElementById('akunPanel').style.display='none'};box.appendChild(tutup);
+}
 function bukaAkun(){
   let ov=document.getElementById('akunPanel');
   if(!ov){
@@ -626,31 +658,10 @@ function bukaAkun(){
     ov.appendChild(b);document.body.appendChild(ov);
   }
   ov.style.display='flex';
-  const box=document.getElementById('akunBox');box.textContent='';
-  const gaya='display:block;width:100%;text-align:left;margin:8px 0;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:12px;padding:13px;font:15px system-ui';
-  const h=document.createElement('h3');h.textContent='Akun';h.style.margin='0 0 6px';box.appendChild(h);
-  const sub=document.createElement('div');sub.textContent='Masuk sebagai: '+cfg.akun;sub.style.cssText='color:#94a3b8;margin-bottom:10px';box.appendChild(sub);
-  const nm=document.createElement('input');nm.value=cfg.akun;nm.maxLength=24;nm.placeholder='Nama tampilan';nm.style.cssText=gaya;box.appendChild(nm);
-  const simpanNama=document.createElement('button');simpanNama.textContent='Simpan nama';simpanNama.style.cssText=gaya;
-  simpanNama.onclick=function(){ubah('akun',nm.value.trim()||'Pengguna');sub.textContent='Masuk sebagai: '+cfg.akun;info.textContent='Nama disimpan.'};
-  box.appendChild(simpanNama);
-  const ganti=document.createElement('button');ganti.textContent='Ganti akun / keluar';ganti.style.cssText=gaya+';color:#f87171';
-  ganti.onclick=function(){
-    const A=window.Android||{};
-    const daftar=['gantiAkun','keluarAkun','logout','keluar','signOut','switchAccount','bukaLogin','login','masuk'];
-    for(let n=0;n<daftar.length;n++){
-      if(typeof A[n]==='function'||typeof A[daftar[n]]==='function'){
-        try{A[daftar[n]]();info.textContent='Membuka layar masuk...';return}catch(e){}
-      }
-    }
-    try{if(typeof A.aksi==='function'){A.aksi('GantiAkun','');info.textContent='Permintaan ganti akun dikirim.';return}}catch(e){}
-    info.textContent='Fungsi ganti akun belum ada di sisi aplikasi.';
-  };
-  box.appendChild(ganti);
-  const info=document.createElement('div');info.style.cssText='color:#94a3b8;font-size:13px;margin:6px 0';box.appendChild(info);
-  const tutup=document.createElement('button');tutup.textContent='Tutup';tutup.style.cssText=gaya;
-  tutup.onclick=function(){ov.style.display='none'};box.appendChild(tutup);
+  isiAkun();
+  try{window.nikoLoginUpdate(Android.akun())}catch(e){}
 }
+try{window.nikoLoginUpdate(Android.akun())}catch(e){}
 (function(){
   const b=document.querySelector('#sheet [data-aksi="Akun"]');
   if(b){b.removeAttribute('data-aksi');b.onclick=function(){sheet.hidden=true;bukaAkun()}}
