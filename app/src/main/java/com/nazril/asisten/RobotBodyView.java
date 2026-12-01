@@ -185,7 +185,7 @@ public static void aksiAIGlobal(String teks, org.json.JSONArray langkah) {
         addView(web, new FrameLayout.LayoutParams(-1, -1));
         web.addJavascriptInterface(new Object() {
             @android.webkit.JavascriptInterface
-            public void gelembung(final String t, final int istirahat) {
+            public void gelembung(final String t, final int istirahat) { SuaraBola.bicara(t);
                 post(new Runnable() { public void run() {
                     if (shape == SHAPE3D && bicaraGerak != null) bicaraGerak.accept(t, istirahat);
                 } });
