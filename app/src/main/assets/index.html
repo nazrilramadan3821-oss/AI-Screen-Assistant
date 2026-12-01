@@ -310,7 +310,7 @@ const SEK=[
   {k:'suara',t:'Bacakan jawaban',h:'Jawaban AI dibacakan dengan suara',type:'switch'},
   {k:'kecepatan',t:'Kecepatan bicara',type:'range',min:.5,max:2,step:.1,u:'x'},
   {k:'nada',t:'Nada suara',type:'range',min:.5,max:2,step:.1,u:'x'},
-  {k:'bahasa',t:'Bahasa suara',type:'choice',o:['Indonesia','English']},{k:'robotBersuara',t:'Robot bersuara',h:'Robot membacakan gelembung bicaranya',type:'switch'}]],
+  {k:'bahasa',t:'Bahasa suara',type:'choice',o:['Indonesia','English']},{k:'robotBersuara',t:'Robot bersuara',h:'Robot membacakan gelembung bicaranya',type:'switch'},{t:'Ganti suara robot',type:'btn',run:()=>bukaPilihSuara()}]],
  ['jawaban','Jawaban AI',[
   {k:'gaya',t:'Panjang jawaban',type:'choice',o:['Singkat','Normal','Detail']},
   {k:'perNomor',t:'Rapi per nomor soal',h:'Cara kerja dan jawaban dipisah tiap nomor',type:'switch'}]],
@@ -542,7 +542,50 @@ function isiIzin(box){
   seg.style.cssText='margin-top:14px;width:100%;background:#1e293b;color:#e2e8f0;border:0;border-radius:12px;padding:12px';
   seg.onclick=()=>isiIzin(box);box.appendChild(seg);
 }
-render();apply();kirimBola();try{Android.robotBersuara(cfg.robotBersuara!==false)}catch(e){}
+function bukaPilihSuara(){
+  let ov=document.getElementById('suaraPanel');
+  if(!ov){
+    ov=document.createElement('div');ov.id='suaraPanel';
+    ov.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center';
+    ov.onclick=e=>{if(e.target===ov)ov.hidden=true};
+    const box=document.createElement('div');box.id='suaraBox';
+    box.style.cssText='width:100%;max-width:520px;max-height:85%;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:20px 20px 0 0;padding:18px;font:15px system-ui;box-sizing:border-box';
+    ov.appendChild(box);document.body.appendChild(ov);
+  }
+  ov.hidden=false;
+  const box=document.getElementById('suaraBox');box.textContent='';
+  const h=document.createElement('h3');h.textContent='Pilih suara robot';h.style.margin='0 0 12px';box.appendChild(h);
+  let daftar=[];try{daftar=JSON.parse(Android.daftarSuara())}catch(e){}
+  if(!daftar.length){
+    const p=document.createElement('p');
+    p.textContent='Suara belum tersedia. Pasang Text-to-speech bahasa Indonesia di pengaturan HP, lalu coba lagi.';
+    box.appendChild(p);return;
+  }
+  const gaya='display:block;width:100%;text-align:left;margin:6px 0;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:12px;font:15px system-ui';
+  daftar.forEach(n=>{
+    const bt=document.createElement('button');bt.textContent=n;bt.style.cssText=gaya;
+    bt.onclick=()=>{try{Android.pilihSuara(n);Android.tesSuara()}catch(e){}};
+    box.appendChild(bt);
+  });
+  const tes=document.createElement('button');tes.textContent='Tes suara';tes.style.cssText=gaya;
+  tes.onclick=()=>{try{Android.tesSuara()}catch(e){}};
+  box.appendChild(tes);
+}
+function pasangPintasan(){
+  if(document.getElementById('pintasIzin'))return;
+  const sh=typeof sheet!=='undefined'?sheet:null;
+  const ref=sh&&sh.querySelector('button');if(!ref)return;
+  const mk=(id,label,fn)=>{
+    const bt=ref.cloneNode(false);bt.id=id;
+    bt.removeAttribute('data-aksi');bt.removeAttribute('data-buka');
+    bt.textContent=label;
+    bt.onclick=()=>{sh.hidden=true;fn()};
+    return bt;
+  };
+  sh.insertBefore(mk('pintasIzin','Izin dan pengaturan',bukaIzin),ref);
+  sh.insertBefore(mk('pintasSuara','Ganti suara robot',bukaPilihSuara),ref);
+}
+render();apply();kirimBola();try{pasangPintasan()}catch(e){}try{Android.robotBersuara(cfg.robotBersuara!==false)}catch(e){}
 </script>
 </body>
 </html>

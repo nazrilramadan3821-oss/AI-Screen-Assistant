@@ -5,11 +5,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import java.util.Locale;
+import org.json.JSONArray;
 
 public class SuaraBola {
     public static volatile boolean aktif = true;
     private static TextToSpeech tts;
+    private static Context app;
     private static boolean siap = false;
     private static String antrian = null;
     private static final Handler h = new Handler(Looper.getMainLooper());
@@ -24,10 +27,12 @@ public class SuaraBola {
 
     public static void init(Context c) {
         if (tts != null) return;
-        tts = new TextToSpeech(c.getApplicationContext(), s -> {
+        app = c.getApplicationContext();
+        tts = new TextToSpeech(app, s -> {
             if (s != TextToSpeech.SUCCESS) return;
             siap = true;
             tts.setLanguage(new Locale("id", "ID"));
+            terapkanSuara(app.getSharedPreferences("p", Context.MODE_PRIVATE).getString("suara_tts", null));
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { h.post(() -> { h.removeCallbacks(kedip); h.post(kedip); }); }
                 @Override public void onDone(String id) { selesai(); }
@@ -35,6 +40,34 @@ public class SuaraBola {
             });
             if (antrian != null) { String t = antrian; antrian = null; bicara(t); }
         });
+    }
+
+    public static String daftarSuara() {
+        JSONArray a = new JSONArray();
+        if (tts == null || !siap) return a.toString();
+        try {
+            for (Voice v : tts.getVoices()) {
+                String bahasa = v.getLocale().getLanguage();
+                if (!bahasa.equals("id") && !bahasa.equals("en")) continue;
+                if (v.isNetworkConnectionRequired()) continue;
+                a.put(v.getName());
+            }
+        } catch (Exception e) {}
+        return a.toString();
+    }
+
+    public static void pilihSuara(String nama) {
+        if (app != null) app.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putString("suara_tts", nama).apply();
+        terapkanSuara(nama);
+    }
+
+    private static void terapkanSuara(String nama) {
+        if (tts == null || !siap || nama == null) return;
+        try {
+            for (Voice v : tts.getVoices()) {
+                if (v.getName().equals(nama)) { tts.setVoice(v); return; }
+            }
+        } catch (Exception e) {}
     }
 
     private static void selesai() {
