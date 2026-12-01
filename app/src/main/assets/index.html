@@ -682,6 +682,54 @@ try{window.nikoLoginUpdate(Android.akun())}catch(e){}
   const b=document.querySelector('#sheet [data-aksi="Akun"]');
   if(b){b.removeAttribute('data-aksi');b.onclick=function(){sheet.hidden=true;bukaAkun()}}
 })();
+
+// === PATCH: panel Kredit Saya ===
+function bukaKredit(){
+  let ov=document.getElementById('kreditPanel');
+  if(!ov){
+    ov=document.createElement('div');ov.id='kreditPanel';
+    ov.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center';
+    ov.onclick=function(e){if(e.target===ov)ov.style.display='none'};
+    const b=document.createElement('div');b.id='kreditBox';
+    b.style.cssText='width:100%;max-width:520px;max-height:85%;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:20px 20px 0 0;padding:18px;font:15px system-ui;box-sizing:border-box';
+    ov.appendChild(b);document.body.appendChild(ov);
+  }
+  ov.style.display='flex';
+  const box=document.getElementById('kreditBox');
+  const gaya='display:block;width:100%;text-align:left;margin:8px 0;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:12px;padding:13px;font:15px system-ui';
+  const NAMA={chat:'Chat',gambar:'Gambar',layar:'Scan layar',sapaan:'Sapaan dan chat aplikasi'};
+  const kepala=function(){box.textContent='';const h=document.createElement('h3');h.textContent='Kredit Saya';h.style.margin='0 0 10px';box.appendChild(h)};
+  const tutup=function(){const t=document.createElement('button');t.textContent='Tutup';t.style.cssText=gaya;t.onclick=function(){ov.style.display='none'};box.appendChild(t)};
+  const teks=function(m){kepala();const d=document.createElement('div');d.textContent=m;d.style.cssText='color:#94a3b8;margin:6px 0 12px';box.appendChild(d);tutup()};
+  teks('Memuat...');
+  const id=String(Date.now())+Math.random().toString(36).slice(2);
+  window.__cb[id]=function(t){
+    let o=null;try{o=JSON.parse(t)}catch(e){}
+    if(!o||typeof o!=='object'){teks('Data kredit tidak terbaca.');return}
+    if(typeof o.galat==='string'){teks('Gagal memuat: '+o.galat);return}
+    const baris=Object.keys(o).filter(function(k){return o[k]&&typeof o[k]==='object'&&typeof o[k].sisa==='number'&&typeof o[k].batas==='number'});
+    if(!baris.length){teks(String(o.message||o.pesan||'Data kredit tidak dikenali.'));return}
+    kepala();
+    baris.forEach(function(k){
+      const v=o[k];
+      const r=document.createElement('div');r.style.cssText='margin:12px 0';
+      const a=document.createElement('div');a.style.cssText='display:flex;justify-content:space-between';
+      const n=document.createElement('span');n.textContent=NAMA[k]||k;
+      const c=document.createElement('span');c.textContent=v.sisa+' sisa dari '+v.batas;c.style.color='#94a3b8';
+      a.appendChild(n);a.appendChild(c);
+      const bar=document.createElement('div');bar.style.cssText='height:8px;border-radius:99px;background:#1e293b;margin-top:6px;overflow:hidden';
+      const isi=document.createElement('div');isi.style.cssText='height:100%;background:linear-gradient(135deg,#3b82f6,#7c5cff);width:'+(v.batas?Math.round(v.sisa/v.batas*100):0)+'%';
+      bar.appendChild(isi);r.appendChild(a);r.appendChild(bar);box.appendChild(r);
+    });
+    const cat=document.createElement('div');cat.textContent='Kredit direset tiap hari pukul 00.00 WITA.';cat.style.cssText='color:#94a3b8;font-size:13px;margin:10px 0';box.appendChild(cat);
+    tutup();
+  };
+  try{Android.mintaKredit(id)}catch(e){delete window.__cb[id];teks('Fitur kredit belum tersambung ke aplikasi.')}
+}
+(function(){
+  const b=document.querySelector('#sheet [data-aksi="Kredit"]');
+  if(b){b.removeAttribute('data-aksi');b.onclick=function(){sheet.hidden=true;bukaKredit()}}
+})();
 </script>
 </body>
 </html>

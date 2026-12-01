@@ -148,6 +148,30 @@ public void bukaVideo() {
             runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + hasil + ")", null));
         }).start();
     }
+    @JavascriptInterface public void mintaKredit(String id) {
+        new Thread(() -> {
+            String hasil;
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/kredit").openConnection();
+                c.setRequestMethod("GET");
+                String tk = NikoLogin.token();
+                if (tk != null && !tk.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + tk);
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(15000);
+                java.io.InputStream in = c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream();
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                hasil = bo.toString("UTF-8");
+            } catch (Exception e) {
+                hasil = "{\"galat\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}";
+            }
+            final String h = org.json.JSONObject.quote(hasil);
+            final String idq = org.json.JSONObject.quote(id);
+            runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + h + ")", null));
+        }).start();
+    }
     @JavascriptInterface public void robotBersuara(boolean on) { SuaraBola.aktif = on; if (!on) SuaraBola.berhenti(); }
     protected void onCreate(Bundle b) { SuaraBola.init(this);
                                         super.onCreate(b);
