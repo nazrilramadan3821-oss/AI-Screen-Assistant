@@ -110,6 +110,42 @@ public void bukaVideo() {
     @JavascriptInterface public void pilihSuara(String n) { SuaraBola.pilihSuara(n); }
     @JavascriptInterface public void tesSuara() { SuaraBola.bicara("Halo, aku NIKO. Suara ini sudah dipilih."); }
     @JavascriptInterface public void musikBola(boolean on) { SuaraBola.musik = on; if (!on) SuaraBola.musikBerhenti(); }
+    @JavascriptInterface public void mintaJawaban(String teks, String id) {
+        new Thread(() -> {
+            String jawaban;
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/sapa").openConnection();
+                c.setRequestMethod("POST");
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setDoOutput(true);
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(30000);
+                org.json.JSONObject body = new org.json.JSONObject().put("contents", new org.json.JSONArray().put(new org.json.JSONObject()
+                    .put("role", "user")
+                    .put("parts", new org.json.JSONArray().put(new org.json.JSONObject().put("text", teks)))));
+                c.getOutputStream().write(body.toString().getBytes("UTF-8"));
+                java.io.InputStream in = c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream();
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                String raw = bo.toString("UTF-8");
+                String t = new org.json.JSONObject(raw).getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");
+                try {
+                    org.json.JSONObject j = new org.json.JSONObject(t);
+                    jawaban = j.optString("teks", j.optString("jawaban", t));
+                } catch (Exception x) {
+                    jawaban = t;
+                }
+            } catch (Exception e) {
+                jawaban = "Maaf, aku belum bisa menjawab sekarang. Coba lagi.";
+            }
+            final String hasil = org.json.JSONObject.quote(jawaban);
+            final String idq = org.json.JSONObject.quote(id);
+            runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + hasil + ")", null));
+        }).start();
+    }
     @JavascriptInterface public void robotBersuara(boolean on) { SuaraBola.aktif = on; if (!on) SuaraBola.berhenti(); }
     protected void onCreate(Bundle b) { SuaraBola.init(this);
                                         super.onCreate(b);

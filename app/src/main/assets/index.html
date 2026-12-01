@@ -585,6 +585,13 @@ function pasangPintasan(){
   sh.insertBefore(mk('pintasIzin','Izin dan pengaturan',bukaIzin),ref);
   sh.insertBefore(mk('pintasSuara','Ganti suara robot',bukaPilihSuara),ref);
 }
+window.__cb={};
+window.__jawab=(id,t)=>{const f=window.__cb[id];if(f){delete window.__cb[id];f(t)}};
+window.mintaJawaban=(teks)=>new Promise(res=>{
+  const id=String(Date.now())+Math.random().toString(36).slice(2);
+  window.__cb[id]=res;
+  try{Android.mintaJawaban(teks,id)}catch(e){res('Maaf, jembatan AI belum tersambung.')}
+});
 render();apply();kirimBola();try{pasangPintasan()}catch(e){}try{Android.robotBersuara(cfg.robotBersuara!==false)}catch(e){}try{Android.musikBola(cfg.musikBola!==false)}catch(e){}
 </script>
 </body>
