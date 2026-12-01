@@ -442,7 +442,7 @@ function gayaOrb(el,k){
   if(k.isi){const n=[...k.isi].length,t=document.createElement('span');t.textContent=k.isi;
     t.style.fontSize=Math.round(k.ukuran*(n<=1?.5:n===2?.38:.28))+'px';el.appendChild(t)}
 }
-const BENTUK_KODE={'Bulat':0,'Kotak bulat':1,'Kotak':2,'Telur':3,'Segi enam':4,'Berlian':5,'Bintang':6};
+const BENTUK_KODE={'Bulat':0,'Kotak bulat':1,'Kotak':2,'Telur':3,'Segi enam':4,'Berlian':5,'Bintang':6,'Robot 3D':7};
 function kirimBola(){
   try{
     const k=cfg.kos.fl;if(!k||!(k.bentuk in BENTUK_KODE))return;
