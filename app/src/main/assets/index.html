@@ -587,10 +587,30 @@ function pasangPintasan(){
 }
 window.__cb={};
 window.__jawab=(id,t)=>{const f=window.__cb[id];if(f){delete window.__cb[id];f(t)}};
+window.rapikanJawaban=function(t){
+  if(typeof t!=='string')return t;
+  let s=t.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+  if(!/^[\[{]/.test(s))return t;
+  try{
+    const ambil=o=>{
+      if(typeof o==='string')return o;
+      if(Array.isArray(o))return o.map(ambil).filter(Boolean).join('\n');
+      if(o&&typeof o==='object'){
+        for(const k of ['message','pesan','jawaban','answer','response','text','teks','content','error','result','output','translation']){
+          if(o[k]!=null){const r=ambil(o[k]);if(r)return r}
+        }
+        return Object.values(o).map(ambil).filter(Boolean).join('\n');
+      }
+      return o==null?'':String(o);
+    };
+    return ambil(JSON.parse(s))||t;
+  }catch(e){return t}
+};
+window.__ATURAN_BAHASA='[Aturan: jawab dengan teks biasa, JANGAN pakai JSON, kurung kurawal atau kurung siku. Jawab dalam bahasa yang sama dengan pesan pengguna, bahasa apa pun. Kalau katanya salah ketik, tebak maksudnya dan langsung jawab.] ';
 window.mintaJawaban=(teks)=>new Promise(res=>{
   const id=String(Date.now())+Math.random().toString(36).slice(2);
-  window.__cb[id]=res;
-  try{Android.mintaJawaban(teks,id)}catch(e){res('Maaf, jembatan AI belum tersambung.')}
+  window.__cb[id]=t=>res(window.rapikanJawaban(t));
+  try{Android.mintaJawaban(window.__ATURAN_BAHASA+teks,id)}catch(e){res('Maaf, jembatan AI belum tersambung.')}
 });
 render();apply();kirimBola();try{pasangPintasan()}catch(e){}try{Android.robotBersuara(cfg.robotBersuara!==false)}catch(e){}try{Android.musikBola(cfg.musikBola!==false)}catch(e){}
 </script>
