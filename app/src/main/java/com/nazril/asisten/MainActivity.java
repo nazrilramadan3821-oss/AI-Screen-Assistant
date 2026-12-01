@@ -77,8 +77,7 @@ public void bukaVideo() {
                     private WebViewAssetLoader loader;
                         private MediaProjectionManager projectionManager;
 
-                            @Override
-                                @JavascriptInterface public void robotBersuara(boolean on) { SuaraBola.aktif = on; if (!on) SuaraBola.berhenti(); }
+                                                            @JavascriptInterface public void robotBersuara(boolean on) { SuaraBola.aktif = on; if (!on) SuaraBola.berhenti(); }
     protected void onCreate(Bundle b) { SuaraBola.init(this);
                                         super.onCreate(b);
 
