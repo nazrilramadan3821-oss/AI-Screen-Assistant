@@ -442,10 +442,18 @@ function gayaOrb(el,k){
   if(k.isi){const n=[...k.isi].length,t=document.createElement('span');t.textContent=k.isi;
     t.style.fontSize=Math.round(k.ukuran*(n<=1?.5:n===2?.38:.28))+'px';el.appendChild(t)}
 }
+const BENTUK_KODE={'Bulat':0,'Kotak bulat':1,'Kotak':2,'Telur':3,'Segi enam':4,'Berlian':5,'Bintang':6};
+function kirimBola(){
+  try{
+    const k=cfg.kos.fl;if(!k||!(k.bentuk in BENTUK_KODE))return;
+    const w=(k.warna&&k.warna[0]==='#')?parseInt(k.warna.slice(1),16):0;
+    const B=window.NikoSimpan;if(B&&B.kostum)B.kostum(BENTUK_KODE[k.bentuk],w,k.isi||'');
+  }catch(e){}
+}
 function ubahK(p,ulang=true){
   Object.assign(cfg.kos[kt],p);simpan();apply();
   if(ulang)renderKostum();else gayaOrb($('#kPrev'),cfg.kos[kt]);
-  window.aksi&&window.aksi('Setelan',JSON.parse(JSON.stringify(cfg)));
+  window.aksi&&window.aksi('Setelan',JSON.parse(JSON.stringify(cfg))); kirimBola();
 }
 function renderKostum(){
   const B=$('#kosBody'),k=cfg.kos[kt],ps=v=>`aria-pressed="${v}"`;
@@ -487,7 +495,7 @@ $('#kosX').onclick=()=>$('#kostum').hidden=true;
 $('#kostum').onclick=e=>{if(e.target.id==='kostum')e.currentTarget.hidden=true};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#kostum').hidden=true});
 
-render();apply();
+render();apply();kirimBola();
 </script>
 </body>
 </html>
