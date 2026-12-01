@@ -613,10 +613,20 @@ Object.defineProperty(window,'__ATURAN_BAHASA',{configurable:true,get:function()
   if(L==='Otomatis'||!peta[L])return '[Catatan: balas dalam bahasa yang sama dengan pesan pengguna, bahasa apa pun. Tetap ikuti format keluaran sistem.] ';
   return '[Catatan: balas selalu dalam bahasa '+peta[L]+', apa pun bahasa pesan pengguna. Tetap ikuti format keluaran sistem.] ';
 }});
+window.__awalan=function(){
+  const m=(typeof mode!=='undefined')?mode:'AI Chat';
+  const N={
+    'Pemecah Soal':'[Mode Pemecah Soal: jawab per nomor soal. Tiap nomor tulis langkah singkat lalu baris "Jawaban: ...". Teliti dalam hitungan dan jangan bertele-tele.] ',
+    'Programmer':'[Mode Programmer: jawab sebagai programmer berpengalaman. Beri kode yang langsung bisa dipakai dengan penjelasan singkat, sebutkan bahasa atau library yang dipakai, dan tunjukkan bagian yang diubah kalau memperbaiki kode.] ',
+    'Terjemahan':'[Mode Terjemahan: terjemahkan teks pengguna. Keluarkan HANYA hasil terjemahan tanpa penjelasan. Kalau teksnya berbahasa Indonesia terjemahkan ke Inggris, selain itu ke Indonesia, kecuali pengguna menyebut bahasa tujuan. Tetap ikuti format keluaran sistem.] '
+  };
+  const n=N[m]||'';
+  return m==='Terjemahan'?n:(window.__ATURAN_BAHASA+n);
+};
 window.mintaJawaban=(teks)=>new Promise(res=>{
   const id=String(Date.now())+Math.random().toString(36).slice(2);
   window.__cb[id]=t=>res(window.rapikanJawaban(t));
-  try{Android.mintaJawaban(window.__ATURAN_BAHASA+teks,id)}catch(e){res('Maaf, jembatan AI belum tersambung.')}
+  try{Android.mintaJawaban(window.__awalan()+teks,id)}catch(e){res('Maaf, jembatan AI belum tersambung.')}
 });
 render();apply();kirimBola();try{pasangPintasan()}catch(e){}try{Android.robotBersuara(cfg.robotBersuara!==false)}catch(e){}try{Android.musikBola(cfg.musikBola!==false)}catch(e){}
 
