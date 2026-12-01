@@ -136,12 +136,12 @@ public void bukaVideo() {
                     .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");
                 try {
                     org.json.JSONObject j = new org.json.JSONObject(t);
-                    jawaban = j.optString("teks", j.optString("jawaban", t));
+                    jawaban = j.optString("teks", j.optString("jawaban", j.optString("response", t)));
                 } catch (Exception x) {
                     jawaban = t;
                 }
             } catch (Exception e) {
-                jawaban = "DEBUG: " + e.toString();
+                jawaban = "Maaf, aku belum bisa menjawab sekarang. Coba lagi.";
             }
             final String hasil = org.json.JSONObject.quote(jawaban);
             final String idq = org.json.JSONObject.quote(id);
