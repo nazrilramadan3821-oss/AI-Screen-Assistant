@@ -62,5 +62,6 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_config" />
         </service>
+        <activity android:name="com.nazril.asisten.Video2DActivity" android:exported="false" />
     </application>
 </manifest>
