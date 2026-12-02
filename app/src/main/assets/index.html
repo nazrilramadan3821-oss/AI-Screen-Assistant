@@ -502,12 +502,12 @@ function bukaIzin(){
   if(!ov){
     ov=document.createElement('div');ov.id='izinPanel';
     ov.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center';
-    ov.onclick=e=>{if(e.target===ov)ov.hidden=true};
+    ov.onclick=e=>{if(e.target===ov)ov.style.display='none'};
     const box=document.createElement('div');box.id='izinBox';
     box.style.cssText='width:100%;max-width:520px;max-height:85%;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:20px 20px 0 0;padding:18px;font:15px system-ui;box-sizing:border-box';
     ov.appendChild(box);document.body.appendChild(ov);
   }
-  ov.hidden=false;isiIzin(document.getElementById('izinBox'));
+  ov.style.display='flex';isiIzin(document.getElementById('izinBox'));
 }
 function isiIzin(box){
   let st={};try{st=JSON.parse(Android.statusIzin())}catch(e){}
@@ -541,26 +541,26 @@ function isiIzin(box){
   });
   const seg=document.createElement('button');seg.textContent='Perbarui status';
   seg.style.cssText='margin-top:14px;width:100%;background:#1e293b;color:#e2e8f0;border:0;border-radius:12px;padding:12px';
-  seg.onclick=()=>isiIzin(box);box.appendChild(seg);
+  seg.onclick=()=>isiIzin(box);box.appendChild(seg);tombolTutupPanel(box);
 }
 function bukaPilihSuara(){
   let ov=document.getElementById('suaraPanel');
   if(!ov){
     ov=document.createElement('div');ov.id='suaraPanel';
     ov.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center';
-    ov.onclick=e=>{if(e.target===ov)ov.hidden=true};
+    ov.onclick=e=>{if(e.target===ov)ov.style.display='none'};
     const box=document.createElement('div');box.id='suaraBox';
     box.style.cssText='width:100%;max-width:520px;max-height:85%;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:20px 20px 0 0;padding:18px;font:15px system-ui;box-sizing:border-box';
     ov.appendChild(box);document.body.appendChild(ov);
   }
-  ov.hidden=false;
+  ov.style.display='flex';
   const box=document.getElementById('suaraBox');box.textContent='';
   const h=document.createElement('h3');h.textContent='Pilih suara robot';h.style.margin='0 0 12px';box.appendChild(h);
   let daftar=[];try{daftar=JSON.parse(Android.daftarSuara())}catch(e){}
   if(!daftar.length){
     const p=document.createElement('p');
     p.textContent='Suara belum tersedia. Pasang Text-to-speech bahasa Indonesia di pengaturan HP, lalu coba lagi.';
-    box.appendChild(p);return;
+    box.appendChild(p);tombolTutupPanel(box);return;
   }
   const gaya='display:block;width:100%;text-align:left;margin:6px 0;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:12px;font:15px system-ui';
   daftar.forEach(n=>{
@@ -570,7 +570,7 @@ function bukaPilihSuara(){
   });
   const tes=document.createElement('button');tes.textContent='Tes suara';tes.style.cssText=gaya;
   tes.onclick=()=>{try{Android.tesSuara()}catch(e){}};
-  box.appendChild(tes);
+  box.appendChild(tes);tombolTutupPanel(box);
 }
 function pasangPintasan(){
   if(document.getElementById('pintasIzin'))return;
@@ -748,6 +748,16 @@ function tombolKontak(el){
 }
 ;bukaKredit()}}
 })();
+
+// === PATCH: tombol Tutup di panel ===
+function tombolTutupPanel(box){
+  const ov=box.parentNode;
+  const t=document.createElement('button');
+  t.textContent='Tutup';
+  t.style.cssText='display:block;width:100%;margin-top:10px;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:12px;padding:13px;font:15px system-ui';
+  t.onclick=function(){ov.style.display='none'};
+  box.appendChild(t);
+}
 </script>
 </body>
 </html>
