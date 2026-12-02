@@ -141,7 +141,13 @@ public void bukaVideo() {
                     jawaban = t;
                 }
             } catch (Exception e) {
-                jawaban = "Maaf, aku belum bisa menjawab sekarang.\n(" + e.getMessage() + ")";
+                String em = String.valueOf(e.getMessage());
+                if (em.contains("diblokir")) { int ix = em.indexOf(": "); jawaban = ix >= 0 ? em.substring(ix + 2) : "Akunmu diblokir. Hubungi admin."; }
+                else if (em.contains("MENUNGGU")) jawaban = "Akunmu sedang menunggu persetujuan admin. Kamu bisa chat setelah disetujui, silakan hubungi admin.";
+                else if (em.contains("BELUM_MASUK")) jawaban = "Kamu belum masuk. Buka menu lalu Akun untuk masuk dengan Google.";
+                else if (em.contains("KREDIT_HABIS")) jawaban = "Kredit chat hari ini sudah habis. Coba lagi besok.";
+                else if (em.contains("GAGAL")) jawaban = "Layanan AI sedang bermasalah. Coba lagi sebentar lagi.";
+                else jawaban = "Maaf, aku belum bisa menjawab sekarang. Coba lagi.\n(" + em + ")";
             }
             final String hasil = org.json.JSONObject.quote(jawaban);
             final String idq = org.json.JSONObject.quote(id);
@@ -171,6 +177,14 @@ public void bukaVideo() {
             final String idq = org.json.JSONObject.quote(id);
             runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + h + ")", null));
         }).start();
+    }
+    @JavascriptInterface public void bukaTautan(String url) {
+        if (!"https://www.tiktok.com/@nazz38210".equals(url) && !"https://discord.gg/BHGxGFGph".equals(url)) return;
+        try {
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {}
     }
     @JavascriptInterface public void robotBersuara(boolean on) { SuaraBola.aktif = on; if (!on) SuaraBola.berhenti(); }
     protected void onCreate(Bundle b) { SuaraBola.init(this);

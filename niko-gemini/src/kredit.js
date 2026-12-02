@@ -37,6 +37,20 @@ export class Kredit extends DurableObject {
   async semua() {
     return (await this.ctx.storage.get("daftar")) || {};
   }
+  async lonjakan() {
+    const BATAS_LONJAKAN = 40; // permintaan per menit yang masih wajar
+    const sekarang = Date.now();
+    let w = (await this.ctx.storage.get("waktu")) || [];
+    w = w.filter((t) => sekarang - t < 60000);
+    w.push(sekarang);
+    await this.ctx.storage.put("waktu", w);
+    if (w.length > BATAS_LONJAKAN && (await this.cekStatus()) === "disetujui") {
+      await this.ctx.storage.put("status", "diblokir");
+      await this.ctx.storage.put("alasanBlokir", "otomatis: " + w.length + " permintaan dalam 1 menit");
+      return true;
+    }
+    return false;
+  }
   async cekStatus() {
     return (await this.ctx.storage.get("status")) || "menunggu";
   }
@@ -45,8 +59,8 @@ export class Kredit extends DurableObject {
   }
   async sisa() {
     const d = await this.data();
-    const satu = j => ({ sisa: Math.max(0, BATAS[j] - d[j]), batas: BATAS[j] });
-    return { chat: satu("chat"), gambar: satu("gambar") };
+    const satu = j => ({ sisa: Math.max(0, BATAS[j] - (d[j] || 0)), batas: BATAS[j] });
+    return { chat: satu("chat"), gambar: satu("gambar"), layar: satu("layar"), sapaan: satu("sapaan") };
   }
 }
 

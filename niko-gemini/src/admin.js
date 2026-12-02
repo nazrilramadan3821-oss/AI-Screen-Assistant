@@ -17,7 +17,7 @@ async function daftarPengguna(env) {
     const d = dompet(env, uid);
     const [s, st] = await Promise.all([d.sisa(), d.cekStatus()]);
     const gratis = bebasList.includes(String(uid).toLowerCase()) || bebasList.includes(String(v.email || "").toLowerCase());
-    return { uid, status: gratis ? "disetujui" : st, email: v.email || uid, chat: s.chat.batas - s.chat.sisa, gambar: s.gambar.batas - s.gambar.sisa, terakhir: String(v.terakhir).slice(0, 10) };
+    return { uid, status: gratis ? "disetujui" : st, email: v.email || uid, chat: s.chat.batas - s.chat.sisa, gambar: s.gambar.batas - s.gambar.sisa, sapaan: s.sapaan.batas - s.sapaan.sisa, layar: s.layar.batas - s.layar.sisa, terakhir: String(v.terakhir).slice(0, 10) };
   }));
   const rank = { menunggu: 0, disetujui: 1, diblokir: 2 };
   return hasil.sort((a, b) => rank[a.status] - rank[b.status]);
@@ -78,7 +78,7 @@ th,td{text-align:left;padding:8px;border-bottom:1px solid var(--g)}
 <section id="isi" hidden>
 <div class="k r"><div><b id="jp">0</b><span>pengguna</span></div><div><b id="jc">0</b><span>chat</span></div><div><b id="jg">0</b><span>gambar</span></div></div>
 <div class="k"><label for="cari">Cari email</label><input id="cari" type="search">
-<div class="w"><table><thead><tr><th>Email</th><th class="n">Chat hari ini</th><th class="n">Gambar hari ini</th><th>Terakhir</th><th>Status</th></tr></thead><tbody id="baris"></tbody></table></div></div>
+<div class="w"><table><thead><tr><th>Email</th><th class="n">Chat hari ini</th><th class="n">Gambar hari ini</th><th class="n">Sapaan hari ini</th><th class="n">Scan layar hari ini</th><th>Terakhir</th><th>Status</th></tr></thead><tbody id="baris"></tbody></table></div></div>
 <button id="keluar" type="button">Kunci kembali</button></section></main>
 <script>
 const $=i=>document.getElementById(i);let semua=[];let kunciAktif="";
@@ -99,7 +99,7 @@ function gambar(){const q=$("cari").value.trim().toLowerCase();
 const t=semua.filter(u=>String(u.email||"").toLowerCase().includes(q));
 const b=$("baris");b.replaceChildren();
 for(const u of t){const tr=document.createElement("tr");
-tr.append(sel(u.email||"-"),sel(String(u.chat??0),"n"),sel(String(u.gambar??0),"n"),sel(u.terakhir||"-"),aksi(u));b.append(tr)}
+tr.append(sel(u.email||"-"),sel(String(u.chat??0),"n"),sel(String(u.gambar??0),"n"),sel(String(u.sapaan??0),"n"),sel(String(u.layar??0),"n"),sel(u.terakhir||"-"),aksi(u));b.append(tr)}
 $("jp").textContent=semua.length;
 $("jc").textContent=semua.reduce((n,u)=>n+(Number(u.chat)||0),0);
 $("jg").textContent=semua.reduce((n,u)=>n+(Number(u.gambar)||0),0)}

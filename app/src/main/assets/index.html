@@ -280,7 +280,7 @@ async function kirim(teks){
   const balasan=tambah('ai','…');
   // SAMBUNGKAN: ganti dengan pemanggilan AI kamu yang lama.
   // window.mintaJawaban(teks, mode) harus mengembalikan teks jawaban.
-  try{balasan.textContent=window.mintaJawaban?await window.mintaJawaban(teks,mode,cfg):'Halaman siap. Sambungkan ke fungsi AI kamu.';bicara(balasan.textContent)}
+  try{balasan.textContent=window.mintaJawaban?await window.mintaJawaban(teks,mode,cfg):'Halaman siap. Sambungkan ke fungsi AI kamu.';bicara(balasan.textContent);tombolKontak(balasan)}
   catch(e){balasan.textContent='Gagal menjawab. Coba kirim lagi.'}
   chat.scrollTop=chat.scrollHeight;
 }
@@ -728,7 +728,25 @@ function bukaKredit(){
 }
 (function(){
   const b=document.querySelector('#sheet [data-aksi="Kredit"]');
-  if(b){b.removeAttribute('data-aksi');b.onclick=function(){sheet.hidden=true;bukaKredit()}}
+  if(b){b.removeAttribute('data-aksi');b.onclick=function(){sheet.hidden=true
+// === PATCH: tombol kontak admin ===
+function tombolKontak(el){
+  const t=el.textContent||'';
+  if(t.indexOf('nazz38210')<0&&t.indexOf('discord.gg/BHGxGFGph')<0)return;
+  const w=document.createElement('div');
+  w.style.cssText='align-self:flex-start;display:flex;gap:8px;margin-top:8px;flex-wrap:wrap';
+  const daftar=[['TikTok','https://www.tiktok.com/@nazz38210'],['Discord','https://discord.gg/BHGxGFGph']];
+  daftar.forEach(function(d){
+    const b=document.createElement('button');
+    b.textContent=d[0];
+    b.style.cssText='padding:10px 18px;border-radius:99px;font:700 14px system-ui;color:#fff;background:linear-gradient(135deg,#3b82f6,#7c5cff);border:0';
+    b.onclick=function(){try{Android.bukaTautan(d[1])}catch(e){try{window.open(d[1],'_blank')}catch(z){}}};
+    w.appendChild(b);
+  });
+  chat.insertBefore(w,el.nextSibling);
+  chat.scrollTop=chat.scrollHeight;
+}
+;bukaKredit()}}
 })();
 </script>
 </body>
