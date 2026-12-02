@@ -28,6 +28,7 @@ public class AssistService extends Service implements OverlayController.Listener
   private VirtualDisplay vd;
   private ImageReader ir;
   private OverlayController overlay;
+  private static final int MAKS_HALAMAN = 30;
   private GeminiVisionClient client;
   private boolean want = false, busy = false;
 private int halaman = 0, ulang = 0; private boolean lanjut = false;
@@ -327,7 +328,7 @@ java.util.regex.Matcher ml = java.util.regex.Pattern.compile("\\s*\\[LANJUT\\]\\
 if (ml.find()) { lagi = true; s = s.substring(0, ml.start()); }
 if (!galat) { halaman++; ulang = 0; if (semua.length() > 0) semua.append("\n\n"); semua.append(s.trim()); }
 RobotBodyView.aksiGlobal(aksi, komen);
-if (lagi && !galat && halaman < 6 && NikoAccess.inst != null && !mintaStop) {
+if (lagi && !galat && halaman < MAKS_HALAMAN && NikoAccess.inst != null && !mintaStop) {
 tampilStop();
 overlay.hidePanel();
 ui.postDelayed(() -> geserLayar(), 300);
@@ -337,10 +338,10 @@ mintaStop = false; sembunyiStop();
 String tampil = semua.toString();
 if (tampil.isEmpty()) tampil = s;
 else if (galat) tampil = tampil + "\n\n(" + s + ")";
-else if (lagi && halaman >= 6) tampil = tampil + "\n\n(Berhenti di halaman 6. Ketuk bola lagi untuk lanjut.)";
+else if (lagi && halaman >= MAKS_HALAMAN) tampil = tampil + "\n\n(Berhenti di halaman " + MAKS_HALAMAN + ". Ketuk bola lagi untuk lanjut.)";
 if (!galat && semua.length() > 0) {
   overlay.simpanRiwayat(tampil);
-  ingat(semua.toString(), !(lagi && halaman >= 6));
+  ingat(semua.toString(), !(lagi && halaman >= MAKS_HALAMAN));
 }
 overlay.showPanel(tampil);
   }
