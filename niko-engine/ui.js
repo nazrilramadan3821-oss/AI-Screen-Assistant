@@ -6,24 +6,31 @@
   box.style.cssText = "position:fixed;right:12px;bottom:90px;z-index:999999;text-align:right";
   box.innerHTML =
     '<div hidden style="width:260px;max-height:50vh;overflow:auto;background:#111;color:#fff;padding:10px;border-radius:10px;text-align:left">' +
-    '<input type="password" placeholder="APP_TOKEN" style="width:100%;box-sizing:border-box;padding:8px">' +
     '<button id="niko-solve">Pindai & Jawab</button> <button id="niko-fill" disabled>Isi Jawaban</button>' +
     '<pre style="white-space:pre-wrap"></pre></div><button id="niko-open">NIKO</button>';
   document.body.appendChild(box);
   const q = s => box.querySelector(s);
-  const input = q("input"), out = q("pre"), fill = q("#niko-fill"), solve = q("#niko-solve");
-  try { input.value = localStorage.getItem("nikoToken") || ""; } catch (e) {}
+  const out = q("pre"), fill = q("#niko-fill"), solve = q("#niko-solve");
   q("#niko-open").onclick = () => { q("div").hidden = !q("div").hidden; };
+
+  // ✓ cocok | ≈ mirip (cek dulu) | ? ragu, tidak diisi | (tidak cocok)
+  function baris(p, i) {
+    let tanda;
+    if (p.conflict) tanda = " ? ragu: cek ulang beda (" + p.alt + "), tidak diisi";
+    else if (p.matched) tanda = (p.fuzzy ? " ≈ mirip, cek dulu" : " ✓") + (p.unverified ? " · belum dicek ulang" : "");
+    else tanda = " (tidak cocok)";
+    return (i + 1) + ". " + p.answer + tanda;
+  }
+
   solve.onclick = async () => {
-    S.token = input.value.trim();
-    try { localStorage.setItem("nikoToken", S.token); } catch (e) {}
     S.reset(); fill.disabled = true; solve.disabled = true;
     out.textContent = "Memproses...";
     try {
       await S.solve();
-      out.textContent = S.preview().map((p, i) =>
-        (i + 1) + ". " + p.answer + (p.matched ? " ✓" : " (tidak cocok)")).join("\n");
-      fill.disabled = false;
+      const pv = S.preview();
+      const siap = pv.filter(p => p.matched).length;
+      out.textContent = "Siap diisi: " + siap + " dari " + pv.length + "\n" + pv.map(baris).join("\n");
+      fill.disabled = siap === 0;
     } catch (e) { out.textContent = e.message; }
     solve.disabled = false;
   };

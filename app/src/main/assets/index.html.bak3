@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Asisten</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap">
+<style>
+:root{
+  --ink:#060a14; --panel:#0d1322; --raise:#141c33; --line:#1a2340;
+  --tx:#e9edfb; --mut:#7f89aa; --blue:#3b82f6; --vio:#7c5cff;
+  --grad:linear-gradient(135deg,var(--blue),var(--vio));
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  background:radial-gradient(90% 45% at 85% -5%,rgba(59,130,246,.18),transparent 70%),var(--ink);
+  color:var(--tx);
+  font:15px/1.5 "Plus Jakarta Sans",system-ui,-apple-system,Roboto,sans-serif;
+  overflow:hidden;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+.app{position:relative;height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+
+/* Header */
+header{display:flex;align-items:center;gap:12px;padding:14px 20px 10px}
+.logo{width:40px;height:40px;border-radius:13px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 6px 20px rgba(91,110,255,.35)}
+.logo svg{width:22px;height:22px;fill:#fff;stroke:none}
+.ttl{flex:1;min-width:0}
+.ttl b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em}
+.ttl small{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+.ttl small::before{content:"";width:7px;height:7px;border-radius:50%;background:#34d399}
+.icon-btn{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);color:var(--tx)}
+
+/* Mode */
+.modes{display:flex;gap:6px;overflow-x:auto;padding:6px 20px 12px;scrollbar-width:none}
+.modes::-webkit-scrollbar{display:none}
+.mode{flex:none;padding:8px 16px;border-radius:99px;font-size:13.5px;font-weight:500;color:var(--mut);border:1px solid transparent;transition:background .2s,color .2s}
+.mode[aria-pressed="true"]{background:var(--grad);color:#fff;font-weight:700;box-shadow:0 6px 18px rgba(91,110,255,.3)}
+
+/* Chat */
+main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;flex-direction:column;scroll-behavior:smooth}
+.hero{margin-top:auto;padding-bottom:16px}
+.hero h1{font-size:30px;line-height:1.15;font-weight:800;letter-spacing:-.025em}
+.hero p{margin-top:8px;color:var(--mut);max-width:30ch}
+.quick{margin-top:22px;border-top:1px solid var(--line)}
+.quick button{width:100%;display:flex;align-items:center;gap:14px;padding:15px 2px;border-bottom:1px solid var(--line);text-align:left}
+.quick .qi{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--panel);color:#8fb4ff}
+.quick span b{display:block;font-weight:700}
+.quick span small{color:var(--mut);font-size:12.5px}
+.quick .go{margin-left:auto;color:var(--mut)}
+.quick button:active{background:var(--panel)}
+
+.msg{max-width:86%;padding:11px 15px;border-radius:20px;margin-top:10px;white-space:pre-wrap;word-wrap:break-word}
+.msg.user{align-self:flex-end;background:var(--grad);color:#fff;border-bottom-right-radius:6px}
+.msg.ai{align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:6px}
+
+/* Bola avatar */
+.orb{position:absolute;right:20px;bottom:14px;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;line-height:1;overflow:hidden;
+  background:radial-gradient(circle at 32% 26%,var(--o1,#a9c9ff),var(--o2,#3b82f6) 58%,var(--o3,#2447c5));
+  box-shadow:0 10px 28px var(--og,rgba(59,130,246,.55));animation:napas 3.2s ease-in-out infinite}
+@keyframes napas{50%{transform:scale(1.07);filter:brightness(1.15)}}
+
+/* Dock */
+.dock{padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--ink) 85%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.tray{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:8px}
+.tool{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0;border-radius:12px;font-size:10.5px;color:var(--mut)}
+.tool svg{width:22px;height:22px;color:var(--tx)}
+.tool:active{background:var(--panel)}
+
+.composer{display:flex;align-items:flex-end;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:6px;transition:border-color .2s}
+.composer:focus-within{border-color:var(--blue)}
+.composer textarea{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--tx);font:inherit;resize:none;max-height:120px;padding:9px 4px 9px 14px}
+.composer textarea::placeholder{color:var(--mut)}
+.round{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none}
+.sheet{position:absolute;top:calc(62px + env(safe-area-inset-top));right:20px;z-index:5;min-width:250px;max-height:72vh;overflow-y:auto;background:var(--raise);border:1px solid var(--line);border-radius:16px;padding:6px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.sheet[hidden]{display:none}
+.sheet button{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border-radius:10px;text-align:left}
+.sheet button:active{background:var(--panel)}
+.send{background:var(--grad);color:#fff}
+.send:disabled{opacity:.4}
+
+:root[data-tema="terang"]{--ink:#f4f6fc;--panel:#fff;--raise:#eaeef9;--line:#dfe4f1;--tx:#10162b;--mut:#5b6588;color-scheme:light}
+:root[data-tema="terang"] .quick .qi{color:var(--blue)}
+
+/* Pengaturan */
+.set{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;background:rgba(2,5,12,.6)}
+.set[hidden]{display:none}
+.set-panel{width:100%;max-width:560px;margin:0 auto;max-height:90%;overflow-y:auto;background:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;padding:0 20px calc(24px + env(safe-area-inset-bottom));animation:naik .28s ease}
+@keyframes naik{from{transform:translateY(40px);opacity:0}}
+.set-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:18px 0 12px;background:var(--ink)}
+.set-head b{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.set h2{font-size:13.5px;font-weight:700;color:var(--blue);margin:22px 0 2px;scroll-margin-top:70px}
+.row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+.row.col{flex-direction:column;align-items:stretch;gap:10px}
+.lab{flex:1;min-width:0}
+.lab b{display:block;font-weight:500}
+.lab small{color:var(--mut);font-size:12.5px}
+.sw{position:relative;width:46px;height:28px;border-radius:99px;background:var(--raise);border:1px solid var(--line);flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:var(--mut);transition:transform .2s,background .2s}
+.sw[aria-checked="true"]{background:var(--grad);border-color:transparent}
+.sw[aria-checked="true"]::after{transform:translateX(18px);background:#fff}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{padding:7px 14px;border-radius:99px;font-size:13px;background:var(--panel);border:1px solid var(--line);color:var(--mut)}
+.seg button[aria-pressed="true"]{background:var(--grad);border-color:transparent;color:#fff;font-weight:700}
+.seg .dot{width:34px;height:34px;padding:0;border-radius:50%}
+.seg .dot[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--tx)}
+.rng{display:flex;align-items:center;gap:12px}
+.rng input{flex:1;accent-color:var(--blue)}
+.rng output{min-width:64px;text-align:right;color:var(--mut);font-size:13px}
+.act{width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line);font-weight:500}
+.act.dng{color:#f87171}
+.txt{width:100%;padding:11px 14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);color:var(--tx);font:inherit;outline:0}
+.txt:focus{border-color:var(--blue)}
+.gelembung{position:absolute;right:20px;max-width:230px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 4px 16px;font-size:13px;opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .25s,transform .25s}
+.gelembung.on{opacity:1;transform:none}
+.hint{color:var(--mut);font-size:12.5px;margin-top:10px}
+.orb[hidden]{display:none}
+.prev{display:grid;place-items:center;height:130px;flex:none}
+#kostum{flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px}
+#kostum .set-panel{border-radius:24px;border-bottom:1px solid var(--line);max-height:72%;animation:none}
+.orb span{position:relative;z-index:1}
+.orb iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;pointer-events:none}
+.bentuk{position:absolute;inset:14%;background:radial-gradient(circle at 32% 26%,var(--o1,#a9c9ff),var(--o2,#3b82f6) 58%,var(--o3,#2447c5))}
+.orb.mata::after{content:"";position:absolute;left:50%;top:44%;width:calc(var(--u)*.11);height:calc(var(--u)*.11);border-radius:50%;background:#fff;box-shadow:calc(var(--u)*.2) 0 0 #fff;transform:translate(calc(var(--u)*-.155),-50%)}
+.prev-orb{position:relative;animation:none}
+.seg input[type=color]{width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:50%;background:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg></div>
+    <div class="ttl"><b>AI Asisten</b><small>Siap membantu</small></div>
+    <button class="icon-btn" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  </header>
+
+  <div class="sheet" id="sheet" hidden>
+    <button data-buka="pengaturan"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg> Pengaturan</button>
+    <button data-aksi="Kuis"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg> Kuis latihan</button>
+    <button data-aksi="Akun"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> <span id="akunLabel">Akun: Nazril</span></button>
+    <button data-buka="nama"><svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v2M15 13v2"/></svg> Nama AI</button>
+    <button data-buka="sapaan"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg> Jeda sapaan</button>
+    <button data-buka="bola"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg> Ukuran bola</button>
+    <button data-buka="tampilan"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg> Tampilan aplikasi</button>
+    <button data-buka="kostum"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-1-.8-1.4-.8-2.2 0-.8.6-1.4 1.5-1.4H17a4 4 0 0 0 4-4c0-4.4-4-8.6-9-8.6z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/></svg> Kostum bola</button>
+    <button id="mHapus"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> <span>Hapus obrolan</span></button>
+    <button data-aksi="Kredit"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg> Kredit Saya</button>
+  </div>
+
+  <nav class="modes" id="modes" aria-label="Mode">
+    <button class="mode" aria-pressed="true" data-ph="Tulis pertanyaan atau soal…">AI Chat</button>
+    <button class="mode" aria-pressed="false" data-ph="Ketik atau tempel soal…">Pemecah Soal</button>
+    <button class="mode" aria-pressed="false" data-ph="Tulis kode atau pertanyaan…">Programmer</button>
+    <button class="mode" aria-pressed="false" data-ph="Teks yang mau diterjemahkan…">Terjemahan</button>
+  </nav>
+
+  <main id="chat">
+    <section class="hero" id="hero">
+      <h1>Halo, mau<br>tanya apa?</h1>
+      <p>Ketik soal, unggah foto soal, atau pindai layar.</p>
+      <div class="quick">
+        <button data-q="Jelaskan soal ini:"><i class="qi"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg></i><span><b>Jelaskan soal</b><small>Ketik atau tempel soalnya</small></span><svg class="go" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button data-aksi="Gambar"><i class="qi"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg></i><span><b>Baca gambar</b><small>Foto soal dibaca oleh AI</small></span><svg class="go" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+        <button data-aksi="Layar"><i class="qi"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></i><span><b>Rangkum layar</b><small>Pindai layar lalu ringkas</small></span><svg class="go" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+    </section>
+    <button class="orb" id="orb" aria-label="Pindai layar"></button>
+    <div class="gelembung" id="gelembung" role="status"></div>
+  </main>
+
+  <footer class="dock">
+    <div class="tray" id="tray">
+      <button class="tool" data-aksi="Foto"><svg viewBox="0 0 24 24"><path d="M14.5 4h-5L8 6H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="12.5" r="3.5"/></svg>Foto</button>
+      <button class="tool" data-aksi="Layar"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Layar</button>
+      <button class="tool" data-aksi="Bicara"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Bicara</button>
+      <button class="tool" data-aksi="Suara"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>Suara</button>
+      <button class="tool" data-aksi="Riwayat"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Riwayat</button>
+      <button class="tool" data-aksi="BuatGambar"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>Gambar</button>
+      <button class="tool" data-aksi="BuatVideo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Video</button>
+    </div>
+    <div class="composer">
+      <textarea id="box" rows="1" placeholder="Tulis pertanyaan atau soal…" aria-label="Pertanyaan"></textarea>
+      <button class="round send" id="send" aria-label="Kirim" disabled><svg viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg></button>
+    </div>
+  </footer>
+</div>
+
+<div class="set" id="setelan" hidden>
+  <div class="set-panel" role="dialog" aria-label="Pengaturan">
+    <div class="set-head"><b>Pengaturan</b><button class="icon-btn" id="setX" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div id="setBody"></div>
+  </div>
+</div>
+
+<div class="set" id="kostum" hidden>
+  <div class="prev"><div class="orb prev-orb" id="kPrev"></div></div>
+  <div class="set-panel" role="dialog" aria-label="Atur tampilan AI">
+    <div class="set-head"><b>Atur tampilan AI</b><button class="icon-btn" id="kosX" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div id="kosBody"></div>
+    <input type="file" id="kFile" accept="image/*" hidden>
+  </div>
+</div>
+
+<button id="genBtn" hidden aria-hidden="true"></button>
+<script src="niko-gambar.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const box=$('#box'), send=$('#send'), chat=$('#chat'), sheet=$('#sheet');
+let mode='AI Chat';
+
+// Mode
+document.querySelectorAll('.mode').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.mode').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  mode=b.textContent; box.placeholder=b.dataset.ph; box.focus();
+});
+
+// Kotak ketik
+const fit=()=>{box.style.height='auto';box.style.height=Math.min(box.scrollHeight,120)+'px';send.disabled=!box.value.trim()};
+box.oninput=fit;
+box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();kirim()}};
+send.onclick=()=>kirim();
+
+// ===== Jembatan aksi (patch) =====
+window.getToken=window.getToken||function(){try{return Android.token()}catch(e){return ''}};
+(function(){
+  const mk=(acc,cap)=>{const i=document.createElement('input');i.type='file';i.accept=acc;if(cap)i.setAttribute('capture',cap);i.hidden=true;document.body.appendChild(i);return i};
+  const inp={Foto:mk('image/*','environment'),Gambar:mk('image/*')};
+  Object.keys(inp).forEach(k=>{const i=inp[k];i.onchange=()=>{const f=i.files[0];if(!f)return;i.value='';
+    const r=new FileReader();r.onload=()=>{if(window.terimaFile)window.terimaFile(k,r.result,f);else{document.getElementById('hero').hidden=true;tambah('user','['+k+'] '+f.name)}};r.readAsDataURL(f)}});
+  const lama=window.aksi;
+  window.aksi=function(n,d){
+    if(n==='BuatGambar'){const g=document.getElementById('genBtn');if(g){g.click();return}}
+    if(n==='BuatVideo'){
+      try{Android.bukaVideo();return}catch(e){}
+      document.getElementById('hero').hidden=true;tambah('ai','Generator video belum tersambung ke aplikasi.');return;
+    }
+    if(inp[n]){inp[n].click();return}
+    if(n==='Layar'){
+      try{ if(window.Android&&Android.startScreenCapture){Android.startScreenCapture();return} }catch(e){}
+      const B=window.Android||{};
+      try{ if(B.aksi){B.aksi('Layar','');return}
+           if(B.aksi){B.aksi('Layar','');return}
+           if(B.ambilLayar){B.ambilLayar();return}
+           if(B.mulai){B.mulai();return} }catch(e){}
+      document.getElementById('hero').hidden=true;tambah('ai','Pemindai layar belum tersambung ke aplikasi.');return;
+    }
+    if(lama)return lama.apply(this,arguments);
+    try{Android.aksi(n,d?JSON.stringify(d):'')}catch(e){}
+  };
+})();
+
+// Tombol alat & menu
+document.querySelectorAll('[data-aksi]').forEach(b=>b.onclick=()=>{
+  sheet.hidden=true;
+  const buka={Skin:'tampilan',Suara:'suara'}[b.dataset.aksi];if(buka)bukaSetelan(buka);
+  // SAMBUNGKAN: panggil fitur lama kamu (foto, layar, bicara, kunci, skin, hapus, dst.) di sini
+  if(window.aksi)window.aksi(b.dataset.aksi);
+});
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{box.value=b.dataset.q+' ';fit();box.focus()});
+$('#orb').onclick=()=>window.aksi&&window.aksi('Layar');
+$('#menuBtn').onclick=e=>{e.stopPropagation();sheet.hidden=!sheet.hidden};
+document.addEventListener('click',e=>{if(!sheet.contains(e.target))sheet.hidden=true});
+
+// Kirim pesan
+function tambah(peran,teks){
+  const el=document.createElement('div');el.className='msg '+peran;el.textContent=teks;
+  chat.insertBefore(el,$('#orb'));chat.scrollTop=chat.scrollHeight;return el;
+}
+async function kirim(teks){
+  teks=(teks||box.value).trim();if(!teks)return;
+  $('#hero').hidden=true;
+  tambah('user',teks);box.value='';fit();
+  const balasan=tambah('ai','…');
+  // SAMBUNGKAN: ganti dengan pemanggilan AI kamu yang lama.
+  // window.mintaJawaban(teks, mode) harus mengembalikan teks jawaban.
+  try{balasan.textContent=window.mintaJawaban?await window.mintaJawaban(teks,mode,cfg):'Halaman siap. Sambungkan ke fungsi AI kamu.';bicara(balasan.textContent)}
+  catch(e){balasan.textContent='Gagal menjawab. Coba kirim lagi.'}
+  chat.scrollTop=chat.scrollHeight;
+}
+
+// ===== Pengaturan =====
+// Setiap perubahan disimpan dan dikirim ke window.aksi('Setelan', semuaPengaturan).
+// Fungsi mintaJawaban(teks, mode, pengaturan) juga menerima semua pengaturan ini.
+const DEF={nama:'AI Asisten',akun:'Nazril',sapaan:true,jedaSapaan:30,tema:'Gelap',aksen:0,teks:100,orbTampil:true,kos:{av:{bentuk:'Bulat',ukuran:52,warna:'asli',isi:'',foto:''},fl:{bentuk:'Bulat',ukuran:56,warna:'asli',isi:'',foto:''}},suara:false,kecepatan:1,nada:1,bahasa:'Indonesia',gaya:'Normal',perNomor:true,isiOtomatis:true,guliHabis:true,jeda:5,cekUlang:true,rasio:'9:16',durasi:60,riwayat:true};
+const AKSEN=[['Biru','#3b82f6','#7c5cff'],['Ungu','#8b5cf6','#d946ef'],['Merah','#f43f5e','#fb923c'],['Hijau','#10b981','#06b6d4'],['Oranye','#f59e0b','#ef4444']];
+const KEY='asisten-setelan';
+let cfg=JSON.parse(JSON.stringify(DEF));
+try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+
+const SEK=[
+ ['tampilan','Tampilan aplikasi',[
+  {k:'tema',t:'Tema',type:'choice',o:['Gelap','Terang']},
+  {k:'aksen',t:'Warna aksen',type:'swatch',o:AKSEN.map(a=>`linear-gradient(135deg,${a[1]},${a[2]})`),n:AKSEN.map(a=>a[0])},
+  {k:'teks',t:'Ukuran teks',type:'range',min:85,max:130,step:5,u:'%'}]],
+  ['nama','Nama AI',[
+  {k:'nama',t:'Nama AI',h:'Tampil di judul halaman',type:'text'}]],
+ ['sapaan','Jeda sapaan',[
+  {k:'sapaan',t:'Sapaan otomatis',h:'Bola menyapa sendiri tiap beberapa saat',type:'switch'},
+  {k:'jedaSapaan',t:'Jeda antar sapaan',type:'range',min:5,max:120,step:5,u:' detik'}]],
+  ['bola','Bola avatar',[
+  {k:'orbTampil',t:'Tampilkan bola',type:'switch'},
+  {t:'Atur tampilan AI',type:'btn',run:()=>bukaKostum('av')}]],
+ ['suara','Suara',[
+  {k:'suara',t:'Bacakan jawaban',h:'Jawaban AI dibacakan dengan suara',type:'switch'},
+  {k:'kecepatan',t:'Kecepatan bicara',type:'range',min:.5,max:2,step:.1,u:'x'},
+  {k:'nada',t:'Nada suara',type:'range',min:.5,max:2,step:.1,u:'x'},
+  {k:'bahasa',t:'Bahasa suara',type:'choice',o:['Indonesia','English']},{k:'robotBersuara',t:'Robot bersuara',h:'Robot membacakan gelembung bicaranya',type:'switch'},{k:'musikBola',t:'Musik orkestra',h:'Musik terdengar saat robot bicara',type:'switch'},{t:'Ganti suara robot',type:'btn',run:()=>bukaPilihSuara()}]],
+ ['jawaban','Jawaban AI',[
+  {k:'gaya',t:'Panjang jawaban',type:'choice',o:['Singkat','Normal','Detail']},
+  {k:'perNomor',t:'Rapi per nomor soal',h:'Cara kerja dan jawaban dipisah tiap nomor',type:'switch'}]],
+ ['layar','Pemindai layar',[
+  {k:'isiOtomatis',t:'Isi jawaban otomatis',type:'switch'},
+  {k:'guliHabis',t:'Gulir sampai soal habis',type:'switch'},
+  {k:'jeda',t:'Jeda setelah menggulir',type:'range',min:0,max:10,step:1,u:' detik'},
+  {k:'cekUlang',t:'Cek ulang jawaban matematika',h:'Dihitung dua kali, kalau beda tidak diisi',type:'switch'}]],
+ ['media','Gambar dan video',[
+  {k:'rasio',t:'Rasio video',type:'choice',o:['9:16','9:14','16:9','1:1']},
+  {k:'durasi',t:'Durasi video',type:'range',min:15,max:120,step:15,u:' detik'}]],
+ ['izin','Izin dan pengaturan',[{t:'Buka izin dan pengaturan',type:'btn',run:()=>bukaIzin()}]],
+ ['data','Data',[
+  {k:'riwayat',t:'Simpan riwayat',type:'switch'},
+  {t:'Hapus obrolan',type:'btn',danger:1,run:()=>hapusObrolan()},
+  {t:'Kembalikan pengaturan awal',type:'btn',run:()=>{cfg=JSON.parse(JSON.stringify(DEF));simpan();apply();render()}}]]
+];
+
+function simpan(){try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}}
+function ubah(k,v){cfg[k]=v;simpan();apply();if(k==='robotBersuara'){try{Android.robotBersuara(v!==false)}catch(e){}}if(k==='musikBola'){try{Android.musikBola(v!==false)}catch(e){}}window.aksi&&window.aksi('Setelan',{...cfg})}
+
+function apply(){
+  const r=document.documentElement;
+  r.dataset.tema=cfg.tema==='Terang'?'terang':'gelap';
+  const a=AKSEN[cfg.aksen];
+  r.style.setProperty('--blue',a[1]);r.style.setProperty('--vio',a[2]);
+  const ob=$('#orb');ob.hidden=!cfg.orbTampil;gayaOrb(ob,cfg.kos.av);
+  chat.style.paddingBottom=(cfg.orbTampil?cfg.kos.av.ukuran+32:24)+'px';
+  document.body.style.fontSize=(15*cfg.teks/100)+'px';
+  $('.ttl b').textContent=document.title=cfg.nama||'AI Asisten';
+  $('#akunLabel').textContent='Akun: '+cfg.akun;
+  $('#gelembung').style.bottom=(cfg.kos.av.ukuran+24)+'px';
+  jadwalSapa();
+}
+
+function baris(it){
+  if(it.type==='btn'){const b=document.createElement('button');b.className='act'+(it.danger?' dng':'');b.textContent=it.t;b.onclick=it.run;return b}
+  const r=document.createElement('div'),v=cfg[it.k];
+  const lab=`<div class="lab"><b>${it.t}</b>${it.h?`<small>${it.h}</small>`:''}</div>`;
+  r.className='row'+(it.type==='switch'?'':' col');
+  if(it.type==='text'){r.innerHTML=lab;const i=document.createElement('input');i.className='txt';i.value=v;i.maxLength=24;i.oninput=()=>ubah(it.k,i.value);r.appendChild(i);return r}
+  if(it.type==='switch'){
+    r.innerHTML=lab+`<button class="sw" role="switch" aria-checked="${v}" aria-label="${it.t}"></button>`;
+    const s=r.querySelector('.sw');s.onclick=()=>{ubah(it.k,!cfg[it.k]);s.setAttribute('aria-checked',cfg[it.k])};
+  }else if(it.type==='range'){
+    r.innerHTML=lab+`<div class="rng"><input type="range" min="${it.min}" max="${it.max}" step="${it.step}" value="${v}" aria-label="${it.t}"><output>${v}${it.u}</output></div>`;
+    const i=r.querySelector('input'),o=r.querySelector('output');
+    i.oninput=()=>{const n=Number(i.value);o.textContent=n+it.u;ubah(it.k,n)};
+  }else{
+    const sw=it.type==='swatch';
+    r.innerHTML=lab+'<div class="seg">'+it.o.map((x,n)=>sw
+      ?`<button class="dot" style="background:${x}" aria-label="${it.n[n]}" aria-pressed="${v===n}"></button>`
+      :`<button aria-pressed="${v===x}">${x}</button>`).join('')+'</div>';
+    const bs=r.querySelectorAll('.seg button');
+    bs.forEach((b,n)=>b.onclick=()=>{ubah(it.k,sw?n:it.o[n]);bs.forEach((c,m)=>c.setAttribute('aria-pressed',m===n))});
+  }
+  return r;
+}
+function render(){
+  const B=$('#setBody');B.innerHTML='';
+  SEK.forEach(([id,judul,items])=>{
+    B.insertAdjacentHTML('beforeend',`<h2 id="s-${id}">${judul}</h2>`);
+    items.forEach(it=>B.appendChild(baris(it)));
+  });
+}
+
+// Buka / tutup
+function bukaSetelan(bagian){$('#setelan').hidden=false;const h=bagian&&$('#s-'+bagian);if(h)h.scrollIntoView()}
+document.querySelectorAll('[data-buka]').forEach(b=>b.onclick=()=>{
+  sheet.hidden=true;const k=b.dataset.buka;
+  if(k==='bola')bukaKostum('fl','ukuran');else if(k==='kostum')bukaKostum('fl');else bukaSetelan(k==='pengaturan'?'':k);
+});
+$('#setX').onclick=()=>$('#setelan').hidden=true;
+$('#setelan').onclick=e=>{if(e.target.id==='setelan')e.currentTarget.hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#setelan').hidden=true});
+
+// Suara balasan
+function bicara(t){
+  if(!cfg.suara||!window.speechSynthesis)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);
+    u.rate=cfg.kecepatan;u.pitch=cfg.nada;u.lang=cfg.bahasa==='English'?'en-US':'id-ID';speechSynthesis.speak(u)}catch(e){}
+}
+
+// Hapus obrolan (dari Menu: tekan dua kali)
+function hapusObrolan(){document.querySelectorAll('.msg').forEach(m=>m.remove());$('#hero').hidden=false;window.aksi&&window.aksi('HapusObrolan')}
+let tH;
+$('#mHapus').onclick=e=>{
+  const l=e.currentTarget.querySelector('span');
+  if(l.dataset.yakin){clearTimeout(tH);delete l.dataset.yakin;l.textContent='Hapus obrolan';sheet.hidden=true;hapusObrolan()}
+  else{l.dataset.yakin=1;l.textContent='Tekan lagi untuk hapus';tH=setTimeout(()=>{delete l.dataset.yakin;l.textContent='Hapus obrolan'},3000)}
+};
+
+// Sapaan dari bola
+let tSapa;
+function jadwalSapa(){clearInterval(tSapa);if(cfg.sapaan)tSapa=setInterval(tampilSapa,cfg.jedaSapaan*1000)}
+function tampilSapa(){
+  if(!cfg.orbTampil||!$('#setelan').hidden||!$('#kostum').hidden)return;
+  const m=['Halo! Ada soal yang mau dibahas?','Butuh bantuan? Tekan aku untuk pindai layar.','Aku siap membantu kapan saja.'];
+  const g=$('#gelembung');g.textContent=m[Math.floor(Math.random()*m.length)];g.classList.add('on');
+  setTimeout(()=>g.classList.remove('on'),4000);
+}
+
+// ===== Atur tampilan AI: tab Avatar (di halaman) dan Bola melayang (dikirim ke aplikasi) =====
+const BENTUK={'Bulat':['50%','none'],'Kotak bulat':['28%','none'],'Kotak':['6px','none'],'Telur':['50% 50% 50% 50% / 62% 62% 38% 38%','none'],
+ 'Segi enam':['0','polygon(25% 5%,75% 5%,100% 50%,75% 95%,25% 95%,0 50%)'],'Berlian':['0','polygon(50% 0,100% 50%,50% 100%,0 50%)'],
+ 'Bintang':['0','polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)'],'Robot 3D':['50%','none']};
+const WARNA=['#3b82f6','#ef4444','#f97316','#eab308','#22c55e','#14b8a6','#8b5cf6','#ec4899','#64748b','#111827'];
+const ISI=['AI','🤖','👾','👽','🐱','🦊','🐼','👻','🐲','🚀','🧠','🔮','⭐','😀'];
+let kt='av';
+
+function warnaBola(el,w){
+  if(w==='asli'){['--o1','--o2','--o3','--og'].forEach(v=>el.style.removeProperty(v));return}
+  el.style.setProperty('--o1',`color-mix(in srgb,${w} 55%,#fff)`);el.style.setProperty('--o2',w);
+  el.style.setProperty('--o3',`color-mix(in srgb,${w} 55%,#000)`);el.style.setProperty('--og',w+'8c');
+}
+function gayaOrb(el,k){
+  const [r,c]=BENTUK[k.bentuk]||BENTUK.Bulat,robot=k.bentuk==='Robot 3D',bulat=robot||k.bentuk==='Bulat';
+  el.style.width=el.style.height=k.ukuran+'px';el.style.setProperty('--u',k.ukuran+'px');
+  el.style.borderRadius='50%';el.style.clipPath='none';
+  warnaBola(el,bulat?k.warna:'asli');
+  el.style.backgroundImage=k.foto?`url(${k.foto})`:'';el.style.backgroundSize='cover';
+  el.classList.toggle('mata',!bulat&&!k.isi&&!k.foto);
+  if(robot){ // memuat robot3d.html dari folder assets
+    if(!el.querySelector('iframe'))el.innerHTML='<iframe src="robot3d.html" title="Robot 3D" tabindex="-1"></iframe>';
+    return;
+  }
+  el.textContent='';
+  if(!bulat){const i=document.createElement('i');i.className='bentuk';i.style.borderRadius=r;i.style.clipPath=c;
+    warnaBola(i,k.warna==='asli'?'#dbeafe':k.warna);el.appendChild(i)}
+  if(k.isi){const n=[...k.isi].length,t=document.createElement('span');t.textContent=k.isi;
+    t.style.fontSize=Math.round(k.ukuran*(n<=1?.5:n===2?.38:.28))+'px';el.appendChild(t)}
+}
+const BENTUK_KODE={'Bulat':0,'Kotak bulat':1,'Kotak':2,'Telur':3,'Segi enam':4,'Berlian':5,'Bintang':6,'Robot 3D':7};
+function kirimBola(){
+  try{
+    const k=cfg.kos.fl;if(!k||!(k.bentuk in BENTUK_KODE))return;
+    const w=(k.warna&&k.warna[0]==='#')?parseInt(k.warna.slice(1),16):0;
+    const B=window.NikoSimpan;if(B&&B.kostum)B.kostum(BENTUK_KODE[k.bentuk],w,k.isi||'');
+  }catch(e){}
+}
+function ubahK(p,ulang=true){
+  Object.assign(cfg.kos[kt],p);simpan();apply();
+  if(ulang)renderKostum();else gayaOrb($('#kPrev'),cfg.kos[kt]);
+  window.aksi&&window.aksi('Setelan',JSON.parse(JSON.stringify(cfg))); kirimBola();
+}
+function renderKostum(){
+  const B=$('#kosBody'),k=cfg.kos[kt],ps=v=>`aria-pressed="${v}"`;
+  const bentuk=Object.keys(BENTUK).filter(n=>n!=='Robot 3D'||kt==='fl');
+  B.innerHTML=
+   `<div class="seg"><button data-t="fl" ${ps(kt==='fl')}>Bola melayang</button><button data-t="av" ${ps(kt==='av')}>Avatar</button></div>`+
+   `<p class="hint">${kt==='fl'?'Bola yang melayang di atas aplikasi lain saat memindai layar.':'Bola di dalam halaman chat ini.'}</p>`+
+   `<h2>Bentuk</h2><div class="seg">${bentuk.map(n=>`<button data-b="${n}" ${ps(k.bentuk===n)}>${n}</button>`).join('')}</div>`+
+   `<h2 id="kUkH">Ukuran</h2><div class="rng"><input type="range" id="kUk" min="28" max="${kt==='fl'?120:96}" step="2" value="${k.ukuran}" aria-label="Ukuran"><output id="kOut">${k.ukuran} px</output></div>`+
+   `<h2>Warna</h2><div class="seg"><button data-w="asli" ${ps(k.warna==='asli')}>Asli</button>${WARNA.map(w=>`<button class="dot" data-w="${w}" style="background:${w}" aria-label="${w}" ${ps(k.warna===w)}></button>`).join('')}<input type="color" id="kCol" value="${k.warna[0]==='#'?k.warna:'#3b82f6'}" aria-label="Warna sendiri"></div>`+
+   `<h2>Isi (teks, emoji, atau foto)</h2><div class="seg"><button data-i="" ${ps(!k.isi&&!k.foto)}>Kosong</button>${ISI.map(x=>`<button data-i="${x}" ${ps(k.isi===x&&!k.foto)}>${x}</button>`).join('')}</div>`+
+   `<div class="seg" style="margin-top:8px"><input class="txt" id="kTeks" maxlength="4" placeholder="Teks sendiri" style="flex:1;min-width:120px;width:auto"><button id="kFoto">Foto sendiri</button></div>`+
+   `<button class="act" id="kReset" style="margin-top:10px">Kembalikan ke asli</button>`;
+  gayaOrb($('#kPrev'),k);
+  $('#kTeks').value=(k.isi&&!k.foto&&!ISI.includes(k.isi))?k.isi:'';
+  $('#kUk').oninput=e=>{const n=Number(e.target.value);$('#kOut').textContent=n+' px';ubahK({ukuran:n},false)};
+  $('#kCol').oninput=e=>ubahK({warna:e.target.value},false);
+  $('#kTeks').oninput=e=>ubahK({isi:e.target.value,foto:''},false);
+}
+$('#kosBody').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.t){kt=d.t;renderKostum()}
+  else if('b' in d)ubahK({bentuk:d.b});
+  else if('w' in d)ubahK({warna:d.w});
+  else if('i' in d)ubahK({isi:d.i,foto:''});
+  else if(b.id==='kFoto')$('#kFile').click();
+  else if(b.id==='kReset')ubahK({...DEF.kos[kt]});
+};
+$('#kFile').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const im=new Image(),u=URL.createObjectURL(f);
+  im.onload=()=>{const c=document.createElement('canvas'),n=Math.min(im.width,im.height);c.width=c.height=160;
+    c.getContext('2d').drawImage(im,(im.width-n)/2,(im.height-n)/2,n,n,0,0,160,160);URL.revokeObjectURL(u);
+    ubahK({foto:c.toDataURL('image/jpeg',.8),isi:''})};
+  im.src=u;e.target.value='';
+};
+function bukaKostum(tab='fl',bagian){kt=tab;$('#kostum').hidden=false;renderKostum();if(bagian==='ukuran')$('#kUkH').scrollIntoView()}
+$('#kosX').onclick=()=>$('#kostum').hidden=true;
+$('#kostum').onclick=e=>{if(e.target.id==='kostum')e.currentTarget.hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#kostum').hidden=true});
+
+function bukaIzin(){
+  let ov=document.getElementById('izinPanel');
+  if(!ov){
+    ov=document.createElement('div');ov.id='izinPanel';
+    ov.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center';
+    ov.onclick=e=>{if(e.target===ov)ov.hidden=true};
+    const box=document.createElement('div');box.id='izinBox';
+    box.style.cssText='width:100%;max-width:520px;max-height:85%;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:20px 20px 0 0;padding:18px;font:15px system-ui;box-sizing:border-box';
+    ov.appendChild(box);document.body.appendChild(ov);
+  }
+  ov.hidden=false;isiIzin(document.getElementById('izinBox'));
+}
+function isiIzin(box){
+  let st={};try{st=JSON.parse(Android.statusIzin())}catch(e){}
+  const pakai=(k)=>{try{Android.bukaIzin(k)}catch(e){}};
+  const ITEM=[
+    ['Wajib','Tampil di atas aplikasi lain','Agar bola NIKO muncul saat membuka aplikasi lain.','overlay'],
+    ['Wajib','Izin rekam layar','Diminta Android saat Pemindai layar dimulai.',null],
+    ['Wajib','Mikrofon','Untuk tombol Bicara.',null],
+    ['Opsional','Aksesibilitas NIKO','Untuk kuis otomatis dan mengisi jawaban di aplikasi lain.','akses'],
+    ['Opsional','Notifikasi','Agar layanan latar belakang terlihat dan tidak dimatikan sistem.','notif'],
+    ['Opsional','Pengecualian baterai','Agar bola tidak berhenti saat layar mati.','baterai'],
+    ['Opsional','Galeri','Untuk menyimpan gambar atau video hasil buatan.',null]
+  ];
+  box.textContent='';
+  const h=document.createElement('h3');h.textContent='Izin dan pengaturan';h.style.margin='0 0 12px';box.appendChild(h);
+  let grup='';
+  ITEM.forEach(([g,nama,desc,key])=>{
+    if(g!==grup){grup=g;const t=document.createElement('div');t.textContent=g==='Wajib'?'Wajib':'Opsional (hanya jika dipakai)';t.style.cssText='margin:14px 0 6px;color:#94a3b8;font-size:13px';box.appendChild(t)}
+    const row=document.createElement('div');row.style.cssText='display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #1e293b';
+    const txt=document.createElement('div');txt.style.flex='1';
+    const n=document.createElement('div');n.textContent=nama;n.style.fontWeight='600';
+    const d=document.createElement('div');d.textContent=desc;d.style.cssText='font-size:13px;color:#94a3b8';
+    txt.appendChild(n);txt.appendChild(d);
+    const s=document.createElement('span');s.style.cssText='font-size:13px;white-space:nowrap';
+    if(key&&key in st){s.textContent=st[key]?'Aktif':'Belum';s.style.color=st[key]?'#22c55e':'#ef4444'}
+    else{s.textContent='Diminta saat dipakai';s.style.color='#94a3b8'}
+    const btn=document.createElement('button');btn.textContent='Buka';
+    btn.style.cssText='background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:8px 12px';
+    btn.onclick=()=>pakai(key||'detail');
+    row.appendChild(txt);row.appendChild(s);row.appendChild(btn);box.appendChild(row);
+  });
+  const seg=document.createElement('button');seg.textContent='Perbarui status';
+  seg.style.cssText='margin-top:14px;width:100%;background:#1e293b;color:#e2e8f0;border:0;border-radius:12px;padding:12px';
+  seg.onclick=()=>isiIzin(box);box.appendChild(seg);
+}
+function bukaPilihSuara(){
+  let ov=document.getElementById('suaraPanel');
+  if(!ov){
+    ov=document.createElement('div');ov.id='suaraPanel';
+    ov.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center';
+    ov.onclick=e=>{if(e.target===ov)ov.hidden=true};
+    const box=document.createElement('div');box.id='suaraBox';
+    box.style.cssText='width:100%;max-width:520px;max-height:85%;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:20px 20px 0 0;padding:18px;font:15px system-ui;box-sizing:border-box';
+    ov.appendChild(box);document.body.appendChild(ov);
+  }
+  ov.hidden=false;
+  const box=document.getElementById('suaraBox');box.textContent='';
+  const h=document.createElement('h3');h.textContent='Pilih suara robot';h.style.margin='0 0 12px';box.appendChild(h);
+  let daftar=[];try{daftar=JSON.parse(Android.daftarSuara())}catch(e){}
+  if(!daftar.length){
+    const p=document.createElement('p');
+    p.textContent='Suara belum tersedia. Pasang Text-to-speech bahasa Indonesia di pengaturan HP, lalu coba lagi.';
+    box.appendChild(p);return;
+  }
+  const gaya='display:block;width:100%;text-align:left;margin:6px 0;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:12px;font:15px system-ui';
+  daftar.forEach(n=>{
+    const bt=document.createElement('button');bt.textContent=n;bt.style.cssText=gaya;
+    bt.onclick=()=>{try{Android.pilihSuara(n);Android.tesSuara()}catch(e){}};
+    box.appendChild(bt);
+  });
+  const tes=document.createElement('button');tes.textContent='Tes suara';tes.style.cssText=gaya;
+  tes.onclick=()=>{try{Android.tesSuara()}catch(e){}};
+  box.appendChild(tes);
+}
+function pasangPintasan(){
+  if(document.getElementById('pintasIzin'))return;
+  const sh=typeof sheet!=='undefined'?sheet:null;
+  const ref=sh&&sh.querySelector('button');if(!ref)return;
+  const mk=(id,label,fn)=>{
+    const bt=ref.cloneNode(false);bt.id=id;
+    bt.removeAttribute('data-aksi');bt.removeAttribute('data-buka');
+    bt.textContent=label;
+    bt.onclick=()=>{sh.hidden=true;fn()};
+    return bt;
+  };
+  sh.insertBefore(mk('pintasIzin','Izin dan pengaturan',bukaIzin),ref);
+  sh.insertBefore(mk('pintasSuara','Ganti suara robot',bukaPilihSuara),ref);
+}
+window.__cb={};
+window.__jawab=(id,t)=>{const f=window.__cb[id];if(f){delete window.__cb[id];f(t)}};
+window.rapikanJawaban=function(t){
+  if(typeof t!=='string')return t;
+  let s=t.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'').trim();
+  if(!/^[\[{]/.test(s))return t;
+  try{
+    const ambil=o=>{
+      if(typeof o==='string')return o;
+      if(Array.isArray(o))return o.map(ambil).filter(Boolean).join('\n');
+      if(o&&typeof o==='object'){
+        for(const k of ['message','pesan','jawaban','answer','response','text','teks','content','error','result','output','translation']){
+          if(o[k]!=null){const r=ambil(o[k]);if(r)return r}
+        }
+        return Object.values(o).map(ambil).filter(Boolean).join('\n');
+      }
+      return o==null?'':String(o);
+    };
+    return ambil(JSON.parse(s))||t;
+  }catch(e){return t}
+};
+window.__ATURAN_BAHASA='[Aturan: jawab dengan teks biasa, JANGAN pakai JSON, kurung kurawal atau kurung siku. Jawab dalam bahasa yang sama dengan pesan pengguna, bahasa apa pun. Kalau katanya salah ketik, tebak maksudnya dan langsung jawab.] ';
+window.mintaJawaban=(teks)=>new Promise(res=>{
+  const id=String(Date.now())+Math.random().toString(36).slice(2);
+  window.__cb[id]=t=>res(window.rapikanJawaban(t));
+  try{Android.mintaJawaban(window.__ATURAN_BAHASA+teks,id)}catch(e){res('Maaf, jembatan AI belum tersambung.')}
+});
+render();apply();kirimBola();try{pasangPintasan()}catch(e){}try{Android.robotBersuara(cfg.robotBersuara!==false)}catch(e){}try{Android.musikBola(cfg.musikBola!==false)}catch(e){}
+
+// === PATCH: panel Akun ===
+function bukaAkun(){
+  let ov=document.getElementById('akunPanel');
+  if(!ov){
+    ov=document.createElement('div');ov.id='akunPanel';
+    ov.style.cssText='position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center';
+    ov.onclick=function(e){if(e.target===ov)ov.style.display='none'};
+    const b=document.createElement('div');b.id='akunBox';
+    b.style.cssText='width:100%;max-width:520px;max-height:85%;overflow:auto;background:#0f172a;color:#e2e8f0;border-radius:20px 20px 0 0;padding:18px;font:15px system-ui;box-sizing:border-box';
+    ov.appendChild(b);document.body.appendChild(ov);
+  }
+  ov.style.display='flex';
+  const box=document.getElementById('akunBox');box.textContent='';
+  const gaya='display:block;width:100%;text-align:left;margin:8px 0;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:12px;padding:13px;font:15px system-ui';
+  const h=document.createElement('h3');h.textContent='Akun';h.style.margin='0 0 6px';box.appendChild(h);
+  const sub=document.createElement('div');sub.textContent='Masuk sebagai: '+cfg.akun;sub.style.cssText='color:#94a3b8;margin-bottom:10px';box.appendChild(sub);
+  const nm=document.createElement('input');nm.value=cfg.akun;nm.maxLength=24;nm.placeholder='Nama tampilan';nm.style.cssText=gaya;box.appendChild(nm);
+  const simpanNama=document.createElement('button');simpanNama.textContent='Simpan nama';simpanNama.style.cssText=gaya;
+  simpanNama.onclick=function(){ubah('akun',nm.value.trim()||'Pengguna');sub.textContent='Masuk sebagai: '+cfg.akun;info.textContent='Nama disimpan.'};
+  box.appendChild(simpanNama);
+  const ganti=document.createElement('button');ganti.textContent='Ganti akun / keluar';ganti.style.cssText=gaya+';color:#f87171';
+  ganti.onclick=function(){
+    const A=window.Android||{};
+    const daftar=['gantiAkun','keluarAkun','logout','keluar','signOut','switchAccount','bukaLogin','login','masuk'];
+    for(let n=0;n<daftar.length;n++){
+      if(typeof A[n]==='function'||typeof A[daftar[n]]==='function'){
+        try{A[daftar[n]]();info.textContent='Membuka layar masuk...';return}catch(e){}
+      }
+    }
+    try{if(typeof A.aksi==='function'){A.aksi('GantiAkun','');info.textContent='Permintaan ganti akun dikirim.';return}}catch(e){}
+    info.textContent='Fungsi ganti akun belum ada di sisi aplikasi.';
+  };
+  box.appendChild(ganti);
+  const info=document.createElement('div');info.style.cssText='color:#94a3b8;font-size:13px;margin:6px 0';box.appendChild(info);
+  const tutup=document.createElement('button');tutup.textContent='Tutup';tutup.style.cssText=gaya;
+  tutup.onclick=function(){ov.style.display='none'};box.appendChild(tutup);
+}
+(function(){
+  const b=document.querySelector('#sheet [data-aksi="Akun"]');
+  if(b){b.removeAttribute('data-aksi');b.onclick=function(){sheet.hidden=true;bukaAkun()}}
+})();
+</script>
+</body>
+</html>

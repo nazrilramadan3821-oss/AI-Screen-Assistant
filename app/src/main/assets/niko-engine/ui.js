@@ -12,14 +12,25 @@
   const q = s => box.querySelector(s);
   const out = q("pre"), fill = q("#niko-fill"), solve = q("#niko-solve");
   q("#niko-open").onclick = () => { q("div").hidden = !q("div").hidden; };
+
+  // ✓ cocok | ≈ mirip (cek dulu) | ? ragu, tidak diisi | (tidak cocok)
+  function baris(p, i) {
+    let tanda;
+    if (p.conflict) tanda = " ? ragu: cek ulang beda (" + p.alt + "), tidak diisi";
+    else if (p.matched) tanda = (p.fuzzy ? " ≈ mirip, cek dulu" : " ✓") + (p.unverified ? " · belum dicek ulang" : "");
+    else tanda = " (tidak cocok)";
+    return (i + 1) + ". " + p.answer + tanda;
+  }
+
   solve.onclick = async () => {
     S.reset(); fill.disabled = true; solve.disabled = true;
     out.textContent = "Memproses...";
     try {
       await S.solve();
-      out.textContent = S.preview().map((p, i) =>
-        (i + 1) + ". " + p.answer + (p.matched ? " ✓" : " (tidak cocok)")).join("\n");
-      fill.disabled = false;
+      const pv = S.preview();
+      const siap = pv.filter(p => p.matched).length;
+      out.textContent = "Siap diisi: " + siap + " dari " + pv.length + "\n" + pv.map(baris).join("\n");
+      fill.disabled = siap === 0;
     } catch (e) { out.textContent = e.message; }
     solve.disabled = false;
   };
