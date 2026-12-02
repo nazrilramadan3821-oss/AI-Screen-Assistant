@@ -280,8 +280,8 @@ async function kirim(teks){
   const balasan=tambah('ai','…');
   // SAMBUNGKAN: ganti dengan pemanggilan AI kamu yang lama.
   // window.mintaJawaban(teks, mode) harus mengembalikan teks jawaban.
-  try{balasan.textContent=window.mintaJawaban?await window.mintaJawaban(teks,mode,cfg):'Halaman siap. Sambungkan ke fungsi AI kamu.';bicara(balasan.textContent);tombolKontak(balasan)}
-  catch(e){balasan.textContent='Gagal menjawab. Coba kirim lagi.'}
+  try{balasan.textContent=window.mintaJawaban?await window.mintaJawaban(teks,mode,cfg):'Halaman siap. Sambungkan ke fungsi AI kamu.';try{bicara(balasan.textContent)}catch(z){};try{tombolKontak(balasan)}catch(z){}}
+  catch(e){balasan.textContent='Gagal menjawab. Coba kirim lagi.\n('+(e&&e.message?e.message:String(e))+')'}
   chat.scrollTop=chat.scrollHeight;
 }
 
