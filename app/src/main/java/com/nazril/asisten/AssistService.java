@@ -28,7 +28,7 @@ public class AssistService extends Service implements OverlayController.Listener
   private VirtualDisplay vd;
   private ImageReader ir;
   private OverlayController overlay;
-  private static final int MAKS_HALAMAN = 30;
+  private static final int MAKS_HALAMAN = 15;
   private GeminiVisionClient client;
   private boolean want = false, busy = false;
 private int halaman = 0, ulang = 0; private boolean lanjut = false;
