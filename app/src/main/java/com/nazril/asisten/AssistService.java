@@ -28,7 +28,7 @@ public class AssistService extends Service implements OverlayController.Listener
   private VirtualDisplay vd;
   private ImageReader ir;
   private OverlayController overlay;
-  private static final int MAKS_HALAMAN = 15;
+  private static final int MAKS_HALAMAN = 80;
   private GeminiVisionClient client;
   private boolean want = false, busy = false;
 private int halaman = 0, ulang = 0; private boolean lanjut = false;
@@ -340,6 +340,42 @@ ui.postDelayed(() -> { if (dead) return; if (mintaStop) { akhiriScan(); return; 
     return o.toString();
   }
 
+  // Merapikan jawaban sebelum ditampilkan: tiap soal jadi satu blok
+  // (baris "Soal nomor N jawabannya X." + satu paragraf penjelasan tanpa butir),
+  // antar soal dipisah satu baris kosong. Jawaban berupa huruf maupun teks pilihan sama-sama ditangani.
+  private static final java.util.regex.Pattern POLA_KEPALA =
+    java.util.regex.Pattern.compile("(?i)soal\\s+nomor\\s*(\\d+)\\s+jawabannya\\s+(.+?)(?:\\.(?=\\s|$)|\\n|$)");
+
+  private static String bersih(String t) {
+    t = t.replace("**", "").replace("\r", "");
+    t = t.replaceAll("(?m)^\\s*[\\u2022\\u00B7\\u25AA\\-\\u2013*]+\\s*", "");
+    t = t.replaceAll("\\s[\\u2022\\u00B7\\u25AA]\\s", " ");
+    t = t.replaceAll("^[\\s\\u2022\\u00B7\\u25AA\\-\\u2013*]+|[\\s\\u2022\\u00B7\\u25AA\\-\\u2013*]+$", "");
+    return t.replaceAll("\\s+", " ").trim();
+  }
+
+  private static String rapikan(String s) {
+    if (s == null) return "";
+    java.util.regex.Matcher m = POLA_KEPALA.matcher(s);
+    java.util.List<int[]> pos = new java.util.ArrayList<>();
+    java.util.List<String[]> kep = new java.util.ArrayList<>();
+    while (m.find()) {
+      pos.add(new int[] { m.start(), m.end() });
+      String jawab = bersih(m.group(2)).replaceAll("[.,;:]+$", "").trim();
+      kep.add(new String[] { m.group(1).replaceFirst("^0+(?!$)", ""), jawab });
+    }
+    if (pos.isEmpty()) return s;
+    StringBuilder o = new StringBuilder(bersih(s.substring(0, pos.get(0)[0])));
+    for (int i = 0; i < pos.size(); i++) {
+      int akhir = i + 1 < pos.size() ? pos.get(i + 1)[0] : s.length();
+      String isi = bersih(s.substring(pos.get(i)[1], akhir));
+      if (o.length() > 0) o.append("\n\n");
+      o.append("Soal nomor ").append(kep.get(i)[0]).append(" jawabannya ").append(kep.get(i)[1]).append(".");
+      if (!isi.isEmpty()) o.append("\n").append(isi);
+    }
+    return o.toString();
+  }
+
 private void done(String s) {
 if (dead) return;
 if (tanpaSoalBaru(s)) return;
@@ -354,7 +390,7 @@ java.util.regex.Matcher ml = java.util.regex.Pattern.compile("\\s*\\[LANJUT\\]\\
 if (ml.find()) { lagi = true; s = s.substring(0, ml.start()); }
 if (!galat) {
   String sebelum = s.trim();
-  s = saring(s);
+  s = rapikan(saring(s));
   // Semua soal di layar ini sudah pernah ditulis: perlakukan seperti layar tanpa soal baru
   if (!sebelum.isEmpty() && s.isEmpty() && halaman > 0 && tanpaSoalBaru("[SAMA]")) return;
   halaman++; ulang = 0;
