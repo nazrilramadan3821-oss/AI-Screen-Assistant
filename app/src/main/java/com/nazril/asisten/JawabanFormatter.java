@@ -18,7 +18,7 @@ public final class JawabanFormatter {
     private static final boolean UBAH_KATA_JADI_SIMBOL = true;
     private static final String[] URUTAN = {"pertama","kedua","ketiga","keempat","kelima","keenam","ketujuh","kedelapan","kesembilan","kesepuluh"};
     private static final Pattern POLA_SOAL = Pattern.compile(
-        "(?i)soal\\s+(?:nomor\\s*)?(\\d+|pertama|kedua|ketiga|keempat|kelima|keenam|ketujuh|kedelapan|kesembilan|kesepuluh)\\s+jawabannya\\s+([A-E])\\b\\s*[.,:]?");
+        "(?i)soal\\s+(?:nomor\\s*)?(\\d+|pertama|kedua|ketiga|keempat|kelima|keenam|ketujuh|kedelapan|kesembilan|kesepuluh)\\s+jawabannya\\s+(?:([A-E])\\b\\s*[.,:]?|(.{1,150}?)(?:\\.(?=\\s|$)|$))");
     private static final int FLAG = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
 
     private JawabanFormatter() {}
@@ -34,7 +34,7 @@ public final class JawabanFormatter {
             if (prevNo == null) tambahParagraf(out, teks.substring(0, m.start()));
             else tambahBlok(out, prevNo, prevHuruf, teks.substring(prevEnd, m.start()));
             prevNo = nomor(m.group(1));
-            prevHuruf = m.group(2).toUpperCase();
+            prevHuruf = m.group(2) != null ? m.group(2).toUpperCase() : awalBesar(m.group(3));
             prevEnd = m.end();
         }
         if (prevNo == null) tambahParagraf(out, teks);
@@ -74,6 +74,11 @@ public final class JawabanFormatter {
             if (k.length() > 1) hasil.add(k);
         }
         return hasil;
+    }
+
+    private static String awalBesar(String s) {
+        s = s.replaceAll("[\\s.,:;]+$", "").trim();
+        return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
     private static String nomor(String s) {

@@ -304,7 +304,9 @@ int i = urutRiwayat % a.length();
 urutRiwayat = i + 1;
 org.json.JSONObject o = a.getJSONObject(i);
 String jam = new java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.US).format(new java.util.Date(o.getLong("w")));
-resultView.setText("Riwayat " + (i + 1) + "/" + a.length() + " (" + jam + ")\n\n" + o.getString("t"));
+android.text.SpannableStringBuilder rw = new android.text.SpannableStringBuilder("Riwayat " + (i + 1) + "/" + a.length() + " (" + jam + ")\n\n");
+rw.append(JawabanFormatter.format(o.getString("t")));
+resultView.setText(rw);
 } catch (Exception e) { resultView.setText("Riwayat tidak bisa dibaca."); }
 }
 private void mulaiSantai() { ui.removeCallbacks(santai); ui.postDelayed(santai, 20000); }
