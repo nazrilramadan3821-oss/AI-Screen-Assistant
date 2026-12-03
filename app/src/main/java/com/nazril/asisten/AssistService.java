@@ -41,6 +41,9 @@ private int halaman = 0, ulang = 0; private boolean lanjut = false;
   private static final java.util.regex.Pattern POLA_BLOK =
     java.util.regex.Pattern.compile("(?i)soal\\s+nomor\\s*(\\d+)\\s+jawabannya\\s+([^\\s.,:;]+)");
   private int sw, sh;
+  // Pemindaian banyak soal: halaman total, dan pindai susulan (hasil digabung, bukan diulang dari nol)
+  private int totalHal = 0;
+  private boolean bisaSusulan = false, adaSusulan = false, runSusulan = false;
 
   @Override
   public IBinder onBind(Intent i) {
@@ -144,7 +147,15 @@ private int halaman = 0, ulang = 0; private boolean lanjut = false;
   @Override
   public void onCaptureRequested() {
     if (busy || dead) return;
-    busy = true; if (!lanjut) { halaman = 0; ulang = 0; semua.setLength(0); jejakLalu = null; sudah.clear(); } lanjut = false;
+    busy = true;
+    if (!lanjut) {
+      // Susulan: hasil lama tetap, hanya kalau ada nomor terlewat (atau batas halaman tercapai) dan panelnya masih terbuka.
+      boolean tambah = bisaSusulan && semua.length() > 0 && overlay.panelTerbuka();
+      halaman = 0; ulang = 0; jejakLalu = null; runSusulan = tambah;
+      if (tambah) adaSusulan = true; else { semua.setLength(0); sudah.clear(); totalHal = 0; adaSusulan = false; }
+      bisaSusulan = false;
+    }
+    lanjut = false;
     overlay.hidePanel();
     overlay.setBubbleVisible(false);
 
@@ -211,7 +222,7 @@ private void analyze(final Bitmap bmp) {
           if (halaman == 0) jejakAwal = kini;
           String kt = semua.length() > 1500 ? semua.substring(semua.length() - 1500) : semua.toString();
           String noInfo = "Kalau soal di layar tidak ada nomornya, beri nomor sendiri berurutan mulai dari " + (sudah.size() + 1) + ". ";
-          GeminiVisionClient.konteks = halaman == 0 ? noInfo : "Ini lanjutan setelah layar digeser ke bawah. Soal yang sudah dijawab sebelumnya (jangan dijawab ulang): " + kt + " Jawab hanya soal baru yang belum ada di situ, termasuk soal yang tadi terpotong dan sekarang sudah terlihat utuh. " + noInfo + "ATURAN KHUSUS LANJUTAN, mengalahkan aturan lain: kalau di layar ini tidak ada soal sama sekali, balas HANYA [TANPA_SOAL]. Kalau semua soal yang terlihat sudah dijawab sebelumnya, balas HANYA [SAMA]. ";
+          GeminiVisionClient.konteks = halaman == 0 ? konteksAwal(noInfo, kt) : "Ini lanjutan setelah layar digeser ke bawah. Soal yang sudah dijawab sebelumnya (jangan dijawab ulang): " + kt + " Jawab hanya soal baru yang belum ada di situ, termasuk soal yang tadi terpotong dan sekarang sudah terlihat utuh. " + noInfo + "ATURAN KHUSUS LANJUTAN, mengalahkan aturan lain: kalau di layar ini tidak ada soal sama sekali, balas HANYA [TANPA_SOAL]. Kalau semua soal yang terlihat sudah dijawab sebelumnya, balas HANYA [SAMA]. ";
           ans = client.analyzeScreenshot(bmp);
         }
       } catch (Exception e) {
@@ -240,12 +251,12 @@ return m;
   private void tampilStop() {
     if (tombolStop != null || dead) return;
     android.widget.Button b = new android.widget.Button(this);
-    b.setText("■ STOP");
+    b.setText(teksStop());
     android.view.WindowManager.LayoutParams p = new android.view.WindowManager.LayoutParams(-2, -2,
         android.os.Build.VERSION.SDK_INT >= 26
             ? android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             : android.view.WindowManager.LayoutParams.TYPE_PHONE,
-        android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+        android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
         android.graphics.PixelFormat.TRANSLUCENT);
     p.gravity = android.view.Gravity.TOP | android.view.Gravity.END;
     p.y = 120;
@@ -271,8 +282,9 @@ return m;
   private void akhiriScan() {
     mintaStop = false;
     sembunyiStop();
-    String hasil = semua.length() > 0 ? semua.toString() : "Scan dihentikan.";
+    String hasil = semua.length() > 0 ? urutkan(semua.toString()) : "Scan dihentikan.";
     if (semua.length() > 0) overlay.simpanRiwayat(hasil);
+    tentukanSusulan(false);
     overlay.showPanel(hasil);
   }
 
@@ -300,12 +312,14 @@ ui.postDelayed(() -> { if (dead) return; if (mintaStop) { akhiriScan(); return; 
     busy = false;
     overlay.setBubbleVisible(true);
     if (ulangan) {
+      tentukanSusulan(false);
       overlay.showPanel(hasilSimpan + "\n\n(Layar yang sama: ini jawaban sebelumnya, tidak memakai kuota.)");
       return true;
     }
     if (mintaStop) { akhiriScan(); return true; }
     if (!kosong && ++ulang < 2 && NikoAccess.inst != null) {
       tampilStop();
+      perbaruiStop();
       overlay.hidePanel();
       ui.postDelayed(() -> geserLayar(), 300);
       return true;
@@ -313,10 +327,12 @@ ui.postDelayed(() -> { if (dead) return; if (mintaStop) { akhiriScan(); return; 
     sembunyiStop();
     String catatan = kosong ? "Berhenti: tidak ada soal lagi."
       : ulang >= 2 ? "Berhenti: soal yang sama terlihat 3 kali." : "Scan dihentikan.";
-    String hasil = semua.toString();
+    String hasil = urutkan(semua.toString());
     ingat(hasil, true);
     overlay.simpanRiwayat(hasil);
     overlay.showPanel(hasil + "\n\n(" + catatan + ")");
+    tentukanSusulan(false);
+    getar();
     return true;
   }
 // Membuang blok "Soal nomor N jawabannya X" yang sudah pernah ditulis.
@@ -379,6 +395,7 @@ ui.postDelayed(() -> { if (dead) return; if (mintaStop) { akhiriScan(); return; 
 private void done(String s) {
 if (dead) return;
 if (tanpaSoalBaru(s)) return;
+if (runSusulan && halaman == 0 && (s.contains("[TANPA_SOAL]") || s.contains("[SAMA]"))) { susulanKosong(); return; }
 String aksi = null, komen = null;
 java.util.regex.Matcher mt = java.util.regex.Pattern.compile("^\\s*\\[(\\w+)(?:\\|([^\\]]*))?\\]\\s*").matcher(s);
 if (mt.find() && !mt.group(1).equalsIgnoreCase("LANJUT")) { aksi = mt.group(1); komen = mt.group(2); s = s.substring(mt.end()); }
@@ -393,26 +410,108 @@ if (!galat) {
   s = rapikan(saring(s));
   // Semua soal di layar ini sudah pernah ditulis: perlakukan seperti layar tanpa soal baru
   if (!sebelum.isEmpty() && s.isEmpty() && halaman > 0 && tanpaSoalBaru("[SAMA]")) return;
-  halaman++; ulang = 0;
+  if (runSusulan && halaman == 0 && s.trim().isEmpty()) { susulanKosong(); return; }
+  halaman++; totalHal++; ulang = 0;
   if (!s.trim().isEmpty()) { if (semua.length() > 0) semua.append("\n\n"); semua.append(s.trim()); }
 }
 RobotBodyView.aksiGlobal(aksi, komen);
 if (lagi && !galat && halaman < MAKS_HALAMAN && NikoAccess.inst != null && !mintaStop) {
 tampilStop();
+perbaruiStop();
 overlay.hidePanel();
 ui.postDelayed(() -> geserLayar(), 300);
 return;
 }
-mintaStop = false; sembunyiStop();
-String tampil = semua.toString();
+boolean dihentikan = mintaStop; mintaStop = false; sembunyiStop();
+String tampil = urutkan(semua.toString());
 if (tampil.isEmpty()) tampil = s;
 else if (galat) tampil = tampil + "\n\n(" + s + ")";
-else if (lagi && halaman >= MAKS_HALAMAN) tampil = tampil + "\n\n(Berhenti di halaman " + MAKS_HALAMAN + ". Ketuk bola lagi untuk lanjut.)";
+else if (lagi && halaman >= MAKS_HALAMAN) tampil = tampil + "\n\n(Berhenti di halaman " + MAKS_HALAMAN + ". Biarkan panel ini terbuka, lalu ketuk bola untuk lanjut.)";
 if (!galat && semua.length() > 0) {
   overlay.simpanRiwayat(tampil);
   ingat(semua.toString(), !(lagi && halaman >= MAKS_HALAMAN));
 }
 overlay.showPanel(tampil);
+tentukanSusulan(lagi && halaman >= MAKS_HALAMAN);
+if (!dihentikan) getar();
+  }
+
+  // ---- Pemindaian banyak soal: progres, getar, nomor terlewat, susulan ----
+  private String teksStop() {
+    return "■ STOP · hal. " + totalHal + " · " + sudah.size() + " soal";
+  }
+
+  private void perbaruiStop() {
+    if (tombolStop != null) tombolStop.setText(teksStop());
+  }
+
+  @SuppressWarnings("deprecation")
+  private void getar() {
+    try {
+      android.os.Vibrator v = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+      if (v == null || !v.hasVibrator()) return;
+      long[] pola = { 0, 180, 120, 180 };
+      if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(pola, -1));
+      else v.vibrate(pola, -1);
+    } catch (Exception e) { }
+  }
+
+  // Ketukan berikutnya boleh menambah ke hasil ini kalau ada nomor terlewat atau batas halaman tercapai.
+  private void tentukanSusulan(boolean batasTercapai) {
+    bisaSusulan = batasTercapai || !JawabanFormatter.nomorHilang(semua.toString()).isEmpty();
+  }
+
+  // Pindai susulan yang tidak menemukan soal baru: tampilkan hasil yang ada dengan catatan.
+  private void susulanKosong() {
+    busy = false;
+    overlay.setBubbleVisible(true);
+    runSusulan = false;
+    tentukanSusulan(false);
+    overlay.showPanel(urutkan(semua.toString()) + "\n\n(Nomor yang dicari tidak terlihat di layar ini.)");
+    getar();
+  }
+
+  // Konteks untuk layar pertama sebuah putaran. Pada pindai susulan hanya nomor yang terlewat yang dijawab.
+  private String konteksAwal(String noInfo, String kt) {
+    if (!runSusulan) return noInfo;
+    java.util.List<Integer> h = JawabanFormatter.nomorHilang(semua.toString());
+    if (!h.isEmpty()) {
+      StringBuilder n = new StringBuilder();
+      for (int i = 0; i < h.size() && i < 30; i++) { if (i > 0) n.append(", "); n.append(h.get(i)); }
+      return "Ini pindai susulan. Jawab HANYA soal bernomor " + n + " kalau soalnya terlihat utuh di layar ini. Soal lain sudah dijawab sebelumnya, jangan ditulis lagi. Kalau tidak ada satu pun nomor itu di layar, balas HANYA [TANPA_SOAL]. ATURAN KHUSUS SUSULAN, mengalahkan aturan lain: jangan pernah menulis tag [LANJUT]. ";
+    }
+    return "Ini lanjutan dari pemindaian sebelumnya. Soal yang sudah dijawab sebelumnya (jangan dijawab ulang): " + kt + " Jawab hanya soal baru yang belum ada di situ, termasuk soal yang tadi terpotong dan sekarang sudah terlihat utuh. " + noInfo;
+  }
+
+  private static class Blok {
+    int no; String teks;
+    Blok(int n, String t) { no = n; teks = t; }
+  }
+
+  // Setelah pindai susulan, susun ulang blok jawaban menurut nomor soal.
+  private String urutkan(String s) {
+    if (!adaSusulan) return s;
+    java.util.regex.Matcher m = POLA_BLOK.matcher(s);
+    java.util.List<Integer> mulai = new java.util.ArrayList<>();
+    java.util.List<Integer> nomor = new java.util.ArrayList<>();
+    while (m.find()) {
+      mulai.add(m.start());
+      int n;
+      try { n = Integer.parseInt(m.group(1)); } catch (Exception e) { n = Integer.MAX_VALUE; }
+      nomor.add(n);
+    }
+    if (mulai.size() < 2) return s;
+    java.util.List<Blok> b = new java.util.ArrayList<>();
+    for (int i = 0; i < mulai.size(); i++) {
+      int akhir = i + 1 < mulai.size() ? mulai.get(i + 1) : s.length();
+      b.add(new Blok(nomor.get(i), s.substring(mulai.get(i), akhir).trim()));
+    }
+    java.util.Collections.sort(b, new java.util.Comparator<Blok>() {
+      @Override public int compare(Blok x, Blok y) { return Integer.compare(x.no, y.no); }
+    });
+    StringBuilder o = new StringBuilder(s.substring(0, mulai.get(0)).trim());
+    for (Blok x : b) { if (o.length() > 0) o.append("\n\n"); o.append(x.teks); }
+    return o.toString();
   }
 
   @Override

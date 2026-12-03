@@ -28,6 +28,7 @@ public class OverlayController {
   private final Handler ui = new Handler(Looper.getMainLooper());
   private View bubble; private View panel;
   private TextView resultView;
+  private Button tombolKunci; private String kunciKini = "";
 
   public OverlayController(Context ctx, WindowManager wm, int screenHeight, Listener listener) {
     this.ctx = ctx;
@@ -303,6 +304,7 @@ if (a.length() == 0) { resultView.setText("Belum ada riwayat."); return; }
 int i = urutRiwayat % a.length();
 urutRiwayat = i + 1;
 org.json.JSONObject o = a.getJSONObject(i);
+kunciKini = JawabanFormatter.kunciTeks(o.getString("t")); perbaruiTombolKunci();
 String jam = new java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.US).format(new java.util.Date(o.getLong("w")));
 android.text.SpannableStringBuilder rw = new android.text.SpannableStringBuilder("Riwayat " + (i + 1) + "/" + a.length() + " (" + jam + ")\n\n");
 rw.append(JawabanFormatter.format(o.getString("t")));
@@ -393,9 +395,24 @@ public void showPanel(String text) {
       riwayat.setText("Riwayat");
       riwayat.setOnClickListener(v -> tampilRiwayat());
 
+      tombolKunci = new Button(ctx);
+      tombolKunci.setText("Salin kunci");
+      tombolKunci.setAllCaps(false);
+      tombolKunci.setTextSize(12);
+      tombolKunci.setVisibility(View.GONE);
+      tombolKunci.setOnClickListener(v -> {
+        try {
+          android.content.ClipboardManager cm = (android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+          cm.setPrimaryClip(android.content.ClipData.newPlainText("Kunci jawaban", kunciKini));
+          tombolKunci.setText("Tersalin");
+          ui.postDelayed(() -> tombolKunci.setText("Salin kunci"), 1500);
+        } catch (Exception e) { tombolKunci.setText("Gagal"); }
+      });
+
       LinearLayout baris = new LinearLayout(ctx);
       baris.addView(riwayat, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
       baris.addView(salin, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+      baris.addView(tombolKunci, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f));
       baris.addView(close, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
       box.addView(baris, new LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -408,7 +425,17 @@ public void showPanel(String text) {
       panel = box;
       wm.addView(panel, lp);
     }
-    resultView.setText(JawabanFormatter.format(text));
+    kunciKini = JawabanFormatter.kunciTeks(text);
+    perbaruiTombolKunci();
+    resultView.setText(JawabanFormatter.format(text, true));
+  }
+
+  public boolean panelTerbuka() {
+    return panel != null && panel.isAttachedToWindow() && panel.getVisibility() == View.VISIBLE;
+  }
+
+  private void perbaruiTombolKunci() {
+    if (tombolKunci != null) tombolKunci.setVisibility(kunciKini == null || kunciKini.isEmpty() ? View.GONE : View.VISIBLE);
   }
 
   public void hidePanel() {

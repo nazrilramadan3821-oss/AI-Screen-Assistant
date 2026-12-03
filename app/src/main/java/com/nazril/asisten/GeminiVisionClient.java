@@ -29,6 +29,7 @@ public static volatile String konteks = "";
     + "Kalau sudah sampai akhir, jangan tulis tag [LANJUT]. Tag [LANJUT] HANYA boleh dipakai jika layar ini berisi soal. Jika tidak terlihat soal sama sekali, DILARANG menulis tag [LANJUT]. "
     + "JAWABAN TEKS: kalau pilihan jawaban di layar tidak berhuruf (misalnya Google Form dengan lingkaran pilihan), X adalah isi pilihan yang benar, disalin singkat persis seperti tertulis di layar. "
     + "BENTUK PENJELASAN: setelah kalimat pembuka, tulis penjelasan sebagai satu paragraf pendek (1 sampai 3 kalimat) di baris baru. Jangan memakai tanda butir, strip, atau bintang. Satu soal satu blok, antar soal dipisah satu baris kosong. "
+    + "RAGU: kalau kamu tidak yakin dengan jawaban sebuah soal (hitungannya rumit, tulisan di layar kurang jelas, atau pilihan jawabannya ambigu), tulis tag [RAGU] tepat setelah kalimat pembuka, contoh: Soal nomor 5 jawabannya C. [RAGU] lalu cara pengerjaannya. Kalau kamu yakin, jangan tulis tag itu. "
     + "Kalau bukan soal, rangkum isinya dengan singkat. Tulis rumus dengan simbol biasa, tanpa LaTeX.";
 
   public GeminiVisionClient(Context ctx) {
