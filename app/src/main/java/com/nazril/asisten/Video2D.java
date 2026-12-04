@@ -383,11 +383,11 @@ public class Video2D {
     String v = gayaSuara(st);
     float pitch = 1f, rate = 1f;
     switch (v) {
-      case "pria":   pitch = 0.82f; rate = 0.95f; break;
-      case "serak":  pitch = 0.80f; rate = 0.93f; break;
-      case "wanita": pitch = 1.10f; rate = 1.00f; break;
-      case "ceria":  pitch = 1.32f; rate = 1.10f; break;
-      case "berat":  pitch = 0.68f; rate = 0.90f; break;
+      case "pria":   pitch = 0.92f; rate = 0.97f; break;   // pitch di bawah ~0.85 membuat TTS pecah/serak
+      case "serak":  pitch = 0.88f; rate = 0.95f; break;
+      case "wanita": pitch = 1.05f; rate = 1.00f; break;
+      case "ceria":  pitch = 1.20f; rate = 1.06f; break;
+      case "berat":  pitch = 0.86f; rate = 0.94f; break;
       default: break;
     }
     tts.setPitch(pitch);
@@ -402,8 +402,17 @@ public class Video2D {
         }
       }
       if (idv.isEmpty()) return;
+      // buang suara yang belum terpasang, utamakan kualitas tertinggi, lalu urut nama supaya pilihan stabil
+      List<Voice> terpasang = new ArrayList<>();
+      for (Voice vo : idv) {
+        if (vo.getFeatures() == null || !vo.getFeatures().contains("notInstalled")) terpasang.add(vo);
+      }
+      if (!terpasang.isEmpty()) idv = terpasang;
       Collections.sort(idv, new Comparator<Voice>() {
-        @Override public int compare(Voice a, Voice b) { return a.getName().compareTo(b.getName()); }
+        @Override public int compare(Voice a, Voice b) {
+          if (a.getQuality() != b.getQuality()) return b.getQuality() - a.getQuality();
+          return a.getName().compareTo(b.getName());
+        }
       });
       boolean lelaki = "pria".equals(v) || "berat".equals(v) || "serak".equals(v);
       tts.setVoice(idv.get(lelaki && idv.size() > 1 ? 1 : 0));
@@ -413,9 +422,7 @@ public class Video2D {
   /** Seberapa serak suara narator: pria/berat agak serak, gaya "serak" lebih serak, lainnya normal. */
   static float kadarSerak(Settings st) {
     String v = gayaSuara(st);
-    if ("serak".equals(v)) return 1f;
-    if ("pria".equals(v) || "berat".equals(v)) return 0.6f;
-    return 0f;
+    return "serak".equals(v) ? 1f : 0f;     // hanya gaya "serak" (tidak ada di menu); pria/berat kini jernih
   }
 
   /** Membuat suara agak serak: sedikit desis napas (mengikuti keras-lemah suara), distorsi lembut, dan getaran amplitudo halus. */
