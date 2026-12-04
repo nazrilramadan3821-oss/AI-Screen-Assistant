@@ -237,7 +237,7 @@ window.getToken=window.getToken||function(){try{return Android.token()}catch(e){
     const r=new FileReader();r.onload=()=>{if(window.terimaFile)window.terimaFile(k,r.result,f);else{document.getElementById('hero').hidden=true;tambah('user','['+k+'] '+f.name)}};r.readAsDataURL(f)}});
   const lama=window.aksi;
   window.aksi=function(n,d){
-    if(n==='Kuis'){if(window.bukaKuis){window.bukaKuis();return}document.getElementById('hero').hidden=true;tambah('ai','Kuis belum siap, coba lagi sebentar.');return}
+    if(n==='Kuis'){if(window.bukaKuis){window.bukaKuis();return}const kb=document.getElementById('kuisBtn');if(kb){kb.click();return}document.getElementById('hero').hidden=true;tambah('ai','Kuis.js tidak termuat. Pastikan file Kuis.js (huruf K besar) ada di folder assets dan versinya yang terbaru.');return}
     if(n==='BuatGambar'){const g=document.getElementById('genBtn');if(g){g.click();return}}
     if(n==='BuatVideo'){
       try{Android.bukaVideo();return}catch(e){}
@@ -706,11 +706,13 @@ function bukaKredit(){
   teks('Memuat...');
   const id=String(Date.now())+Math.random().toString(36).slice(2);
   window.__cb[id]=function(t){
-    let o=null;try{o=JSON.parse(t)}catch(e){}
-    if(!o||typeof o!=='object'){teks('Data kredit tidak terbaca.');return}
+    let o=t;
+    for(let n=0;n<2&&typeof o==='string';n++){try{o=JSON.parse(o)}catch(e){o=null}}
+    if(!o||typeof o!=='object'){teks('Data kredit tidak terbaca. Jawaban server: '+String(t).replace(/\s+/g,' ').slice(0,160));return}
+    if(!Object.keys(o).some(function(k){return o[k]&&typeof o[k]==='object'&&typeof o[k].sisa==='number'})){const d=o.data||o.kredit||o.credits||o.result;if(d&&typeof d==='object')o=d}
     if(typeof o.galat==='string'){teks('Gagal memuat: '+o.galat);return}
     const baris=Object.keys(o).filter(function(k){return o[k]&&typeof o[k]==='object'&&typeof o[k].sisa==='number'&&typeof o[k].batas==='number'});
-    if(!baris.length){teks(String(o.message||o.pesan||'Data kredit tidak dikenali.'));return}
+    if(!baris.length){teks(String(o.message||o.pesan||'Data kredit tidak dikenali: '+JSON.stringify(o).slice(0,160)));return}
     kepala();
     baris.forEach(function(k){
       const v=o[k];
@@ -763,6 +765,7 @@ function tombolTutupPanel(box){
   box.appendChild(t);
 }
 </script>
+<div id="menuAtur" hidden></div>
 <script src="Kuis.js"></script>
 </body>
 </html>
