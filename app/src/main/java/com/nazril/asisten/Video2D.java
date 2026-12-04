@@ -807,9 +807,17 @@ public class Video2D {
       if (human) {
         float lo = VW * (hasChr ? 0.20f : 0.22f), hi = VW * (hasChr ? 0.52f : 0.78f);
         float cx = (lo + hi) / 2f, amp = (hi - lo) / 2f, w = 0.55f;
-        float hx = cx + amp * (float) Math.sin(w * gt);
-        float v = (float) Math.cos(w * gt);              // kecepatan: + ke kanan, - ke kiri
-        float face = clamp(v * 2f + 0.5f) * 2f - 1f;     // berbalik halus di ujung jalur
+        float hx, v, face;
+        if ("penutup".equals(s.kind)) {
+          float p = clamp(ts / 4f);          // berjalan 4 detik ke kanan lalu berhenti
+          hx = lo + (hi - lo) * p;
+          v = p < 1f ? 1f : 0f;
+          face = 1f;
+        } else {
+          hx = cx + amp * (float) Math.sin(w * gt);
+          v = (float) Math.cos(w * gt);              // kecepatan: + ke kanan, - ke kiri
+          face = clamp(v * 2f + 0.5f) * 2f - 1f;     // berbalik halus di ujung jalur
+        }
         c.save();
         c.translate(0, cardTop - 50);
         c.scale(rs, rs);
@@ -2580,7 +2588,7 @@ public class Video2D {
         c2 += 0.015f * (a - c2);
         if (i % 2205 == 0) mt = 0.5f + r.nextFloat() * 0.5f;
         m += 0.002f * (mt - m);
-        b[i] += (a - c2) * m * 2.2f;
+        b[i] += (a - c2) * m * 0.7f;
       }
       int pos = r.nextInt(SR / 4);
       while (pos < b.length) {

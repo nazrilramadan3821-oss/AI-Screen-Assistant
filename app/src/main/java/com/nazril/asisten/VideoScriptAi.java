@@ -96,7 +96,7 @@ public class VideoScriptAi {
            + "Perbaiki ejaan dan susunan kalimat supaya menarik dan jelas, PERTAHANKAN maksud, urutan, dan jumlah scene "
            + "(maksimal 30). Tambahkan visual, bg, mood, chr, sfx yang cocok.\n\n" + input;
     } else {
-      user = "Topik video: " + input + "\nBuat alur 6 sampai 10 scene (atau sejumlah scene yang diminta di topik, maksimal 30): 1 pembuka yang menyapa, beberapa isi atau contoh nyata, dan 1 penutup yang mengajak mencoba.";
+      user = "Topik video: " + input + "\nJika topik menyebut jumlah adegan, buat TEPAT sejumlah itu, tidak kurang dan tidak lebih (maksimal 30). Jika tidak disebut, buat 6 sampai 10 scene. Susun: 1 pembuka yang menyapa, beberapa isi atau contoh nyata, dan 1 penutup. Hitung dulu jumlah scene sebelum menjawab.";
     }
 
     JSONObject body = new JSONObject();
@@ -180,6 +180,8 @@ public class VideoScriptAi {
       s.kind = o.optString("kind", "isi").toLowerCase(Locale.ROOT);
       s.visual = pick(o.optString("visual", "none"), VISUALS, "none");
       s.bg = pick(o.optString("bg", ""), BGS, bgByPos(out.size(), arr.length(), s.text));
+      String kw = bgKata(s.text);
+      if (kw != null) s.bg = kw;
       s.mood = pick(o.optString("mood", ""), MOODS, "happy");
       s.chr = pick(o.optString("chr", ""), CHARS, guessChr(s.text));
       s.expr = pick(o.optString("expr", ""), EXPRS, guessExpr(s.text));
@@ -230,6 +232,15 @@ public class VideoScriptAi {
   }
 
   // ------------------------------------------------------------- helper
+
+  private static String bgKata(String text) {
+    String l = text.toLowerCase(Locale.ROOT);
+    if (l.contains("jangkrik") || l.contains("malam") || l.contains("gelap") || l.contains("bintang")) return "hutan_malam";
+    if (l.contains("desa") || l.contains("lampu") || l.contains("rumah")) return "desa";
+    if (l.contains("senja") || l.contains("oranye") || l.contains("sore")) return "hutan_senja";
+    if (l.contains("sungai") || l.contains("air ") || l.contains("tepian")) return "sungai";
+    return null;
+  }
 
   private static void normalize(List<Scene> sc) {
     for (int i = 0; i < sc.size(); i++) {
