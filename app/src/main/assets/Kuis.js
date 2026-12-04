@@ -1,12 +1,23 @@
 /* Kuis latihan AI Asisten - dimuat dari index.html lewat <script src="kuis.js"></script> */
-var KUIS_CSS="#kuis{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;padding:16px;gap:12px;overflow:auto}\n#kuis[hidden]{display:none}\n#kuis h3{margin:0;display:flex;justify-content:space-between;align-items:center;font-size:18px}\n#kuis button{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:12px 14px;font:15px system-ui;text-align:left}\n#kuis button.utama{background:linear-gradient(135deg,var(--a),var(--b));border:0;text-align:center;font-weight:600}\n#kuis button.benar{background:#14532d;border-color:#22c55e;opacity:1}\n#kuis button.salah{background:#5f1d1d;border-color:#ef4444;opacity:1}\n#kuis button.chip{padding:8px 13px;border-radius:999px;font-size:14px;text-align:center}\n#kuis button.chip.on{background:linear-gradient(135deg,var(--a),var(--b));border:0;font-weight:600}\n#kuis .baris{display:flex;flex-wrap:wrap;gap:8px}\n#kuis select,#kuis input[type=text]{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:15px system-ui}\n#kuis textarea{flex:none;width:100%;min-height:80px}\n#kuis p{margin:0;white-space:pre-wrap}\n#kuis .redup{color:var(--mut);font-size:13px}\n#kuis .bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:-6px}\n#kuis .bar>div{height:100%;background:linear-gradient(90deg,var(--a),var(--b))}\n#menuAtur #kuisBtn::before{content:\"\\1F4DD  \"}";
+var KUIS_CSS=":root{--bg:var(--ink,#060a14);--text:var(--tx,#e9edfb);--a:var(--blue,#3b82f6);--b:var(--vio,#7c5cff)}\n#kuis{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;padding:16px;gap:12px;overflow:auto}\n#kuis[hidden]{display:none}\n#kuis h3{margin:0;display:flex;justify-content:space-between;align-items:center;font-size:18px}\n#kuis button{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:12px 14px;font:15px system-ui;text-align:left}\n#kuis button.utama{background:linear-gradient(135deg,var(--a),var(--b));border:0;text-align:center;font-weight:600}\n#kuis button.benar{background:#14532d;border-color:#22c55e;opacity:1}\n#kuis button.salah{background:#5f1d1d;border-color:#ef4444;opacity:1}\n#kuis button.chip{padding:8px 13px;border-radius:999px;font-size:14px;text-align:center}\n#kuis button.chip.on{background:linear-gradient(135deg,var(--a),var(--b));border:0;font-weight:600}\n#kuis .baris{display:flex;flex-wrap:wrap;gap:8px}\n#kuis select,#kuis input[type=text]{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:15px system-ui}\n#kuis textarea{flex:none;width:100%;min-height:80px}\n#kuis p{margin:0;white-space:pre-wrap}\n#kuis .redup{color:var(--mut);font-size:13px}\n#kuis .bar{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:-6px}\n#kuis .bar>div{height:100%;background:linear-gradient(90deg,var(--a),var(--b))}\n#menuAtur #kuisBtn::before{content:\"\\1F4DD  \"}";
 (function(){
-var menu=document.getElementById("menuAtur"); if(!menu) return;
+var menu=document.getElementById("menuAtur");   /* menu baru memakai #sheet; dibuka lewat window.bukaKuis */
 /* Buang kuis versi lama yang masih ada di index.html, lalu pasang yang baru */
 var lamaBtn=document.getElementById("kuisBtn"); if(lamaBtn) lamaBtn.remove();
 var lamaK=document.getElementById("kuis"); if(lamaK) lamaK.remove();
 var gaya=document.createElement("style"); gaya.id="kuis-css"; gaya.textContent=KUIS_CSS; document.head.appendChild(gaya);
 var K=document.createElement("div"); K.id="kuis"; K.hidden=true; document.body.appendChild(K);
+
+/* ===== Model AI & pesan galat (sebelumnya tidak terdefinisi -> kuis macet di "membuat soal") ===== */
+var MODEL="gemini-flash-lite-latest";
+function pesanJelas(m){
+m=String(m||"");
+if(/failed to fetch|networkerror|load failed|network request/i.test(m)) return "Tidak bisa tersambung ke server. Cek internet, atau ganti WiFi/data seluler.";
+if(/not verified|certificate|ssl/i.test(m)) return "Jaringan memblokir alamat server. Coba data seluler, WiFi lain, atau aktifkan DNS Pribadi (dns.google).";
+if(/429|quota|kredit|habis|limit/i.test(m)) return "Kredit chat hari ini habis. Kredit direset tiap hari pukul 00.00 WITA.";
+if(/401|403|unauthor|token|masuk dengan google/i.test(m)) return "Sesi masuk berakhir. Masuk dengan Google lagi lalu coba kembali.";
+return m||"Terjadi kesalahan. Coba lagi.";
+}
 
 /* ===== Kurikulum: jenjang -> mata pelajaran -> topik (Kurikulum Merdeka) ===== */
 var DAFTAR_KELAS={SD:[1,2,3,4,5,6],SMP:[7,8,9],SMA:[10,11,12]};
@@ -250,7 +261,9 @@ S.tipe==="isian"?"Semua soal bertipe isian singkat (tipe \"isian\"): jawaban ber
 }
 async function buat(bahan,meta){
 var ini=++sesi; R={bahan:bahan,meta:meta,jenjang:S.jenjang,kelas:S.kelas,sulit:S.sulit,n:S.n,tipe:S.tipe,timer:(S.mode==="ujian"?0:S.timer),ujian:(S.mode==="ujian"),suara:S.suara};
-kepala("Kuis latihan"); el("p","Nino sedang membuat soal...","redup"); reaksi("celingak","Aku siapkan soalnya, ya!");
+kepala("Kuis latihan"); var info=el("p","Nino sedang membuat soal... 0 dtk","redup"); reaksi("celingak","Aku siapkan soalnya, ya!");
+var mulaiT=Date.now(), tikBuat=setInterval(function(){ var d=Math.round((Date.now()-mulaiT)/1000); info.textContent="Nino sedang membuat soal... "+d+" dtk"+(d>=15?" (agak lama, biasanya 10-30 dtk; kalau terus lama, cek internet)":""); },1000);
+var batal=new AbortController(), tmo=setTimeout(function(){ batal.abort(); },60000);
 try{
 var token=getToken(); if(!token) throw new Error("Masuk dengan Google dulu (cek juga internet).");
 var perintah="Kamu guru berpengalaman di Indonesia. Konteks: siswa kelas "+R.kelas+" "+R.jenjang+", Kurikulum Merdeka. Sesuaikan materi, istilah, dan tingkat bahasa tepat untuk kelas "+R.kelas+"; jangan memakai materi yang baru dipelajari di kelas yang lebih tinggi.\n"+
@@ -263,16 +276,18 @@ var perintah="Kamu guru berpengalaman di Indonesia. Konteks: siswa kelas "+R.kel
 "isian: {\"tipe\":\"isian\",\"soal\":\"...\",\"jawaban\":\"...\",\"alternatif\":[\"bentuk lain yang juga benar\"],\"penjelasan\":\"...\"}\n\n"+
 "Bahan:\n"+bahan.slice(0,4000);
 var r=await fetch("https://niko-gemini.nazril-niko.workers.dev/?api=generativelanguage&model=" + MODEL,{method:"POST",
-headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+signal:batal.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
 body:JSON.stringify({contents:[{role:"user",parts:[{text:perintah}]}],generationConfig:{responseMimeType:"application/json",maxOutputTokens:8192}})});
-var d=await r.json(); if(!r.ok) throw new Error((d.error&&d.error.message)||"Terjadi kesalahan");
+var d; try{ d=await r.json(); }catch(e){ throw new Error("Server tidak menjawab dengan benar (kode "+r.status+"). Coba lagi atau ganti jaringan."); }
+if(!r.ok) throw new Error((d.error&&d.error.message)||"Terjadi kesalahan");
 var teks=d.candidates[0].content.parts.map(function(p){return p.text||""}).join("");
 var data; try{ data=JSON.parse(teks.replace(/^\s*```(json)?|```\s*$/g,"")); }catch(e){ throw new Error("Format soal tidak terbaca. Coba lagi."); }
 data=rapikan(data,R.tipe).slice(0,R.n);
 if(!data.length) throw new Error("Soal tidak lengkap. Coba lagi.");
 if(ini!==sesi) return;
 soal=data; no=0; skor=0; hasilList=[]; t0=Date.now(); ujianEnd=t0+soal.length*60000; tampil();
-}catch(e){ if(ini===sesi){ awal("Gagal: "+pesanJelas(e.message)); } }
+}catch(e){ if(ini===sesi){ awal("Gagal: "+(e&&e.name==="AbortError"?"Server terlalu lama menjawab (lebih dari 60 detik). Cek internet atau coba jumlah soal lebih sedikit.":pesanJelas(e.message))); } }
+finally{ clearTimeout(tmo); clearInterval(tikBuat); }
 }
 
 /* ===== Mengerjakan soal ===== */
@@ -380,5 +395,6 @@ var hp=el("button","Hapus riwayat"); hp.onclick=function(){ if(hp.dataset.y){ ls
 }
 
 var tb0=document.createElement("button"); tb0.id="kuisBtn"; tb0.type="button"; tb0.textContent="Kuis latihan";
-tb0.onclick=function(){ awal(); }; menu.insertBefore(tb0,menu.firstChild);
+tb0.onclick=function(){ awal(); }; if(menu) menu.insertBefore(tb0,menu.firstChild);
+window.bukaKuis=function(){ awal(); };
 })();
