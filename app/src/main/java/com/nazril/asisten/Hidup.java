@@ -89,19 +89,19 @@ final class Hidup {
     langit(c, VW, hb, gt, scroll, 3, 0xFF1F2937);
     kupu(c, VW, g, gt, scroll, 3, 0.9f);
 
-    // sawah: kerbau dan petani mencangkul (jauh, kecil)
-    ternak(c, wx(VW, VW * 0.30f, 6f, gt, scroll, 0.7f), g - 40f, 0.8f, 1f, gt, 0.3f, 2);
-    petani(c, wx(VW, VW * 0.12f, 0f, gt, scroll, 0.7f), g - 26f, 0.5f, gt, 0f);
-    petani(c, wx(VW, VW * 0.62f, 0f, gt, scroll, 0.7f), g - 30f, 0.46f, gt, 1.5f);
+    // sawah: kerbau dan petani mencangkul (cukup besar supaya jelas terlihat)
+    ternak(c, wx(VW, VW * 0.34f, 6f, gt, scroll, 0.85f), g - 18f, 1.35f, 1f, gt, 0.3f, 2);
+    petani(c, wx(VW, VW * 0.10f, 0f, gt, scroll, 0.85f), g + 8f, 1.5f, gt, 0f);
+    petani(c, wx(VW, VW * 0.66f, 0f, gt, scroll, 0.85f), g + 4f, 1.35f, gt, 1.5f);
 
     // warga berjalan di jalan tanah
-    orang(c, wx(VW, VW * 0.05f, 42f, gt, scroll, 1.0f), g + 26f, 0.62f, 1f, gt, 0.0f, 1.0f,
+    orang(c, wx(VW, VW * 0.05f, 42f, gt, scroll, 1.0f), g + 26f, 0.85f, 1f, gt, 0.0f, 1.0f,
         0xFFEC4899, 0xFF7C3AED, 0xFF4B2E83, KULIT3, 2, 1);          // ibu berkerudung membawa keranjang
-    orang(c, wx(VW, VW * 0.85f, -34f, gt, scroll, 1.0f), g + 30f, 0.64f, -1f, gt, 2.0f, 0.9f,
+    orang(c, wx(VW, VW * 0.85f, -34f, gt, scroll, 1.0f), g + 30f, 0.85f, -1f, gt, 2.0f, 0.9f,
         0xFF16A34A, 0xFF475569, 0xFF1F2937, KULIT1, 1, 2);          // bapak bercaping membawa cangkul
-    orang(c, wx(VW, VW * 0.45f, 58f, gt, scroll, 1.0f), g + 24f, 0.40f, 1f, gt, 1.0f, 1.3f,
+    orang(c, wx(VW, VW * 0.45f, 58f, gt, scroll, 1.0f), g + 24f, 0.55f, 1f, gt, 1.0f, 1.3f,
         0xFFFACC15, 0xFF2563EB, 0xFF111827, KULIT2, 0, 0);          // anak berlari
-    orang(c, wx(VW, VW * 0.52f, 64f, gt, scroll, 1.0f), g + 22f, 0.38f, 1f, gt, 2.4f, 1.3f,
+    orang(c, wx(VW, VW * 0.52f, 64f, gt, scroll, 1.0f), g + 22f, 0.52f, 1f, gt, 2.4f, 1.3f,
         0xFFEF4444, 0xFF0F766E, 0xFF111827, KULIT1, 0, 0);
 
     // hewan ternak di halaman
@@ -214,8 +214,12 @@ final class Hidup {
     c.rotate(ang);
     rr(c, -14, -52, 14, 0, 10, 0xFF16A34A);
     dot(c, 0, -68, 15, KULIT1);
-    dot(c, 7, -68, 2, 0xFF111111);
-    tri(c, -30, -73, 0, -101, 30, -73, 0xFFD4A24C);
+    dot(c, -13, -66, 4, shade(KULIT1));
+    dot(c, 7, -69, 2.4f, 0xFF111111);
+    dot(c, 10, -62, 3, 0x55F87171);
+    ln(c, 4, -61, 11, -60, 2, 0xFF7C2D12);
+    tri(c, -34, -73, 0, -105, 34, -73, 0xFFD4A24C);
+    ln(c, -34, -73, 34, -73, 4, 0xFFB8862F);
     ln(c, 10, -42, 40, -10, 7, 0xFF16A34A);
     ln(c, 34, -26, 58, 12, 5, 0xFF8B5A2B);
     rr(c, 52, 8, 68, 17, 2, 0xFF6B7280);
