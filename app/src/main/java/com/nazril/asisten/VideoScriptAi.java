@@ -194,6 +194,7 @@ public class VideoScriptAi {
       out.add(s);
     }
     if (out.isEmpty()) throw new Exception("Scene kosong");
+    urutWaktu(out);
     normalize(out);
     return out;
   }
@@ -233,13 +234,42 @@ public class VideoScriptAi {
 
   // ------------------------------------------------------------- helper
 
+  private static boolean tiba(String l) {
+    return l.contains("sampai") || l.contains("akhirnya") || l.contains("pintu") || l.contains("tiba di");
+  }
+
   private static String bgKata(String text) {
     String l = text.toLowerCase(Locale.ROOT);
-    if (l.contains("jangkrik") || l.contains("malam") || l.contains("gelap") || l.contains("bintang")) return "hutan_malam";
-    if (l.contains("desa") || l.contains("lampu") || l.contains("rumah")) return "desa";
-    if (l.contains("senja") || l.contains("oranye") || l.contains("sore")) return "hutan_senja";
+    if (l.contains("jangkrik") || l.contains("malam") || l.contains("bintang")) return "hutan_malam";
+    if (l.contains("desa") && tiba(l)) return "desa";
+    if (l.contains("senja") || l.contains("oranye") || l.contains("sore") || l.contains("tenggelam")) return "hutan_senja";
     if (l.contains("sungai") || l.contains("air ") || l.contains("tepian")) return "sungai";
     return null;
+  }
+
+  private static int fase(String bg) {
+    if ("hutan".equals(bg) || "sungai".equals(bg) || "padang".equals(bg)) return 0;
+    if ("hutan_senja".equals(bg)) return 1;
+    if ("hutan_malam".equals(bg)) return 2;
+    if ("desa".equals(bg)) return 3;
+    return -1;
+  }
+
+  /** Cerita maju searah waktu: siang -> senja -> malam -> desa. Latar tidak mundur ke waktu sebelumnya. */
+  private static void urutWaktu(List<Scene> sc) {
+    boolean adaWaktu = false;
+    for (Scene s : sc) { int f = fase(s.bg); if (f == 1 || f == 2) adaWaktu = true; }
+    if (!adaWaktu) return;
+    int cur = 0;
+    for (Scene s : sc) {
+      int f = fase(s.bg);
+      if (f < 0) continue;
+      if (f == 3 && cur >= 1 && !tiba(s.text.toLowerCase(Locale.ROOT))) f = cur;   // desa baru muncul saat sampai
+      if (f > cur) cur = f;
+      if (cur == 1) s.bg = "hutan_senja";
+      else if (cur == 2) s.bg = "hutan_malam";
+      else if (cur == 3) s.bg = "desa";
+    }
   }
 
   private static void normalize(List<Scene> sc) {

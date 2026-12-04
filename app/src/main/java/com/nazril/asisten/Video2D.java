@@ -655,6 +655,9 @@ public class Video2D {
     };
 
     int textColor = 0xFF0F172A;
+    float scroll = 0f;          // jarak latar bergeser (px): dunia bergerak ke kiri saat tokoh berjalan
+    boolean walkMode = false;   // true: tokoh berjalan di tempat, latar yang bergeser
+    float walkV = 1f;           // 1 = berjalan penuh, 0 = berhenti
     String cacheText = null;
     int cacheVis = -1;
     int cacheW = -1;
@@ -735,6 +738,26 @@ public class Video2D {
       int accent = (aerial || adegan) ? 0xFFFBBF24 : hutan ? F_ACC[fk] : pal[2];
       textColor = adegan ? 0xFFFFFFFF : 0xFF0F172A;
 
+      // ---- mode jalan: tokoh berjalan di tempat, latar bergeser (parallax). Di adegan penutup melambat lalu berhenti.
+      boolean humanHost = "pria".equals(host) || "wanita".equals(host);
+      walkMode = humanHost && !aerial && (hutan || "desa".equals(s.bg));
+      float wExtra = 0f, wFak = 1f;
+      if (walkMode && "penutup".equals(s.kind)) {
+        float u = ts - Math.max(dur - 3f, 0f), kk = 2.5f;
+        if (u > 0f) {
+          if (u < kk) {
+            float q = u / kk;
+            wExtra = kk * (q * q * q - 0.5f * q * q * q * q);
+            wFak = 1f - q * q * (3f - 2f * q);
+          } else {
+            wExtra = kk * 0.5f + (u - kk);
+            wFak = 0f;
+          }
+        }
+      }
+      walkV = wFak;
+      scroll = walkMode ? 150f * Math.max(0f, gt - wExtra) : 0f;
+
       // tata letak adaptif (dihitung dulu karena latar hutan butuh garis tanah)
       boolean tall = VH >= VW * 1.2f;
       float hb = tall ? 250 : 180;                     // batas bawah header
@@ -777,6 +800,9 @@ public class Video2D {
         }
       }
 
+      // ---- kehidupan di latar: warga, hewan, burung, kupu-kupu (ikut bergeser saat tokoh berjalan)
+      if (!aerial && !"kustom".equals(s.bg)) Hidup.gambar(c, VW, cardTop - 85, hb, s.bg, gt, scroll);
+
       // ---- HUD: titik progres + label jenis scene
       float dotGap = Math.min(44f, (VW - 140f) / Math.max(1, total - 1));
       float x0 = VW / 2 - (total - 1) * dotGap / 2f;
@@ -808,11 +834,10 @@ public class Video2D {
         float lo = VW * (hasChr ? 0.20f : 0.22f), hi = VW * (hasChr ? 0.52f : 0.78f);
         float cx = (lo + hi) / 2f, amp = (hi - lo) / 2f, w = 0.55f;
         float hx, v, face;
-        if ("penutup".equals(s.kind)) {
-          float p = clamp(ts / 4f);          // berjalan 4 detik ke kanan lalu berhenti
-          hx = lo + (hi - lo) * p;
-          v = p < 1f ? 1f : 0f;
-          face = 1f;
+        if (walkMode) {
+          hx = cx;                 // tokoh di tengah jalur, dunia yang bergeser
+          v = walkV;
+          face = 1f;               // menghadap kanan
         } else {
           hx = cx + amp * (float) Math.sin(w * gt);
           v = (float) Math.cos(w * gt);              // kecepatan: + ke kanan, - ke kiri
@@ -897,6 +922,7 @@ public class Video2D {
 
     // -------------------------------------------------- 12 latar adegan bergaya kartun cerita
     static float fmod(float a, float b) { return ((a % b) + b) % b; }
+    static float wrapX(float v, float period, float margin) { return fmod(v + margin, period) - margin; }
 
     void lg(Canvas c, float x1, float y1, float x2, float y2, int c1, int c2) {
       p.setStyle(Paint.Style.FILL);
@@ -1266,23 +1292,23 @@ public class Video2D {
           for (int i = 0; i < 5; i++) {
             float yy = gY - 118 + i * 24;
             line(c, 0, yy, VW, yy, 4, 0x3322863A);
-            for (float x = -fmod(gt * 6 + i * 31, 40); x < VW; x += 40)
+            for (float x = -fmod(scroll + gt * 6 + i * 31, 40); x < VW; x += 40)
               line(c, x, yy + 12, x + 6, yy + 2 + (float) Math.sin(gt * 3 + x) * 3, 3, 0x6622863A);
           }
-          float hx = VW * 0.70f;
+          float hx = wrapX(VW * 0.70f - scroll * 0.5f, VW + 700f, 350f);
           rr(c, hx, gY - 230, hx + 220, gY - 100, 6, 0xFFE9D8B4);
           tri(c, hx - 24, gY - 226, hx + 110, gY - 330, hx + 244, gY - 226, 0xFFB45309);
           rr(c, hx + 28, gY - 190, hx + 88, gY - 130, 6, 0xFF7DD3FC);
           rr(c, hx + 128, gY - 190, hx + 190, gY - 100, 6, 0xFF8B5A2B);
-          float[] kx = {VW * 0.10f, VW * 0.55f};
+          float[] kx = {wrapX(VW * 0.10f - scroll * 0.5f, VW + 500f, 250f), wrapX(VW * 0.55f - scroll * 0.5f, VW + 500f, 250f)};
           for (int i = 0; i < 2; i++) {
             line(c, kx[i], gY - 20, kx[i] + 20, gY - 300, 18, 0xFF8B5A2B);
             palmTop(c, kx[i] + 20, gY - 310, 90, gt, i);
           }
           lg(c, 0, gY, VW, VH, 0xFFD9C08C, 0xFFB8985F);
-          for (int i = 0; i < 7; i++) oval(c, (i * 191 + 80) % VW, gY + 40 + (i * 53) % 200, 22 + i % 3 * 8, 8, 0x22000000);
+          for (int i = 0; i < 7; i++) oval(c, wrapX((i * 191 + 80) - scroll, VW + 80f, 40f), gY + 40 + (i * 53) % 200, 22 + i % 3 * 8, 8, 0x22000000);
           int[] fcd = {0xFFF472B6, 0xFFFACC15, 0xFFFB7185};
-          for (int i = 0; i < 5; i++) flower(c, (i * 233 + 40) % (VW - 40) + 20, gY + 6, 46 + (i * 17) % 30, fcd[i % 3], gt, i);
+          for (int i = 0; i < 5; i++) flower(c, wrapX((i * 233 + 40) % (VW - 40) + 20 - scroll, VW + 80f, 40f), gY + 6, 46 + (i * 17) % 30, fcd[i % 3], gt, i);
           for (int i = 0; i < 2; i++) {
             float bx = fmod(gt * (80 + i * 30) + i * 300, VW + 200) - 100, by = hb + 140 + i * 70 + (float) Math.sin(gt * 3 + i) * 12;
             line(c, bx - 16, by, bx, by + 8 * (float) Math.sin(gt * 10), 4, 0xFF334155);
@@ -1887,7 +1913,8 @@ public class Video2D {
       path.reset();
       path.moveTo(0, groundY);
       for (float x = 0; x <= VW + 40; x += 40) {
-        float y = groundY - 170 - 60 * (float) Math.sin(x * 0.004f + 1) - 35 * (float) Math.sin(x * 0.011f);
+        float xs = x + scroll * 0.1f;
+        float y = groundY - 170 - 60 * (float) Math.sin(xs * 0.004f + 1) - 35 * (float) Math.sin(xs * 0.011f);
         path.lineTo(x, y);
       }
       path.lineTo(VW + 40, groundY);
@@ -1915,11 +1942,14 @@ public class Video2D {
       c.drawRect(0, groundY, VW, VH, p);
       p.setShader(null);
       int blade = shade(F_GROUND[k][0], 1.18f);
-      for (int i = 0; i * 36 < VW + 36; i++) {
-        float x = i * 36, sw = (float) Math.sin(gt * 2 + i * 0.7f) * 5;
-        tri(c, x, groundY + 8, x + 10 + sw, groundY - 26 - (i % 3) * 9, x + 20, groundY + 8, blade);
-        if (i % 7 == 3) {
-          dot(c, x + 8, groundY + 26, 8, (i % 2 == 0) ? 0xFFF9A8D4 : 0xFFFDE047);
+      int wj0 = (int) (scroll / 36f);
+      float woff = scroll - wj0 * 36f;
+      for (int i = 0; i * 36 < VW + 72; i++) {
+        int wj = i + wj0;
+        float x = i * 36 - woff, sw = (float) Math.sin(gt * 2 + wj * 0.7f) * 5;
+        tri(c, x, groundY + 8, x + 10 + sw, groundY - 26 - (wj % 3) * 9, x + 20, groundY + 8, blade);
+        if (wj % 7 == 3) {
+          dot(c, x + 8, groundY + 26, 8, (wj % 2 == 0) ? 0xFFF9A8D4 : 0xFFFDE047);
           dot(c, x + 8, groundY + 26, 3, 0xFFFFFFFF);
         }
       }
@@ -1952,6 +1982,7 @@ public class Video2D {
         float x;
         if (layer == 2) x = i == 0 ? 30 : i == 1 ? 190 : i == 2 ? VW - 190 : VW - 30;
         else x = (i + 0.5f) * VW / n + ((i * 131 + layer * 57) % 60 - 30);
+        if (layer < 2) x = wrapX(x - scroll * (layer == 0 ? 0.25f : 0.55f), VW + 520f, 260f);
         float h = layer == 0 ? 280 + (i * 37) % 70 : layer == 1 ? 400 + (i * 53) % 110 : 640 + (i * 41) % 120;
         float tw = 20 + layer * 14;
         float sway = (float) Math.sin(gt * 1.1f + i * 1.3f) * (4 + layer * 3);
@@ -2135,7 +2166,7 @@ public class Video2D {
       int pants = wanita ? 0xFF7C3AED : 0xFF334155;
       int dark = 0xFF1F2937, lip = 0xFF7F1D1D;
       float amp = Math.min(1f, Math.abs(v) * 2.5f);
-      float stride = x * 0.045f;
+      float stride = walkMode ? t * 7f : x * 0.045f;
       float sw = (float) Math.sin(stride) * 26f * amp;
       float bounce = -Math.abs((float) Math.sin(stride)) * 10f * amp;
       if (Math.abs(face) < 0.08f) face = face < 0 ? -0.08f : 0.08f;
