@@ -12,6 +12,8 @@
   --grad:linear-gradient(135deg,var(--blue),var(--vio));
   color-scheme:dark;
 }
+:root{--bg:var(--ink);--text:var(--tx);--a:var(--blue);--b:var(--vio)}
+#kuis{background:var(--ink)!important;z-index:40!important}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{
@@ -710,7 +712,9 @@ function bukaKredit(){
     for(let n=0;n<2&&typeof o==='string';n++){try{o=JSON.parse(o)}catch(e){o=null}}
     if(!o||typeof o!=='object'){teks('Data kredit tidak terbaca. Jawaban server: '+String(t).replace(/\s+/g,' ').slice(0,160));return}
     if(!Object.keys(o).some(function(k){return o[k]&&typeof o[k]==='object'&&typeof o[k].sisa==='number'})){const d=o.data||o.kredit||o.credits||o.result;if(d&&typeof d==='object')o=d}
-    if(typeof o.galat==='string'){teks('Gagal memuat: '+o.galat);return}
+    if(typeof o.galat==='string'){
+      if(/not verified|certificate|SSL|handshake|Unable to resolve|timeout/i.test(o.galat)){teks('HP tidak bisa tersambung aman ke server kredit. Jaringan internet (operator atau WiFi) kemungkinan memblokir atau membelokkan alamat server. Coba ganti ke data seluler atau WiFi lain, atau aktifkan DNS Pribadi (Pengaturan > Jaringan > DNS Pribadi > dns.google), lalu coba lagi.');return}
+      teks('Gagal memuat: '+o.galat);return}
     const baris=Object.keys(o).filter(function(k){return o[k]&&typeof o[k]==='object'&&typeof o[k].sisa==='number'&&typeof o[k].batas==='number'});
     if(!baris.length){teks(String(o.message||o.pesan||'Data kredit tidak dikenali: '+JSON.stringify(o).slice(0,160)));return}
     kepala();
