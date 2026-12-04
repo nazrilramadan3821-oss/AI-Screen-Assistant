@@ -23,92 +23,92 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
-import android.speech.tts.Voice;
-import android.text.Spannable;
-import android.text.SpannableString;
-import android.text.StaticLayout;
-import android.text.TextPaint;
-import android.text.Layout;
-import android.text.style.ForegroundColorSpan;
-import android.view.Surface;
+impor android.speech.tts.Voice;
+impor android.text.Spannable;
+impor android.text.SpannableString;
+impor android.text.StaticLayout;
+impor android.teks.TextPaint;
+impor android.text.Layout;
+impor android.text.style.ForegroundColorSpan;
+impor android.view.Surface;
 
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.ByteBuffer;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Random;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+impor java.io.ByteArrayOutputStream;
+impor java.io.File;
+impor java.io.FileInputStream;
+impor java.io.FileOutputStream;
+impor java.io.InputStream;
+impor java.io.OutputStream;
+impor java.nio.ByteBuffer;
+impor java.util.ArrayList;
+impor java.util.Collections;
+impor java.util.Comparator;
+impor java.util.List;
+impor java.util.Locale;
+impor java.util.Random;
+impor java.util.concurrent.CountDownLatch;
+import java.util.bersamaan.TimeUnit;
 
 /**
- * Pembuat video 2D: menggambar tiap frame dengan Canvas (karakter robot kotak, latar bertekstur,
- * properti seperti HP/buku/lampu), lalu meng-encode ke MP4 (H.264 + AAC narasi TTS).
- * Resolusi 480p-2160p, rasio 1:1 / 16:9 / 9:16 / 4:5, FPS 24/30/60, durasi sampai 10 menit.
- */
-public class Video2D {
+* Pembuat video 2D: menggambar tiap frame dengan Canvas (karakter robot kotak, latar bertekstur,
+* properti seperti HP/buku/lampu), lalu meng-encode ke MP4 (H.264 + AAC narasi TTS).
+*Resolusi 480p-2160p, rasio 1:1 / 16:9 / 9:16 / 4:5, FPS 24/30/60, durasi sampai 10 menit.
+*/
+ kelas  publik Video2D  {
 
   /** Pengaturan render: resolusi (sisi pendek), rasio, kualitas, FPS, durasi. */
-  public static class Settings {
-    public int shortSide = 720;          // 480, 720, 1080, 1440, 2160
-    public String aspect = "9:16";       // 1:1, 16:9, 9:16, 4:5
-    public String quality = "Medium";    // Low, Medium, High, Ultra
-    public int fps = 30;                 // 24, 30, 60
-    public int durSec = 0;               // 0 = otomatis (mengikuti narasi), selain itu durasi minimal total
-    public String host = "pria";         // pembawa cerita: robot | pria | wanita (manusia berjalan kiri-kanan)
-    public String voice = "auto";        // suara narator: auto | pria | wanita | ceria | berat | normal
-    public boolean ambience = true;      // suara latar tipis (burung, jangkrik, angin, dst.)
-    public float ambVol = 0.12f;         // kekerasan suara latar (0..1), kecil supaya narasi tetap jelas
+  public  static  class  Settings  {
+    public  int  shortSide = 720 ;           // 480, 720, 1080, 1440, 2160
+    public  String  aspect = "9:16" ;        // 1:1, 16:9, 9:16, 4:5
+    public  String  quality = "Medium" ;     // Rendah, Sedang, Tinggi, Ultra
+    public  int  fps = 30 ;                  // 24, 30, 60
+     int  publik durSec = 0 ;                // 0 = otomatis (mengikuti narasi), selain itu durasi total minimal
+     string  publik host = "pria" ;          // pembawa cerita: robot | pria | wanita (manusia berjalan kiri-kanan)
+    publik  String  suara = "otomatis" ;         // suara narator: otomatis | pria | wanita | ceria | berat | normal
+     suasana boolean  publik = true ;       // suara latar tipis (burung, jangkrik, angin, dst.)
+     pelampung  publik ambVol = 0,12f ;          // kekerasan suara latar (0..1), kecil sehingga narasi tetap jelas
 
     // ---- latar belakang (dipilih pengguna lewat tombol Ganti Latar)
-    public String bgMode = "auto";       // auto = AI memilih per adegan | tema = satu tema untuk semua adegan | gambar = foto sendiri | warna = warna polos
-    public String bgTema = "hutan";      // dipakai jika bgMode == "tema" (lihat VideoScriptAi.BGS)
-    public int bgWarna = 0xFF1E3A8A;     // dipakai jika bgMode == "warna"
-    public String bgPath = null;         // berkas gambar latar (salinan di penyimpanan aplikasi)
-    public float bgZoom = 1f;            // 1..3 (1 = pas menutupi layar)
-    public float bgX = 0f, bgY = 0f;     // geser -1..1 (berlaku bila gambar lebih besar dari layar setelah zoom)
+     string  publik bgMode = "otomatis" ;        // auto = AI memilih per adegan | tema = satu tema untuk semua adegan | gambar = foto sendiri | warna = warna polos
+    public  String bgTema = "hutan"; // dipakai jika bgMode == "tema" (lihat VideoScriptAi.BGS)bgTema = "hutan";      // dipakai jika bgMode == "tema" (lihat VideoScriptAi.BGS)
+    public int bgWarna = 0xFF1E3A8A; // dipakai jika bgMode == "warna"public int bgWarna = 0xFF1E3A8A;     // dipakai jika bgMode == "warna"
+    String publik bgPath = null; // berkas gambar latar (salinan di penyimpanan aplikasi)public String bgPath = null;         // berkas gambar latar (salinan di penyimpanan aplikasi)
+    pelampung publik bgZoom = 1f; // 1..3 (1 = pas menutupi layar)public float bgZoom = 1f;            // 1..3 (1 = pas menutupi layar)
+    pelampung publik bgX = 0f, bgY = 0f; // geser -1..1 (berlaku bila gambar lebih besar dari layar setelah zoom)public float bgX = 0f, bgY = 0f;     // geser -1..1 (berlaku bila gambar lebih besar dari layar setelah zoom)
 
-    public int w() { return dim(true); }
-    public int h() { return dim(false); }
-    private int dim(boolean wd) {
-      String[] a = aspect.split(":");
-      double aw = Double.parseDouble(a[0]), ah = Double.parseDouble(a[1]);
-      double w, h;
-      if (aw >= ah) { h = shortSide; w = shortSide * aw / ah; } else { w = shortSide; h = shortSide * ah / aw; }
-      return ((int) Math.round(wd ? w : h)) & ~1;
-    }
-    public int bitrate() {
-      double bpp = "Low".equals(quality) ? 0.05 : "High".equals(quality) ? 0.14 : "Ultra".equals(quality) ? 0.22 : 0.09;
-      return (int) Math.min(60_000_000L, Math.max(500_000L, (long) (w() * (double) h() * fps * bpp)));
-    }
-    public String label() { return shortSide + "p " + aspect + " " + fps + "fps " + quality; }
-  }
+    public int w() { return dim(true); }public int w() { return dim(true); }
+    public int h() { return dim(false); }public int h() { return dim(false); }
+    privat int dim(boolean wd) {private int dim(boolean wd) {
+      String[] a = aspect.split(":");String[] a = aspect.split(":");
+      double aw = Double.parseDouble(a[0]), ah = Double.parseDouble(a[1]);double aw = Double.parseDouble(a[0]), ah = Double.parseDouble(a[1]);
+      double w, h;double w, h;
+      Jika (aw >= ah) { h = shortSide; w = shortSide * aw / ah; } else { w = shortSide; h = shortSide * ah / aw; }if (aw >= ah) { h = shortSide; w = shortSide * aw / ah; } else { w = shortSide; h = shortSide * ah / aw; }
+      kembalikan ((int) Math.round(wd ? w : h)) & ~1;return ((int) Math.round(wd ? w : h)) & ~1;
+    }}
+    publik int bitrate() {public int bitrate() {
+      double bpp = "Low".equals(quality) ? 0.05 : "High".equals(quality) ? 0.14 : "Ultra".equals(quality) ? 0.22 : 0.09;double bpp = "Low".equals(quality) ? 0.05 : "High".equals(quality) ? 0.14 : "Ultra".equals(quality) ? 0.22 : 0.09;
+      kembalikan (int) Math.min(60_000_000L, Math.max(500_000L, (long) (w() * (double) h() * fps * bpp)));return (int) Math.min(60_000_000L, Math.max(500_000L, (long) (w() * (double) h() * fps * bpp)));
+    }}
+    public String label() { return shortSide + "p " + aspect + " " + fps + "fps " + quality; }public String label() { return shortSide + "p " + aspect + " " + fps + "fps " + quality; }
+  }}
 
-  public interface Callback {
-    void onProgress(int pct, String msg);
-  }
+  antarmuka publik Callback {public interface Callback {
+    void onProgress(int pct, String msg);void onProgress(int pct, String msg);
+  }}
 
-  private static final int SR = 44100;
-  private static final String AVC = "video/avc";
+  privat statis final int SR = 44100;private static final int SR = 44100;
+  private static final String AVC = "video/avc";private static final String AVC = "video/avc";
 
-  // ============================================================ dukungan perangkat
+  // =============== dukungan perangkat// ============================================================ dukungan perangkat
 
-  private static MediaCodecInfo findEncoder() {
-    for (MediaCodecInfo ci : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
-      if (!ci.isEncoder()) continue;
-      for (String t : ci.getSupportedTypes()) if (AVC.equalsIgnoreCase(t)) return ci;
-    }
-    return null;
-  }
+  private static MediaCodecInfo findEncoder() {private static MediaCodecInfo findEncoder() {
+    untuk (MediaCodecInfo ci : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {for (MediaCodecInfo ci : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
+      jika (!ci.isEncoder()) lanjutkan;if (!ci.isEncoder()) continue;
+      untuk (String t : ci.getSupportedTypes()) jika (AVC.equalsIgnoreCase(t)) kembalikan ci;for (String t : ci.getSupportedTypes()) if (AVC.equalsIgnoreCase(t)) return ci;
+    }}
+    kembalikan null;return null;
+  }}
 
-  /** true jika encoder H.264 di HP ini sanggup menghasilkan ukuran + fps tersebut. */
+  /** true jika encoder H.264 di HP ini mampu menghasilkan ukuran + fps tersebut. *//** true jika encoder H.264 di HP ini sanggup menghasilkan ukuran + fps tersebut. */
   public static boolean isSupported(int w, int h, int fps) {
     try {
       MediaCodecInfo ci = findEncoder();
