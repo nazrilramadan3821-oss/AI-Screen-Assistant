@@ -48,6 +48,8 @@ public class VideoScriptAi {
   public static final List<String> MOODS = Arrays.asList("happy", "think", "wow");
   /** Tokoh pendamping robot. */
   public static final List<String> CHARS = Arrays.asList("none", "rusa", "hantu", "kelinci", "tupai", "beruang");
+  /** Aksi tokoh manusia: berjalan, berdiri diam, duduk istirahat, melambai. */
+  public static final List<String> AKSI = Arrays.asList("jalan", "diam", "duduk", "lambai");
   /** Suara latar tipis yang bisa dipilih per scene. */
   public static final List<String> SFX = Arrays.asList(
       "kicau", "jangkrik", "angin", "sungai", "daun", "hantu", "katak", "ombak", "camar");
@@ -61,6 +63,7 @@ public class VideoScriptAi {
     public String chr = "none";      // tokoh pendamping (lihat CHARS)
     public String expr = "senang";   // ekspresi tokoh manusia (lihat EXPRS)
     public String fx = "none";       // teks efek (lihat FXS)
+    public String aksi = "";         // aksi tokoh manusia (lihat AKSI); kosong = ditebak dari kalimat
     public List<String> sfx = new ArrayList<>();   // suara latar (lihat SFX), kosong = ikut latar
   }
 
@@ -88,13 +91,16 @@ public class VideoScriptAi {
       + "chr = tokoh pendamping robot yang ikut bercerita, pilih satu: rusa, hantu (burung hantu), kelinci, tupai, beruang, atau none. "
       + "Pilih tokoh yang cocok dengan isi kalimat dan usahakan konsisten sebagai teman robot sepanjang cerita (boleh berganti kalau ceritanya berganti). "
       + "sfx = daftar suara latar tipis yang cocok dengan suasana, pilih 1 sampai 3 dari: kicau (burung), jangkrik, angin, sungai, daun (gemerisik), hantu (hu-hu burung hantu), katak, ombak (laut), camar (burung laut). "
-      + "Bentuk scene lengkap: {\"text\":\"...\",\"kind\":\"...\",\"visual\":\"...\",\"bg\":\"...\",\"mood\":\"...\",\"chr\":\"...\",\"expr\":\"...\",\"fx\":\"...\",\"sfx\":[\"kicau\",\"angin\"]}.";
+      + "aksi = gerakan tokoh manusia pada scene itu, pilih satu: jalan (sedang berjalan), diam (berdiri diam: berhenti sejenak, mengamati, menunggu), "
+      + "duduk (duduk, beristirahat, melepas lelah, tertidur), lambai (menyapa atau pamit). "
+      + "Pilih aksi yang SESUAI kalimat: kalau kalimat menyebut berhenti, istirahat, duduk, atau tidur, JANGAN pilih jalan. "
+      + "Bentuk scene lengkap: {\"text\":\"...\",\"kind\":\"...\",\"visual\":\"...\",\"bg\":\"...\",\"mood\":\"...\",\"chr\":\"...\",\"expr\":\"...\",\"fx\":\"...\",\"aksi\":\"...\",\"sfx\":[\"kicau\",\"angin\"]}.";
 
     String user;
     if (ownFlow) {
       user = "Ini alur video buatan pengguna, satu baris = satu scene (baris berawalan Contoh adalah scene contoh). "
            + "Perbaiki ejaan dan susunan kalimat supaya menarik dan jelas, PERTAHANKAN maksud, urutan, dan jumlah scene "
-           + "(maksimal 30). Tambahkan visual, bg, mood, chr, sfx yang cocok.\n\n" + input;
+           + "(maksimal 30). Tambahkan visual, bg, mood, chr, expr, fx, aksi, sfx yang cocok.\n\n" + input;
     } else {
       user = "Topik video: " + input + "\nJika topik menyebut jumlah adegan, buat TEPAT sejumlah itu, tidak kurang dan tidak lebih (maksimal 30). Jika tidak disebut, buat 6 sampai 10 scene. Susun: 1 pembuka yang menyapa, beberapa isi atau contoh nyata, dan 1 penutup. Hitung dulu jumlah scene sebelum menjawab.";
     }
@@ -186,6 +192,7 @@ public class VideoScriptAi {
       s.chr = pick(o.optString("chr", ""), CHARS, guessChr(s.text));
       s.expr = pick(o.optString("expr", ""), EXPRS, guessExpr(s.text));
       s.fx = pick(o.optString("fx", ""), FXS, guessFx(s.text));
+      s.aksi = pick(o.optString("aksi", ""), AKSI, "");
       JSONArray fx = o.optJSONArray("sfx");
       for (int k = 0; fx != null && k < fx.length() && s.sfx.size() < 3; k++) {
         String n = fx.optString(k, "").trim().toLowerCase(Locale.ROOT);

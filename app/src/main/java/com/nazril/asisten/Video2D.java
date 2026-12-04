@@ -65,6 +65,8 @@ public class Video2D {
     public String host = "pria";         // pembawa cerita: robot | pria | wanita (manusia berjalan kiri-kanan)
     public String voice = "auto";        // suara narator: auto | pria | wanita | ceria | berat | normal
     public boolean ambience = true;      // suara latar tipis (burung, jangkrik, angin, dst.)
+    public boolean musik = true;         // musik latar tipis buatan kode (pad lembut + denting kotak musik)
+    public float musikVol = 0.09f;       // kekerasan musik latar (0..0.12)
     public float ambVol = 0.05f;         // kekerasan suara latar (0..1), kecil supaya narasi tetap jelas
 
     // ---- latar belakang (dipilih pengguna lewat tombol Ganti Latar)
@@ -281,7 +283,7 @@ public class Video2D {
     for (short[] p : pcm) if (p != null && p.length > 0) anyVoice = true;
     boolean anyAmb = false;
     if (st.ambience) for (VideoScriptAi.Scene sc : scenes) if (!Amb.pilih(sc).isEmpty()) anyAmb = true;
-    if (anyVoice || anyAmb) {
+    if (anyVoice || anyAmb || st.musik) {
       cb.onProgress(20, "Memproses audio...");
       int total = (int) (totalSec * SR) + SR / 10;
       for (int i = 0; i < n; i++) {
@@ -289,8 +291,9 @@ public class Video2D {
         total = Math.max(total, (int) (start[i] * SR) + SR / 10 + pcm[i].length);
       }
       short[] mix = new short[total];
-      if (anyAmb) {
-        float[] amb = Amb.mix(scenes, start, dur, total, Math.min(st.ambVol, 0.05f));
+      if (anyAmb || st.musik) {
+        float[] amb = anyAmb ? Amb.mix(scenes, start, dur, total, Math.min(st.ambVol, 0.05f)) : new float[total];
+        if (st.musik) Musik.tambah(amb, Math.min(st.musikVol, 0.12f), suasanaSendu(scenes));
         // suara latar mengecil saat narator bicara (jeda 0,2 detik di awal dan akhir)
         for (int i = 0; i < n; i++) {
           if (pcm[i] == null) continue;
@@ -318,6 +321,13 @@ public class Video2D {
     encodeVideo(scenes, nat, dur, start, totalSec, st, audio, audioFormat, out, cb);
     cb.onProgress(100, "Selesai");
     return totalSec;
+  }
+
+  /** True kalau cerita lebih banyak malam / sedih: musik latar memakai akor yang lebih tenang. */
+  private static boolean suasanaSendu(List<VideoScriptAi.Scene> sc) {
+    int n = 0;
+    for (VideoScriptAi.Scene s : sc) if ("hutan_malam".equals(s.bg) || "sedih".equals(s.expr)) n++;
+    return n * 2 > sc.size();
   }
 
   private static short clip16(int v) { return (short) Math.max(-32768, Math.min(32767, v)); }
@@ -708,7 +718,8 @@ public class Video2D {
     float scroll = 0f;          // jarak latar bergeser (px): dunia bergerak ke kiri saat tokoh berjalan
     boolean walkMode = false;   // true: tokoh berjalan di tempat, latar yang bergeser
     float walkV = 1f;           // 1 = berjalan penuh, 0 = berhenti
-    float restV = 0f;           // 1 = tokoh sedang berhenti / istirahat (kalimat menyebut berhenti, istirahat, duduk, dst.)
+    float restV = 0f;           // 1 = tokoh tidak berjalan (diam / duduk / melambai)
+    String aksiV = "jalan";     // aksi tokoh manusia pada scene ini: jalan | diam | duduk | lambai
 
     // profil kecepatan jalan per scene: kecepatan awal, tujuan, dan jarak (detik jalan) sampai awal scene
     float[] wv0 = null, wvt = null, wd0 = null;
@@ -728,6 +739,30 @@ public class Video2D {
       return false;
     }
 
+    /**
+     * Aksi tokoh manusia: pilihan AI (kolom aksi) dipakai bila bukan "jalan"; kalau kalimat jelas menyebut
+     * berhenti / istirahat, itu menang atas "jalan"; kalau AI tidak mengisi, ditebak dari kata kunci.
+     */
+    static String aksiDari(VideoScriptAi.Scene s) {
+      if (s == null) return "jalan";
+      String a = s.aksi == null ? "" : s.aksi;
+      if ("duduk".equals(a) || "diam".equals(a) || "lambai".equals(a)) return a;
+      String l = s.text == null ? "" : s.text.toLowerCase(Locale.ROOT);
+      if (diam(s)) {
+        String[] dudukKata = {"istirahat", "rehat", "melepas lelah", "melepaskan lelah", "duduk", "bersantai",
+            "bersandar", "bermalam", "tertidur", "terlelap"};
+        for (String w : dudukKata) if (l.contains(w)) return "duduk";
+        if ("zzz".equals(s.fx) || "ngantuk".equals(s.expr)) return "duduk";
+        return "diam";
+      }
+      if ("pembuka".equals(s.kind) || "penutup".equals(s.kind)) {
+        String[] salam = {"halo", "hai ", "hai,", "hai!", "selamat datang", "sampai jumpa", "sampai bertemu",
+            "selamat tinggal", "dadah", "terima kasih"};
+        for (String w : salam) if (l.contains(w)) return "lambai";
+      }
+      return "jalan";
+    }
+
     /** Hitung profil jalan seluruh video (dipanggil sekali sebelum menggambar frame). */
     void setJalan(List<VideoScriptAi.Scene> sc, float[] dur) {
       int n = sc.size();
@@ -735,7 +770,7 @@ public class Video2D {
       float v = 1f, d = 0f;
       for (int i = 0; i < n; i++) {
         wv0[i] = v;
-        wvt[i] = diam(sc.get(i)) ? 0f : 1f;
+        wvt[i] = "jalan".equals(aksiDari(sc.get(i))) ? 1f : 0f;
         wd0[i] = d;
         d = jalanDetik(i, dur[i]);
         v = wvt[i];
@@ -859,12 +894,16 @@ public class Video2D {
         }
       }
       float wSpd = wFak, wSec = gt - wExtra;
-      restV = (humanHost && diam(s)) ? 1f : 0f;
       if (wvt != null && idx >= 0 && idx < wvt.length) {
         wSpd = jalanKecepatan(idx, ts) * wFak;
         wSec = jalanDetik(idx, ts) - wvt[idx] * wExtra;
       }
       walkV = wSpd;
+      String ak = humanHost ? aksiDari(s) : "jalan";
+      // adegan penutup: setelah berhenti berjalan, tokoh melambai pamit
+      if (humanHost && "jalan".equals(ak) && "penutup".equals(s.kind) && idx == total - 1 && (!walkMode || walkV < 0.05f)) ak = "lambai";
+      aksiV = ak;
+      restV = "jalan".equals(ak) ? 0f : 1f;
       scroll = walkMode ? 150f * Math.max(0f, wSec) : 0f;
 
       // tata letak adaptif (dihitung dulu karena latar hutan butuh garis tanah)
@@ -999,13 +1038,56 @@ public class Video2D {
       rr(c, 70, cardTop, 106, cardTop + cardH, 18, accent);
       drawText(c, s.text, ts, nat, VW - 70 - 70 - 120, cardTop, cardH);
 
-      // ---- fade masuk/keluar
-      float fade = 1f - clamp(ts / 0.3f);
-      float fo = clamp((ts - (dur - 0.25f)) / 0.25f);
+      // ---- tulisan kecil di akhir video
+      if (idx == total - 1 && ts > dur - 2.6f) {
+        float wa = clamp((ts - (dur - 2.6f)) / 0.5f);
+        String wm = "Dibuat dengan AI Screen Assistant";
+        tp.setTextSize(tall ? 34 : 26);
+        tp.setColor(((int) (wa * 235) << 24) | 0xFFFFFF);
+        tp.setShadowLayer(6, 0, 2, ((int) (wa * 160) << 24));
+        c.drawText(wm, (VW - tp.measureText(wm)) / 2f, VH - (tall ? 44 : 20), tp);
+        tp.clearShadowLayer();
+      }
+
+      // ---- transisi: tirai geser antar scene; fade hitam hanya di awal dan akhir video
+      float fade = idx == 0 ? 1f - clamp(ts / 0.3f) : 0f;
+      float fo = idx == total - 1 ? clamp((ts - (dur - 0.25f)) / 0.25f) : 0f;
       float a = Math.max(fade, fo);
       if (a > 0) {
+        p.setStyle(Paint.Style.FILL);
         p.setColor(((int) (a * 255) << 24) | 0x000000);
         c.drawRect(0, 0, VW, VH, p);
+      }
+      if (idx < total - 1) tirai(c, VW, VH, clamp((ts - (dur - 0.35f)) / 0.35f), false, accent);
+      if (idx > 0) tirai(c, VW, VH, clamp(ts / 0.4f), true, accent);
+    }
+
+    void poli(Canvas c, float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4, int col) {
+      path.reset();
+      path.moveTo(x1, y1); path.lineTo(x2, y2); path.lineTo(x3, y3); path.lineTo(x4, y4);
+      path.close();
+      p.setStyle(Paint.Style.FILL);
+      p.setColor(col);
+      c.drawPath(path, p);
+    }
+
+    /**
+     * Tirai miring dengan garis aksen. keluar=false: menutup layar dari kanan (prog 0..1, akhir scene).
+     * keluar=true: layar terbuka ke kiri (prog 0..1, awal scene berikutnya, mulai dari tertutup penuh).
+     */
+    void tirai(Canvas c, float VW, float VH, float prog, boolean keluar, int accent) {
+      float k = 140f, bw = 55f;
+      int cn = 0xFF0F172A, ca = accent | 0xFF000000;
+      if (!keluar) {
+        if (prog <= 0f) return;
+        float xl = (VW + 2 * k) * (1f - prog) - k;
+        poli(c, xl + k - bw, 0, VW + 300, 0, VW + 300, VH, xl - k - bw, VH, ca);
+        poli(c, xl + k, 0, VW + 300, 0, VW + 300, VH, xl - k, VH, cn);
+      } else {
+        if (prog >= 1f) return;
+        float xr = VW + k - (VW + 2 * k) * prog;
+        poli(c, -300, 0, xr + k + bw, 0, xr - k + bw, VH, -300, VH, ca);
+        poli(c, -300, 0, xr + k, 0, xr - k, VH, -300, VH, cn);
       }
     }
 
@@ -2438,10 +2520,13 @@ public class Video2D {
       int shirt = wanita ? 0xFFEC4899 : 0xFF3B82F6;
       int pants = wanita ? 0xFF7C3AED : 0xFF334155;
       int dark = 0xFF1F2937, lip = 0xFF7F1D1D;
+      boolean rest = restV > 0.5f;
+      boolean duduk = rest && "duduk".equals(aksiV);
+      boolean lambai = rest && "lambai".equals(aksiV);
       float amp = Math.min(1f, Math.abs(v) * 2.5f);
       float stride = walkMode ? t * 7f : x * 0.045f;
       float sw = (float) Math.sin(stride) * 26f * amp;
-      float bounce = -Math.abs((float) Math.sin(stride)) * 10f * amp + (restV > 0.5f ? (float) Math.sin(t * 2.4f) * 4f : 0f);
+      float bounce = -Math.abs((float) Math.sin(stride)) * 10f * amp + (rest ? (float) Math.sin(t * 2.4f) * 4f : 0f);
       if (Math.abs(face) < 0.08f) face = face < 0 ? -0.08f : 0.08f;
 
       c.save();
@@ -2451,17 +2536,37 @@ public class Video2D {
       c.translate(0, bounce);
       c.scale(face, 1f);
 
+      if (duduk) {   // batang pohon tumbang sebagai tempat duduk
+        rr(c, -105, -104, 105, -4, 34, 0xFF6B4220);
+        rr(c, -105, -104, 105, -74, 30, 0xFF8B5A2B);
+        oval(c, 105, -54, 20, 50, 0xFFD9AE7E);
+        oval(c, 105, -54, 11, 30, 0xFFB9783F);
+        c.translate(0, 85f);   // badan turun ke atas batang
+      }
+
       // lengan belakang
       c.save(); c.translate(-58, -395); c.rotate(-sw * 0.9f);
       rr(c, -15, 0, 15, 160, 14, shade(shirt, 0.8f)); dot(c, 0, 166, 19, skin);
       c.restore();
       // kaki
-      for (int k = 0; k < 2; k++) {
-        float sgn = k == 0 ? 1f : -1f;
-        c.save(); c.translate(sgn * 24, -205); c.rotate(sgn * sw);
-        if (wanita) { rr(c, -13, 0, 13, 200, 10, skin); rr(c, -16, 186, 42, 210, 10, 0xFFE11D48); }
-        else { rr(c, -18, 0, 18, 200, 10, pants); rr(c, -20, 186, 44, 210, 10, 0xFF111827); }
-        c.restore();
+      if (duduk) {
+        for (int k = 0; k < 2; k++) {
+          int pc = (k == 0 && !wanita) ? shade(pants, 0.8f) : pants;
+          c.save(); c.translate(12 + k * 20, -205); c.rotate(-90f);
+          if (wanita) rr(c, -13, 0, 13, 110, 10, skin); else rr(c, -18, 0, 18, 110, 10, pc);
+          c.translate(0, 110); c.rotate(90f);
+          if (wanita) { rr(c, -13, 0, 13, 120, 10, skin); rr(c, -16, 106, 42, 126, 10, 0xFFE11D48); }
+          else { rr(c, -18, 0, 18, 120, 10, pc); rr(c, -20, 106, 44, 126, 10, 0xFF111827); }
+          c.restore();
+        }
+      } else {
+        for (int k = 0; k < 2; k++) {
+          float sgn = k == 0 ? 1f : -1f;
+          c.save(); c.translate(sgn * 24, -205); c.rotate(sgn * sw);
+          if (wanita) { rr(c, -13, 0, 13, 200, 10, skin); rr(c, -16, 186, 42, 210, 10, 0xFFE11D48); }
+          else { rr(c, -18, 0, 18, 200, 10, pants); rr(c, -20, 186, 44, 210, 10, 0xFF111827); }
+          c.restore();
+        }
       }
       if (wanita) {   // rok
         path.reset();
@@ -2476,9 +2581,13 @@ public class Video2D {
         tri(c, -24, -425, 24, -425, 0, -386, 0xFFFFFFFF);
         rr(c, -8, -392, 8, -300, 5, accent);
       }
-      // lengan depan: menunjuk/menjelaskan saat bicara, mengayun saat hanya berjalan
+      // lengan depan: melambai, menunjuk/menjelaskan saat bicara, atau mengayun saat berjalan
       c.save(); c.translate(58, -395);
-      if (speaking && restV < 0.5f) {
+      if (lambai) {
+        c.rotate(-155f + (float) Math.sin(t * 7f) * 22f);
+        rr(c, -15, 0, 15, 160, 14, shirt);
+        dot(c, 0, 168, 21, skin);
+      } else if (speaking && !rest) {
         c.rotate(-62 + (float) Math.sin(t * 5f) * 16f);
         rr(c, -15, 0, 15, 112, 14, shirt);
         c.translate(0, 106);
@@ -2486,7 +2595,7 @@ public class Video2D {
         rr(c, -14, 0, 14, 102, 12, shirt);
         dot(c, 0, 108, 19, skin);
       } else {
-        c.rotate(sw * 0.9f + (restV > 0.5f ? (speaking ? -16f + (float) Math.sin(t * 3f) * 7f : (float) Math.sin(t * 1.8f) * 3f) : 0f));
+        c.rotate(sw * 0.9f + (rest ? (speaking ? -16f + (float) Math.sin(t * 3f) * 7f : (float) Math.sin(t * 1.8f) * 3f) : 0f));
         rr(c, -15, 0, 15, 160, 14, shirt);
         dot(c, 0, 166, 19, skin);
       }
@@ -2737,6 +2846,56 @@ public class Video2D {
           break;
         }
         default: break;
+      }
+    }
+  }
+
+  // ============================================================ musik latar tipis (dibuat lewat kode)
+
+  /**
+   * Musik latar sangat tipis: pad lembut (3 nada akor + bas) dan denting seperti kotak musik,
+   * 4 akor berulang pada 72 bpm. Ikut mengecil saat narator bicara (lihat render).
+   */
+  static class Musik {
+    static final float[] TAB = new float[4096];
+    static {
+      for (int i = 0; i < TAB.length; i++) TAB[i] = (float) Math.sin(2 * Math.PI * i / TAB.length);
+    }
+    static float sin(double cycles) {
+      return TAB[(int) ((cycles - Math.floor(cycles)) * 4096) & 4095];
+    }
+
+    static void tambah(float[] b, float vol, boolean sendu) {
+      final double[][] ceria = {{261.63, 329.63, 392.00}, {196.00, 246.94, 293.66}, {220.00, 261.63, 329.63}, {174.61, 220.00, 261.63}};
+      final double[][] tenang = {{220.00, 261.63, 329.63}, {174.61, 220.00, 261.63}, {261.63, 329.63, 392.00}, {196.00, 246.94, 293.66}};
+      final double[][] ak = sendu ? tenang : ceria;
+      final int[] pola = {0, 1, 2, 1, 2, 1, 2, 1};
+      final int clen = (int) (3.3333f * SR);      // satu akor = 4 ketukan
+      final int att = (int) (0.9f * SR);          // pangkal dan ujung akor saling menyatu
+      final int nlen = clen / 8;                  // satu denting tiap setengah ketuk
+      final int total = b.length;
+      for (int ci = 0; ; ci++) {
+        int cs = ci * clen;
+        if (cs >= total) break;
+        double[] f = ak[ci % ak.length];
+        int a = Math.max(0, cs - att), e = Math.min(total, cs + clen + att);
+        for (int n = a; n < e; n++) {
+          int l = n - cs;
+          float env = l < 0 ? (l + att) / (float) att : (l > clen ? 1f - (l - clen) / (float) att : 1f);
+          env = env * env * (3f - 2f * env);
+          double tt = n / (double) SR;
+          float pad = (sin(f[0] * tt) + sin(f[1] * tt) + sin(f[2] * tt)) * 0.33f + sin(f[0] * 0.5 * tt) * 0.25f;
+          float v = pad * env * 0.6f;
+          if (l >= 0 && l < clen) {
+            int k = l / nlen;
+            float u = (l % nlen) / (float) SR;
+            double fr = f[pola[k % pola.length]] * 2.0;
+            float benv = (float) Math.exp(-u * 5.0) * Math.min(1f, u * 80f);
+            v += (sin(fr * tt) + 0.3f * sin(fr * 2.0 * tt)) * benv * 0.5f;
+          }
+          float g = Math.min(1f, n / (float) SR) * Math.min(1f, (total - n) / (1.5f * SR));
+          b[n] += v * vol * g;
+        }
       }
     }
   }
