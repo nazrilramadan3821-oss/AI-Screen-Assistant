@@ -153,6 +153,7 @@ private int halaman = 0, ulang = 0; private boolean lanjut = false;
   public void onCaptureRequested() {
     if (busy || dead) return;
     busy = true;
+    android.widget.Toast.makeText(this, NikoAccess.inst == null ? "DEBUG: NikoAccess belum aktif" : "DEBUG paket: [" + NikoAccess.inst.paketAktif() + "]", android.widget.Toast.LENGTH_LONG).show(); // DEBUG_PAKET
     if (NikoAccess.inst != null && NikoAccess.inst.apakahUjian()) { // NONO_UJIAN
       RobotBodyView.aksiGlobal("celingak", null);
       done("Nono ya, gaboleh nyontek! 🙅 Dasar penyontek!");
