@@ -153,7 +153,6 @@ private int halaman = 0, ulang = 0; private boolean lanjut = false;
   public void onCaptureRequested() {
     if (busy || dead) return;
     busy = true;
-    android.widget.Toast.makeText(this, NikoAccess.inst == null ? "DEBUG: NikoAccess belum aktif" : "DEBUG paket: [" + NikoAccess.inst.paketAktif() + "]", android.widget.Toast.LENGTH_LONG).show(); // DEBUG_PAKET
     if (NikoAccess.inst != null && NikoAccess.inst.apakahUjian()) { // NONO_UJIAN
       RobotBodyView.aksiGlobal("celingak", null);
       done("Nono ya, gaboleh nyontek! 🙅 Dasar penyontek!");
@@ -218,7 +217,7 @@ na.ambilLayar(b -> ui.post(() -> { if (dead) { b.recycle(); } else if (hitamSemu
 private void analyze(final Bitmap bmp) {
     overlay.setBubbleVisible(true);
     String nm = getSharedPreferences("p", 0).getString("nama", "").trim();
-    overlay.showPanel((nm.isEmpty() ? "Nino" : nm) + " sedang berpikir... [v3 paket: " + (NikoAccess.inst == null ? "NikoAccess mati" : NikoAccess.inst.paketAktif()) + "]");
+    overlay.showPanel((nm.isEmpty() ? "Nino" : nm) + " sedang berpikir...\nsabar ya");
     RobotBodyView.aksiGlobal("celingak", null);
     new Thread(() -> {
       String ans;
