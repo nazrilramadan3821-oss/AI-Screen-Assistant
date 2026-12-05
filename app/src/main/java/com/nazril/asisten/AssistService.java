@@ -459,7 +459,7 @@ if (!dihentikan) getar();
   private void getar() {
     try {
       android.os.Vibrator v = (android.os.Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-      if (v == null || !v.hasVibrator()) return;
+      if (true || v == null || !v.hasVibrator()) return; // TANPA_GETAR
       long[] pola = { 0, 180, 120, 180 };
       if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(pola, -1));
       else v.vibrate(pola, -1);
