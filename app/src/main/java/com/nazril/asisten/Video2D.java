@@ -84,6 +84,13 @@ public class Video2D {
     public String subFont = "tebal";     // tebal | normal | serif | mono
     public String labelIsi = "auto";     // label adegan isi di atas layar: auto (CERITA bila video menceritakan satu tokoh, selain itu MATERI) | teks bebas
 
+    // ---- gaya cerita seri (video cerita bersambung: label "BAGIAN 1/3", judul besar emas, tampilan sinematik)
+    public String gaya = "standar";      // standar = tampilan lama | seri = gaya cerita seri
+    public String judul = "";            // judul besar di awal video (kosong = dibuat otomatis dari kalimat pertama)
+    public int seriBagian = 0;           // nomor bagian video ini (1..seriTotal); 0 = cerita lengkap dalam satu video
+    public int seriTotal = 0;            // jumlah seluruh bagian seri; bila seriBagian < seriTotal, akhir video memberi petunjuk "LANJUT KE BAGIAN n"
+    public String seriNama = "";         // nama seri (teks kecil di bawah judul), mis. "Kemeja Wawancara"
+
     public int w() { return dim(true); }
     public int h() { return dim(false); }
     private int dim(boolean wd) {
@@ -672,6 +679,25 @@ public class Video2D {
     pt.setLatar(st, latar);
     pt.drawFrame(c, vw, vh, s, 0, 1, 1.5f, 6f, 1f, 2f, st.host);
     return bmp;
+  }
+
+  // ============================================================ video seri
+
+  /**
+   * Membagi daftar adegan menjadi beberapa bagian untuk video seri ("BAGIAN 1/3", "BAGIAN 2/3", ...).
+   * Pemakaian: st.gaya = "seri"; untuk tiap bagian i: st.seriBagian = i + 1; st.seriTotal = bagian.size(); lalu render(...).
+   */
+  public static List<List<VideoScriptAi.Scene>> bagiSeri(List<VideoScriptAi.Scene> scenes, int jumlah) {
+    List<List<VideoScriptAi.Scene>> out = new ArrayList<>();
+    if (scenes == null || scenes.isEmpty()) return out;
+    int n = scenes.size(), b = Math.max(1, Math.min(jumlah, n));
+    int base = n / b, extra = n % b, pos = 0;
+    for (int i = 0; i < b; i++) {
+      int cnt = base + (i < extra ? 1 : 0);
+      out.add(new ArrayList<>(scenes.subList(pos, pos + cnt)));
+      pos += cnt;
+    }
+    return out;
   }
 
   // ============================================================ render utama
@@ -1450,6 +1476,13 @@ public class Video2D {
     float subUkuran = 1f; int subWarna = 0; boolean subTepi = false; Typeface subFace = null;
     float cacheSz = 0f;
 
+    // ---- gaya cerita seri
+    boolean gayaSeri = false, capTengah = false;
+    String judulSeri = "", seriNm = "";
+    int seriB = 0, seriT = 0;
+    static final float JUDUL_DUR = 3.4f;     // lama kartu judul tampil di awal video (detik)
+    static final int EMAS = 0xFFFACC15;
+
     String labelPilih = "auto";
     boolean ceritaMode = false;
     float cardMax = 450f;
@@ -1480,6 +1513,11 @@ public class Video2D {
 
     void setSub(Settings st) {
       labelPilih = st.labelIsi == null || st.labelIsi.trim().isEmpty() ? "auto" : st.labelIsi.trim();
+      gayaSeri = "seri".equals(st.gaya);
+      judulSeri = st.judul == null ? "" : st.judul.trim();
+      seriNm = st.seriNama == null ? "" : st.seriNama.trim();
+      seriT = Math.max(0, st.seriTotal);
+      seriB = seriT > 0 ? Math.max(0, Math.min(seriT, st.seriBagian)) : 0;
       subUkuran = Math.max(0.6f, Math.min(1.6f, st.subUkuran));
       subWarna = st.subWarna == 0 ? 0 : (st.subWarna | 0xFF000000);
       subTepi = st.subTepi;
@@ -1518,6 +1556,132 @@ public class Video2D {
         p.setColor("warna".equals(latarMode) ? latarWarna : 0xFF1E3A8A);
         c.drawRect(0, 0, VW, VH, p);
       }
+    }
+
+    // ---------------------------------------------------------------- gaya cerita seri
+
+    /** Judul otomatis: beberapa kata pertama kalimat pertama, huruf besar. */
+    static String judulOtomatis(String text) {
+      if (text == null) return "";
+      String t = text.trim();
+      int cut = t.length();
+      for (int i = 0; i < t.length(); i++) {
+        char ch = t.charAt(i);
+        if (ch == '.' || ch == ',' || ch == '!' || ch == '?' || ch == ':' || ch == ';' || ch == '\n') { cut = i; break; }
+      }
+      String[] w = t.substring(0, cut).trim().split("\\s+");
+      StringBuilder sb = new StringBuilder();
+      for (int i = 0; i < w.length && i < 6; i++) {
+        if (sb.length() + w[i].length() > 34 && sb.length() > 0) break;
+        if (sb.length() > 0) sb.append(' ');
+        sb.append(w[i]);
+      }
+      return sb.toString().toUpperCase(Locale.ROOT);
+    }
+
+    /** Lapisan sinematik: bayangan atas-bawah supaya teks terbaca, vinyet gelap di tepi, dan sapuan warna hangat. */
+    void gradeSeri(Canvas c, float VW, float VH) {
+      p.setStyle(Paint.Style.FILL);
+      p.setShader(new LinearGradient(0, 0, 0, VH, new int[]{0x70000000, 0x00000000, 0x00000000, 0xAA000000},
+          new float[]{0f, 0.26f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+      c.drawRect(0, 0, VW, VH, p);
+      p.setShader(new RadialGradient(VW / 2f, VH * 0.46f, Math.max(VW, VH) * 0.78f, new int[]{0x00000000, 0x00000000, 0x90000000},
+          new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+      c.drawRect(0, 0, VW, VH, p);
+      p.setShader(null);
+      p.setColor(0x1AFF9A3C);
+      c.drawRect(0, 0, VW, VH, p);
+    }
+
+    /** Label di atas layar: "BAGIAN 2/3" (gelap, tulisan emas) atau "CERITA LENGKAP" (emas, tulisan gelap). */
+    void chipSeri(Canvas c, float VW, float hb, boolean tall) {
+      boolean bagian = seriB > 0 && seriT > 0;
+      String t = bagian ? "BAGIAN " + seriB + "/" + seriT : "CERITA LENGKAP";
+      tp.setTypeface(bold);
+      tp.setTextSize(tall ? 36 : 30);
+      float h = tall ? 66 : 54, w = tp.measureText(t) + 64;
+      float x = VW / 2f - w / 2f, y = hb - h - 10f;
+      rr(c, x, y, x + w, y + h, h / 2f, bagian ? 0xEE111111 : EMAS);
+      tp.setColor(bagian ? EMAS : 0xFF1F1300);
+      c.drawText(t, x + 32, y + h * 0.69f, tp);
+    }
+
+    /** Kartu judul besar: baris pertama putih, baris kedua emas, garis tepi gelap; muncul membesar lalu memudar. */
+    void judulKartu(Canvas c, float VW, float VH, String jd, float u) {
+      if (jd == null || jd.isEmpty()) return;
+      float inA = clamp(u / 0.35f), outA = 1f - clamp((u - (JUDUL_DUR - 0.5f)) / 0.5f);
+      float al = Math.min(inA, outA);
+      if (al <= 0.01f) return;
+      String[] w = jd.trim().split("\\s+");
+      int n = w.length, k = n == 1 ? 0 : (n + 1) / 2;
+      StringBuilder a = new StringBuilder(), b = new StringBuilder();
+      for (int i = 0; i < n; i++) {
+        StringBuilder t = i < k ? a : b;
+        if (t.length() > 0) t.append(' ');
+        t.append(w[i]);
+      }
+      String l1 = a.toString(), l2 = b.toString();
+      tp.setTypeface(bold);
+      float maxW = VW * 0.86f, sz = VH > VW ? 112f : 84f;
+      while (sz > 26f) {
+        tp.setTextSize(sz);
+        if (Math.max(tp.measureText(l1), tp.measureText(l2)) <= maxW) break;
+        sz *= 0.94f;
+      }
+      float lh = sz * 1.1f;
+      int lines = (l1.isEmpty() ? 0 : 1) + (l2.isEmpty() ? 0 : 1);
+      float sc = 0.78f + 0.22f * pop(u / 0.5f);
+      int aa = (int) (al * 255);
+      c.save();
+      c.translate(VW / 2f, VH * 0.40f);
+      c.scale(sc, sc);
+      float y = -(lines - 1) * lh / 2f;
+      for (int li = 0; li < 2; li++) {
+        String ln = li == 0 ? l1 : l2;
+        if (ln.isEmpty()) continue;
+        tp.setTextSize(sz);
+        float x = -tp.measureText(ln) / 2f, by = y + sz * 0.35f;
+        tp.setStyle(Paint.Style.STROKE);
+        tp.setStrokeJoin(Paint.Join.ROUND);
+        tp.setStrokeWidth(sz * 0.2f);
+        tp.setColor((aa << 24) | 0x111111);
+        c.drawText(ln, x, by, tp);
+        tp.setStyle(Paint.Style.FILL);
+        tp.setColor((aa << 24) | (li == 1 || lines == 1 ? (EMAS & 0xFFFFFF) : 0xFFFFFF));
+        c.drawText(ln, x, by, tp);
+        y += lh;
+      }
+      if (!seriNm.isEmpty()) {
+        tp.setTextSize(sz * 0.34f);
+        tp.setStyle(Paint.Style.STROKE);
+        tp.setStrokeJoin(Paint.Join.ROUND);
+        tp.setStrokeWidth(sz * 0.07f);
+        tp.setColor((aa << 24) | 0x111111);
+        float x = -tp.measureText(seriNm) / 2f, by = y - lh * 0.25f + sz * 0.3f;
+        c.drawText(seriNm, x, by, tp);
+        tp.setStyle(Paint.Style.FILL);
+        tp.setColor(((int) (al * 230) << 24) | 0xE5E7EB);
+        c.drawText(seriNm, x, by, tp);
+      }
+      c.restore();
+      tp.setStyle(Paint.Style.FILL);
+    }
+
+    /** Petunjuk di akhir video bila seri masih berlanjut: "LANJUT KE BAGIAN n". */
+    void lanjutSeri(Canvas c, float VW, float VH, float u) {
+      String t = "LANJUT KE BAGIAN " + (seriB + 1);
+      float sc = pop(u / 0.45f);
+      if (sc <= 0.01f) return;
+      tp.setTypeface(bold);
+      tp.setTextSize(VH > VW ? 46 : 38);
+      float w = tp.measureText(t) + 90, h = VH > VW ? 92 : 76;
+      c.save();
+      c.translate(VW / 2f, VH * 0.34f);
+      c.scale(sc, sc);
+      rr(c, -w / 2f, -h / 2f, w / 2f, h / 2f, h / 2f, EMAS);
+      tp.setColor(0xFF1F1300);
+      c.drawText(t, -w / 2f + 45, h * 0.18f, tp);
+      c.restore();
     }
 
     static float clamp(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
@@ -1630,7 +1794,8 @@ public class Video2D {
       if (!aerial && !lok && !"kustom".equals(s.bg)) Hidup.gambar(c, VW, cardTop - 85, hb, s.bg, gt, scroll);
       c.restore();
 
-      // ---- HUD: titik progres + label jenis scene
+      // ---- HUD: titik progres + label jenis scene (gaya seri memakai label bagian + kartu judul di bawah)
+      if (!gayaSeri) {
       float dotGap = Math.min(44f, (VW - 140f) / Math.max(1, total - 1));
       float x0 = VW / 2 - (total - 1) * dotGap / 2f;
       for (int i = 0; i < total; i++) {
@@ -1646,6 +1811,7 @@ public class Video2D {
       float lx = VW / 2 - lw / 2;
       rr(c, lx, hb - 80, lx + lw, hb - 4, 38, accent);
       c.drawText(label, lx + 35, hb - 27, tp);
+      }
 
       // ---- panggung: pembawa (robot atau manusia yang berjalan kiri-kanan) + tokoh pendamping + properti
       float fxX = VW * 0.5f, fxY = hb + stageH * 0.12f;
@@ -1747,9 +1913,20 @@ public class Video2D {
       kilau(c, VW, hb, cardTop, gt, accent, "penutup".equals(s.kind) || "star".equals(s.visual) || "check".equals(s.visual));
 
       // ---- kartu teks (mengetik per kata)
-      rr(c, 70, cardTop, VW - 70, cardTop + cardH, 56, adegan ? 0xD92B2140 : 0xF2FFFFFF);
-      rr(c, 70, cardTop, 106, cardTop + cardH, 18, accent);
-      drawText(c, s.text, ts, nat, VW - 70 - 70 - 120, cardTop, cardH);
+      if (gayaSeri) {
+        gradeSeri(c, VW, VH);
+        chipSeri(c, VW, hb, tall);
+        if (idx == 0) judulKartu(c, VW, VH, judulSeri.isEmpty() ? judulOtomatis(s.text) : judulSeri, ts - 0.25f);
+        if (seriB > 0 && seriB < seriT && idx == total - 1 && ts > dur - 2.8f) lanjutSeri(c, VW, VH, ts - (dur - 2.8f));
+        boolean sTepi = subTepi; int sWarna = textColor;      // teks putih bergaris tepi tanpa kartu putih
+        subTepi = true; textColor = 0xFFFFFFFF; capTengah = true;
+        drawText(c, s.text, ts, nat, VW - 70 - 70 - 120, cardTop, cardH);
+        subTepi = sTepi; textColor = sWarna; capTengah = false;
+      } else {
+        rr(c, 70, cardTop, VW - 70, cardTop + cardH, 56, adegan ? 0xD92B2140 : 0xF2FFFFFF);
+        rr(c, 70, cardTop, 106, cardTop + cardH, 18, accent);
+        drawText(c, s.text, ts, nat, VW - 70 - 70 - 120, cardTop, cardH);
+      }
 
       // ---- tulisan kecil di akhir video
       if (idx == total - 1 && ts > dur - 2.6f) {
@@ -1786,6 +1963,7 @@ public class Video2D {
       else if (mv == 1) z = 1.055f - 0.035f * q;
       else if (mv == 2) { z = 1.045f; pxk = (q - 0.5f) * VW * 0.03f * (((camVar / 4) % 2 == 0) ? 1f : -1f); }
       else { z = 1.03f + 0.085f * q; pyk = VH * 0.56f; }   // mendekat pelan ke tokoh (close-up)
+      if (gayaSeri) { z = 1f + (z - 1f) * 2f; if (mv == 3) pyk = VH * 0.5f; }   // gaya seri: gerak kamera lebih terasa
       c.save();
       c.scale(z, z, VW / 2f, pyk);
       c.translate(pxk + (float) Math.sin(gt * 0.35f) * VW * 0.006f, (float) Math.cos(gt * 0.28f) * VH * 0.003f);
@@ -1965,7 +2143,7 @@ public class Video2D {
         while (true) {          // mengecil otomatis sampai teks muat di kartu (tidak keluar kartu)
           tp.setTextSize(sz);
           lay = StaticLayout.Builder.obtain(sp, 0, len, tp, (int) width)
-              .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.12f).build();
+              .setAlignment((capTengah ? Layout.Alignment.ALIGN_CENTER : Layout.Alignment.ALIGN_NORMAL)).setLineSpacing(0, 1.12f).build();
           if (lay.getHeight() <= cardMax - 50 || sz <= 24f) break;
           sz *= 0.93f;
         }
@@ -1977,7 +2155,7 @@ public class Video2D {
       tp.setTextSize(cacheSz);
       float h = cacheLayout.getHeight();
       c.save();
-      c.translate(140, top + (cardH - h) / 2f);
+      c.translate(capTengah ? 130f : 140f, top + (cardH - h) / 2f);
       if (subTepi) {
         boolean terang = ((col >> 16) & 255) + ((col >> 8) & 255) + (col & 255) > 380;
         tp.setStyle(Paint.Style.STROKE);
