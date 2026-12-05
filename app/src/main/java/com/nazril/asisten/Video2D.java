@@ -84,13 +84,6 @@ public class Video2D {
     public String subFont = "tebal";     // tebal | normal | serif | mono
     public String labelIsi = "auto";     // label adegan isi di atas layar: auto (CERITA bila video menceritakan satu tokoh, selain itu MATERI) | teks bebas
 
-    // ---- gaya cerita seri (video cerita bersambung: label "BAGIAN 1/3", judul besar emas, tampilan sinematik)
-    public String gaya = "standar";      // standar = tampilan lama | seri = gaya cerita seri
-    public String judul = "";            // judul besar di awal video (kosong = dibuat otomatis dari kalimat pertama)
-    public int seriBagian = 0;           // nomor bagian video ini (1..seriTotal); 0 = cerita lengkap dalam satu video
-    public int seriTotal = 0;            // jumlah seluruh bagian seri; bila seriBagian < seriTotal, akhir video memberi petunjuk "LANJUT KE BAGIAN n"
-    public String seriNama = "";         // nama seri (teks kecil di bawah judul), mis. "Kemeja Wawancara"
-
     public int w() { return dim(true); }
     public int h() { return dim(false); }
     private int dim(boolean wd) {
@@ -150,9 +143,7 @@ public class Video2D {
   static String chrNama(VideoScriptAi.Scene sc) {
     String t = sc == null || sc.text == null ? "" : sc.text.toLowerCase(java.util.Locale.ROOT);
     if (java.util.regex.Pattern.compile("\\bburung hantu\\b").matcher(t).find()) return "hantu";
-    String[][] daftar = {{"rusa", "rusa"}, {"kelinci", "kelinci"}, {"tupai", "tupai"}, {"beruang", "beruang"},
-        {"kucing", "kucing"}, {"anjing", "anjing"}, {"ayam", "ayam"}, {"kambing", "kambing"}, {"(?:sapi|kerbau)", "sapi"},
-        {"(?:bebek|itik)", "bebek"}, {"burung", "burung"}, {"gajah", "gajah"}, {"singa", "singa"}};
+    String[][] daftar = {{"rusa", "rusa"}, {"kelinci", "kelinci"}, {"tupai", "tupai"}, {"beruang", "beruang"}};
     for (String[] d : daftar) {
       if (java.util.regex.Pattern.compile("\\b" + d[0] + "\\b").matcher(t).find()) return d[1];
     }
@@ -204,38 +195,38 @@ public class Video2D {
       {"kaca pembesar|menyelidik|meneliti|penelitian|investigasi|detektif", "magnifier"},
       {"pesawat|terbang ke|bandara", "plane"},
       {"pizza|makanan|memasak|lapar", "food"},
-      // benda tambahan (semua sudah punya gambar di drawProp2); benda baru tanpa gambar cukup pakai "label:Nama"
-      {"gunting", "gunting"},
-      {"palu", "palu"},
-      {"sepatu", "sepatu"},
-      {"topi", "topi"},
-      {"tas|ransel", "tas"},
-      {"kursi", "kursi"},
-      {"meja", "meja"},
+      // belum ada gambarnya -> lencana berlabel otomatis (contoh; tambah sendiri sesukanya)
+      {"gunting", "label:Gunting"},
+      {"palu", "label:Palu"},
+      {"sepatu", "label:Sepatu"},
+      {"topi", "label:Topi"},
+      {"tas|ransel", "label:Tas"},
+      {"kursi", "label:Kursi"},
+      {"meja", "label:Meja"},
       {"pensil|pulpen", "pensil"},
-      {"kacamata", "kacamata"},
-      {"tenda", "tenda"},
-      {"perahu|kapal", "perahu"},
-      {"kereta", "kereta"},
-      {"jaket|baju|pakaian", "baju"},
+      {"kacamata", "label:Kacamata"},
+      {"tenda", "label:Tenda"},
+      {"perahu|kapal", "label:Perahu"},
+      {"kereta", "label:Kereta"},
+      {"jaket|baju|pakaian", "label:Baju"},
       {"surat|amplop", "surat"},
       {"peta", "peta"},
       {"senter|lampu senter", "senter"},
       {"tongkat", "tongkat"},
       {"keranjang", "keranjang"},
       {"ember", "ember"},
-      {"sapu", "sapu"},
-      {"pisau|golok", "pisau"},
-      {"cangkul|sekop", "cangkul"},
-      {"jaring|pancing", "pancing"},
+      {"sapu", "label:Sapu"},
+      {"pisau|golok", "label:Pisau"},
+      {"cangkul|sekop", "label:Cangkul"},
+      {"jaring|pancing", "label:Pancing"},
       {"obat|vitamin", "obat"},
-      {"cincin|kalung|perhiasan", "perhiasan"},
-      {"mahkota", "mahkota"},
-      {"pedang|perisai", "pedang"},
-      {"permen|cokelat|es krim", "camilan"},
-      {"televisi|tv", "tv"},
-      {"radio", "radio"},
-      {"papan tulis", "papan"},
+      {"cincin|kalung|perhiasan", "label:Perhiasan"},
+      {"mahkota", "label:Mahkota"},
+      {"pedang|perisai", "label:Pedang"},
+      {"permen|cokelat|es krim", "label:Camilan"},
+      {"televisi|tv", "label:TV"},
+      {"radio", "label:Radio"},
+      {"papan tulis", "label:Papan"},
       {"telur", "telur"},
       {"roti", "roti"},
       {"buah|apel|mangga|pisang", "buah"},
@@ -274,14 +265,6 @@ public class Video2D {
   // ============================================================ LATAR OTOMATIS DARI DIALOG
   /** Kunci latar tambahan yang digambar Painter.drawLokasi (tidak ada di daftar VideoScriptAi). */
   static final String[][] LOKASI_KATA = {
-      // latar tambahan (digambar di lokasiIsi); baris di atas menang kalau kata pemicunya sama-sama muncul
-      {"taman bermain|ayunan|perosotan|jungkat-jungkit|jungkat jungkit", "taman_bermain"},
-      {"peternakan|lumbung|kandang ayam|kandang sapi|ternak|peternak|domba|kambing|sapi", "peternakan"},
-      {"bioskop|menonton film|nonton film|layar lebar|layar bioskop", "bioskop"},
-      {"bengkel|montir|servis motor|mengelas|las besi|tambal ban", "bengkel"},
-      {"pabrik|cerobong|industri|perakitan|konveyor|mesin produksi", "pabrik"},
-      {"berlayar|dek kapal|kapal pesiar|di atas kapal|nakhoda|nahkoda|pelayaran", "kapal"},
-      {"mercusuar|menara suar|menara api", "mercusuar"},
       {"hutan lebat|rimbun|belantara|rimba raya|hutan rimba", "hutan_lebat"},
       {"hutan hujan|hutan tropis|rimba tropis|hutan basah|lembap", "hutan_hujan"},
       {"pohon tinggi|pohon-pohon tinggi|pohon raksasa|pohon menjulang|menjulang tinggi|pohon besar", "hutan_tinggi"},
@@ -335,7 +318,7 @@ public class Video2D {
       {"hujan|badai|gerimis|petir", "hujan"},
   };
   /** Latar luar ruangan yang aman dipakai untuk memutar latar (anti-bosan). */
-  static final String[] ROTASI = {"hutan_hujan", "hutan_tinggi", "hutan_lebat", "sawah", "danau", "taman", "gunung", "pantai", "savana", "air_terjun", "perkemahan", "jembatan", "peternakan", "taman_bermain", "mercusuar"};
+  static final String[] ROTASI = {"hutan_hujan", "hutan_tinggi", "hutan_lebat", "sawah", "danau", "taman", "gunung", "pantai", "savana", "air_terjun", "perkemahan", "jembatan"};
   /** Latar adegan luar ruangan milik VideoScriptAi.ADEGAN yang ikut bergeser saat tokoh berjalan (desa sudah bergeser sendiri). */
   static boolean adeganLuar(String bg) {
     return "halaman".equals(bg) || "ladang".equals(bg) || "jalan".equals(bg) || "taman".equals(bg)
@@ -343,6 +326,7 @@ public class Video2D {
   }
   static boolean adaLokasi(String bg) {
     if (bg == null || VideoScriptAi.ADEGAN.contains(bg) || VideoScriptAi.FOREST.contains(bg)) return false;   // kunci yang sudah punya gambar lama tidak ditimpa
+    if (VideoScriptAi.ADEGAN.contains(bg) || VideoScriptAi.FOREST.contains(bg)) return false;   // latar lama (taman, pasar, pantai, angkasa, dst.) tetap digambar kode lamanya
     for (String[] l : LOKASI_KATA) if (l[1].equals(bg)) return true;
     return false;
   }
@@ -377,13 +361,12 @@ public class Video2D {
   }
   static boolean latarDalam(String bg) {
     return "kamar".equals(bg) || "dapur".equals(bg) || "ruang_tamu".equals(bg) || "kelas".equals(bg) || "perpustakaan".equals(bg)
-        || "klinik".equals(bg) || "kantor".equals(bg) || "restoran".equals(bg) || "toko".equals(bg) || "laboratorium".equals(bg)
-        || "bioskop".equals(bg) || "bengkel".equals(bg);
+        || "klinik".equals(bg) || "kantor".equals(bg) || "restoran".equals(bg) || "toko".equals(bg) || "laboratorium".equals(bg);
   }
   /** Latar yang sudah punya suasana waktunya sendiri: tidak diberi lapisan waktu. */
   static boolean tanpaWaktu(String bg) {
     return bg == null || "kustom".equals(bg) || "pulau".equals(bg) || "angkasa".equals(bg) || "gua".equals(bg) || "panggung".equals(bg)
-        || "bioskop".equals(bg) || "hutan_ajaib".equals(bg) || "gunung_api".equals(bg) || "bawah_laut".equals(bg) || "perkemahan".equals(bg) || "fantasi".equals(bg)
+        || "hutan_ajaib".equals(bg) || "gunung_api".equals(bg) || "bawah_laut".equals(bg) || "perkemahan".equals(bg) || "fantasi".equals(bg)
         || VideoScriptAi.FOREST.contains(bg);
   }
 
@@ -459,24 +442,6 @@ public class Video2D {
       {"pahlawan|jagoan|ksatria", "pria", 0xFF1F2937, 0xFFEF4444, 0xFF1D4ED8, null, 1.0f},
       {"pencuri|penjahat|perampok", "pria", 0xFF111827, 0xFF1F2937, 0xFF111827, null, 1.0f},
       {"kakek tua|orang tua bijak|tetua", "pria", 0xFFE5E7EB, 0xFF92400E, 0xFF44403C, "janggut", 0.95f},
-      // tambahan
-      {"astronot", "pria", 0xFF1F2937, 0xFFF8FAFC, 0xFFE2E8F0, "astronot", 1.0f},
-      {"nahkoda|nakhoda|pelaut|awak kapal", "pria", 0xFF1F2937, 0xFFFFFFFF, 0xFF1E3A8A, "topi_pelaut", 1.0f},
-      {"bajak laut|perompak", "pria", 0xFF111827, 0xFF7F1D1D, 0xFF111827, "bajak", 1.0f},
-      {"koboi|gembala|peternak", "pria", 0xFF1F2937, 0xFFB91C1C, 0xFF1E3A8A, "topi_koboi", 1.0f},
-      {"badut", "pria", 0xFFF97316, 0xFFFACC15, 0xFFEF4444, "badut", 1.0f},
-      {"pesulap", "pria", 0xFF111827, 0xFF111827, 0xFF111827, "topi_penyihir,dasi", 1.0f},
-      {"pengantin", "wanita", 0xFF3B2A20, 0xFFFFFFFF, 0xFFF8FAFC, null, 1.0f},
-      {"penari", "wanita", 0xFF3B2A20, 0xFFF43F5E, 0xFFFACC15, null, 1.0f},
-      {"wartawan|reporter|jurnalis|fotografer", "pria", 0xFF1F2937, 0xFF475569, 0xFF1E293B, null, 1.0f},
-      {"hakim|pengacara|jaksa", "pria", 0xFF111827, 0xFF111827, 0xFF111827, "dasi", 1.0f},
-      {"pemadam", "pria", 0xFF1F2937, 0xFFDC2626, 0xFF1F2937, "helm", 1.0f},
-      {"bidan", "wanita", 0xFF3B2A20, 0xFFF9A8D4, 0xFFF9A8D4, null, 1.0f},
-      {"berhijab|berjilbab|muslimah|santriwati", "wanita", 0xFF3B2A20, 0xFF0EA5E9, 0xFF334155, "kerudung", 1.0f},
-      {"tukang kebun|penjaga kebun", "pria", 0xFF1F2937, 0xFF16A34A, 0xFF44403C, "caping", 1.0f},
-      {"remaja|pemuda|pemudi", "pria", 0xFF1F2937, 0xFF06B6D4, 0xFF1E293B, null, 0.9f},
-      {"petugas|penjaga", "pria", 0xFF1F2937, 0xFF0EA5E9, 0xFF1E293B, "topi_polisi", 1.0f},
-      {"tabib|dukun|resi|pertapa", "pria", 0xFFE5E7EB, 0xFFFFFFFF, 0xFFE2E8F0, "janggut", 0.95f},
   };
   private static java.util.regex.Pattern[] npcPola = null;
   private static final java.util.HashMap<String, Object[]> NPC_CACHE = new java.util.HashMap<>();
@@ -679,25 +644,6 @@ public class Video2D {
     pt.setLatar(st, latar);
     pt.drawFrame(c, vw, vh, s, 0, 1, 1.5f, 6f, 1f, 2f, st.host);
     return bmp;
-  }
-
-  // ============================================================ video seri
-
-  /**
-   * Membagi daftar adegan menjadi beberapa bagian untuk video seri ("BAGIAN 1/3", "BAGIAN 2/3", ...).
-   * Pemakaian: st.gaya = "seri"; untuk tiap bagian i: st.seriBagian = i + 1; st.seriTotal = bagian.size(); lalu render(...).
-   */
-  public static List<List<VideoScriptAi.Scene>> bagiSeri(List<VideoScriptAi.Scene> scenes, int jumlah) {
-    List<List<VideoScriptAi.Scene>> out = new ArrayList<>();
-    if (scenes == null || scenes.isEmpty()) return out;
-    int n = scenes.size(), b = Math.max(1, Math.min(jumlah, n));
-    int base = n / b, extra = n % b, pos = 0;
-    for (int i = 0; i < b; i++) {
-      int cnt = base + (i < extra ? 1 : 0);
-      out.add(new ArrayList<>(scenes.subList(pos, pos + cnt)));
-      pos += cnt;
-    }
-    return out;
   }
 
   // ============================================================ render utama
@@ -1286,13 +1232,6 @@ public class Video2D {
         {"telur",     0f,    90f, 0.50f,   0f, 212f, -322f, 0},
         {"roti",      0f,    70f, 0.38f,   0f, 212f, -318f, 0},
         {"buah",      0f,    90f, 0.38f,   0f, 212f, -318f, 0},
-        {"palu",      0f,   110f, 0.42f,   0f, 212f, -322f, 0},
-        {"sapu",      0f,   -20f, 0.55f,   0f, 205f, -300f, 0},
-        {"pisau",     0f,   110f, 0.40f,   0f, 212f, -322f, 0},
-        {"cangkul",   0f,   -20f, 0.55f,   0f, 205f, -300f, 0},
-        {"pancing",  -60f,   70f, 0.50f,   0f, 205f, -310f, 0},
-        {"gunting",   0f,   100f, 0.42f,   0f, 212f, -322f, 0},
-        {"camilan",   0f,    80f, 0.36f,   0f, 212f, -312f, 0},
     };
 
     static Object[] pegangDari(String v) {
@@ -1476,13 +1415,6 @@ public class Video2D {
     float subUkuran = 1f; int subWarna = 0; boolean subTepi = false; Typeface subFace = null;
     float cacheSz = 0f;
 
-    // ---- gaya cerita seri
-    boolean gayaSeri = false, capTengah = false;
-    String judulSeri = "", seriNm = "";
-    int seriB = 0, seriT = 0;
-    static final float JUDUL_DUR = 3.4f;     // lama kartu judul tampil di awal video (detik)
-    static final int EMAS = 0xFFFACC15;
-
     String labelPilih = "auto";
     boolean ceritaMode = false;
     float cardMax = 450f;
@@ -1513,11 +1445,6 @@ public class Video2D {
 
     void setSub(Settings st) {
       labelPilih = st.labelIsi == null || st.labelIsi.trim().isEmpty() ? "auto" : st.labelIsi.trim();
-      gayaSeri = "seri".equals(st.gaya);
-      judulSeri = st.judul == null ? "" : st.judul.trim();
-      seriNm = st.seriNama == null ? "" : st.seriNama.trim();
-      seriT = Math.max(0, st.seriTotal);
-      seriB = seriT > 0 ? Math.max(0, Math.min(seriT, st.seriBagian)) : 0;
       subUkuran = Math.max(0.6f, Math.min(1.6f, st.subUkuran));
       subWarna = st.subWarna == 0 ? 0 : (st.subWarna | 0xFF000000);
       subTepi = st.subTepi;
@@ -1556,132 +1483,6 @@ public class Video2D {
         p.setColor("warna".equals(latarMode) ? latarWarna : 0xFF1E3A8A);
         c.drawRect(0, 0, VW, VH, p);
       }
-    }
-
-    // ---------------------------------------------------------------- gaya cerita seri
-
-    /** Judul otomatis: beberapa kata pertama kalimat pertama, huruf besar. */
-    static String judulOtomatis(String text) {
-      if (text == null) return "";
-      String t = text.trim();
-      int cut = t.length();
-      for (int i = 0; i < t.length(); i++) {
-        char ch = t.charAt(i);
-        if (ch == '.' || ch == ',' || ch == '!' || ch == '?' || ch == ':' || ch == ';' || ch == '\n') { cut = i; break; }
-      }
-      String[] w = t.substring(0, cut).trim().split("\\s+");
-      StringBuilder sb = new StringBuilder();
-      for (int i = 0; i < w.length && i < 6; i++) {
-        if (sb.length() + w[i].length() > 34 && sb.length() > 0) break;
-        if (sb.length() > 0) sb.append(' ');
-        sb.append(w[i]);
-      }
-      return sb.toString().toUpperCase(Locale.ROOT);
-    }
-
-    /** Lapisan sinematik: bayangan atas-bawah supaya teks terbaca, vinyet gelap di tepi, dan sapuan warna hangat. */
-    void gradeSeri(Canvas c, float VW, float VH) {
-      p.setStyle(Paint.Style.FILL);
-      p.setShader(new LinearGradient(0, 0, 0, VH, new int[]{0x70000000, 0x00000000, 0x00000000, 0xAA000000},
-          new float[]{0f, 0.26f, 0.5f, 1f}, Shader.TileMode.CLAMP));
-      c.drawRect(0, 0, VW, VH, p);
-      p.setShader(new RadialGradient(VW / 2f, VH * 0.46f, Math.max(VW, VH) * 0.78f, new int[]{0x00000000, 0x00000000, 0x90000000},
-          new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
-      c.drawRect(0, 0, VW, VH, p);
-      p.setShader(null);
-      p.setColor(0x1AFF9A3C);
-      c.drawRect(0, 0, VW, VH, p);
-    }
-
-    /** Label di atas layar: "BAGIAN 2/3" (gelap, tulisan emas) atau "CERITA LENGKAP" (emas, tulisan gelap). */
-    void chipSeri(Canvas c, float VW, float hb, boolean tall) {
-      boolean bagian = seriB > 0 && seriT > 0;
-      String t = bagian ? "BAGIAN " + seriB + "/" + seriT : "CERITA LENGKAP";
-      tp.setTypeface(bold);
-      tp.setTextSize(tall ? 36 : 30);
-      float h = tall ? 66 : 54, w = tp.measureText(t) + 64;
-      float x = VW / 2f - w / 2f, y = hb - h - 10f;
-      rr(c, x, y, x + w, y + h, h / 2f, bagian ? 0xEE111111 : EMAS);
-      tp.setColor(bagian ? EMAS : 0xFF1F1300);
-      c.drawText(t, x + 32, y + h * 0.69f, tp);
-    }
-
-    /** Kartu judul besar: baris pertama putih, baris kedua emas, garis tepi gelap; muncul membesar lalu memudar. */
-    void judulKartu(Canvas c, float VW, float VH, String jd, float u) {
-      if (jd == null || jd.isEmpty()) return;
-      float inA = clamp(u / 0.35f), outA = 1f - clamp((u - (JUDUL_DUR - 0.5f)) / 0.5f);
-      float al = Math.min(inA, outA);
-      if (al <= 0.01f) return;
-      String[] w = jd.trim().split("\\s+");
-      int n = w.length, k = n == 1 ? 0 : (n + 1) / 2;
-      StringBuilder a = new StringBuilder(), b = new StringBuilder();
-      for (int i = 0; i < n; i++) {
-        StringBuilder t = i < k ? a : b;
-        if (t.length() > 0) t.append(' ');
-        t.append(w[i]);
-      }
-      String l1 = a.toString(), l2 = b.toString();
-      tp.setTypeface(bold);
-      float maxW = VW * 0.86f, sz = VH > VW ? 112f : 84f;
-      while (sz > 26f) {
-        tp.setTextSize(sz);
-        if (Math.max(tp.measureText(l1), tp.measureText(l2)) <= maxW) break;
-        sz *= 0.94f;
-      }
-      float lh = sz * 1.1f;
-      int lines = (l1.isEmpty() ? 0 : 1) + (l2.isEmpty() ? 0 : 1);
-      float sc = 0.78f + 0.22f * pop(u / 0.5f);
-      int aa = (int) (al * 255);
-      c.save();
-      c.translate(VW / 2f, VH * 0.40f);
-      c.scale(sc, sc);
-      float y = -(lines - 1) * lh / 2f;
-      for (int li = 0; li < 2; li++) {
-        String ln = li == 0 ? l1 : l2;
-        if (ln.isEmpty()) continue;
-        tp.setTextSize(sz);
-        float x = -tp.measureText(ln) / 2f, by = y + sz * 0.35f;
-        tp.setStyle(Paint.Style.STROKE);
-        tp.setStrokeJoin(Paint.Join.ROUND);
-        tp.setStrokeWidth(sz * 0.2f);
-        tp.setColor((aa << 24) | 0x111111);
-        c.drawText(ln, x, by, tp);
-        tp.setStyle(Paint.Style.FILL);
-        tp.setColor((aa << 24) | (li == 1 || lines == 1 ? (EMAS & 0xFFFFFF) : 0xFFFFFF));
-        c.drawText(ln, x, by, tp);
-        y += lh;
-      }
-      if (!seriNm.isEmpty()) {
-        tp.setTextSize(sz * 0.34f);
-        tp.setStyle(Paint.Style.STROKE);
-        tp.setStrokeJoin(Paint.Join.ROUND);
-        tp.setStrokeWidth(sz * 0.07f);
-        tp.setColor((aa << 24) | 0x111111);
-        float x = -tp.measureText(seriNm) / 2f, by = y - lh * 0.25f + sz * 0.3f;
-        c.drawText(seriNm, x, by, tp);
-        tp.setStyle(Paint.Style.FILL);
-        tp.setColor(((int) (al * 230) << 24) | 0xE5E7EB);
-        c.drawText(seriNm, x, by, tp);
-      }
-      c.restore();
-      tp.setStyle(Paint.Style.FILL);
-    }
-
-    /** Petunjuk di akhir video bila seri masih berlanjut: "LANJUT KE BAGIAN n". */
-    void lanjutSeri(Canvas c, float VW, float VH, float u) {
-      String t = "LANJUT KE BAGIAN " + (seriB + 1);
-      float sc = pop(u / 0.45f);
-      if (sc <= 0.01f) return;
-      tp.setTypeface(bold);
-      tp.setTextSize(VH > VW ? 46 : 38);
-      float w = tp.measureText(t) + 90, h = VH > VW ? 92 : 76;
-      c.save();
-      c.translate(VW / 2f, VH * 0.34f);
-      c.scale(sc, sc);
-      rr(c, -w / 2f, -h / 2f, w / 2f, h / 2f, h / 2f, EMAS);
-      tp.setColor(0xFF1F1300);
-      c.drawText(t, -w / 2f + 45, h * 0.18f, tp);
-      c.restore();
     }
 
     static float clamp(float x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
@@ -1794,8 +1595,7 @@ public class Video2D {
       if (!aerial && !lok && !"kustom".equals(s.bg)) Hidup.gambar(c, VW, cardTop - 85, hb, s.bg, gt, scroll);
       c.restore();
 
-      // ---- HUD: titik progres + label jenis scene (gaya seri memakai label bagian + kartu judul di bawah)
-      if (!gayaSeri) {
+      // ---- HUD: titik progres + label jenis scene
       float dotGap = Math.min(44f, (VW - 140f) / Math.max(1, total - 1));
       float x0 = VW / 2 - (total - 1) * dotGap / 2f;
       for (int i = 0; i < total; i++) {
@@ -1811,7 +1611,6 @@ public class Video2D {
       float lx = VW / 2 - lw / 2;
       rr(c, lx, hb - 80, lx + lw, hb - 4, 38, accent);
       c.drawText(label, lx + 35, hb - 27, tp);
-      }
 
       // ---- panggung: pembawa (robot atau manusia yang berjalan kiri-kanan) + tokoh pendamping + properti
       float fxX = VW * 0.5f, fxY = hb + stageH * 0.12f;
@@ -1913,20 +1712,9 @@ public class Video2D {
       kilau(c, VW, hb, cardTop, gt, accent, "penutup".equals(s.kind) || "star".equals(s.visual) || "check".equals(s.visual));
 
       // ---- kartu teks (mengetik per kata)
-      if (gayaSeri) {
-        gradeSeri(c, VW, VH);
-        chipSeri(c, VW, hb, tall);
-        if (idx == 0) judulKartu(c, VW, VH, judulSeri.isEmpty() ? judulOtomatis(s.text) : judulSeri, ts - 0.25f);
-        if (seriB > 0 && seriB < seriT && idx == total - 1 && ts > dur - 2.8f) lanjutSeri(c, VW, VH, ts - (dur - 2.8f));
-        boolean sTepi = subTepi; int sWarna = textColor;      // teks putih bergaris tepi tanpa kartu putih
-        subTepi = true; textColor = 0xFFFFFFFF; capTengah = true;
-        drawText(c, s.text, ts, nat, VW - 70 - 70 - 120, cardTop, cardH);
-        subTepi = sTepi; textColor = sWarna; capTengah = false;
-      } else {
-        rr(c, 70, cardTop, VW - 70, cardTop + cardH, 56, adegan ? 0xD92B2140 : 0xF2FFFFFF);
-        rr(c, 70, cardTop, 106, cardTop + cardH, 18, accent);
-        drawText(c, s.text, ts, nat, VW - 70 - 70 - 120, cardTop, cardH);
-      }
+      rr(c, 70, cardTop, VW - 70, cardTop + cardH, 56, adegan ? 0xD92B2140 : 0xF2FFFFFF);
+      rr(c, 70, cardTop, 106, cardTop + cardH, 18, accent);
+      drawText(c, s.text, ts, nat, VW - 70 - 70 - 120, cardTop, cardH);
 
       // ---- tulisan kecil di akhir video
       if (idx == total - 1 && ts > dur - 2.6f) {
@@ -1963,7 +1751,6 @@ public class Video2D {
       else if (mv == 1) z = 1.055f - 0.035f * q;
       else if (mv == 2) { z = 1.045f; pxk = (q - 0.5f) * VW * 0.03f * (((camVar / 4) % 2 == 0) ? 1f : -1f); }
       else { z = 1.03f + 0.085f * q; pyk = VH * 0.56f; }   // mendekat pelan ke tokoh (close-up)
-      if (gayaSeri) { z = 1f + (z - 1f) * 2f; if (mv == 3) pyk = VH * 0.5f; }   // gaya seri: gerak kamera lebih terasa
       c.save();
       c.scale(z, z, VW / 2f, pyk);
       c.translate(pxk + (float) Math.sin(gt * 0.35f) * VW * 0.006f, (float) Math.cos(gt * 0.28f) * VH * 0.003f);
@@ -2008,15 +1795,6 @@ public class Video2D {
         case "tupai":   ax = -90f; ay = -150f; sc = 0.30f; pawCol = 0xFFD97706; break;
         case "hantu":   ax = 0f;   ay = -125f; sc = 0.30f; pawCol = 0xFF8B5E34; break;
         case "beruang": ax = 0f;   ay = -125f; sc = 0.36f; pawCol = 0xFF8B5A2B; break;
-        case "kucing":  ax = -50f; ay = -135f; sc = 0.27f; pawCol = 0xFFF59E0B; break;
-        case "anjing":  ax = -50f; ay = -140f; sc = 0.28f; pawCol = 0xFFB45309; break;
-        case "ayam":    ax = -30f; ay = -150f; sc = 0.26f; pawCol = 0xFFFFFFFF; break;
-        case "kambing": ax = -40f; ay = -150f; sc = 0.28f; pawCol = 0xFFF1F5F9; break;
-        case "sapi":    ax = -50f; ay = -160f; sc = 0.32f; pawCol = 0xFFFFFFFF; break;
-        case "bebek":   ax = -25f; ay = -100f; sc = 0.24f; pawCol = 0xFFFDE047; break;
-        case "burung":  ax = -25f; ay = -130f; sc = 0.24f; pawCol = 0xFF38BDF8; break;
-        case "gajah":   ax = -40f; ay = -200f; sc = 0.38f; pawCol = 0xFF94A3B8; break;
-        case "singa":   ax = -45f; ay = -140f; sc = 0.28f; pawCol = 0xFFF59E0B; break;
         default:        ax = -22f; ay = -108f; sc = 0.27f; pawCol = 0xFFFFFFFF; break;   // kelinci
       }
       if ("book".equals(v) || "article".equals(v)) sc *= 0.75f;
@@ -2143,7 +1921,7 @@ public class Video2D {
         while (true) {          // mengecil otomatis sampai teks muat di kartu (tidak keluar kartu)
           tp.setTextSize(sz);
           lay = StaticLayout.Builder.obtain(sp, 0, len, tp, (int) width)
-              .setAlignment((capTengah ? Layout.Alignment.ALIGN_CENTER : Layout.Alignment.ALIGN_NORMAL)).setLineSpacing(0, 1.12f).build();
+              .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.12f).build();
           if (lay.getHeight() <= cardMax - 50 || sz <= 24f) break;
           sz *= 0.93f;
         }
@@ -2155,7 +1933,7 @@ public class Video2D {
       tp.setTextSize(cacheSz);
       float h = cacheLayout.getHeight();
       c.save();
-      c.translate(capTengah ? 130f : 140f, top + (cardH - h) / 2f);
+      c.translate(140, top + (cardH - h) / 2f);
       if (subTepi) {
         boolean terang = ((col >> 16) & 255) + ((col >> 8) & 255) + (col & 255) > 380;
         tp.setStyle(Paint.Style.STROKE);
@@ -3081,57 +2859,6 @@ public class Video2D {
           dot(c, -92, 0, 4, 0xFF1F2937);
           dot(c, -72, -10, 3, 0xFF1F2937); dot(c, -72, 10, 3, 0xFF1F2937);
           break;
-        case "kucing":
-          kurva(c, 40, 0, 70, -10 + sw * 6f, 64, -34, 9, 0xFFD97706);
-          oval(c, 0, 0, 46, 26, 0xFFF59E0B); dot(c, -48, 0, 20, 0xFFF59E0B);
-          tri(c, -58, -14, -52, -36, -42, -16, 0xFFF59E0B); tri(c, -58, 14, -52, 36, -42, 16, 0xFFF59E0B);
-          dot(c, -62, -6, 3, 0xFF1F2937); dot(c, -62, 6, 3, 0xFF1F2937); dot(c, -68, 0, 3, 0xFFFDA4AF);
-          break;
-        case "anjing":
-          kurva(c, 46, 0, 78, -12 + sw * 10f, 70, -34, 8, 0xFF7C2D12);
-          oval(c, 0, 0, 50, 26, 0xFFB45309); dot(c, -52, 0, 22, 0xFFB45309);
-          oval(c, -46, -22, 10, 16, 0xFF7C2D12); oval(c, -46, 22, 10, 16, 0xFF7C2D12);
-          oval(c, -76, 0, 16, 11, 0xFFFDE8C8); dot(c, -88, 0, 4, 0xFF1F2937);
-          break;
-        case "ayam":
-          tri(c, 34, -12, 76, 0, 34, 12, 0xFFDC2626);
-          oval(c, 0, 0, 36, 28, 0xFFFFFFFF); dot(c, -40, 0, 15, 0xFFFFFFFF);
-          tri(c, -52, -5, -52, 5, -68, 0, 0xFFF59E0B); dot(c, -42, -12, 5, 0xFFEF4444); dot(c, -46, 0, 3, 0xFF1F2937);
-          break;
-        case "kambing":
-          oval(c, 0, 0, 48, 24, 0xFFF1F5F9); oval(c, -52, 0, 20, 15, 0xFFF1F5F9);
-          line(c, -50, -10, -60, -26, 4, 0xFF78716C); line(c, -50, 10, -60, 26, 4, 0xFF78716C);
-          oval(c, -72, 0, 10, 8, 0xFFCBD5E1); dot(c, -80, 0, 3, 0xFF1F2937);
-          break;
-        case "sapi":
-          oval(c, 0, 0, 60, 32, 0xFFFFFFFF);
-          oval(c, -12, -8, 16, 12, 0xFF1F2937); oval(c, 18, 10, 14, 10, 0xFF1F2937);
-          oval(c, -66, 0, 24, 20, 0xFFFFFFFF); oval(c, -84, 0, 12, 10, 0xFFFDA4AF);
-          tri(c, -62, -18, -54, -18, -58, -34, 0xFFFEF3C7); tri(c, -62, 18, -54, 18, -58, 34, 0xFFFEF3C7);
-          break;
-        case "bebek":
-          tri(c, 34, -8, 62, 0, 34, 8, 0xFFFACC15);
-          oval(c, 0, 0, 36, 26, 0xFFFDE047); dot(c, -40, 0, 15, 0xFFFDE047);
-          oval(c, -58, 0, 12, 7, 0xFFF97316); dot(c, -44, -6, 3, 0xFF1F2937);
-          break;
-        case "burung":
-          poli(c, 26, -6, 66, -10, 66, 10, 26, 6, 0xFF0284C7);
-          oval(c, 0, 0, 32, 22, 0xFF38BDF8); dot(c, -34, 0, 14, 0xFF38BDF8);
-          oval(c, 2, -24 - sw * 4f, 16, 24, 0xFF0EA5E9); oval(c, 2, 24 + sw * 4f, 16, 24, 0xFF0EA5E9);
-          tri(c, -44, -3, -44, 3, -62, 0, 0xFFF59E0B); dot(c, -38, -5, 3, 0xFF1F2937);
-          break;
-        case "gajah":
-          oval(c, 0, 0, 60, 38, 0xFF94A3B8); dot(c, -62, 0, 30, 0xFF94A3B8);
-          oval(c, -52, -36, 18, 24, 0xFF64748B); oval(c, -52, 36, 18, 24, 0xFF64748B);
-          kurva(c, -88, 0, -122, sw * 8f, -112, 26, 14, 0xFF94A3B8);
-          dot(c, -74, -10, 3, 0xFF1F2937); dot(c, -74, 10, 3, 0xFF1F2937);
-          break;
-        case "singa":
-          kurva(c, 44, 0, 78, -8 + sw * 6f, 72, -28, 7, 0xFFF59E0B); dot(c, 72, -30, 8, 0xFF92400E);
-          oval(c, 0, 0, 46, 26, 0xFFF59E0B);
-          dot(c, -52, 0, 32, 0xFF92400E); dot(c, -54, 0, 20, 0xFFFBBF24);
-          dot(c, -62, -7, 3, 0xFF1F2937); dot(c, -62, 7, 3, 0xFF1F2937); dot(c, -70, 0, 4, 0xFF1F2937);
-          break;
         default: break;
       }
       c.restore();
@@ -3341,15 +3068,6 @@ public class Video2D {
         case "kelinci": drawKelinci(c, t, sp); break;
         case "tupai": drawTupai(c, t, sp); break;
         case "beruang": drawBeruang(c, t, sp); break;
-        case "kucing": drawKucing(c, t, sp); break;
-        case "anjing": drawAnjing(c, t, sp); break;
-        case "ayam": drawAyam(c, t, sp); break;
-        case "kambing": drawKambing(c, t, sp); break;
-        case "sapi": drawSapi(c, t, sp); break;
-        case "bebek": drawBebek(c, t, sp); break;
-        case "burung": drawBurung(c, t, sp); break;
-        case "gajah": drawGajah(c, t, sp); break;
-        case "singa": drawSinga(c, t, sp); break;
         default: break;
       }
       c.restore();
@@ -3530,186 +3248,6 @@ public class Video2D {
       line(c, -166, -68, -188, -58, 7, 0xFF22C55E);
       line(c, -166, -68, -192, -68, 6, 0xFF16A34A);
       c.restore();
-    }
-
-    void drawKucing(Canvas c, float t, float sp) {
-      int fur = 0xFFF59E0B, dk = 0xFFD97706, lt = 0xFFFEF3C7, ink = 0xFF1F2937, pink = 0xFFFDA4AF;
-      float mo = bukaMulut(t, sp);
-      float sw = (float) Math.sin(t * 2.5f * sp);
-      kurva(c, 92, -96, 150, -110 + sw * 14f, 142, -214 + sw * 20f, 18, dk);
-      rr(c, -34, -70, -6, 0, 10, dk);
-      rr(c, 60, -70, 88, 0, 10, dk);
-      oval(c, 24, -98, 84, 54, fur);
-      for (int i = 0; i < 3; i++) line(c, 4 + i * 28f, -146, 14 + i * 28f, -118, 7, dk);
-      rr(c, -20, -70, 8, 0, 10, fur);
-      rr(c, 40, -70, 68, 0, 10, fur);
-      dot(c, -72, -158, 50, fur);
-      tri(c, -112, -176, -104, -232, -74, -190, fur);
-      tri(c, -74, -194, -42, -232, -34, -176, fur);
-      tri(c, -104, -184, -102, -218, -82, -193, pink);
-      oval(c, -86, -140, 22, 15, lt);
-      float bl = (t % 3.2f) < 0.12f ? 2f : 8f;
-      mataKilau(c, -88, -166, 8, bl, ink);
-      mataKilau(c, -54, -166, 8, bl, ink);
-      dot(c, -108, -150, 5, pink);
-      if (mo > 0.05f) oval(c, -102, -134, 8, 3f + 7f * mo, 0xFF7F1D1D);
-      else kurva(c, -112, -138, -102, -128, -92, -138, 3, ink);
-      for (int i = -1; i <= 1; i++) line(c, -112, -148 + i * 7, -152, -156 + i * 14, 2.5f, 0xFF94A3B8);
-    }
-
-    void drawAnjing(Canvas c, float t, float sp) {
-      int fur = 0xFFB45309, dk = 0xFF7C2D12, lt = 0xFFFDE8C8, ink = 0xFF1F2937, pink = 0xFFFDA4AF;
-      float mo = bukaMulut(t, sp);
-      float wag = (float) Math.sin(t * 8f * sp) * 16f;
-      kurva(c, 100, -120, 150, -150 + wag, 140 + wag * 0.5f, -204, 14, dk);
-      rr(c, -40, -74, -10, 0, 10, dk);
-      rr(c, 64, -74, 94, 0, 10, dk);
-      oval(c, 26, -108, 90, 52, fur);
-      oval(c, 6, -92, 40, 26, lt);
-      rr(c, -22, -74, 8, 0, 10, fur);
-      rr(c, 42, -74, 72, 0, 10, fur);
-      oval(c, -84, -168, 46, 42, fur);
-      oval(c, -62, -176, 16, 38, dk);
-      oval(c, -128, -154, 30, 20, lt);
-      dot(c, -154, -160, 8, ink);
-      float bl = (t % 3.4f) < 0.12f ? 2f : 8f;
-      mataKilau(c, -96, -180, 8, bl, ink);
-      line(c, -112, -196, -90, -200, 3, dk);
-      if (mo > 0.05f) { oval(c, -130, -138, 22, 3f + 9f * mo, 0xFF7F1D1D); oval(c, -130, -134 + 6f * mo, 9, 12, pink); }
-      else kurva(c, -150, -146, -132, -138, -108, -146, 3, ink);
-    }
-
-    void drawAyam(Canvas c, float t, float sp) {
-      int wh = 0xFFFFFFFF, gr = 0xFFE2E8F0, red = 0xFFEF4444, orn = 0xFFF59E0B, ink = 0xFF1F2937;
-      float mo = bukaMulut(t, sp);
-      float peck = Math.max(0f, (float) Math.sin(t * 3.2f * sp)) * 14f;
-      line(c, -6, -64, -10, 0, 6, orn); line(c, 22, -64, 26, 0, 6, orn);
-      line(c, -10, 0, -30, 0, 6, orn); line(c, 26, 0, 6, 0, 6, orn);
-      tri(c, 52, -112, 138, -190, 84, -84, 0xFF2563EB);
-      tri(c, 52, -124, 112, -230, 74, -100, 0xFFDC2626);
-      tri(c, 56, -118, 126, -216, 80, -90, 0xFF16A34A);
-      oval(c, 0, -112, 66, 56, wh);
-      oval(c, 14, -108, 40, 28, gr);
-      float hx = -58 - peck * 0.6f, hy = -192 + peck;
-      oval(c, -40, -150, 22, 40, wh);
-      dot(c, hx, hy, 30, wh);
-      for (int i = 0; i < 3; i++) dot(c, hx - 8 + i * 9f, hy - 32 - (i == 1 ? 6 : 0), 9, red);
-      tri(c, hx - 26, hy - 4 - 5f * mo, hx - 26, hy + 8 + 5f * mo, hx - 56, hy + 2, orn);
-      dot(c, hx - 22, hy + 24, 8, red);
-      dot(c, hx - 12, hy - 8, 5, ink);
-    }
-
-    void drawKambing(Canvas c, float t, float sp) {
-      int wh = 0xFFF1F5F9, gr = 0xFFCBD5E1, ink = 0xFF1F2937, pink = 0xFFFDA4AF, horn = 0xFF78716C;
-      float mo = bukaMulut(t, sp);
-      tri(c, 92, -150, 118, -176, 100, -126, wh);
-      rr(c, -50, -88, -30, 0, 6, gr); rr(c, 56, -88, 76, 0, 6, gr);
-      rr(c, -22, -88, -2, 0, 6, wh); rr(c, 28, -88, 48, 0, 6, wh);
-      for (int i = 0; i < 4; i++) { float x = i < 2 ? -50 + i * 28f : 56 + (i - 2) * -28f; rr(c, x, -10, x + 20, 0, 3, ink); }
-      oval(c, 14, -126, 86, 46, wh);
-      oval(c, -52, -170, 28, 44, wh);
-      oval(c, -90, -192, 34, 28, wh);
-      oval(c, -120, -182, 18, 14, gr);
-      kurva(c, -80, -214, -66, -264, -32, -250, 8, horn);
-      kurva(c, -94, -214, -92, -258, -62, -264, 8, horn);
-      oval(c, -62, -198, 22, 9, gr);
-      tri(c, -112, -168, -94, -164, -104, -128, wh);
-      float bl = (t % 3.6f) < 0.12f ? 2f : 6f;
-      mataKilau(c, -98, -198, 6, bl, ink);
-      dot(c, -132, -184, 4, pink);
-      if (mo > 0.05f) oval(c, -122, -166, 8, 2f + 6f * mo, 0xFF7F1D1D);
-      else kurva(c, -132, -170, -122, -162, -112, -170, 3, ink);
-    }
-
-    void drawSapi(Canvas c, float t, float sp) {
-      int wh = 0xFFFFFFFF, gr = 0xFFE2E8F0, ink = 0xFF1F2937, pink = 0xFFFDA4AF;
-      float mo = bukaMulut(t, sp);
-      float sw = (float) Math.sin(t * 2.2f);
-      rr(c, -40, -90, -12, 0, 8, gr); rr(c, 70, -90, 98, 0, 8, gr);
-      rr(c, -70, -90, -42, 0, 8, wh); rr(c, 40, -90, 68, 0, 8, wh);
-      line(c, 112, -170, 132 + sw * 8f, -90, 6, gr); dot(c, 132 + sw * 8f, -84, 10, ink);
-      oval(c, 10, -138, 106, 62, wh);
-      oval(c, -30, -150, 34, 26, ink); oval(c, 50, -120, 30, 24, ink); oval(c, 80, -164, 22, 18, ink);
-      oval(c, 52, -80, 22, 14, pink);
-      oval(c, -112, -176, 42, 38, wh);
-      oval(c, -78, -198, 24, 10, ink);
-      tri(c, -120, -208, -104, -208, -112, -240, 0xFFFEF3C7);
-      oval(c, -146, -160, 26, 20, pink);
-      dot(c, -154, -162, 3, ink); dot(c, -140, -162, 3, ink);
-      float bl = (t % 3.5f) < 0.12f ? 2f : 7f;
-      mataKilau(c, -118, -184, 7, bl, ink);
-      if (mo > 0.05f) oval(c, -146, -146, 14, 2f + 7f * mo, 0xFF7F1D1D);
-    }
-
-    void drawBebek(Canvas c, float t, float sp) {
-      int yl = 0xFFFDE047, dk = 0xFFFACC15, orn = 0xFFF97316, ink = 0xFF1F2937;
-      float mo = bukaMulut(t, sp);
-      c.save(); c.rotate((float) Math.sin(t * 6f * sp) * 3f);
-      line(c, -8, -34, -8, 0, 6, orn); line(c, 20, -34, 20, 0, 6, orn);
-      line(c, -8, 0, -26, 0, 6, orn); line(c, 20, 0, 2, 0, 6, orn);
-      tri(c, 52, -70, 92, -104, 54, -92, dk);
-      oval(c, 0, -72, 62, 42, yl);
-      oval(c, 8, -70, 32, 18, dk);
-      dot(c, -52, -132, 28, yl);
-      oval(c, -50, -104, 16, 24, yl);
-      oval(c, -86, -124 + 4f * mo, 20, 8 + 5f * mo, orn);
-      dot(c, -60, -140, 5, ink);
-      c.restore();
-    }
-
-    void drawBurung(Canvas c, float t, float sp) {
-      int bl_ = 0xFF38BDF8, dk = 0xFF0EA5E9, orn = 0xFFF59E0B, ink = 0xFF1F2937;
-      float mo = bukaMulut(t, sp);
-      float fl = (float) Math.sin(t * 9f * sp);
-      line(c, -90, -8, 100, -12, 10, 0xFF78350F);
-      line(c, -6, -66, -6, -10, 4, orn); line(c, 14, -66, 14, -10, 4, orn);
-      poli(c, 38, -110, 96, -92, 96, -84, 38, -90, 0xFF0284C7);
-      oval(c, 0, -100, 44, 36, bl_);
-      oval(c, -4, -84, 26, 18, 0xFFE0F2FE);
-      oval(c, 10, -100 - fl * 4f, 30, 16 + fl * 4f, dk);
-      dot(c, -40, -128, 24, bl_);
-      tri(c, -60, -132 - 4f * mo, -60, -122 + 4f * mo, -88, -127, orn);
-      dot(c, -46, -134, 5, ink);
-      dot(c, -47, -135, 1.6f, 0xFFFFFFFF);
-    }
-
-    void drawGajah(Canvas c, float t, float sp) {
-      int gy = 0xFF94A3B8, dk = 0xFF64748B, ink = 0xFF1F2937;
-      float sw = (float) Math.sin(t * 2f * sp);
-      rr(c, -10, -120, 28, 0, 12, dk); rr(c, 128, -120, 166, 0, 12, dk);
-      line(c, 150, -200, 166, -140, 5, dk);
-      oval(c, 30, -190, 120, 88, gy);
-      rr(c, -60, -120, -18, 0, 12, gy); rr(c, 80, -120, 122, 0, 12, gy);
-      dot(c, -120, -230, 60, gy);
-      kurva(c, -170, -220, -196, -120 + sw * 14f, -150, -56, 26, gy);
-      kurva(c, -150, -200, -178, -182, -170, -158, 8, 0xFFFEF3C7);
-      oval(c, -84, -232, 38, 58 + sw * 4f, dk);
-      oval(c, -86, -232, 24, 42 + sw * 3f, 0xFFFDA4AF);
-      float bl = (t % 3.8f) < 0.12f ? 2f : 7f;
-      mataKilau(c, -134, -246, 7, bl, ink);
-    }
-
-    void drawSinga(Canvas c, float t, float sp) {
-      int fur = 0xFFF59E0B, mane = 0xFF92400E, face = 0xFFFBBF24, ink = 0xFF1F2937, pink = 0xFFFDA4AF;
-      float mo = bukaMulut(t, sp);
-      float sw = (float) Math.sin(t * 2.4f * sp);
-      kurva(c, 118, -128, 164, -150 + sw * 14f, 152, -200, 10, fur);
-      dot(c, 152, -206, 14, mane);
-      rr(c, -40, -78, -10, 0, 10, 0xFFD97706);
-      rr(c, 66, -78, 96, 0, 10, 0xFFD97706);
-      oval(c, 30, -118, 92, 50, fur);
-      rr(c, -22, -78, 8, 0, 10, fur);
-      rr(c, 44, -78, 74, 0, 10, fur);
-      dot(c, -90, -170, 66, mane);
-      dot(c, -92, -166, 44, face);
-      dot(c, -124, -216, 16, mane); dot(c, -62, -222, 16, mane);
-      oval(c, -122, -150, 20, 14, 0xFFFDE68A);
-      tri(c, -136, -164, -118, -164, -127, -152, ink);
-      float bl = (t % 3.3f) < 0.12f ? 2f : 7f;
-      mataKilau(c, -108, -184, 7, bl, ink);
-      mataKilau(c, -76, -184, 7, bl, ink);
-      if (mo > 0.05f) oval(c, -118, -136, 10, 2f + 8f * mo, 0xFF7F1D1D);
-      else kurva(c, -130, -142, -120, -134, -108, -142, 3, ink);
     }
 
     void drawTupai(Canvas c, float t, float sp) {
@@ -3973,12 +3511,6 @@ public class Video2D {
       else if (ak("topi_penyihir")) { oval(c, 0, -548, 100, 18, 0xFF6D28D9); tri(c, -62, -552, 62, -552, 14, -700, 0xFF7C3AED); dot(c, 6, -610, 8, 0xFFFDE047); }
       else if (ak("baret")) { oval(c, -6, -556, 76, 26, 0xFFDC2626); dot(c, -6, -584, 7, 0xFFDC2626); }
       else if (ak("toque")) { rr(c, -58, -648, 58, -552, 28, 0xFFFFFFFF); rr(c, -62, -566, 62, -546, 6, 0xFFF1F5F9); }
-      else if (ak("topi_pelaut")) { oval(c, 0, -556, 66, 26, 0xFFFFFFFF); rr(c, -68, -560, 68, -546, 6, 0xFF1E3A8A); }
-      else if (ak("bajak")) { rr(c, -68, -570, 68, -540, 10, 0xFFDC2626); tri(c, 64, -566, 118, -548, 70, -536, 0xFFDC2626); dot(c, -26, -494, 17, 0xFF111827); line(c, -66, -530, -12, -506, 4, 0xFF111827); }
-      else if (ak("astronot")) { ring(c, 0, -492, 92, 12, 0xFFE2E8F0); dot(c, 0, -492, 92, 0x2238BDF8); rr(c, -84, -422, 84, -402, 10, 0xFFE2E8F0); }
-      else if (ak("badut")) { dot(c, -66, -536, 26, 0xFFF97316); dot(c, 66, -536, 26, 0xFFF97316); dot(c, 0, -574, 26, 0xFFF97316); dot(c, 0, -474, 12, 0xFFEF4444); }
-      else if (ak("kerudung")) { rr(c, -84, -566, -56, -420, 14, accent); rr(c, 56, -566, 84, -420, 14, accent); oval(c, 0, -556, 88, 38, accent); rr(c, -80, -432, 80, -392, 16, accent); oval(c, 0, -410, 96, 28, accent); }
-      else if (ak("topi_koboi")) { oval(c, 0, -552, 112, 20, 0xFF92400E); rr(c, -56, -612, 56, -552, 16, 0xFFB45309); rr(c, -56, -566, 56, -554, 0, 0xFF78350F); }
       if (ak("janggut")) { oval(c, 0, -440, 46, 36, 0xFFE5E7EB); }
       c.restore();
       if (ikh != null) {          // benda di tangan: digambar di atas lengan, lalu telapak tangan menggenggamnya
@@ -4844,136 +4376,6 @@ public class Video2D {
           rr(c, 0, gY - 36, VW, gY + 10, 0, 0xFF475569); rr(c, 0, gY - 36, VW, gY - 28, 0, 0xFFFBBF24);
           break;
         }
-        case "peternakan": {
-          lg(c, 0, 0, VW, gY, 0xFF60A5FA, 0xFFE0F2FE);
-          cloud(c, wrapX(gt * 18, VW + 300, 150), hb + 50, 1f, 0xCCFFFFFF);
-          lg(c, 0, gY - 30, VW, VH, 0xFF86EFAC, 0xFF15803D);
-          float bx = VW * 0.06f;
-          rr(c, bx, gY - 300, bx + 380, gY, 6, 0xFFB91C1C);
-          tri(c, bx - 24, gY - 296, bx + 404, gY - 296, bx + 190, gY - 430, 0xFF7F1D1D);
-          rr(c, bx + 150, gY - 385, bx + 230, gY - 330, 4, 0xFFFEF3C7);
-          rr(c, bx + 120, gY - 190, bx + 260, gY, 4, 0xFFFEF3C7);
-          line(c, bx + 120, gY - 190, bx + 260, gY, 6, 0xFFB91C1C);
-          line(c, bx + 260, gY - 190, bx + 120, gY, 6, 0xFFB91C1C);
-          rr(c, bx + 410, gY - 380, bx + 490, gY, 6, 0xFF94A3B8);
-          oval(c, bx + 450, gY - 380, 40, 26, 0xFFCBD5E1);
-          float fx0 = VW * 0.46f;
-          line(c, fx0, gY - 78, fx0 + 11 * 80f + 14, gY - 78, 8, 0xFFFEF3C7);
-          line(c, fx0, gY - 40, fx0 + 11 * 80f + 14, gY - 40, 8, 0xFFFEF3C7);
-          for (int i = 0; i < 12; i++) rr(c, fx0 + i * 80f, gY - 100, fx0 + i * 80f + 14, gY + 14, 3, 0xFFFEF3C7);
-          for (int i = 0; i < 3; i++) { float hx = VW * 0.62f + i * 130f; oval(c, hx, gY - 24, 46, 30, 0xFFFACC15); line(c, hx - 30, gY - 24, hx + 30, gY - 24, 3, 0xFFCA8A04); }
-          break;
-        }
-        case "taman_bermain": {
-          lg(c, 0, 0, VW, gY, 0xFF60A5FA, 0xFFE0F2FE);
-          cloud(c, wrapX(gt * 20, VW + 300, 150), hb + 50, 1f, 0xCCFFFFFF);
-          lg(c, 0, gY - 20, VW, VH, 0xFF4ADE80, 0xFF16A34A);
-          float sx = VW * 0.2f, top = gY - 340;
-          line(c, sx - 120, top, sx - 170, gY + 6, 12, 0xFFEF4444);
-          line(c, sx - 120, top, sx - 70, gY + 6, 12, 0xFFEF4444);
-          line(c, sx + 120, top, sx + 70, gY + 6, 12, 0xFFEF4444);
-          line(c, sx + 120, top, sx + 170, gY + 6, 12, 0xFFEF4444);
-          line(c, sx - 130, top, sx + 130, top, 14, 0xFFB91C1C);
-          float sa = (float) Math.sin(gt * 2f) * 0.35f;
-          float dx = (float) Math.sin(sa) * 240f, ey = top + (float) Math.cos(sa) * 240f;
-          line(c, sx - 30, top, sx - 30 + dx, ey, 4, 0xFF475569);
-          line(c, sx + 30, top, sx + 30 + dx, ey, 4, 0xFF475569);
-          rr(c, sx - 45 + dx, ey, sx + 45 + dx, ey + 14, 6, 0xFFFACC15);
-          float lx = VW * 0.62f;
-          for (int i = 0; i < 5; i++) line(c, lx - 30 + i * 8f, gY - i * 50f, lx + 10 + i * 8f, gY - i * 50f, 7, 0xFFF59E0B);
-          line(c, lx - 30, gY, lx + 10, gY - 250, 8, 0xFFF59E0B);
-          line(c, lx + 10, gY, lx + 50, gY - 250, 8, 0xFFF59E0B);
-          rr(c, lx - 10, gY - 272, lx + 80, gY - 250, 4, 0xFFF59E0B);
-          poli(c, lx + 40, gY - 252, lx + 84, gY - 252, lx + 340, gY - 8, lx + 262, gY - 8, 0xFF38BDF8);
-          float by = gY - 30 - Math.abs((float) Math.sin(gt * 3f)) * 120f;
-          dot(c, VW * 0.45f, by, 26, 0xFFEF4444);
-          break;
-        }
-        case "bioskop": {
-          lg(c, 0, 0, VW, VH, 0xFF1E1B4B, 0xFF0F0A2E);
-          rr(c, 0, 0, VW * 0.1f, gY - 160, 0, 0xFF991B1B);
-          rr(c, VW * 0.9f, 0, VW, gY - 160, 0, 0xFF991B1B);
-          rr(c, VW * 0.1f, gY - 540, VW * 0.9f, gY - 230, 10, 0xFFF1F5F9);
-          int[] cols = {0xFF38BDF8, 0xFFF472B6, 0xFFFDE047, 0xFF4ADE80};
-          rr(c, VW * 0.11f, gY - 530, VW * 0.89f, gY - 240, 6, cols[(int) (gt * 0.7f) % 4]);
-          dot(c, VW * (0.3f + 0.4f * frac(gt * 0.15f)), gY - 400, 60, 0x88FFFFFF);
-          tri(c, VW * 0.5f - 40, 0, VW * 0.1f, gY - 230, VW * 0.9f, gY - 230, 0x14FFFFFF);
-          lg(c, 0, gY - 160, VW, VH, 0xFF4C0519, 0xFF1C0A0F);
-          for (int row = 0; row < 2; row++) for (int i = 0; i < 7; i++) {
-            float x = VW * (0.08f + i * 0.14f) + row * 40f, y = gY - 70 + row * 60f;
-            if ((i * 3 + row) % 3 != 0) { dot(c, x + 40, y - 14, 22, 0xFF0F0A1E); oval(c, x + 40, y + 20, 36, 26, 0xFF0F0A1E); }
-            rr(c, x, y + 10, x + 80, y + 90, 16, 0xFF7F1D1D);
-          }
-          break;
-        }
-        case "bengkel": {
-          interior(c, VW, VH, gY, 0xFF94A3B8, 0xFF64748B, 0xFF57534E, 0xFF44403C);
-          rr(c, VW * 0.06f, gY - 420, VW * 0.5f, gY - 200, 8, 0xFFA16207);
-          for (int i = 0; i < 6; i++) {
-            float x = VW * 0.09f + i * 70f, yy = gY - 300 + (i % 3) * 20f;
-            line(c, x, gY - 400, x, yy, 10, i % 2 == 0 ? 0xFFE2E8F0 : 0xFFEF4444);
-            dot(c, x, yy + 10, 14, 0xFF475569);
-          }
-          rr(c, VW * 0.58f, gY - 160, VW * 0.94f, gY - 10, 10, 0xFFDC2626);
-          for (int i = 0; i < 3; i++) rr(c, VW * 0.6f, gY - 148 + i * 46f, VW * 0.92f, gY - 112 + i * 46f, 6, 0xFFB91C1C);
-          oval(c, VW * 0.12f, gY - 20, 60, 24, 0xFF111827); oval(c, VW * 0.12f, gY - 44, 60, 24, 0xFF1F2937);
-          float lw = (float) Math.sin(gt * 1.4f) * 18f;
-          line(c, VW * 0.5f, 0, VW * 0.5f + lw, gY - 500, 4, 0xFF334155);
-          tri(c, VW * 0.5f + lw - 50, gY - 460, VW * 0.5f + lw + 50, gY - 460, VW * 0.5f + lw, gY - 520, 0xFFFACC15);
-          dot(c, VW * 0.5f + lw, gY - 440, 60, 0x22FDE047);
-          for (int i = 0; i < 8; i++) { float q = frac(gt * 1.2f + i * 0.125f); dot(c, VW * 0.78f + (float) Math.sin(i * 2.1f) * 40f * q, gY - 200 - q * 60f + q * q * 120f, 3, 0xFFFDE047); }
-          break;
-        }
-        case "pabrik": {
-          lg(c, 0, 0, VW, gY, 0xFF94A3B8, 0xFFE2E8F0);
-          for (int i = 0; i < 2; i++) {
-            float x = VW * (0.18f + i * 0.2f);
-            rr(c, x - 36, gY - 560, x + 36, gY - 180, 4, 0xFF7C2D12);
-            rr(c, x - 36, gY - 560, x + 36, gY - 536, 0, 0xFFDC2626);
-            for (int k = 0; k < 4; k++) { float q = frac(gt * 0.25f + k * 0.25f + i * 0.13f); dot(c, x + q * 90f, gY - 570 - q * 220f, 30 + q * 40f, ((int) ((1f - q) * 140) << 24) | 0xD1D5DB); }
-          }
-          rr(c, VW * 0.05f, gY - 240, VW * 0.95f, gY, 4, 0xFF64748B);
-          for (int i = 0; i < 5; i++) { float x = VW * 0.05f + i * (VW * 0.9f / 5f); tri(c, x, gY - 240, x + VW * 0.9f / 5f, gY - 240, x, gY - 310, 0xFF475569); }
-          for (int i = 0; i < 6; i++) rr(c, VW * 0.09f + i * VW * 0.14f, gY - 200, VW * 0.09f + i * VW * 0.14f + 70, gY - 150, 4, 0xFFFDE68A);
-          lg(c, 0, gY, VW, VH, 0xFF475569, 0xFF334155);
-          rr(c, 0, gY + 20, VW, gY + 50, 0, 0xFF1F2937);
-          for (int i = 0; i < 6; i++) { float x = wrapX(gt * 120f + i * 220f, VW + 220f, 110f); rr(c, x, gY - 14, x + 80, gY + 20, 6, 0xFFD97706); line(c, x + 40, gY - 14, x + 40, gY + 20, 4, 0xFFB45309); }
-          break;
-        }
-        case "kapal": {
-          lg(c, 0, 0, VW, gY - 220, 0xFF38BDF8, 0xFFE0F2FE);
-          cloud(c, wrapX(gt * 16, VW + 300, 150), hb + 60, 1f, 0xCCFFFFFF);
-          dot(c, VW * 0.8f, hb + 100, 54, 0xFFFDE047);
-          lg(c, 0, gY - 220, VW, gY, 0xFF0EA5E9, 0xFF075985);
-          for (int i = 0; i < 12; i++) { float x = wrapX(i * 130f - gt * 30f, VW + 200f, 100f); float y = gY - 190 + (i * 37) % 170; kurva(c, x - 30, y, x, y - 8 + (float) Math.sin(gt * 2f + i) * 5f, x + 30, y, 5, 0x88FFFFFF); }
-          rr(c, 0, gY - 30, VW, VH, 0, 0xFF92400E);
-          for (int i = 0; i < 12; i++) line(c, i * (VW / 11f), gY - 30, i * (VW / 11f), VH, 3, 0x33000000);
-          line(c, 0, gY - 150, VW, gY - 150, 12, 0xFFF8FAFC);
-          for (int i = 0; i < 9; i++) line(c, VW * i / 8f, gY - 150, VW * i / 8f, gY - 30, 8, 0xFFF8FAFC);
-          ring(c, VW * 0.85f, gY - 90, 44, 18, 0xFFEF4444);
-          break;
-        }
-        case "mercusuar": {
-          lg(c, 0, 0, VW, gY - 180, 0xFF3B82F6, 0xFFBFDBFE);
-          cloud(c, wrapX(gt * 16, VW + 300, 150), hb + 60, 1f, 0xCCFFFFFF);
-          lg(c, 0, gY - 180, VW, VH, 0xFF0EA5E9, 0xFF0C4A6E);
-          for (int i = 0; i < 10; i++) { float x = wrapX(i * 150f - gt * 25f, VW + 200f, 100f); float y = gY - 150 + (i * 41) % 130; kurva(c, x - 30, y, x, y - 8 + (float) Math.sin(gt * 2f + i) * 5f, x + 30, y, 5, 0x88FFFFFF); }
-          float lx = VW * 0.72f;
-          oval(c, lx, gY - 40, 230, 70, 0xFF78716C);
-          oval(c, lx, gY - 60, 190, 46, 0xFF57534E);
-          poli(c, lx - 62, gY - 60, lx + 62, gY - 60, lx + 42, gY - 560, lx - 42, gY - 560, 0xFFF8FAFC);
-          poli(c, lx - 57.6f, gY - 180, lx + 57.6f, gY - 180, lx + 53.2f, gY - 280, lx - 53.2f, gY - 280, 0xFFDC2626);
-          poli(c, lx - 49.6f, gY - 380, lx + 49.6f, gY - 380, lx + 45.6f, gY - 480, lx - 45.6f, gY - 480, 0xFFDC2626);
-          rr(c, lx - 56, gY - 580, lx + 56, gY - 558, 4, 0xFF334155);
-          rr(c, lx - 38, gY - 640, lx + 38, gY - 580, 6, 0xFFFDE047);
-          tri(c, lx - 52, gY - 640, lx + 52, gY - 640, lx, gY - 700, 0xFFDC2626);
-          dot(c, lx, gY - 610, 70, 0x33FDE047);
-          c.save(); c.translate(lx, gY - 610); c.rotate((float) Math.sin(gt * 0.9f) * 12f);
-          tri(c, 0, 0, -VW, -90, -VW, 90, 0x33FDE047);
-          tri(c, 0, 0, VW, -90, VW, 90, 0x22FDE047);
-          c.restore();
-          break;
-        }
         default: break;
       }
     }
@@ -5567,291 +4969,6 @@ public class Video2D {
           oval(c, -34, 6, 62, 82, 0xFFFFF1E0);
           oval(c, 54, 30, 58, 76, 0xFFFDE7C8);
           oval(c, -52, -12, 14, 26, 0x66FFFFFF);
-          break;
-        }
-        case "gunting": {
-          float a = 10f + (float) Math.sin(t * 4f) * 8f;
-          for (int s = -1; s <= 1; s += 2) {
-            c.save(); c.rotate(s * a);
-            tri(c, -13, 0, 13, 0, 0, -178, s < 0 ? 0xFFCBD5E1 : 0xFFE2E8F0);
-            line(c, 0, -6, 0, -170, 3, 0x99FFFFFF);
-            rr(c, -9, 0, 9, 62, 4, 0xFF94A3B8);
-            ring(c, 0, 100, 36, 14, 0xFFEF4444);
-            c.restore();
-          }
-          dot(c, 0, 0, 13, 0xFF475569);
-          dot(c, 0, 0, 5, 0xFFE2E8F0);
-          break;
-        }
-        case "palu": {
-          c.save(); c.translate(0, 120); c.rotate(-28f + (float) Math.sin(t * 5f) * 18f); c.translate(0, -120);
-          rr(c, -14, -70, 14, 150, 6, 0xFFB45309);
-          rr(c, -14, -70, -2, 150, 6, 0xFF92400E);
-          rr(c, -85, -120, 85, -52, 10, 0xFF64748B);
-          rr(c, -85, -120, 85, -100, 10, 0xFF94A3B8);
-          rr(c, -85, -120, -60, -52, 8, 0xFF475569);
-          c.restore();
-          break;
-        }
-        case "sepatu": {
-          float bob = (float) Math.sin(t * 3f) * 5f;
-          c.save(); c.translate(0, bob);
-          rr(c, -125, -70, 0, 72, 18, 0xFFEF4444);
-          oval(c, 55, 38, 82, 42, 0xFFEF4444);
-          rr(c, -125, -84, -10, -52, 10, 0xFF7F1D1D);
-          rr(c, -135, 62, 150, 98, 16, 0xFFF8FAFC);
-          rr(c, -135, 62, 150, 72, 4, 0xFFE2E8F0);
-          for (int i = 0; i < 3; i++) line(c, -4 + i * 30f, -8 + i * 12f, 24 + i * 30f, -26 + i * 12f, 8, 0xFFF8FAFC);
-          kurva(c, -90, 30, -40, 0, 20, 36, 8, 0xFFFCA5A5);
-          c.restore();
-          break;
-        }
-        case "topi": {
-          float bob = (float) Math.sin(t * 3f) * 6f;
-          c.save(); c.translate(0, bob);
-          dot(c, 0, 0, 100, 0xFF2563EB);
-          rr(c, -112, 46, 112, 74, 12, 0xFF1E40AF);
-          oval(c, 62, 76, 100, 20, 0xFF1D4ED8);
-          dot(c, 0, -100, 12, 0xFF1E3A8A);
-          line(c, 0, -90, 0, 40, 4, 0x331E3A8A);
-          kurva(c, -70, -40, -50, -75, -10, -88, 8, 0x66FFFFFF);
-          c.restore();
-          break;
-        }
-        case "tas": {
-          busur(c, -42, -158, 42, -86, 180, 180, 14, 0xFF92400E);
-          rr(c, -92, -112, 92, 112, 42, 0xFFF59E0B);
-          rr(c, -92, -112, 92, -18, 42, 0xFFD97706);
-          rr(c, -62, 22, 62, 96, 18, 0xFFFBBF24);
-          line(c, -62, 48, 62, 48, 5, 0xFF92400E);
-          dot(c, 0, 48, 8, 0xFF92400E);
-          rr(c, -110, -40, -88, 70, 8, 0xFF92400E);
-          rr(c, 88, -40, 110, 70, 8, 0xFF92400E);
-          break;
-        }
-        case "kursi": {
-          rr(c, -85, 28, -62, 145, 6, 0xFF78350F);
-          rr(c, 62, 28, 85, 145, 6, 0xFF78350F);
-          rr(c, -82, -172, 82, -22, 14, 0xFFB45309);
-          rr(c, -62, -154, 62, -40, 8, 0xFFD97706);
-          rr(c, -102, -12, 102, 30, 10, 0xFF92400E);
-          oval(c, 0, 150, 110, 10, 0x33000000);
-          break;
-        }
-        case "meja": {
-          oval(c, 0, 148, 160, 12, 0x33000000);
-          rr(c, -128, 8, -102, 142, 6, 0xFF78350F);
-          rr(c, 102, 8, 128, 142, 6, 0xFF78350F);
-          rr(c, -128, 8, 128, 34, 4, 0xFF92400E);
-          rr(c, -152, -44, 152, -6, 10, 0xFFB45309);
-          rr(c, -152, -10, 152, 10, 6, 0xFF92400E);
-          rr(c, -140, -44, 140, -34, 8, 0xFFD97706);
-          break;
-        }
-        case "kacamata": {
-          float sh = frac(t * 0.5f);
-          dot(c, -68, 0, 52, 0x3393C5FD);
-          dot(c, 68, 0, 52, 0x3393C5FD);
-          ring(c, -68, 0, 52, 12, DK);
-          ring(c, 68, 0, 52, 12, DK);
-          kurva(c, -17, -8, 0, -26, 17, -8, 10, DK);
-          line(c, -120, -6, -155, -22, 9, DK);
-          line(c, 120, -6, 155, -22, 9, DK);
-          float gx = -100 + sh * 60f;
-          if (sh < 0.6f) line(c, gx, -26, gx + 22, -44, 6, 0xAAFFFFFF);
-          break;
-        }
-        case "tenda": {
-          oval(c, 0, 116, 175, 16, 0xFF16A34A);
-          tri(c, -150, 112, 150, 112, 0, -108, 0xFFF97316);
-          tri(c, -150, 112, 0, -108, -40, 112, 0xFFEA580C);
-          tri(c, -52, 112, 52, 112, 0, -30, 0xFF7C2D12);
-          line(c, 0, -30, -52, 112, 4, 0xFFFDBA74);
-          line(c, 0, -30, 52, 112, 4, 0xFFFDBA74);
-          line(c, 0, -108, 0, -158, 8, 0xFF78350F);
-          float w = (float) Math.sin(t * 6f) * 8f;
-          tri(c, 0, -158, 56, -144 + w, 0, -128, 0xFFEF4444);
-          break;
-        }
-        case "perahu": {
-          float rock = (float) Math.sin(t * 2f) * 4f;
-          c.save(); c.rotate(rock);
-          line(c, 0, 24, 0, -160, 8, 0xFF78350F);
-          tri(c, 10, -150, 10, 8, 125, 8, WH);
-          tri(c, -10, -118, -10, 8, -90, 8, 0xFFFDE68A);
-          poli(c, -155, 22, 155, 22, 108, 92, -108, 92, 0xFF92400E);
-          rr(c, -155, 22, 155, 38, 4, 0xFFB45309);
-          dot(c, -40, 62, 9, 0xFFFDE68A); dot(c, 0, 62, 9, 0xFFFDE68A); dot(c, 40, 62, 9, 0xFFFDE68A);
-          c.restore();
-          for (int i = 0; i < 4; i++) {
-            float x = -170 + i * 100f + (float) Math.sin(t * 2f + i) * 10f;
-            kurva(c, x, 104, x + 25, 84, x + 50, 104, 8, 0xAA38BDF8);
-          }
-          break;
-        }
-        case "kereta": {
-          line(c, -125, 146, 125, 146, 8, 0xFF94A3B8);
-          for (int i = -2; i <= 2; i++) line(c, i * 55f - 14, 132, i * 55f + 14, 160, 6, 0xFF78350F);
-          dot(c, 0, -134, 11, 0xFFFDE047);
-          rr(c, -92, -122, 92, 104, 32, 0xFF2563EB);
-          rr(c, -66, -98, 66, -20, 14, 0xFFBAE6FD);
-          line(c, 0, -98, 0, -20, 5, 0xFF2563EB);
-          rr(c, -92, 8, 92, 30, 0, 0xFFFBBF24);
-          float gl = 0.55f + 0.45f * (float) Math.sin(t * 4f);
-          int gc = ((int) (gl * 90) << 24) | 0x00FEF08A;
-          dot(c, -50, 62, 30, gc); dot(c, 50, 62, 30, gc);
-          dot(c, -50, 62, 14, 0xFFFDE047); dot(c, 50, 62, 14, 0xFFFDE047);
-          rr(c, -72, 88, 72, 112, 6, DK);
-          break;
-        }
-        case "baju": {
-          float bob = (float) Math.sin(t * 3f) * 5f;
-          c.save(); c.translate(0, bob);
-          poli(c, -66, -84, -148, -22, -118, 28, -66, -22, 0xFF22C55E);
-          poli(c, 66, -84, 148, -22, 118, 28, 66, -22, 0xFF22C55E);
-          rr(c, -68, -84, 68, 112, 10, 0xFF22C55E);
-          oval(c, 0, -84, 30, 17, 0xFF15803D);
-          rr(c, 18, -22, 56, 24, 4, 0xFF16A34A);
-          rr(c, -68, 84, 68, 112, 6, 0xFF16A34A);
-          c.restore();
-          break;
-        }
-        case "sapu": {
-          c.save(); c.translate(0, 150); c.rotate(-16f + (float) Math.sin(t * 3f) * 10f); c.translate(0, -150);
-          rr(c, -9, -170, 9, 70, 4, 0xFFB45309);
-          poli(c, -28, 62, 28, 62, 62, 160, -62, 160, 0xFFEAB308);
-          for (int i = 0; i < 6; i++) line(c, -22 + i * 9f, 80, -50 + i * 20f, 158, 4, 0xFFCA8A04);
-          rr(c, -32, 50, 32, 74, 6, 0xFF92400E);
-          c.restore();
-          break;
-        }
-        case "pisau": {
-          c.save(); c.rotate(12f + (float) Math.sin(t * 3f) * 4f);
-          tri(c, -20, -170, 22, 36, -20, 36, 0xFFE2E8F0);
-          line(c, -11, -110, -11, 30, 5, 0xCCFFFFFF);
-          rr(c, -28, 36, 28, 56, 5, 0xFF475569);
-          rr(c, -18, 56, 18, 160, 10, 0xFF78350F);
-          dot(c, 0, 90, 4, 0xFFFBBF24); dot(c, 0, 125, 4, 0xFFFBBF24);
-          c.restore();
-          break;
-        }
-        case "cangkul": {
-          c.save(); c.translate(0, 130); c.rotate(-14f + (float) Math.sin(t * 3.5f) * 12f); c.translate(0, -130);
-          rr(c, -8, -170, 8, 135, 4, 0xFFB45309);
-          rr(c, -13, 92, 13, 150, 4, 0xFF475569);
-          poli(c, -90, 112, 8, 100, 8, 142, -90, 168, 0xFF64748B);
-          line(c, -88, 118, -88, 164, 5, 0xFF94A3B8);
-          c.restore();
-          break;
-        }
-        case "pancing": {
-          float bob = (float) Math.sin(t * 3f) * 6f;
-          kurva(c, -125, 150, -20, -70, 125, -158, 9, 0xFF92400E);
-          dot(c, -82, 86, 17, DK);
-          dot(c, -82, 86, 7, 0xFF94A3B8);
-          line(c, 125, -158, 135, 20 + bob, 2.5f, 0xFFE5E7EB);
-          dot(c, 135, 34 + bob, 13, 0xFFEF4444);
-          dot(c, 135, 40 + bob, 13, WH);
-          busur(c, 124, 62 + bob, 146, 88 + bob, 0, 180, 4, 0xFF94A3B8);
-          oval(c, 135, 82, 70, 11, 0x663B82F6);
-          break;
-        }
-        case "perhiasan": {
-          ring(c, 0, 44, 70, 24, 0xFFFBBF24);
-          ring(c, 0, 44, 70, 8, 0xFFFDE68A);
-          poli(c, -30, -84, 30, -84, 46, -48, -46, -48, 0xFF38BDF8);
-          tri(c, -46, -48, 46, -48, 0, -6, 0xFF0EA5E9);
-          line(c, -30, -84, -8, -48, 3, 0x88FFFFFF);
-          float sp = 0.5f + 0.5f * (float) Math.sin(t * 5f);
-          bintangKecil(c, 60, -90, 20 * sp + 6, 0xFFFDE68A);
-          bintangKecil(c, -70, -50, 14 * (1f - sp) + 5, 0xFFFFFFFF);
-          break;
-        }
-        case "mahkota": {
-          float bob = (float) Math.sin(t * 3f) * 6f;
-          c.save(); c.translate(0, bob);
-          tri(c, -112, 64, -112, -72, -38, 64, 0xFFFBBF24);
-          tri(c, -62, 64, 0, -102, 62, 64, 0xFFFBBF24);
-          tri(c, 38, 64, 112, -72, 112, 64, 0xFFFBBF24);
-          rr(c, -112, 14, 112, 90, 8, 0xFFFBBF24);
-          rr(c, -112, 66, 112, 90, 8, 0xFFD97706);
-          dot(c, -112, -80, 13, 0xFFEF4444); dot(c, 0, -110, 14, 0xFF38BDF8); dot(c, 112, -80, 13, 0xFFEF4444);
-          dot(c, -56, 46, 11, 0xFFEF4444); dot(c, 0, 46, 13, 0xFF38BDF8); dot(c, 56, 46, 11, 0xFFEF4444);
-          c.restore();
-          break;
-        }
-        case "pedang": {
-          c.save(); c.translate(-72, 30);
-          rr(c, -62, -62, 62, 36, 18, 0xFF2563EB);
-          tri(c, -62, 22, 62, 22, 0, 118, 0xFF2563EB);
-          rr(c, -62, -62, 62, -42, 18, 0xFF3B82F6);
-          line(c, 0, -48, 0, 78, 9, 0xFFFBBF24);
-          line(c, -38, -8, 38, -8, 9, 0xFFFBBF24);
-          c.restore();
-          c.save(); c.translate(72, 6); c.rotate(14f + (float) Math.sin(t * 3f) * 4f);
-          tri(c, -13, -190, 13, -190, 0, -232, 0xFFE2E8F0);
-          rr(c, -13, -192, 13, 40, 4, 0xFFE2E8F0);
-          line(c, -4, -180, -4, 30, 4, 0xCCFFFFFF);
-          rr(c, -56, 40, 56, 58, 6, 0xFFFBBF24);
-          rr(c, -9, 58, 9, 124, 4, 0xFF78350F);
-          dot(c, 0, 134, 14, 0xFFFBBF24);
-          c.restore();
-          break;
-        }
-        case "camilan": {
-          float bob = (float) Math.sin(t * 3f) * 5f;
-          c.save(); c.translate(0, bob);
-          tri(c, -56, 4, 56, 4, 0, 172, 0xFFFBBF24);
-          for (int i = -1; i <= 1; i++) {
-            line(c, i * 24f - 30, 14, i * 24f + 10, 100, 3, 0xFFD97706);
-            line(c, i * 24f + 30, 14, i * 24f - 10, 100, 3, 0xFFD97706);
-          }
-          dot(c, 0, -22, 64, 0xFFF472B6);
-          oval(c, -40, 2, 20, 26, 0xFFF472B6);
-          oval(c, 40, 2, 20, 26, 0xFFF472B6);
-          dot(c, 0, -76, 50, 0xFF93C5FD);
-          dot(c, -20, -92, 12, 0x66FFFFFF);
-          dot(c, 0, -130, 13, 0xFFEF4444);
-          line(c, 0, -142, 10, -160, 4, 0xFF16A34A);
-          c.restore();
-          break;
-        }
-        case "tv": {
-          line(c, 0, -102, -52, -166, 6, 0xFF94A3B8);
-          line(c, 0, -102, 52, -166, 6, 0xFF94A3B8);
-          rr(c, -62, 90, 62, 110, 6, 0xFF374151);
-          rr(c, -144, -102, 144, 92, 18, 0xFF1F2937);
-          rr(c, -122, -82, 122, 72, 10, 0xFF0F172A);
-          int[] bar = {0xFFEF4444, 0xFFF59E0B, 0xFFFDE047, 0xFF22C55E, 0xFF3B82F6, 0xFF8B5CF6};
-          int sh = (int) (t * 3f) % 6;
-          for (int i = 0; i < 6; i++) rr(c, -122 + i * 40.67f, -82, -122 + (i + 1) * 40.67f, 72, 0, bar[(i + sh) % 6]);
-          float sy = -82 + frac(t * 0.6f) * 142f;
-          rr(c, -122, sy, 122, sy + 12, 0, 0x44FFFFFF);
-          dot(c, 126, 82, 5, 0xFFEF4444);
-          break;
-        }
-        case "radio": {
-          line(c, 100, -72, 62, -172, 6, 0xFF94A3B8);
-          rr(c, -132, -72, 132, 102, 20, 0xFFB45309);
-          rr(c, -112, -52, -10, 82, 12, 0xFF451A03);
-          for (int i = 0; i < 5; i++) line(c, -100, -34 + i * 24f, -22, -34 + i * 24f, 4, 0xFF78350F);
-          rr(c, 20, -52, 116, -10, 6, 0xFFFEF3C7);
-          float nx = 28 + (0.5f + 0.5f * (float) Math.sin(t * 1.2f)) * 80f;
-          line(c, nx, -50, nx, -12, 4, 0xFFEF4444);
-          dot(c, 50, 44, 24, DK); dot(c, 96, 44, 24, DK);
-          line(c, 50, 44, 50, 28, 4, 0xFFE5E7EB); line(c, 96, 44, 108, 32, 4, 0xFFE5E7EB);
-          notaMelayang(c, t, -40, -80, accent);
-          break;
-        }
-        case "papan": {
-          rr(c, -152, -112, 152, 102, 12, 0xFF92400E);
-          rr(c, -136, -96, 136, 84, 6, 0xFF14532D);
-          line(c, -100, -56, 70, -56, 6, 0xCCFFFFFF);
-          line(c, -100, -16, -100 + 170f * frac(t * 0.3f), -16, 6, 0xCCFFFFFF);
-          line(c, -100, 24, -20, 24, 6, 0x99FFFFFF);
-          bintangKecil(c, 100, 36, 16, 0xFFFDE68A);
-          rr(c, -104, 88, 104, 100, 4, 0xFF78350F);
-          rr(c, 40, 78, 72, 88, 3, WH);
           break;
         }
         default: {
