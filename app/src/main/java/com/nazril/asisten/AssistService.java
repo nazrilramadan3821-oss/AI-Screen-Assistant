@@ -218,7 +218,7 @@ na.ambilLayar(b -> ui.post(() -> { if (dead) { b.recycle(); } else if (hitamSemu
 private void analyze(final Bitmap bmp) {
     overlay.setBubbleVisible(true);
     String nm = getSharedPreferences("p", 0).getString("nama", "").trim();
-    overlay.showPanel((nm.isEmpty() ? "Nino" : nm) + " sedang berpikir...");
+    overlay.showPanel((nm.isEmpty() ? "Nino" : nm) + " sedang berpikir... [v3 paket: " + (NikoAccess.inst == null ? "NikoAccess mati" : NikoAccess.inst.paketAktif()) + "]");
     RobotBodyView.aksiGlobal("celingak", null);
     new Thread(() -> {
       String ans;
