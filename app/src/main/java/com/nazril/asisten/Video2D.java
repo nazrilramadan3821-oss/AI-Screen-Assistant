@@ -380,7 +380,7 @@ public class Video2D {
     boolean[] kunci = new boolean[scenes.size()];
     for (int idx = 0; idx < scenes.size(); idx++) {
       VideoScriptAi.Scene s = scenes.get(idx);
-      if (s == null || s.text == null || "pulau".equals(s.bg) || "kustom".equals(s.bg)) continue;
+      if (s == null || s.text == null || "kustom".equals(s.bg)) continue;   // "pulau" boleh diganti: AI sering memakainya untuk semua adegan
       String t = s.text.toLowerCase(Locale.ROOT);
       int best = Integer.MAX_VALUE; String hasil = null;
       for (int i = 0; i < lokPola.length; i++) {
@@ -416,8 +416,8 @@ public class Video2D {
     java.util.Arrays.fill(terakhir, -100);
     for (int i = 0; i < n; i++) {
       VideoScriptAi.Scene s = scenes.get(i);
-      if (s == null || s.bg == null || "pulau".equals(s.bg) || "kustom".equals(s.bg)) continue;
-      boolean luar = kolam.contains(s.bg);
+      if (s == null || s.bg == null || "kustom".equals(s.bg)) continue;
+      boolean luar = kolam.contains(s.bg) || "pulau".equals(s.bg);
       boolean bosan = i >= 2 && s.bg.equals(scenes.get(i - 1).bg) && s.bg.equals(scenes.get(i - 2).bg);
       if (bosan && luar && !kunci[i]) {
         String sblm = scenes.get(i - 1).bg;
