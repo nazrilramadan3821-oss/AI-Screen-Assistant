@@ -14,7 +14,38 @@ public class NikoAccess extends AccessibilityService {
     @Override public void onInterrupt() {}
     @Override public boolean onUnbind(Intent i) { inst = null; return super.onUnbind(i); }
 
-    public void ambilLayar(final java.util.function.Consumer<android.graphics.Bitmap> ok, final Runnable gagal) {
+    public static volatile int kodeGagal = 0;
+
+  public static String artiKode(int c) {
+    if (c == android.accessibilityservice.AccessibilityService.ERROR_TAKE_SCREENSHOT_NO_ACCESSIBILITY_ACCESS) return "izin aksesibilitas NIKO belum aktif";
+    if (c == android.accessibilityservice.AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) return "jeda antar-screenshot terlalu rapat";
+    if (c == android.accessibilityservice.AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) return "aplikasi yang terbuka melindungi layarnya";
+    if (c == android.accessibilityservice.AccessibilityService.ERROR_TAKE_SCREENSHOT_INVALID_WINDOW) return "jendela tidak valid";
+    if (c == android.accessibilityservice.AccessibilityService.ERROR_TAKE_SCREENSHOT_INVALID_DISPLAY) return "layar tidak valid";
+    return "galat sistem Android";
+  }
+
+  public String paketAktif() {
+    try {
+      android.view.accessibility.AccessibilityNodeInfo r = getRootInActiveWindow();
+      String s = "";
+      if (r != null) {
+        if (r.getPackageName() != null) s = r.getPackageName().toString().toLowerCase();
+        r.recycle();
+      }
+      return s;
+    } catch (Exception e) { return ""; }
+  }
+
+  public boolean apakahUjian() {
+    String p = paketAktif();
+    String[] kunci = {"exambro", "safeexam"};
+    for (String k : kunci) if (p.contains(k)) return true;
+    return false;
+  }
+
+  public void ambilLayar(final java.util.function.Consumer<android.graphics.Bitmap> ok, final Runnable gagal) {
+kodeGagal = 0;
 if (android.os.Build.VERSION.SDK_INT < 30) { gagal.run(); return; }
 try {
 takeScreenshot(android.view.Display.DEFAULT_DISPLAY, getMainExecutor(), new AccessibilityService.TakeScreenshotCallback() {
@@ -23,10 +54,10 @@ try {
 android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(res.getHardwareBuffer(), res.getColorSpace());
 android.graphics.Bitmap b = hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
 hw.recycle(); res.getHardwareBuffer().close();
-ok.accept(b);
+if (b == null) { gagal.run(); return; } ok.accept(b);
 } catch (Exception e) { gagal.run(); }
 }
-@Override public void onFailure(int code) { gagal.run(); }
+@Override public void onFailure(int code) { kodeGagal = code; gagal.run(); }
 });
 } catch (Exception e) { gagal.run(); }
 }

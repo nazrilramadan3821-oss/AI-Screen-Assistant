@@ -82,6 +82,11 @@ private int halaman = 0, ulang = 0; private boolean lanjut = false;
       setupCapture();
       overlay.showBubble();
     } catch (Exception e) {
+      android.util.Log.e("AIScan", "Gagal memulai pemindai", e);
+      android.widget.Toast.makeText(this,
+        "Gagal memulai pemindai: " + e.getClass().getSimpleName()
+        + (e.getMessage() == null ? "" : " - " + e.getMessage()),
+        android.widget.Toast.LENGTH_LONG).show();
       stopSelf();
     }
     return START_NOT_STICKY;
@@ -148,6 +153,11 @@ private int halaman = 0, ulang = 0; private boolean lanjut = false;
   public void onCaptureRequested() {
     if (busy || dead) return;
     busy = true;
+    if (NikoAccess.inst != null && NikoAccess.inst.apakahUjian()) { // NONO_UJIAN
+      RobotBodyView.aksiGlobal("celingak", null);
+      done("Nono ya, gaboleh nyontek! 🙅 Dasar penyontek!");
+      return;
+    }
     if (!lanjut) {
       // Susulan: hasil lama tetap, hanya kalau ada nomor terlewat (atau batas halaman tercapai) dan panelnya masih terbuka.
       boolean tambah = bisaSusulan && semua.length() > 0 && overlay.panelTerbuka();
@@ -163,7 +173,7 @@ private int halaman = 0, ulang = 0; private boolean lanjut = false;
     ui.postDelayed(() -> {
 NikoAccess na = NikoAccess.inst;
 if (na != null && android.os.Build.VERSION.SDK_INT >= 30) {
-na.ambilLayar(b -> ui.post(() -> { if (dead) { b.recycle(); } else { analyze(b); } }), () -> ui.post(() -> want = true));
+na.ambilLayar(b -> ui.post(() -> { if (dead) { b.recycle(); } else if (hitamSemua(b)) { b.recycle(); done("Hasil tangkapan layar kosong (hitam). Aplikasi yang sedang terbuka kemungkinan memblokir tangkapan layar, jadi tidak bisa dipindai."); } else { analyze(b); } }), () -> ui.post(() -> want = true));
 } else { want = true; }
 }, 250);
 
@@ -171,7 +181,7 @@ na.ambilLayar(b -> ui.post(() -> { if (dead) { b.recycle(); } else { analyze(b);
     ui.postDelayed(() -> {
       if (want) {
         want = false;
-        done("Tidak ada gambar layar. Coba ketuk lagi.");
+        done("Tidak ada gambar layar." + (NikoAccess.kodeGagal != 0 ? " Penyebab: " + NikoAccess.artiKode(NikoAccess.kodeGagal) + " (kode " + NikoAccess.kodeGagal + ")." : "") + " Coba ketuk lagi.");
       }
     }, 3000);
   }
