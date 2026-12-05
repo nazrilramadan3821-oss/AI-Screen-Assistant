@@ -82,6 +82,7 @@ public class Video2D {
     public int subWarna = 0;             // 0 = otomatis; selain itu warna teks 0xRRGGBB
     public boolean subTepi = false;      // garis tepi teks supaya terbaca di latar apa pun
     public String subFont = "tebal";     // tebal | normal | serif | mono
+    public String labelIsi = "auto";     // label adegan isi di atas layar: auto (CERITA bila video menceritakan satu tokoh, selain itu MATERI) | teks bebas
 
     public int w() { return dim(true); }
     public int h() { return dim(false); }
@@ -142,7 +143,9 @@ public class Video2D {
   static String chrNama(VideoScriptAi.Scene sc) {
     String t = sc == null || sc.text == null ? "" : sc.text.toLowerCase(java.util.Locale.ROOT);
     if (java.util.regex.Pattern.compile("\\bburung hantu\\b").matcher(t).find()) return "hantu";
-    String[][] daftar = {{"rusa", "rusa"}, {"kelinci", "kelinci"}, {"tupai", "tupai"}, {"beruang", "beruang"}};
+    String[][] daftar = {{"rusa", "rusa"}, {"kelinci", "kelinci"}, {"tupai", "tupai"}, {"beruang", "beruang"},
+        {"kucing", "kucing"}, {"anjing", "anjing"}, {"ayam", "ayam"}, {"kambing", "kambing"}, {"(?:sapi|kerbau)", "sapi"},
+        {"(?:bebek|itik)", "bebek"}, {"burung", "burung"}, {"gajah", "gajah"}, {"singa", "singa"}};
     for (String[] d : daftar) {
       if (java.util.regex.Pattern.compile("\\b" + d[0] + "\\b").matcher(t).find()) return d[1];
     }
@@ -194,41 +197,41 @@ public class Video2D {
       {"kaca pembesar|menyelidik|meneliti|penelitian|investigasi|detektif", "magnifier"},
       {"pesawat|terbang ke|bandara", "plane"},
       {"pizza|makanan|memasak|lapar", "food"},
-      // belum ada gambarnya -> lencana berlabel otomatis (contoh; tambah sendiri sesukanya)
-      {"gunting", "label:Gunting"},
-      {"palu", "label:Palu"},
-      {"sepatu", "label:Sepatu"},
-      {"topi", "label:Topi"},
-      {"tas|ransel", "label:Tas"},
-      {"kursi", "label:Kursi"},
-      {"meja", "label:Meja"},
-      {"pensil|pulpen", "label:Pensil"},
-      {"kacamata", "label:Kacamata"},
-      {"tenda", "label:Tenda"},
-      {"perahu|kapal", "label:Perahu"},
-      {"kereta", "label:Kereta"},
-      {"jaket|baju|pakaian", "label:Baju"},
-      {"surat|amplop", "label:Surat"},
-      {"peta", "label:Peta"},
-      {"senter|lampu senter", "label:Senter"},
-      {"tongkat", "label:Tongkat"},
-      {"keranjang", "label:Keranjang"},
-      {"ember", "label:Ember"},
-      {"sapu", "label:Sapu"},
-      {"pisau|golok", "label:Pisau"},
-      {"cangkul|sekop", "label:Cangkul"},
-      {"jaring|pancing", "label:Pancing"},
-      {"obat|vitamin", "label:Obat"},
-      {"cincin|kalung|perhiasan", "label:Perhiasan"},
-      {"mahkota", "label:Mahkota"},
-      {"pedang|perisai", "label:Pedang"},
-      {"permen|cokelat|es krim", "label:Camilan"},
-      {"televisi|tv", "label:TV"},
-      {"radio", "label:Radio"},
-      {"papan tulis", "label:Papan"},
-      {"telur", "label:Telur"},
-      {"roti", "label:Roti"},
-      {"buah|apel|mangga|pisang", "label:Buah"},
+      // benda tambahan (semua sudah punya gambar di drawProp2); benda baru tanpa gambar cukup pakai "label:Nama"
+      {"gunting", "gunting"},
+      {"palu", "palu"},
+      {"sepatu", "sepatu"},
+      {"topi", "topi"},
+      {"tas|ransel", "tas"},
+      {"kursi", "kursi"},
+      {"meja", "meja"},
+      {"pensil|pulpen", "pensil"},
+      {"kacamata", "kacamata"},
+      {"tenda", "tenda"},
+      {"perahu|kapal", "perahu"},
+      {"kereta", "kereta"},
+      {"jaket|baju|pakaian", "baju"},
+      {"surat|amplop", "surat"},
+      {"peta", "peta"},
+      {"senter|lampu senter", "senter"},
+      {"tongkat", "tongkat"},
+      {"keranjang", "keranjang"},
+      {"ember", "ember"},
+      {"sapu", "sapu"},
+      {"pisau|golok", "pisau"},
+      {"cangkul|sekop", "cangkul"},
+      {"jaring|pancing", "pancing"},
+      {"obat|vitamin", "obat"},
+      {"cincin|kalung|perhiasan", "perhiasan"},
+      {"mahkota", "mahkota"},
+      {"pedang|perisai", "pedang"},
+      {"permen|cokelat|es krim", "camilan"},
+      {"televisi|tv", "tv"},
+      {"radio", "radio"},
+      {"papan tulis", "papan"},
+      {"telur", "telur"},
+      {"roti", "roti"},
+      {"buah|apel|mangga|pisang", "buah"},
   };
   private static java.util.regex.Pattern[] propPola = null;
 
@@ -264,6 +267,14 @@ public class Video2D {
   // ============================================================ LATAR OTOMATIS DARI DIALOG
   /** Kunci latar tambahan yang digambar Painter.drawLokasi (tidak ada di daftar VideoScriptAi). */
   static final String[][] LOKASI_KATA = {
+      // latar tambahan (digambar di lokasiIsi); baris di atas menang kalau kata pemicunya sama-sama muncul
+      {"taman bermain|ayunan|perosotan|jungkat-jungkit|jungkat jungkit", "taman_bermain"},
+      {"peternakan|lumbung|kandang ayam|kandang sapi|ternak|peternak|domba|kambing|sapi", "peternakan"},
+      {"bioskop|menonton film|nonton film|layar lebar|layar bioskop", "bioskop"},
+      {"bengkel|montir|servis motor|mengelas|las besi|tambal ban", "bengkel"},
+      {"pabrik|cerobong|industri|perakitan|konveyor|mesin produksi", "pabrik"},
+      {"berlayar|dek kapal|kapal pesiar|di atas kapal|nakhoda|nahkoda|pelayaran", "kapal"},
+      {"mercusuar|menara suar|menara api", "mercusuar"},
       {"hutan lebat|rimbun|belantara|rimba raya|hutan rimba", "hutan_lebat"},
       {"hutan hujan|hutan tropis|rimba tropis|hutan basah|lembap", "hutan_hujan"},
       {"pohon tinggi|pohon-pohon tinggi|pohon raksasa|pohon menjulang|menjulang tinggi|pohon besar", "hutan_tinggi"},
@@ -303,8 +314,8 @@ public class Video2D {
       {"perpustakaan|rak buku|buku-buku", "perpustakaan"},
       {"klinik|dokter|rumah sakit|pasien|periksa kesehatan|memeriksakan", "klinik"},
       {"halaman|pekarangan|teras", "halaman"},
-      {"jalan setapak|trotoar|persimpangan|jalan desa|zebra cross", "jalan"},
-      {"desa|kampung|pedesaan", "desa"},
+      {"trotoar|persimpangan|zebra cross", "jalan"},
+      {"desa|kampung|pedesaan|jalan setapak|jalan desa", "desa"},   // jalan setapak = jalan desa, bukan jalan kota
       {"sungai|aliran sungai|tepi sungai", "sungai"},
       {"padang hijau|padang bunga|padang terbuka", "padang"},
       {"pulau|pulau terpencil|terdampar", "pulau"},
@@ -317,7 +328,7 @@ public class Video2D {
       {"hujan|badai|gerimis|petir", "hujan"},
   };
   /** Latar luar ruangan yang aman dipakai untuk memutar latar (anti-bosan). */
-  static final String[] ROTASI = {"hutan_hujan", "hutan_tinggi", "hutan_lebat", "sawah", "danau", "taman", "gunung", "pantai", "savana", "air_terjun", "perkemahan", "jembatan"};
+  static final String[] ROTASI = {"hutan_hujan", "hutan_tinggi", "hutan_lebat", "sawah", "danau", "taman", "gunung", "pantai", "savana", "air_terjun", "perkemahan", "jembatan", "peternakan", "taman_bermain", "mercusuar"};
   /** Latar adegan luar ruangan milik VideoScriptAi.ADEGAN yang ikut bergeser saat tokoh berjalan (desa sudah bergeser sendiri). */
   static boolean adeganLuar(String bg) {
     return "halaman".equals(bg) || "ladang".equals(bg) || "jalan".equals(bg) || "taman".equals(bg)
@@ -325,7 +336,6 @@ public class Video2D {
   }
   static boolean adaLokasi(String bg) {
     if (bg == null || VideoScriptAi.ADEGAN.contains(bg) || VideoScriptAi.FOREST.contains(bg)) return false;   // kunci yang sudah punya gambar lama tidak ditimpa
-    if (VideoScriptAi.ADEGAN.contains(bg) || VideoScriptAi.FOREST.contains(bg)) return false;   // latar lama (taman, pasar, pantai, angkasa, dst.) tetap digambar kode lamanya
     for (String[] l : LOKASI_KATA) if (l[1].equals(bg)) return true;
     return false;
   }
@@ -360,15 +370,36 @@ public class Video2D {
   }
   static boolean latarDalam(String bg) {
     return "kamar".equals(bg) || "dapur".equals(bg) || "ruang_tamu".equals(bg) || "kelas".equals(bg) || "perpustakaan".equals(bg)
-        || "klinik".equals(bg) || "kantor".equals(bg) || "restoran".equals(bg) || "toko".equals(bg) || "laboratorium".equals(bg);
+        || "klinik".equals(bg) || "kantor".equals(bg) || "restoran".equals(bg) || "toko".equals(bg) || "laboratorium".equals(bg)
+        || "bioskop".equals(bg) || "bengkel".equals(bg);
   }
   /** Latar yang sudah punya suasana waktunya sendiri: tidak diberi lapisan waktu. */
   static boolean tanpaWaktu(String bg) {
     return bg == null || "kustom".equals(bg) || "pulau".equals(bg) || "angkasa".equals(bg) || "gua".equals(bg) || "panggung".equals(bg)
-        || "hutan_ajaib".equals(bg) || "gunung_api".equals(bg) || "bawah_laut".equals(bg) || "perkemahan".equals(bg) || "fantasi".equals(bg)
+        || "bioskop".equals(bg) || "hutan_ajaib".equals(bg) || "gunung_api".equals(bg) || "bawah_laut".equals(bg) || "perkemahan".equals(bg) || "fantasi".equals(bg)
         || VideoScriptAi.FOREST.contains(bg);
   }
 
+
+  /** True kalau naskah menceritakan satu tokoh bernama (nama berhuruf kapital muncul di tengah kalimat pada banyak adegan). */
+  static boolean ceritaTokoh(List<VideoScriptAi.Scene> sc) {
+    if (sc == null || sc.size() < 4) return false;
+    java.util.HashMap<String, Integer> hit = new java.util.HashMap<>();
+    for (VideoScriptAi.Scene s : sc) {
+      if (s == null || s.text == null) continue;
+      java.util.HashSet<String> ada = new java.util.HashSet<>();
+      String[] w = s.text.trim().split("\\s+");
+      for (int i = 1; i < w.length; i++) {
+        String x = w[i].replaceAll("[^\\p{L}]", "");
+        if (x.length() < 3 || !Character.isUpperCase(x.charAt(0))) continue;
+        if (w[i - 1].matches(".*[.!?]$")) continue;     // awal kalimat: belum tentu nama
+        ada.add(x);
+      }
+      for (String x : ada) { Integer v = hit.get(x); hit.put(x, v == null ? 1 : v + 1); }
+    }
+    for (Integer v : hit.values()) if (v >= 3 && v * 100 >= sc.size() * 30) return true;
+    return false;
+  }
 
   // ============================================================ TOKOH PENDAMPING MANUSIA DARI DIALOG
   /*
@@ -421,6 +452,24 @@ public class Video2D {
       {"pahlawan|jagoan|ksatria", "pria", 0xFF1F2937, 0xFFEF4444, 0xFF1D4ED8, null, 1.0f},
       {"pencuri|penjahat|perampok", "pria", 0xFF111827, 0xFF1F2937, 0xFF111827, null, 1.0f},
       {"kakek tua|orang tua bijak|tetua", "pria", 0xFFE5E7EB, 0xFF92400E, 0xFF44403C, "janggut", 0.95f},
+      // tambahan
+      {"astronot", "pria", 0xFF1F2937, 0xFFF8FAFC, 0xFFE2E8F0, "astronot", 1.0f},
+      {"nahkoda|nakhoda|pelaut|awak kapal", "pria", 0xFF1F2937, 0xFFFFFFFF, 0xFF1E3A8A, "topi_pelaut", 1.0f},
+      {"bajak laut|perompak", "pria", 0xFF111827, 0xFF7F1D1D, 0xFF111827, "bajak", 1.0f},
+      {"koboi|gembala|peternak", "pria", 0xFF1F2937, 0xFFB91C1C, 0xFF1E3A8A, "topi_koboi", 1.0f},
+      {"badut", "pria", 0xFFF97316, 0xFFFACC15, 0xFFEF4444, "badut", 1.0f},
+      {"pesulap", "pria", 0xFF111827, 0xFF111827, 0xFF111827, "topi_penyihir,dasi", 1.0f},
+      {"pengantin", "wanita", 0xFF3B2A20, 0xFFFFFFFF, 0xFFF8FAFC, null, 1.0f},
+      {"penari", "wanita", 0xFF3B2A20, 0xFFF43F5E, 0xFFFACC15, null, 1.0f},
+      {"wartawan|reporter|jurnalis|fotografer", "pria", 0xFF1F2937, 0xFF475569, 0xFF1E293B, null, 1.0f},
+      {"hakim|pengacara|jaksa", "pria", 0xFF111827, 0xFF111827, 0xFF111827, "dasi", 1.0f},
+      {"pemadam", "pria", 0xFF1F2937, 0xFFDC2626, 0xFF1F2937, "helm", 1.0f},
+      {"bidan", "wanita", 0xFF3B2A20, 0xFFF9A8D4, 0xFFF9A8D4, null, 1.0f},
+      {"berhijab|berjilbab|muslimah|santriwati", "wanita", 0xFF3B2A20, 0xFF0EA5E9, 0xFF334155, "kerudung", 1.0f},
+      {"tukang kebun|penjaga kebun", "pria", 0xFF1F2937, 0xFF16A34A, 0xFF44403C, "caping", 1.0f},
+      {"remaja|pemuda|pemudi", "pria", 0xFF1F2937, 0xFF06B6D4, 0xFF1E293B, null, 0.9f},
+      {"petugas|penjaga", "pria", 0xFF1F2937, 0xFF0EA5E9, 0xFF1E293B, "topi_polisi", 1.0f},
+      {"tabib|dukun|resi|pertapa", "pria", 0xFFE5E7EB, 0xFFFFFFFF, 0xFFE2E8F0, "janggut", 0.95f},
   };
   private static java.util.regex.Pattern[] npcPola = null;
   private static final java.util.HashMap<String, Object[]> NPC_CACHE = new java.util.HashMap<>();
@@ -699,6 +748,7 @@ public class Video2D {
         for (int j = 0; j < pcm[i].length && off + j < total; j++) mix[off + j] = clip16(mix[off + j] + (int) (pcm[i][j] * nv));
         pcm[i] = null;
       }
+      normalkan(mix, nv);   // naikkan kenyaringan ke level yang nyaman di speaker HP (dengan limiter)
       // fade audio: masuk 0,3 detik di awal, keluar 1 detik di akhir
       int fi = Math.min(total, (int) (0.3f * SR)), fo = Math.min(total, SR);
       for (int j = 0; j < fi; j++) mix[j] = (short) (mix[j] * (j / (float) fi));
@@ -723,6 +773,35 @@ public class Video2D {
 
   private static short clip16(int v) { return (short) Math.max(-32768, Math.min(32767, v)); }
 
+  /**
+   * Menaikkan kenyaringan campuran (narasi + suara latar + musik) ke level yang nyaman di speaker HP, lalu menahan
+   * puncak dengan limiter lembut supaya tidak pecah. Hanya menaikkan (tidak pernah menurunkan) dan ikut skala narVol;
+   * perbandingan narasi : suara latar : musik tidak berubah.
+   */
+  static void normalkan(short[] mix, float nv) {
+    int n = mix.length, win = SR / 10;
+    double sum = 0; long cnt = 0;
+    for (int a = 0; a + win <= n; a += win) {
+      double s = 0;
+      for (int j = a; j < a + win; j++) { double v = mix[j] / 32768.0; s += v * v; }
+      if (Math.sqrt(s / win) > 0.01) { sum += s; cnt += win; }      // abaikan bagian yang hampir senyap
+    }
+    if (cnt == 0) return;
+    double rms = Math.sqrt(sum / cnt);
+    double target = 0.13 * Math.max(0.3f, Math.min(1.5f, nv));      // sekitar -17,7 dBFS
+    float g = (float) Math.max(1.0, Math.min(2.4, target / rms));
+    if (g < 1.05f) return;
+    final float ceil = 0.93f * 32767f;
+    final float rel = 1f - (float) Math.exp(-1.0 / (0.15 * SR));    // limiter melepas pelan (sekitar 150 ms)
+    float env = 1f;
+    for (int j = 0; j < n; j++) {
+      float y = mix[j] * g;
+      float need = Math.abs(y) > ceil ? ceil / Math.abs(y) : 1f;
+      if (need < env) env += (need - env) * 0.6f; else env += (1f - env) * rel;
+      mix[j] = clip16(Math.round(y * Math.min(env, need)));
+    }
+  }
+
   // ============================================================ TTS
 
   private static void synthAll(Context ctx, List<VideoScriptAi.Scene> scenes, short[][] pcm, Settings st, Callback cb) throws Exception {
@@ -739,6 +818,7 @@ public class Video2D {
       tts.setLanguage(new Locale("id", "ID"));
       terapkanSuara(tts, st);
       final float serak = kadarSerak(st);
+      final float[] dasar = dasarSuara(gayaSuara(st));
       final CountDownLatch[] done = new CountDownLatch[1];
       tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
         @Override public void onStart(String id) {}
@@ -749,6 +829,9 @@ public class Video2D {
         File f = new File(ctx.getCacheDir(), "tts_" + i + ".wav");
         if (f.exists()) f.delete();
         done[0] = new CountDownLatch(1);
+        float[] pro = prosodi(scenes.get(i), i, scenes.size());
+        tts.setPitch(dasar[0] * pro[0]);
+        tts.setSpeechRate(dasar[1] * pro[1]);
         int r = tts.synthesizeToFile(scenes.get(i).text, new Bundle(), f, "s" + i);
         if (r == TextToSpeech.SUCCESS) {
           done[0].await(30, TimeUnit.SECONDS);
@@ -770,8 +853,8 @@ public class Video2D {
     return v;
   }
 
-  private static void terapkanSuara(TextToSpeech tts, Settings st) {
-    String v = gayaSuara(st);
+  /** Nada dan kecepatan dasar tiap gaya suara: {pitch, rate}. */
+  static float[] dasarSuara(String v) {
     float pitch = 1f, rate = 1f;
     switch (v) {
       case "pria":   pitch = 0.92f; rate = 0.97f; break;   // pitch di bawah ~0.85 membuat TTS pecah/serak
@@ -781,6 +864,28 @@ public class Video2D {
       case "berat":  pitch = 0.86f; rate = 0.94f; break;
       default: break;
     }
+    return new float[]{pitch, rate};
+  }
+
+  /** Variasi kecil nada/kecepatan per adegan (tanya, seru, sedih, semangat, pembuka, penutup); tetap dekat 1 supaya TTS tidak pecah. */
+  static float[] prosodi(VideoScriptAi.Scene s, int i, int n) {
+    float pitch = 1f, rate = 1f;
+    String t = s == null || s.text == null ? "" : s.text.trim();
+    String ex = Painter.exprDari(s);
+    if (t.endsWith("?")) pitch *= 1.04f;
+    if (t.endsWith("!")) { rate *= 1.03f; pitch *= 1.02f; }
+    if ("semangat".equals(ex) || "kaget".equals(ex)) { rate *= 1.04f; pitch *= 1.03f; }
+    else if ("sedih".equals(ex) || "lelah".equals(ex) || "ngantuk".equals(ex)) { rate *= 0.93f; pitch *= 0.98f; }
+    else if ("takut".equals(ex)) rate *= 0.96f;
+    if (s != null && "pembuka".equals(s.kind)) { rate *= 1.02f; pitch *= 1.02f; }
+    if (s != null && "penutup".equals(s.kind)) rate *= 0.96f;
+    return new float[]{Math.max(0.97f, Math.min(1.07f, pitch)), Math.max(0.90f, Math.min(1.07f, rate))};
+  }
+
+  private static void terapkanSuara(TextToSpeech tts, Settings st) {
+    String v = gayaSuara(st);
+    float[] pr0 = dasarSuara(v);
+    float pitch = pr0[0], rate = pr0[1];
     tts.setPitch(pitch);
     tts.setSpeechRate(rate);
     // Kalau HP punya lebih dari satu suara Indonesia, pria/berat memakai suara kedua, yang lain suara pertama.
@@ -1118,10 +1223,131 @@ public class Video2D {
     float walkV = 1f;           // 1 = berjalan penuh, 0 = berhenti
     float restV = 0f;           // 1 = tokoh tidak berjalan (diam / duduk / melambai)
     String aksiV = "jalan";     // aksi tokoh manusia pada scene ini: jalan | diam | duduk | lambai
+    boolean dudukDalam = false;  // true: duduk di kursi (adegan dalam ruangan), false: duduk di batang pohon
+    String pegangKey = null;     // benda yang dipegang tangan tokoh manusia (null = tangan kosong)
+    float pegangPe = 1f;         // 0..1: benda muncul dengan membesar
+    int pegangAcc = 0xFFFBBF24;
+    boolean pegangMode = false;  // true saat benda digambar di tangan (payung tidak menampilkan hujan sendiri)
+
+    /**
+     * Benda yang dipegang tangan tokoh manusia (bukan melayang):
+     * {kunci benda, titik genggam x, y (di gambar benda), skala, putar (derajat), tujuan tangan x, y (di badan), 1 = dibalik}.
+     * Benda yang tidak ada di tabel ini tetap melayang di samping tokoh seperti biasa.
+     */
+    static final Object[][] PEGANG = {
+        {"phone",     0f,   150f, 0.42f,  -6f, 214f, -338f, 0},
+        {"book",      0f,   115f, 0.36f, -10f, 210f, -318f, 0},
+        {"camera",    0f,    95f, 0.36f,   0f, 212f, -322f, 0},
+        {"key",     -95f,     0f, 0.56f, -90f, 214f, -340f, 0},
+        {"coffee",  -10f,   100f, 0.40f,   0f, 212f, -322f, 0},
+        {"cake",      0f,   112f, 0.32f,   0f, 212f, -312f, 0},
+        {"gift",      0f,   130f, 0.36f,   0f, 212f, -318f, 0},
+        {"flower",    0f,   150f, 0.46f,   6f, 214f, -318f, 0},
+        {"umbrella",  0f,    60f, 0.78f, -14f, 150f, -575f, 0},
+        {"guitar",    0f,  -120f, 0.52f,  60f, 196f, -320f, 0},
+        {"flag",    -92f,   120f, 0.50f,   0f, 205f, -300f, 0},
+        {"magnifier", 120f, 120f, 0.45f,   0f, 214f, -338f, 1},
+        {"trophy",    0f,    70f, 0.38f,   0f, 212f, -330f, 0},
+        {"mic",       0f,    70f, 0.50f, -12f, 212f, -352f, 0},
+        {"senter",    0f,    70f, 0.42f,  55f, 212f, -330f, 0},
+        {"peta",      0f,   100f, 0.36f,  -8f, 210f, -318f, 0},
+        {"tongkat",   0f,    30f, 0.95f,   0f, 205f, -300f, 0},
+        {"keranjang", 0f,  -190f, 0.38f,   0f, 190f, -300f, 0},
+        {"ember",     0f,  -196f, 0.38f,   0f, 190f, -290f, 0},
+        {"pensil",    0f,    40f, 0.55f,  32f, 214f, -340f, 0},
+        {"surat",     0f,    80f, 0.42f,  -8f, 210f, -322f, 0},
+        {"obat",      0f,   100f, 0.42f,   0f, 212f, -322f, 0},
+        {"telur",     0f,    90f, 0.50f,   0f, 212f, -322f, 0},
+        {"roti",      0f,    70f, 0.38f,   0f, 212f, -318f, 0},
+        {"buah",      0f,    90f, 0.38f,   0f, 212f, -318f, 0},
+        {"palu",      0f,   110f, 0.42f,   0f, 212f, -322f, 0},
+        {"sapu",      0f,   -20f, 0.55f,   0f, 205f, -300f, 0},
+        {"pisau",     0f,   110f, 0.40f,   0f, 212f, -322f, 0},
+        {"cangkul",   0f,   -20f, 0.55f,   0f, 205f, -300f, 0},
+        {"pancing",  -60f,   70f, 0.50f,   0f, 205f, -310f, 0},
+        {"gunting",   0f,   100f, 0.42f,   0f, 212f, -322f, 0},
+        {"camilan",   0f,    80f, 0.36f,   0f, 212f, -312f, 0},
+    };
+
+    static Object[] pegangDari(String v) {
+        if (v == null) return null;
+        for (Object[] o : PEGANG) if (o[0].equals(v)) return o;
+        return null;
+    }
+
+    float[] pegangLengan(Object[] pg) { return ikLengan((Float) pg[5], (Float) pg[6]); }
+
+    /** Titik tujuan tangan untuk gerak bercerita (badan, satuan px): menjelaskan, menyajikan, ide, dada, menunjuk. */
+    static final float[][] GESTUR = {
+        {236f, -352f}, {212f, -298f}, {196f, -472f}, {120f, -338f}, {252f, -398f}, {206f, -330f}, {176f, -440f},
+    };
+
+    /** Tangan bergerak antar gestur tiap ±1,9 detik (halus), dengan sedikit getaran, supaya tokoh tidak monoton. */
+    float[] gerakTangan(float t) {
+      int n = GESTUR.length;
+      float u = t / 1.9f + camVar * 1.37f;
+      int k = (int) Math.floor(u);
+      float f = u - k;
+      float[] a = GESTUR[((k % n) + n) % n], b = GESTUR[(((k + 1) % n) + n) % n];
+      float s = clamp((f - 0.72f) / 0.28f);
+      s = s * s * (3f - 2f * s);
+      float gx = a[0] + (b[0] - a[0]) * s + (float) Math.sin(t * 5f) * 7f;
+      float gy = a[1] + (b[1] - a[1]) * s + (float) Math.cos(t * 4.3f) * 6f;
+      return ikLengan(gx, gy);
+    }
+
+    /** Dua tulang (lengan atas 106, lengan bawah 108) menjangkau tujuan tangan: {putar lengan atas, putar siku, tangan x, tangan y}. */
+    float[] ikLengan(float gx, float gy) {
+      final float sx = 58f, sy = -395f, L1 = 106f, L2 = 108f;
+      float dx = gx - sx, dy = gy - sy;
+      float d = Math.max(0.001f, (float) Math.sqrt(dx * dx + dy * dy));
+      float dd = Math.max(Math.abs(L1 - L2) + 2f, Math.min(L1 + L2 - 2f, d));
+      float hx = sx + dx / d * dd, hy = sy + dy / d * dd;
+      double cosA = (L1 * L1 + dd * dd - L2 * L2) / (2.0 * L1 * dd);
+      double alpha = Math.acos(Math.max(-1.0, Math.min(1.0, cosA)));
+      double psi1 = Math.atan2(dy, dx) + alpha;                       // siku menekuk ke bawah
+      float ex = sx + (float) Math.cos(psi1) * L1, ey = sy + (float) Math.sin(psi1) * L1;
+      double psi2 = Math.atan2(hy - ey, hx - ex);
+      return new float[]{(float) Math.toDegrees(psi1) - 90f, (float) Math.toDegrees(psi2 - psi1), hx, hy};
+    }
 
     // profil kecepatan jalan per scene: kecepatan awal, tujuan, dan jarak (detik jalan) sampai awal scene
     float[] wv0 = null, wvt = null, wd0 = null;
     static final float W_RAMP = 0.45f;
+
+    private static java.util.regex.Pattern[] exprPola = null;
+    private static final String[][] EXPR_KATA = {
+        {"takut", "gelap gulita|menakutkan|seram|angker|bayangan|gemetar|ketakutan|suara aneh"},
+        {"kaget", "tiba-tiba|terkejut|kaget|ternyata|mengejutkan|astaga|wah"},
+        {"lelah", "lelah|capek|letih|kelelahan|terik|kepanasan|payah"},
+        {"sedih", "sedih|menangis|kehilangan|merindukan|kecewa|duka"},
+        {"bingung", "bingung|tersesat|entah|tidak tahu|membingungkan"},
+        {"mikir", "berpikir|memikirkan|teka-teki|bertanya-tanya|merenung|menimbang"},
+        {"semangat", "semangat|berhasil|juara|menang|akhirnya|bahagia|gembira|puncak|hore|mencapai"},
+        {"ngantuk", "mengantuk|tertidur|terlelap|menguap"},
+    };
+    private static final java.util.HashMap<String, String> EXPR_CACHE = new java.util.HashMap<>();
+
+    /** Ekspresi wajah: pilihan AI dipakai bila bukan "senang"; kalau tidak, ditebak dari kata di kalimat (takut, kaget, lelah, dst.). */
+    static String exprDari(VideoScriptAi.Scene s) {
+      String e = s == null || s.expr == null ? "" : s.expr;
+      if (!e.isEmpty() && !"senang".equals(e) && !"none".equals(e)) return e;
+      String t = s == null || s.text == null ? "" : s.text.toLowerCase(Locale.ROOT);
+      synchronized (EXPR_CACHE) {
+        String hit = EXPR_CACHE.get(t);
+        if (hit != null) return hit;
+        if (exprPola == null) {
+          java.util.regex.Pattern[] pl = new java.util.regex.Pattern[EXPR_KATA.length];
+          for (int i = 0; i < pl.length; i++) pl[i] = java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}])(" + EXPR_KATA[i][1] + ")(?![\\p{L}\\p{N}])");
+          exprPola = pl;
+        }
+        String hasil = "senang";
+        for (int i = 0; i < exprPola.length; i++) if (exprPola[i].matcher(t).find()) { hasil = EXPR_KATA[i][0]; break; }
+        if (EXPR_CACHE.size() > 300) EXPR_CACHE.clear();
+        EXPR_CACHE.put(t, hasil);
+        return hasil;
+      }
+    }
 
     /** True kalau kalimat scene menyebut tokoh berhenti / beristirahat / duduk, jadi tokoh tidak boleh berjalan. */
     static boolean diam(VideoScriptAi.Scene s) {
@@ -1164,6 +1390,7 @@ public class Video2D {
     /** Hitung profil jalan seluruh video (dipanggil sekali sebelum menggambar frame). */
     void setJalan(List<VideoScriptAi.Scene> sc, float[] dur) {
       int n = sc.size();
+      ceritaMode = ceritaTokoh(sc);
       wv0 = new float[n]; wvt = new float[n]; wd0 = new float[n];
       float v = 1f, d = 0f;
       for (int i = 0; i < n; i++) {
@@ -1223,7 +1450,36 @@ public class Video2D {
     float subUkuran = 1f; int subWarna = 0; boolean subTepi = false; Typeface subFace = null;
     float cacheSz = 0f;
 
+    String labelPilih = "auto";
+    boolean ceritaMode = false;
+    float cardMax = 450f;
+    String cthText = null; float cthW = -1f, cthMax = -1f, cthMin = -1f, cthRes = 0f;
+
+    /** Tinggi kartu subtitle mengikuti panjang teks (minimal 330) supaya panggung dan tokoh bisa lebih besar. */
+    float cardTinggi(String text, float width, float maxH, float minPref) {
+      float minH = Math.min(minPref, maxH);
+      if (text == null || text.isEmpty()) return minH;
+      if (text.equals(cthText) && width == cthW && maxH == cthMax && minPref == cthMin) return cthRes;
+      int len = text.length();
+      tp.setTypeface(subFace != null ? subFace : bold);
+      float sz = (len > 70 ? 50 : 58) * (maxH < 400 ? 0.8f : 1f) * subUkuran;
+      SpannableString sp = new SpannableString(text);
+      StaticLayout lay;
+      while (true) {
+        tp.setTextSize(sz);
+        lay = StaticLayout.Builder.obtain(sp, 0, len, tp, (int) width)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.12f).build();
+        if (lay.getHeight() <= maxH - 50 || sz <= 24f) break;
+        sz *= 0.93f;
+      }
+      float h = Math.max(minH, Math.min(maxH, lay.getHeight() + 130f));
+      tp.setTypeface(bold);
+      cthText = text; cthW = width; cthMax = maxH; cthMin = minPref; cthRes = h;
+      return h;
+    }
+
     void setSub(Settings st) {
+      labelPilih = st.labelIsi == null || st.labelIsi.trim().isEmpty() ? "auto" : st.labelIsi.trim();
       subUkuran = Math.max(0.6f, Math.min(1.6f, st.subUkuran));
       subWarna = st.subWarna == 0 ? 0 : (st.subWarna | 0xFF000000);
       subTepi = st.subTepi;
@@ -1324,10 +1580,11 @@ public class Video2D {
       // tata letak adaptif (dihitung dulu karena latar hutan butuh garis tanah)
       boolean tall = VH >= VW * 1.2f;
       float hb = tall ? 250 : 180;                     // batas bawah header
-      float cardH = Math.min(450f, VH * 0.30f);
+      cardMax = Math.min(450f, VH * 0.30f);
+      float cardH = cardTinggi(s.text, VW - 70 - 70 - 120, cardMax, tall ? 330f : 230f);   // kartu mengikuti panjang teks
       float cardTop = VH - cardH - (tall ? 110 : 60);
       float stageH = cardTop - hb;
-      float rs = Math.min(1f, stageH / 700f);
+      float rs = Math.min(tall ? 1.2f : 1f, stageH / 700f);              // tokoh lebih besar di layar tegak
       float ps = Math.min(1f, stageH / 480f);
 
       float icx = VW / 2f, icy = hb + stageH * 0.5f, iR = Math.min(VW * 0.40f, stageH * 0.46f);
@@ -1381,7 +1638,8 @@ public class Video2D {
         c.drawCircle(x0 + i * dotGap, hb - 140, i == idx ? 14 : 10, p);
       }
       String label = "pembuka".equals(s.kind) ? "PEMBUKA" : "contoh".equals(s.kind) ? "CONTOH"
-          : "penutup".equals(s.kind) ? "PENUTUP" : "MATERI";
+          : "penutup".equals(s.kind) ? "PENUTUP"
+          : "auto".equals(labelPilih) ? (ceritaMode ? "CERITA" : "MATERI") : labelPilih.toUpperCase(Locale.ROOT);
       tp.setColor(0xFF0F172A);
       tp.setTextSize(40);
       float lw = tp.measureText(label) + 70;
@@ -1401,6 +1659,8 @@ public class Video2D {
       boolean hasChr = chrNama(s) != null && !"none".equals(chrNama(s)) && npc == null;
       boolean compact = hasChr || human;
       boolean pegang = hasChr && hasProp && !"rusa".equals(chrNama(s));   // pendamping memegang ilustrasi (rusa: tetap melayang)
+      boolean tanganNpc = human && hasProp && !hasChr && npc != null && pegangDari(s.visual) != null;   // pendamping menyodorkan benda ke tokoh utama
+      boolean tangan = human && hasProp && !hasChr && npc == null && !"lambai".equals(aksiV) && pegangDari(s.visual) != null;   // tokoh manusia memegang bendanya sendiri (saat melambai, benda melayang lagi)
       float enter = (ts - 0.05f) / 0.55f;
       boolean speaking = ts < nat - 0.6f;               // mulut bergerak hanya selama narasi
       if (human) {
@@ -1424,7 +1684,12 @@ public class Video2D {
         c.save();
         c.translate(0, cardTop - 50);
         c.scale(rs, rs);
-        drawHuman(c, hx / rs, gt, enter, speaking, "wanita".equals(host), accent, face, v, s.expr);
+        dudukDalam = latarDalam(s.bg);
+        pegangKey = tangan ? s.visual : null;
+        pegangPe = pop((ts - 0.45f) / 0.5f);
+        pegangAcc = accent;
+        drawHuman(c, hx / rs, gt, enter, speaking, "wanita".equals(host), accent, face, v, exprDari(s));
+        pegangKey = null;
         fxX = hx; fxY = cardTop - 50 - 640 * rs;
         c.restore();
       } else {
@@ -1444,7 +1709,11 @@ public class Video2D {
         c.save();
         c.translate(0, cardTop - 50);
         c.scale(rs * sk, rs * sk);
+        pegangKey = tanganNpc ? s.visual : null;
+        pegangPe = pop((ts - 0.7f) / 0.5f);
+        pegangAcc = accent;
         drawHuman(c, VW * (tall ? 0.78f : 0.76f) / (rs * sk), gt, (ts - 0.25f) / 0.55f, false, "wanita".equals(npc[1]), accent, -1f, 0f, "senang");
+        pegangKey = null;
         c.restore();
         ovHair = 0; ovShirt = 0; ovPants = 0; npcAks = null;
         walkMode = sW; walkV = sWV; restV = sR; aksiV = sA;
@@ -1457,11 +1726,11 @@ public class Video2D {
         if (pegang) drawPegang(c, chrNama(s), s.visual, gt, accent, pop((ts - 0.45f) / 0.5f));
         c.restore();
       }
-      if (hasProp && !pegang) {
+      if (hasProp && !pegang && !tangan && !tanganNpc) {
         float pe = pop((ts - 0.35f) / 0.5f) * ps * (compact ? 0.7f : 1f);
         float py = compact ? hb + stageH * 0.30f + (float) Math.sin(gt * 2.2f) * 12
             : hb + stageH * 0.48f + (float) Math.sin(gt * 2.2f) * 16;
-        float px = compact ? VW * (tall ? 0.56f : 0.52f) : VW * (tall ? 0.73f : 0.70f);
+        float px = compact ? VW * (tall ? 0.56f : ((human && npc == null && !hasChr) ? 0.68f : 0.52f)) : VW * (tall ? 0.73f : 0.70f);
         c.save();
         c.translate(px, py);
         c.scale(pe, pe);
@@ -1471,7 +1740,7 @@ public class Video2D {
       }
 
       // ---- teks efek suara (gerah..., WUSSS!, HAH!, dst.)
-      if (s.fx != null && !"none".equals(s.fx)) drawFx(c, s.fx, fxX, fxY, ts, gt);
+      if (s.fx != null && !"none".equals(s.fx)) drawFx(c, s.fx, fxX, Math.max(fxY, hb + 80f), ts, gt);
       c.restore();
 
       // ---- percikan kilau melayang; di penutup / bintang / centang berubah jadi konfeti
@@ -1502,8 +1771,8 @@ public class Video2D {
         p.setColor(((int) (a * 255) << 24) | 0x000000);
         c.drawRect(0, 0, VW, VH, p);
       }
-      if (idx < total - 1) tirai(c, VW, VH, clamp((ts - (dur - 0.35f)) / 0.35f), false, accent);
-      if (idx > 0) tirai(c, VW, VH, clamp(ts / 0.4f), true, accent);
+      if (idx < total - 1) tirai(c, VW, VH, clamp((ts - (dur - 0.35f)) / 0.35f), false, accent, (idx + 1) % 3);
+      if (idx > 0) tirai(c, VW, VH, clamp(ts / 0.4f), true, accent, idx % 3);
     }
 
     /** Zoom pelan + geser halus. Pemanggil wajib c.restore(). */
@@ -1511,13 +1780,14 @@ public class Video2D {
 
     void kamera(Canvas c, float VW, float VH, float ts, float dur, float gt) {
       float q = clamp(ts / Math.max(dur, 0.5f));
-      int mv = camVar % 3;
-      float z, pxk = 0f;
+      int mv = camVar % 4;
+      float z, pxk = 0f, pyk = VH / 2f;
       if (mv == 0) z = 1.02f + 0.035f * q;
       else if (mv == 1) z = 1.055f - 0.035f * q;
-      else { z = 1.045f; pxk = (q - 0.5f) * VW * 0.03f * (((camVar / 3) % 2 == 0) ? 1f : -1f); }
+      else if (mv == 2) { z = 1.045f; pxk = (q - 0.5f) * VW * 0.03f * (((camVar / 4) % 2 == 0) ? 1f : -1f); }
+      else { z = 1.03f + 0.085f * q; pyk = VH * 0.56f; }   // mendekat pelan ke tokoh (close-up)
       c.save();
-      c.scale(z, z, VW / 2f, VH / 2f);
+      c.scale(z, z, VW / 2f, pyk);
       c.translate(pxk + (float) Math.sin(gt * 0.35f) * VW * 0.006f, (float) Math.cos(gt * 0.28f) * VH * 0.003f);
     }
 
@@ -1560,6 +1830,15 @@ public class Video2D {
         case "tupai":   ax = -90f; ay = -150f; sc = 0.30f; pawCol = 0xFFD97706; break;
         case "hantu":   ax = 0f;   ay = -125f; sc = 0.30f; pawCol = 0xFF8B5E34; break;
         case "beruang": ax = 0f;   ay = -125f; sc = 0.36f; pawCol = 0xFF8B5A2B; break;
+        case "kucing":  ax = -50f; ay = -135f; sc = 0.27f; pawCol = 0xFFF59E0B; break;
+        case "anjing":  ax = -50f; ay = -140f; sc = 0.28f; pawCol = 0xFFB45309; break;
+        case "ayam":    ax = -30f; ay = -150f; sc = 0.26f; pawCol = 0xFFFFFFFF; break;
+        case "kambing": ax = -40f; ay = -150f; sc = 0.28f; pawCol = 0xFFF1F5F9; break;
+        case "sapi":    ax = -50f; ay = -160f; sc = 0.32f; pawCol = 0xFFFFFFFF; break;
+        case "bebek":   ax = -25f; ay = -100f; sc = 0.24f; pawCol = 0xFFFDE047; break;
+        case "burung":  ax = -25f; ay = -130f; sc = 0.24f; pawCol = 0xFF38BDF8; break;
+        case "gajah":   ax = -40f; ay = -200f; sc = 0.38f; pawCol = 0xFF94A3B8; break;
+        case "singa":   ax = -45f; ay = -140f; sc = 0.28f; pawCol = 0xFFF59E0B; break;
         default:        ax = -22f; ay = -108f; sc = 0.27f; pawCol = 0xFFFFFFFF; break;   // kelinci
       }
       if ("book".equals(v) || "article".equals(v)) sc *= 0.75f;
@@ -1598,9 +1877,46 @@ public class Video2D {
      * Tirai miring dengan garis aksen. keluar=false: menutup layar dari kanan (prog 0..1, akhir scene).
      * keluar=true: layar terbuka ke kiri (prog 0..1, awal scene berikutnya, mulai dari tertutup penuh).
      */
-    void tirai(Canvas c, float VW, float VH, float prog, boolean keluar, int accent) {
+    void tirai(Canvas c, float VW, float VH, float prog, boolean keluar, int accent, int gaya) {
       float k = 140f, bw = 55f;
       int cn = 0xFF0F172A, ca = accent | 0xFF000000;
+      if (gaya == 1) {   // iris: lingkaran gelap menutup / membuka dari tengah layar
+        float maxR = (float) Math.sqrt(VW * VW + VH * VH) / 2f + 60f;
+        if (!keluar) {
+          if (prog <= 0f) return;
+          float rad = maxR * prog;
+          p.setStyle(Paint.Style.FILL);
+          p.setColor(ca); c.drawCircle(VW / 2f, VH / 2f, rad + 34f, p);
+          p.setColor(cn); c.drawCircle(VW / 2f, VH / 2f, rad, p);
+        } else {
+          if (prog >= 1f) return;
+          float rad = maxR * prog, w = maxR * 2f;
+          p.setStyle(Paint.Style.STROKE);
+          p.setStrokeWidth(34f); p.setColor(ca); c.drawCircle(VW / 2f, VH / 2f, rad + 17f, p);
+          p.setStrokeWidth(w); p.setColor(cn); c.drawCircle(VW / 2f, VH / 2f, rad + 34f + w / 2f, p);
+          p.setStyle(Paint.Style.FILL);
+        }
+        return;
+      }
+      if (gaya == 2) {   // pita mendatar: tiap pita menutup / membuka dari kiri dengan jeda
+        int nb = 6; float bh = VH / nb;
+        for (int i = 0; i < nb; i++) {
+          float f = clamp(prog * 1.7f - i * 0.12f);
+          float y1 = i * bh, y2 = (i + 1) * bh + 1f;
+          if (!keluar) {
+            if (f <= 0f) continue;
+            float x1 = VW * f + (f < 1f ? 0f : 40f);
+            rr(c, -40, y1, x1, y2, 0, ca);
+            rr(c, -40, y1, x1 - 30f, y2, 0, cn);
+          } else {
+            if (f >= 1f) continue;
+            float x0 = VW * f;
+            rr(c, x0, y1, VW + 40, y2, 0, ca);
+            rr(c, x0 + 30f, y1, VW + 40, y2, 0, cn);
+          }
+        }
+        return;
+      }
       if (!keluar) {
         if (prog <= 0f) return;
         float xl = (VW + 2 * k) * (1f - prog) - k;
@@ -1614,26 +1930,43 @@ public class Video2D {
       }
     }
 
+    static float bobotHuruf(char ch) {
+      if (ch == ',' || ch == ';' || ch == ':') return 6f;
+      if (ch == '.' || ch == '!' || ch == '?') return 9f;
+      if (Character.isWhitespace(ch)) return 0.5f;
+      return 1f;
+    }
+
     void drawText(Canvas c, String text, float ts, float nat, float width, float top, float cardH) {
       int len = text.length();
       if (len == 0) return;
-      float revealT = Math.max(1.0f, nat * 0.65f - 0.3f);
-      int vis = (int) (len * clamp((ts - 0.3f) / revealT));
+      float revealT = Math.max(1.0f, nat * 0.85f - 0.8f);   // selesai kira-kira bersamaan dengan narasi
+      float fr = clamp((ts - 0.3f) / revealT);
+      int vis;
+      if (fr >= 1f) vis = len;
+      else {   // kata muncul sesuai tempo bicara: koma dan titik memberi jeda
+        float tot = 0f;
+        for (int i = 0; i < len; i++) tot += bobotHuruf(text.charAt(i));
+        float target = tot * fr, acc = 0f;
+        vis = 0;
+        while (vis < len && acc + bobotHuruf(text.charAt(vis)) <= target) { acc += bobotHuruf(text.charAt(vis)); vis++; }
+      }
       if (vis > 0 && vis < len) { while (vis < len && !Character.isWhitespace(text.charAt(vis))) vis++; }
       if (vis >= len) vis = len;
       int col = subWarna != 0 ? subWarna : textColor;
       tp.setTypeface(subFace != null ? subFace : bold);
       if (cacheLayout == null || !text.equals(cacheText) || vis != cacheVis || cacheW != (int) width) {
         cacheW = (int) width;
-        float sz = (len > 70 ? 50 : 58) * (cardH < 400 ? 0.8f : 1f) * subUkuran;
+        float sz = (len > 70 ? 50 : 58) * (cardMax < 400 ? 0.8f : 1f) * subUkuran;
         SpannableString sp = new SpannableString(text);
-        if (vis < len) sp.setSpan(new ForegroundColorSpan(0x00000000), vis, len, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        // kata yang belum dibacakan tampil pudar (bukan hilang), jadi kartu tidak terlihat kosong di awal adegan
+        if (vis < len) sp.setSpan(new ForegroundColorSpan(subTepi ? 0x00000000 : ((col & 0x00FFFFFF) | 0x47000000)), vis, len, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         StaticLayout lay;
         while (true) {          // mengecil otomatis sampai teks muat di kartu (tidak keluar kartu)
           tp.setTextSize(sz);
           lay = StaticLayout.Builder.obtain(sp, 0, len, tp, (int) width)
               .setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0, 1.12f).build();
-          if (lay.getHeight() <= cardH - 50 || sz <= 24f) break;
+          if (lay.getHeight() <= cardMax - 50 || sz <= 24f) break;
           sz *= 0.93f;
         }
         cacheLayout = lay;
@@ -1854,6 +2187,21 @@ public class Video2D {
           line(c, VW * 0.41f, gY - 400, VW * 0.41f, gY, 6, 0xFF94A3B8);
           rr(c, VW * 0.41f - 20, gY - 400, VW * 0.41f + 20, gY - 310, 10, 0xFFBAE6FD);
           dot(c, VW * 0.41f, gY - 290 + fmod(gt * 30, 40), 5, 0xFF38BDF8);
+          // tambahan: jam dinding dan lemari obat berisi botol, supaya klinik tidak terlihat kosong
+          wallClock(c, VW * 0.86f, hb + 100, 46, gt);
+          float lx = VW * 0.02f;
+          rr(c, lx, gY - 380, lx + 200, gY + 6, 12, 0xFFF8FAFC);
+          rr(c, lx, gY - 380, lx + 200, gY - 350, 12, 0xFF93C5FD);
+          for (int i = 0; i < 3; i++) {
+            float ry = gY - 300 + i * 100;
+            for (int j = 0; j < 4; j++) {
+              int bc = (i + j) % 3 == 0 ? 0xFFEF4444 : (i + j) % 3 == 1 ? 0xFF22C55E : 0xFF3B82F6;
+              rr(c, lx + 24 + j * 40, ry + 20, lx + 50 + j * 40, ry + 70, 5, bc);
+              rr(c, lx + 29 + j * 40, ry + 8, lx + 45 + j * 40, ry + 22, 3, 0xFFFFFFFF);
+            }
+            rr(c, lx + 12, ry + 70, lx + 188, ry + 80, 3, 0xFFCBD5E1);
+          }
+          line(c, lx + 100, gY - 350, lx + 100, gY, 4, 0xFFCBD5E1);
           break;
         }
         case "halaman": {
@@ -2158,7 +2506,7 @@ public class Video2D {
     void faceExpr(Canvas c, float t, String ex, boolean speaking, int skin, int hair, int dark, int lip) {
       float blink = (t % 3.5f) < 0.12f ? 0.2f : 1f;
       float x1 = 14, x2 = 46, ey = -498;
-      boolean arcEyes = "senang".equals(ex) || "malu".equals(ex);
+      boolean arcEyes = "malu".equals(ex) || ("senang".equals(ex) && (t % 4.6f) > 3.9f);   // senang: mata terbuka, sesekali menyipit tersenyum
       boolean lineEyes = "ngantuk".equals(ex);
       boolean wide = "kaget".equals(ex) || "takut".equals(ex);
       boolean lidded = "lelah".equals(ex) || "kepanasan".equals(ex);
@@ -2184,6 +2532,7 @@ public class Video2D {
           oval(c, x, ey + 2, 7, 6 * blink + 1, dark);
         } else {
           oval(c, x, ey, 7, 9 * blink + 1, dark);
+          if (blink > 0.5f) dot(c, x + 2.5f, ey - 3.5f, 2.4f, 0xFFFFFFFF);
         }
       }
       // alis
@@ -2554,6 +2903,57 @@ public class Video2D {
           dot(c, -92, 0, 4, 0xFF1F2937);
           dot(c, -72, -10, 3, 0xFF1F2937); dot(c, -72, 10, 3, 0xFF1F2937);
           break;
+        case "kucing":
+          kurva(c, 40, 0, 70, -10 + sw * 6f, 64, -34, 9, 0xFFD97706);
+          oval(c, 0, 0, 46, 26, 0xFFF59E0B); dot(c, -48, 0, 20, 0xFFF59E0B);
+          tri(c, -58, -14, -52, -36, -42, -16, 0xFFF59E0B); tri(c, -58, 14, -52, 36, -42, 16, 0xFFF59E0B);
+          dot(c, -62, -6, 3, 0xFF1F2937); dot(c, -62, 6, 3, 0xFF1F2937); dot(c, -68, 0, 3, 0xFFFDA4AF);
+          break;
+        case "anjing":
+          kurva(c, 46, 0, 78, -12 + sw * 10f, 70, -34, 8, 0xFF7C2D12);
+          oval(c, 0, 0, 50, 26, 0xFFB45309); dot(c, -52, 0, 22, 0xFFB45309);
+          oval(c, -46, -22, 10, 16, 0xFF7C2D12); oval(c, -46, 22, 10, 16, 0xFF7C2D12);
+          oval(c, -76, 0, 16, 11, 0xFFFDE8C8); dot(c, -88, 0, 4, 0xFF1F2937);
+          break;
+        case "ayam":
+          tri(c, 34, -12, 76, 0, 34, 12, 0xFFDC2626);
+          oval(c, 0, 0, 36, 28, 0xFFFFFFFF); dot(c, -40, 0, 15, 0xFFFFFFFF);
+          tri(c, -52, -5, -52, 5, -68, 0, 0xFFF59E0B); dot(c, -42, -12, 5, 0xFFEF4444); dot(c, -46, 0, 3, 0xFF1F2937);
+          break;
+        case "kambing":
+          oval(c, 0, 0, 48, 24, 0xFFF1F5F9); oval(c, -52, 0, 20, 15, 0xFFF1F5F9);
+          line(c, -50, -10, -60, -26, 4, 0xFF78716C); line(c, -50, 10, -60, 26, 4, 0xFF78716C);
+          oval(c, -72, 0, 10, 8, 0xFFCBD5E1); dot(c, -80, 0, 3, 0xFF1F2937);
+          break;
+        case "sapi":
+          oval(c, 0, 0, 60, 32, 0xFFFFFFFF);
+          oval(c, -12, -8, 16, 12, 0xFF1F2937); oval(c, 18, 10, 14, 10, 0xFF1F2937);
+          oval(c, -66, 0, 24, 20, 0xFFFFFFFF); oval(c, -84, 0, 12, 10, 0xFFFDA4AF);
+          tri(c, -62, -18, -54, -18, -58, -34, 0xFFFEF3C7); tri(c, -62, 18, -54, 18, -58, 34, 0xFFFEF3C7);
+          break;
+        case "bebek":
+          tri(c, 34, -8, 62, 0, 34, 8, 0xFFFACC15);
+          oval(c, 0, 0, 36, 26, 0xFFFDE047); dot(c, -40, 0, 15, 0xFFFDE047);
+          oval(c, -58, 0, 12, 7, 0xFFF97316); dot(c, -44, -6, 3, 0xFF1F2937);
+          break;
+        case "burung":
+          poli(c, 26, -6, 66, -10, 66, 10, 26, 6, 0xFF0284C7);
+          oval(c, 0, 0, 32, 22, 0xFF38BDF8); dot(c, -34, 0, 14, 0xFF38BDF8);
+          oval(c, 2, -24 - sw * 4f, 16, 24, 0xFF0EA5E9); oval(c, 2, 24 + sw * 4f, 16, 24, 0xFF0EA5E9);
+          tri(c, -44, -3, -44, 3, -62, 0, 0xFFF59E0B); dot(c, -38, -5, 3, 0xFF1F2937);
+          break;
+        case "gajah":
+          oval(c, 0, 0, 60, 38, 0xFF94A3B8); dot(c, -62, 0, 30, 0xFF94A3B8);
+          oval(c, -52, -36, 18, 24, 0xFF64748B); oval(c, -52, 36, 18, 24, 0xFF64748B);
+          kurva(c, -88, 0, -122, sw * 8f, -112, 26, 14, 0xFF94A3B8);
+          dot(c, -74, -10, 3, 0xFF1F2937); dot(c, -74, 10, 3, 0xFF1F2937);
+          break;
+        case "singa":
+          kurva(c, 44, 0, 78, -8 + sw * 6f, 72, -28, 7, 0xFFF59E0B); dot(c, 72, -30, 8, 0xFF92400E);
+          oval(c, 0, 0, 46, 26, 0xFFF59E0B);
+          dot(c, -52, 0, 32, 0xFF92400E); dot(c, -54, 0, 20, 0xFFFBBF24);
+          dot(c, -62, -7, 3, 0xFF1F2937); dot(c, -62, 7, 3, 0xFF1F2937); dot(c, -70, 0, 4, 0xFF1F2937);
+          break;
         default: break;
       }
       c.restore();
@@ -2763,6 +3163,15 @@ public class Video2D {
         case "kelinci": drawKelinci(c, t, sp); break;
         case "tupai": drawTupai(c, t, sp); break;
         case "beruang": drawBeruang(c, t, sp); break;
+        case "kucing": drawKucing(c, t, sp); break;
+        case "anjing": drawAnjing(c, t, sp); break;
+        case "ayam": drawAyam(c, t, sp); break;
+        case "kambing": drawKambing(c, t, sp); break;
+        case "sapi": drawSapi(c, t, sp); break;
+        case "bebek": drawBebek(c, t, sp); break;
+        case "burung": drawBurung(c, t, sp); break;
+        case "gajah": drawGajah(c, t, sp); break;
+        case "singa": drawSinga(c, t, sp); break;
         default: break;
       }
       c.restore();
@@ -2945,6 +3354,186 @@ public class Video2D {
       c.restore();
     }
 
+    void drawKucing(Canvas c, float t, float sp) {
+      int fur = 0xFFF59E0B, dk = 0xFFD97706, lt = 0xFFFEF3C7, ink = 0xFF1F2937, pink = 0xFFFDA4AF;
+      float mo = bukaMulut(t, sp);
+      float sw = (float) Math.sin(t * 2.5f * sp);
+      kurva(c, 92, -96, 150, -110 + sw * 14f, 142, -214 + sw * 20f, 18, dk);
+      rr(c, -34, -70, -6, 0, 10, dk);
+      rr(c, 60, -70, 88, 0, 10, dk);
+      oval(c, 24, -98, 84, 54, fur);
+      for (int i = 0; i < 3; i++) line(c, 4 + i * 28f, -146, 14 + i * 28f, -118, 7, dk);
+      rr(c, -20, -70, 8, 0, 10, fur);
+      rr(c, 40, -70, 68, 0, 10, fur);
+      dot(c, -72, -158, 50, fur);
+      tri(c, -112, -176, -104, -232, -74, -190, fur);
+      tri(c, -74, -194, -42, -232, -34, -176, fur);
+      tri(c, -104, -184, -102, -218, -82, -193, pink);
+      oval(c, -86, -140, 22, 15, lt);
+      float bl = (t % 3.2f) < 0.12f ? 2f : 8f;
+      mataKilau(c, -88, -166, 8, bl, ink);
+      mataKilau(c, -54, -166, 8, bl, ink);
+      dot(c, -108, -150, 5, pink);
+      if (mo > 0.05f) oval(c, -102, -134, 8, 3f + 7f * mo, 0xFF7F1D1D);
+      else kurva(c, -112, -138, -102, -128, -92, -138, 3, ink);
+      for (int i = -1; i <= 1; i++) line(c, -112, -148 + i * 7, -152, -156 + i * 14, 2.5f, 0xFF94A3B8);
+    }
+
+    void drawAnjing(Canvas c, float t, float sp) {
+      int fur = 0xFFB45309, dk = 0xFF7C2D12, lt = 0xFFFDE8C8, ink = 0xFF1F2937, pink = 0xFFFDA4AF;
+      float mo = bukaMulut(t, sp);
+      float wag = (float) Math.sin(t * 8f * sp) * 16f;
+      kurva(c, 100, -120, 150, -150 + wag, 140 + wag * 0.5f, -204, 14, dk);
+      rr(c, -40, -74, -10, 0, 10, dk);
+      rr(c, 64, -74, 94, 0, 10, dk);
+      oval(c, 26, -108, 90, 52, fur);
+      oval(c, 6, -92, 40, 26, lt);
+      rr(c, -22, -74, 8, 0, 10, fur);
+      rr(c, 42, -74, 72, 0, 10, fur);
+      oval(c, -84, -168, 46, 42, fur);
+      oval(c, -62, -176, 16, 38, dk);
+      oval(c, -128, -154, 30, 20, lt);
+      dot(c, -154, -160, 8, ink);
+      float bl = (t % 3.4f) < 0.12f ? 2f : 8f;
+      mataKilau(c, -96, -180, 8, bl, ink);
+      line(c, -112, -196, -90, -200, 3, dk);
+      if (mo > 0.05f) { oval(c, -130, -138, 22, 3f + 9f * mo, 0xFF7F1D1D); oval(c, -130, -134 + 6f * mo, 9, 12, pink); }
+      else kurva(c, -150, -146, -132, -138, -108, -146, 3, ink);
+    }
+
+    void drawAyam(Canvas c, float t, float sp) {
+      int wh = 0xFFFFFFFF, gr = 0xFFE2E8F0, red = 0xFFEF4444, orn = 0xFFF59E0B, ink = 0xFF1F2937;
+      float mo = bukaMulut(t, sp);
+      float peck = Math.max(0f, (float) Math.sin(t * 3.2f * sp)) * 14f;
+      line(c, -6, -64, -10, 0, 6, orn); line(c, 22, -64, 26, 0, 6, orn);
+      line(c, -10, 0, -30, 0, 6, orn); line(c, 26, 0, 6, 0, 6, orn);
+      tri(c, 52, -112, 138, -190, 84, -84, 0xFF2563EB);
+      tri(c, 52, -124, 112, -230, 74, -100, 0xFFDC2626);
+      tri(c, 56, -118, 126, -216, 80, -90, 0xFF16A34A);
+      oval(c, 0, -112, 66, 56, wh);
+      oval(c, 14, -108, 40, 28, gr);
+      float hx = -58 - peck * 0.6f, hy = -192 + peck;
+      oval(c, -40, -150, 22, 40, wh);
+      dot(c, hx, hy, 30, wh);
+      for (int i = 0; i < 3; i++) dot(c, hx - 8 + i * 9f, hy - 32 - (i == 1 ? 6 : 0), 9, red);
+      tri(c, hx - 26, hy - 4 - 5f * mo, hx - 26, hy + 8 + 5f * mo, hx - 56, hy + 2, orn);
+      dot(c, hx - 22, hy + 24, 8, red);
+      dot(c, hx - 12, hy - 8, 5, ink);
+    }
+
+    void drawKambing(Canvas c, float t, float sp) {
+      int wh = 0xFFF1F5F9, gr = 0xFFCBD5E1, ink = 0xFF1F2937, pink = 0xFFFDA4AF, horn = 0xFF78716C;
+      float mo = bukaMulut(t, sp);
+      tri(c, 92, -150, 118, -176, 100, -126, wh);
+      rr(c, -50, -88, -30, 0, 6, gr); rr(c, 56, -88, 76, 0, 6, gr);
+      rr(c, -22, -88, -2, 0, 6, wh); rr(c, 28, -88, 48, 0, 6, wh);
+      for (int i = 0; i < 4; i++) { float x = i < 2 ? -50 + i * 28f : 56 + (i - 2) * -28f; rr(c, x, -10, x + 20, 0, 3, ink); }
+      oval(c, 14, -126, 86, 46, wh);
+      oval(c, -52, -170, 28, 44, wh);
+      oval(c, -90, -192, 34, 28, wh);
+      oval(c, -120, -182, 18, 14, gr);
+      kurva(c, -80, -214, -66, -264, -32, -250, 8, horn);
+      kurva(c, -94, -214, -92, -258, -62, -264, 8, horn);
+      oval(c, -62, -198, 22, 9, gr);
+      tri(c, -112, -168, -94, -164, -104, -128, wh);
+      float bl = (t % 3.6f) < 0.12f ? 2f : 6f;
+      mataKilau(c, -98, -198, 6, bl, ink);
+      dot(c, -132, -184, 4, pink);
+      if (mo > 0.05f) oval(c, -122, -166, 8, 2f + 6f * mo, 0xFF7F1D1D);
+      else kurva(c, -132, -170, -122, -162, -112, -170, 3, ink);
+    }
+
+    void drawSapi(Canvas c, float t, float sp) {
+      int wh = 0xFFFFFFFF, gr = 0xFFE2E8F0, ink = 0xFF1F2937, pink = 0xFFFDA4AF;
+      float mo = bukaMulut(t, sp);
+      float sw = (float) Math.sin(t * 2.2f);
+      rr(c, -40, -90, -12, 0, 8, gr); rr(c, 70, -90, 98, 0, 8, gr);
+      rr(c, -70, -90, -42, 0, 8, wh); rr(c, 40, -90, 68, 0, 8, wh);
+      line(c, 112, -170, 132 + sw * 8f, -90, 6, gr); dot(c, 132 + sw * 8f, -84, 10, ink);
+      oval(c, 10, -138, 106, 62, wh);
+      oval(c, -30, -150, 34, 26, ink); oval(c, 50, -120, 30, 24, ink); oval(c, 80, -164, 22, 18, ink);
+      oval(c, 52, -80, 22, 14, pink);
+      oval(c, -112, -176, 42, 38, wh);
+      oval(c, -78, -198, 24, 10, ink);
+      tri(c, -120, -208, -104, -208, -112, -240, 0xFFFEF3C7);
+      oval(c, -146, -160, 26, 20, pink);
+      dot(c, -154, -162, 3, ink); dot(c, -140, -162, 3, ink);
+      float bl = (t % 3.5f) < 0.12f ? 2f : 7f;
+      mataKilau(c, -118, -184, 7, bl, ink);
+      if (mo > 0.05f) oval(c, -146, -146, 14, 2f + 7f * mo, 0xFF7F1D1D);
+    }
+
+    void drawBebek(Canvas c, float t, float sp) {
+      int yl = 0xFFFDE047, dk = 0xFFFACC15, orn = 0xFFF97316, ink = 0xFF1F2937;
+      float mo = bukaMulut(t, sp);
+      c.save(); c.rotate((float) Math.sin(t * 6f * sp) * 3f);
+      line(c, -8, -34, -8, 0, 6, orn); line(c, 20, -34, 20, 0, 6, orn);
+      line(c, -8, 0, -26, 0, 6, orn); line(c, 20, 0, 2, 0, 6, orn);
+      tri(c, 52, -70, 92, -104, 54, -92, dk);
+      oval(c, 0, -72, 62, 42, yl);
+      oval(c, 8, -70, 32, 18, dk);
+      dot(c, -52, -132, 28, yl);
+      oval(c, -50, -104, 16, 24, yl);
+      oval(c, -86, -124 + 4f * mo, 20, 8 + 5f * mo, orn);
+      dot(c, -60, -140, 5, ink);
+      c.restore();
+    }
+
+    void drawBurung(Canvas c, float t, float sp) {
+      int bl_ = 0xFF38BDF8, dk = 0xFF0EA5E9, orn = 0xFFF59E0B, ink = 0xFF1F2937;
+      float mo = bukaMulut(t, sp);
+      float fl = (float) Math.sin(t * 9f * sp);
+      line(c, -90, -8, 100, -12, 10, 0xFF78350F);
+      line(c, -6, -66, -6, -10, 4, orn); line(c, 14, -66, 14, -10, 4, orn);
+      poli(c, 38, -110, 96, -92, 96, -84, 38, -90, 0xFF0284C7);
+      oval(c, 0, -100, 44, 36, bl_);
+      oval(c, -4, -84, 26, 18, 0xFFE0F2FE);
+      oval(c, 10, -100 - fl * 4f, 30, 16 + fl * 4f, dk);
+      dot(c, -40, -128, 24, bl_);
+      tri(c, -60, -132 - 4f * mo, -60, -122 + 4f * mo, -88, -127, orn);
+      dot(c, -46, -134, 5, ink);
+      dot(c, -47, -135, 1.6f, 0xFFFFFFFF);
+    }
+
+    void drawGajah(Canvas c, float t, float sp) {
+      int gy = 0xFF94A3B8, dk = 0xFF64748B, ink = 0xFF1F2937;
+      float sw = (float) Math.sin(t * 2f * sp);
+      rr(c, -10, -120, 28, 0, 12, dk); rr(c, 128, -120, 166, 0, 12, dk);
+      line(c, 150, -200, 166, -140, 5, dk);
+      oval(c, 30, -190, 120, 88, gy);
+      rr(c, -60, -120, -18, 0, 12, gy); rr(c, 80, -120, 122, 0, 12, gy);
+      dot(c, -120, -230, 60, gy);
+      kurva(c, -170, -220, -196, -120 + sw * 14f, -150, -56, 26, gy);
+      kurva(c, -150, -200, -178, -182, -170, -158, 8, 0xFFFEF3C7);
+      oval(c, -84, -232, 38, 58 + sw * 4f, dk);
+      oval(c, -86, -232, 24, 42 + sw * 3f, 0xFFFDA4AF);
+      float bl = (t % 3.8f) < 0.12f ? 2f : 7f;
+      mataKilau(c, -134, -246, 7, bl, ink);
+    }
+
+    void drawSinga(Canvas c, float t, float sp) {
+      int fur = 0xFFF59E0B, mane = 0xFF92400E, face = 0xFFFBBF24, ink = 0xFF1F2937, pink = 0xFFFDA4AF;
+      float mo = bukaMulut(t, sp);
+      float sw = (float) Math.sin(t * 2.4f * sp);
+      kurva(c, 118, -128, 164, -150 + sw * 14f, 152, -200, 10, fur);
+      dot(c, 152, -206, 14, mane);
+      rr(c, -40, -78, -10, 0, 10, 0xFFD97706);
+      rr(c, 66, -78, 96, 0, 10, 0xFFD97706);
+      oval(c, 30, -118, 92, 50, fur);
+      rr(c, -22, -78, 8, 0, 10, fur);
+      rr(c, 44, -78, 74, 0, 10, fur);
+      dot(c, -90, -170, 66, mane);
+      dot(c, -92, -166, 44, face);
+      dot(c, -124, -216, 16, mane); dot(c, -62, -222, 16, mane);
+      oval(c, -122, -150, 20, 14, 0xFFFDE68A);
+      tri(c, -136, -164, -118, -164, -127, -152, ink);
+      float bl = (t % 3.3f) < 0.12f ? 2f : 7f;
+      mataKilau(c, -108, -184, 7, bl, ink);
+      mataKilau(c, -76, -184, 7, bl, ink);
+      if (mo > 0.05f) oval(c, -118, -136, 10, 2f + 8f * mo, 0xFF7F1D1D);
+      else kurva(c, -130, -142, -120, -134, -108, -142, 3, ink);
+    }
+
     void drawTupai(Canvas c, float t, float sp) {
       int orange = 0xFFD97706, tail = 0xFFB45309, cream = 0xFFFDE68A, ink = 0xFF1F2937, dark = 0xFF92400E;
       float mo = bukaMulut(t, sp);
@@ -3089,12 +3678,23 @@ public class Video2D {
       c.translate(0, bounce);
       c.scale(face, 1f);
 
-      if (duduk) {   // batang pohon tumbang sebagai tempat duduk
-        rr(c, -105, -104, 105, -4, 34, 0xFF6B4220);
-        rr(c, -105, -104, 105, -74, 30, 0xFF8B5A2B);
-        oval(c, 105, -54, 20, 50, 0xFFD9AE7E);
-        oval(c, 105, -54, 11, 30, 0xFFB9783F);
-        c.translate(0, 85f);   // badan turun ke atas batang
+      if (duduk) {
+        if (dudukDalam) {   // di dalam ruangan: kursi kayu, bukan batang pohon
+          rr(c, -108, -330, -84, -14, 10, 0xFF7C4A21);                    // sandaran (di belakang punggung)
+          rr(c, -108, -300, -84, -272, 6, 0xFF6B3E1B);
+          rr(c, -108, -236, -84, -208, 6, 0xFF6B3E1B);
+          rr(c, -100, -96, -76, -4, 6, 0xFF6B3E1B);                       // kaki kursi
+          rr(c, 62, -96, 86, -4, 6, 0xFF8A5A2B);
+          rr(c, -100, -60, 86, -48, 4, 0xFF7C4A21);
+          rr(c, -108, -122, 96, -92, 12, 0xFFB9783F);                     // dudukan
+          rr(c, -100, -128, 88, -106, 10, 0xFFD39A5E);                    // bantal
+        } else {            // di luar ruangan: batang pohon tumbang sebagai tempat duduk
+          rr(c, -105, -104, 105, -4, 34, 0xFF6B4220);
+          rr(c, -105, -104, 105, -74, 30, 0xFF8B5A2B);
+          oval(c, 105, -54, 20, 50, 0xFFD9AE7E);
+          oval(c, 105, -54, 11, 30, 0xFFB9783F);
+        }
+        c.translate(0, 85f);   // badan turun ke atas tempat duduk
       }
 
       // lengan belakang
@@ -3142,16 +3742,25 @@ public class Video2D {
         busur(c, -32, -432, 32, -330, 0, 180, 6, 0xFF0F766E);
       }
       // lengan depan: melambai, menunjuk/menjelaskan saat bicara, atau mengayun saat berjalan
+      Object[] pg = (pegangKey != null && !lambai) ? pegangDari(pegangKey) : null;
+      float[] ikh = pg != null ? pegangLengan(pg) : null;
       c.save(); c.translate(58, -395);
-      if (lambai) {
+      if (ikh != null) {          // memegang benda: lengan menekuk menjangkau titik genggam
+        c.rotate(ikh[0]);
+        rr(c, -15, 0, 15, 112, 14, shirt);
+        c.translate(0, 106);
+        c.rotate(ikh[1]);
+        rr(c, -14, 0, 14, 102, 12, shirt);
+      } else if (lambai) {
         c.rotate(-155f + (float) Math.sin(t * 7f) * 22f);
         rr(c, -15, 0, 15, 160, 14, shirt);
         dot(c, 0, 168, 21, skin);
-      } else if (speaking && !rest) {
-        c.rotate(-62 + (float) Math.sin(t * 5f) * 16f);
+      } else if (speaking && !rest) {   // bercerita: tangan berpindah-pindah gestur
+        float[] gk = gerakTangan(t);
+        c.rotate(gk[0]);
         rr(c, -15, 0, 15, 112, 14, shirt);
         c.translate(0, 106);
-        c.rotate(-48 + (float) Math.sin(t * 5f + 1f) * 14f);
+        c.rotate(gk[1]);
         rr(c, -14, 0, 14, 102, 12, shirt);
         dot(c, 0, 108, 19, skin);
       } else {
@@ -3165,7 +3774,8 @@ public class Video2D {
       float hb = (float) Math.sin(t * 2.4f) * 3f;
       c.save();
       c.translate(0, hb);
-      if (wanita) oval(c, -10, -478, 76, 96, hair);
+      c.rotate(speaking ? (float) Math.sin(t * 2.6f) * 2.6f : (float) Math.sin(t * 1.1f) * 1.1f, 0f, -440f);   // mengangguk halus
+      if (wanita) oval(c, -30, -470, 58, 104, hair);
       dot(c, 0, -492, 64, skin);
       dot(c, -58, -488, 12, skin);
       oval(c, -4, -540, 68, 34, hair);
@@ -3185,8 +3795,29 @@ public class Video2D {
       else if (ak("topi_penyihir")) { oval(c, 0, -548, 100, 18, 0xFF6D28D9); tri(c, -62, -552, 62, -552, 14, -700, 0xFF7C3AED); dot(c, 6, -610, 8, 0xFFFDE047); }
       else if (ak("baret")) { oval(c, -6, -556, 76, 26, 0xFFDC2626); dot(c, -6, -584, 7, 0xFFDC2626); }
       else if (ak("toque")) { rr(c, -58, -648, 58, -552, 28, 0xFFFFFFFF); rr(c, -62, -566, 62, -546, 6, 0xFFF1F5F9); }
+      else if (ak("topi_pelaut")) { oval(c, 0, -556, 66, 26, 0xFFFFFFFF); rr(c, -68, -560, 68, -546, 6, 0xFF1E3A8A); }
+      else if (ak("bajak")) { rr(c, -68, -570, 68, -540, 10, 0xFFDC2626); tri(c, 64, -566, 118, -548, 70, -536, 0xFFDC2626); dot(c, -26, -494, 17, 0xFF111827); line(c, -66, -530, -12, -506, 4, 0xFF111827); }
+      else if (ak("astronot")) { ring(c, 0, -492, 92, 12, 0xFFE2E8F0); dot(c, 0, -492, 92, 0x2238BDF8); rr(c, -84, -422, 84, -402, 10, 0xFFE2E8F0); }
+      else if (ak("badut")) { dot(c, -66, -536, 26, 0xFFF97316); dot(c, 66, -536, 26, 0xFFF97316); dot(c, 0, -574, 26, 0xFFF97316); dot(c, 0, -474, 12, 0xFFEF4444); }
+      else if (ak("kerudung")) { rr(c, -84, -566, -56, -420, 14, accent); rr(c, 56, -566, 84, -420, 14, accent); oval(c, 0, -556, 88, 38, accent); rr(c, -80, -432, 80, -392, 16, accent); oval(c, 0, -410, 96, 28, accent); }
+      else if (ak("topi_koboi")) { oval(c, 0, -552, 112, 20, 0xFF92400E); rr(c, -56, -612, 56, -552, 16, 0xFFB45309); rr(c, -56, -566, 56, -554, 0, 0xFF78350F); }
       if (ak("janggut")) { oval(c, 0, -440, 46, 36, 0xFFE5E7EB); }
       c.restore();
+      if (ikh != null) {          // benda di tangan: digambar di atas lengan, lalu telapak tangan menggenggamnya
+        float sc = (Float) pg[3] * Math.max(0.02f, Math.min(1.15f, pegangPe));
+        float gxp = (Float) pg[1], gyp = (Float) pg[2];
+        c.save();
+        c.translate(ikh[2], ikh[3]);
+        c.rotate((Float) pg[4]);
+        c.scale(((Integer) pg[7]) == 1 ? -sc : sc, sc);
+        c.translate(-gxp, -gyp);
+        pegangMode = true;
+        drawProp(c, pegangKey, t, pegangAcc);
+        pegangMode = false;
+        c.restore();
+        dot(c, ikh[2], ikh[3], 21f, shade(skin, 0.82f));
+        dot(c, ikh[2] + 1f, ikh[3] - 1f, 19f, skin);
+      }
       c.restore();
     }
 
@@ -4035,6 +4666,136 @@ public class Video2D {
           rr(c, 0, gY - 36, VW, gY + 10, 0, 0xFF475569); rr(c, 0, gY - 36, VW, gY - 28, 0, 0xFFFBBF24);
           break;
         }
+        case "peternakan": {
+          lg(c, 0, 0, VW, gY, 0xFF60A5FA, 0xFFE0F2FE);
+          cloud(c, wrapX(gt * 18, VW + 300, 150), hb + 50, 1f, 0xCCFFFFFF);
+          lg(c, 0, gY - 30, VW, VH, 0xFF86EFAC, 0xFF15803D);
+          float bx = VW * 0.06f;
+          rr(c, bx, gY - 300, bx + 380, gY, 6, 0xFFB91C1C);
+          tri(c, bx - 24, gY - 296, bx + 404, gY - 296, bx + 190, gY - 430, 0xFF7F1D1D);
+          rr(c, bx + 150, gY - 385, bx + 230, gY - 330, 4, 0xFFFEF3C7);
+          rr(c, bx + 120, gY - 190, bx + 260, gY, 4, 0xFFFEF3C7);
+          line(c, bx + 120, gY - 190, bx + 260, gY, 6, 0xFFB91C1C);
+          line(c, bx + 260, gY - 190, bx + 120, gY, 6, 0xFFB91C1C);
+          rr(c, bx + 410, gY - 380, bx + 490, gY, 6, 0xFF94A3B8);
+          oval(c, bx + 450, gY - 380, 40, 26, 0xFFCBD5E1);
+          float fx0 = VW * 0.46f;
+          line(c, fx0, gY - 78, fx0 + 11 * 80f + 14, gY - 78, 8, 0xFFFEF3C7);
+          line(c, fx0, gY - 40, fx0 + 11 * 80f + 14, gY - 40, 8, 0xFFFEF3C7);
+          for (int i = 0; i < 12; i++) rr(c, fx0 + i * 80f, gY - 100, fx0 + i * 80f + 14, gY + 14, 3, 0xFFFEF3C7);
+          for (int i = 0; i < 3; i++) { float hx = VW * 0.62f + i * 130f; oval(c, hx, gY - 24, 46, 30, 0xFFFACC15); line(c, hx - 30, gY - 24, hx + 30, gY - 24, 3, 0xFFCA8A04); }
+          break;
+        }
+        case "taman_bermain": {
+          lg(c, 0, 0, VW, gY, 0xFF60A5FA, 0xFFE0F2FE);
+          cloud(c, wrapX(gt * 20, VW + 300, 150), hb + 50, 1f, 0xCCFFFFFF);
+          lg(c, 0, gY - 20, VW, VH, 0xFF4ADE80, 0xFF16A34A);
+          float sx = VW * 0.2f, top = gY - 340;
+          line(c, sx - 120, top, sx - 170, gY + 6, 12, 0xFFEF4444);
+          line(c, sx - 120, top, sx - 70, gY + 6, 12, 0xFFEF4444);
+          line(c, sx + 120, top, sx + 70, gY + 6, 12, 0xFFEF4444);
+          line(c, sx + 120, top, sx + 170, gY + 6, 12, 0xFFEF4444);
+          line(c, sx - 130, top, sx + 130, top, 14, 0xFFB91C1C);
+          float sa = (float) Math.sin(gt * 2f) * 0.35f;
+          float dx = (float) Math.sin(sa) * 240f, ey = top + (float) Math.cos(sa) * 240f;
+          line(c, sx - 30, top, sx - 30 + dx, ey, 4, 0xFF475569);
+          line(c, sx + 30, top, sx + 30 + dx, ey, 4, 0xFF475569);
+          rr(c, sx - 45 + dx, ey, sx + 45 + dx, ey + 14, 6, 0xFFFACC15);
+          float lx = VW * 0.62f;
+          for (int i = 0; i < 5; i++) line(c, lx - 30 + i * 8f, gY - i * 50f, lx + 10 + i * 8f, gY - i * 50f, 7, 0xFFF59E0B);
+          line(c, lx - 30, gY, lx + 10, gY - 250, 8, 0xFFF59E0B);
+          line(c, lx + 10, gY, lx + 50, gY - 250, 8, 0xFFF59E0B);
+          rr(c, lx - 10, gY - 272, lx + 80, gY - 250, 4, 0xFFF59E0B);
+          poli(c, lx + 40, gY - 252, lx + 84, gY - 252, lx + 340, gY - 8, lx + 262, gY - 8, 0xFF38BDF8);
+          float by = gY - 30 - Math.abs((float) Math.sin(gt * 3f)) * 120f;
+          dot(c, VW * 0.45f, by, 26, 0xFFEF4444);
+          break;
+        }
+        case "bioskop": {
+          lg(c, 0, 0, VW, VH, 0xFF1E1B4B, 0xFF0F0A2E);
+          rr(c, 0, 0, VW * 0.1f, gY - 160, 0, 0xFF991B1B);
+          rr(c, VW * 0.9f, 0, VW, gY - 160, 0, 0xFF991B1B);
+          rr(c, VW * 0.1f, gY - 540, VW * 0.9f, gY - 230, 10, 0xFFF1F5F9);
+          int[] cols = {0xFF38BDF8, 0xFFF472B6, 0xFFFDE047, 0xFF4ADE80};
+          rr(c, VW * 0.11f, gY - 530, VW * 0.89f, gY - 240, 6, cols[(int) (gt * 0.7f) % 4]);
+          dot(c, VW * (0.3f + 0.4f * frac(gt * 0.15f)), gY - 400, 60, 0x88FFFFFF);
+          tri(c, VW * 0.5f - 40, 0, VW * 0.1f, gY - 230, VW * 0.9f, gY - 230, 0x14FFFFFF);
+          lg(c, 0, gY - 160, VW, VH, 0xFF4C0519, 0xFF1C0A0F);
+          for (int row = 0; row < 2; row++) for (int i = 0; i < 7; i++) {
+            float x = VW * (0.08f + i * 0.14f) + row * 40f, y = gY - 70 + row * 60f;
+            if ((i * 3 + row) % 3 != 0) { dot(c, x + 40, y - 14, 22, 0xFF0F0A1E); oval(c, x + 40, y + 20, 36, 26, 0xFF0F0A1E); }
+            rr(c, x, y + 10, x + 80, y + 90, 16, 0xFF7F1D1D);
+          }
+          break;
+        }
+        case "bengkel": {
+          interior(c, VW, VH, gY, 0xFF94A3B8, 0xFF64748B, 0xFF57534E, 0xFF44403C);
+          rr(c, VW * 0.06f, gY - 420, VW * 0.5f, gY - 200, 8, 0xFFA16207);
+          for (int i = 0; i < 6; i++) {
+            float x = VW * 0.09f + i * 70f, yy = gY - 300 + (i % 3) * 20f;
+            line(c, x, gY - 400, x, yy, 10, i % 2 == 0 ? 0xFFE2E8F0 : 0xFFEF4444);
+            dot(c, x, yy + 10, 14, 0xFF475569);
+          }
+          rr(c, VW * 0.58f, gY - 160, VW * 0.94f, gY - 10, 10, 0xFFDC2626);
+          for (int i = 0; i < 3; i++) rr(c, VW * 0.6f, gY - 148 + i * 46f, VW * 0.92f, gY - 112 + i * 46f, 6, 0xFFB91C1C);
+          oval(c, VW * 0.12f, gY - 20, 60, 24, 0xFF111827); oval(c, VW * 0.12f, gY - 44, 60, 24, 0xFF1F2937);
+          float lw = (float) Math.sin(gt * 1.4f) * 18f;
+          line(c, VW * 0.5f, 0, VW * 0.5f + lw, gY - 500, 4, 0xFF334155);
+          tri(c, VW * 0.5f + lw - 50, gY - 460, VW * 0.5f + lw + 50, gY - 460, VW * 0.5f + lw, gY - 520, 0xFFFACC15);
+          dot(c, VW * 0.5f + lw, gY - 440, 60, 0x22FDE047);
+          for (int i = 0; i < 8; i++) { float q = frac(gt * 1.2f + i * 0.125f); dot(c, VW * 0.78f + (float) Math.sin(i * 2.1f) * 40f * q, gY - 200 - q * 60f + q * q * 120f, 3, 0xFFFDE047); }
+          break;
+        }
+        case "pabrik": {
+          lg(c, 0, 0, VW, gY, 0xFF94A3B8, 0xFFE2E8F0);
+          for (int i = 0; i < 2; i++) {
+            float x = VW * (0.18f + i * 0.2f);
+            rr(c, x - 36, gY - 560, x + 36, gY - 180, 4, 0xFF7C2D12);
+            rr(c, x - 36, gY - 560, x + 36, gY - 536, 0, 0xFFDC2626);
+            for (int k = 0; k < 4; k++) { float q = frac(gt * 0.25f + k * 0.25f + i * 0.13f); dot(c, x + q * 90f, gY - 570 - q * 220f, 30 + q * 40f, ((int) ((1f - q) * 140) << 24) | 0xD1D5DB); }
+          }
+          rr(c, VW * 0.05f, gY - 240, VW * 0.95f, gY, 4, 0xFF64748B);
+          for (int i = 0; i < 5; i++) { float x = VW * 0.05f + i * (VW * 0.9f / 5f); tri(c, x, gY - 240, x + VW * 0.9f / 5f, gY - 240, x, gY - 310, 0xFF475569); }
+          for (int i = 0; i < 6; i++) rr(c, VW * 0.09f + i * VW * 0.14f, gY - 200, VW * 0.09f + i * VW * 0.14f + 70, gY - 150, 4, 0xFFFDE68A);
+          lg(c, 0, gY, VW, VH, 0xFF475569, 0xFF334155);
+          rr(c, 0, gY + 20, VW, gY + 50, 0, 0xFF1F2937);
+          for (int i = 0; i < 6; i++) { float x = wrapX(gt * 120f + i * 220f, VW + 220f, 110f); rr(c, x, gY - 14, x + 80, gY + 20, 6, 0xFFD97706); line(c, x + 40, gY - 14, x + 40, gY + 20, 4, 0xFFB45309); }
+          break;
+        }
+        case "kapal": {
+          lg(c, 0, 0, VW, gY - 220, 0xFF38BDF8, 0xFFE0F2FE);
+          cloud(c, wrapX(gt * 16, VW + 300, 150), hb + 60, 1f, 0xCCFFFFFF);
+          dot(c, VW * 0.8f, hb + 100, 54, 0xFFFDE047);
+          lg(c, 0, gY - 220, VW, gY, 0xFF0EA5E9, 0xFF075985);
+          for (int i = 0; i < 12; i++) { float x = wrapX(i * 130f - gt * 30f, VW + 200f, 100f); float y = gY - 190 + (i * 37) % 170; kurva(c, x - 30, y, x, y - 8 + (float) Math.sin(gt * 2f + i) * 5f, x + 30, y, 5, 0x88FFFFFF); }
+          rr(c, 0, gY - 30, VW, VH, 0, 0xFF92400E);
+          for (int i = 0; i < 12; i++) line(c, i * (VW / 11f), gY - 30, i * (VW / 11f), VH, 3, 0x33000000);
+          line(c, 0, gY - 150, VW, gY - 150, 12, 0xFFF8FAFC);
+          for (int i = 0; i < 9; i++) line(c, VW * i / 8f, gY - 150, VW * i / 8f, gY - 30, 8, 0xFFF8FAFC);
+          ring(c, VW * 0.85f, gY - 90, 44, 18, 0xFFEF4444);
+          break;
+        }
+        case "mercusuar": {
+          lg(c, 0, 0, VW, gY - 180, 0xFF3B82F6, 0xFFBFDBFE);
+          cloud(c, wrapX(gt * 16, VW + 300, 150), hb + 60, 1f, 0xCCFFFFFF);
+          lg(c, 0, gY - 180, VW, VH, 0xFF0EA5E9, 0xFF0C4A6E);
+          for (int i = 0; i < 10; i++) { float x = wrapX(i * 150f - gt * 25f, VW + 200f, 100f); float y = gY - 150 + (i * 41) % 130; kurva(c, x - 30, y, x, y - 8 + (float) Math.sin(gt * 2f + i) * 5f, x + 30, y, 5, 0x88FFFFFF); }
+          float lx = VW * 0.72f;
+          oval(c, lx, gY - 40, 230, 70, 0xFF78716C);
+          oval(c, lx, gY - 60, 190, 46, 0xFF57534E);
+          poli(c, lx - 62, gY - 60, lx + 62, gY - 60, lx + 42, gY - 560, lx - 42, gY - 560, 0xFFF8FAFC);
+          poli(c, lx - 57.6f, gY - 180, lx + 57.6f, gY - 180, lx + 53.2f, gY - 280, lx - 53.2f, gY - 280, 0xFFDC2626);
+          poli(c, lx - 49.6f, gY - 380, lx + 49.6f, gY - 380, lx + 45.6f, gY - 480, lx - 45.6f, gY - 480, 0xFFDC2626);
+          rr(c, lx - 56, gY - 580, lx + 56, gY - 558, 4, 0xFF334155);
+          rr(c, lx - 38, gY - 640, lx + 38, gY - 580, 6, 0xFFFDE047);
+          tri(c, lx - 52, gY - 640, lx + 52, gY - 640, lx, gY - 700, 0xFFDC2626);
+          dot(c, lx, gY - 610, 70, 0x33FDE047);
+          c.save(); c.translate(lx, gY - 610); c.rotate((float) Math.sin(gt * 0.9f) * 12f);
+          tri(c, 0, 0, -VW, -90, -VW, 90, 0x33FDE047);
+          tri(c, 0, 0, VW, -90, VW, 90, 0x22FDE047);
+          c.restore();
+          break;
+        }
         default: break;
       }
     }
@@ -4365,7 +5126,7 @@ public class Video2D {
           break;
         }
         case "umbrella": {
-          for (int i = 0; i < 6; i++) {
+          if (!pegangMode) for (int i = 0; i < 6; i++) {
             float ph = frac(t * 1.1f + i * 0.17f);
             float x = -170 + i * 68;
             line(c, x, -230 + ph * 440, x - 8, -208 + ph * 440, 6, 0xFF7DD3FC);
@@ -4532,6 +5293,387 @@ public class Video2D {
           dot(c, 40, -45, 24, 0xFFDC2626);
           dot(c, -5, 40, 22, 0xFFDC2626);
           dot(c, 0, -75, 9, 0xFF16A34A);
+          break;
+        }
+        case "senter": {
+          float fl = 0.85f + 0.15f * (float) Math.sin(t * 9f);
+          poli(c, -34, -104, 34, -104, 170, -430, -170, -430, ((int) (fl * 85f) << 24) | 0xFDE047);
+          poli(c, -22, -104, 22, -104, 80, -330, -80, -330, ((int) (fl * 102f) << 24) | 0xFFF59D);
+          rr(c, -26, -60, 26, 150, 10, 0xFF334155);
+          rr(c, -26, 40, 26, 62, 0, 0xFF1E293B);
+          rr(c, -46, -104, 46, -52, 8, 0xFF64748B);
+          dot(c, 0, -104, 34, 0xFFFEF9C3);
+          break;
+        }
+        case "peta": {
+          rr(c, -150, -105, 150, 105, 10, 0xFFFDE7B0);
+          rr(c, -150, -105, -50, 105, 10, 0xFFF8D98E);
+          rr(c, 50, -105, 150, 105, 10, 0xFFF8D98E);
+          rr(c, -118, -70, -66, -20, 14, 0xFF86EFAC);
+          rr(c, 74, 20, 126, 68, 14, 0xFF93C5FD);
+          p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(8); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(0xFFDC2626);
+          path.reset(); path.moveTo(-92, 50); path.quadTo(-30, -60, 20, 10); path.quadTo(60, 60, 92, -42); c.drawPath(path, p);
+          p.setStyle(Paint.Style.FILL);
+          line(c, 80, -66, 104, -42, 9, 0xFFDC2626); line(c, 104, -66, 80, -42, 9, 0xFFDC2626);
+          break;
+        }
+        case "tongkat": {
+          line(c, 0, -6, 0, 330, 16, 0xFF92400E);
+          line(c, 4, -6, 4, 330, 5, 0xFFB45309);
+          dot(c, 0, -14, 22, 0xFFB45309);
+          dot(c, 0, 332, 9, 0xFF451A03);
+          break;
+        }
+        case "keranjang": {
+          dot(c, -44, -34, 30, 0xFFEF4444); dot(c, 8, -44, 30, 0xFF22C55E); dot(c, 54, -30, 28, 0xFFF59E0B);
+          path.reset(); path.moveTo(-125, -16); path.lineTo(125, -16); path.lineTo(92, 112); path.lineTo(-92, 112); path.close();
+          p.setStyle(Paint.Style.FILL); p.setColor(0xFFD97706); c.drawPath(path, p);
+          for (int i = 0; i < 4; i++) line(c, -112 + i * 6, 8 + i * 28, 112 - i * 6, 8 + i * 28, 6, 0xFFFBBF24);
+          rr(c, -130, -26, 130, -4, 8, 0xFFB45309);
+          busur(c, -112, -190, 112, 30, 180, 180, 12, 0xFFB45309);
+          break;
+        }
+        case "ember": {
+          path.reset(); path.moveTo(-92, -64); path.lineTo(92, -64); path.lineTo(70, 112); path.lineTo(-70, 112); path.close();
+          p.setStyle(Paint.Style.FILL); p.setColor(0xFF64748B); c.drawPath(path, p);
+          rr(c, -100, -82, 100, -58, 8, 0xFF94A3B8);
+          oval(c, 0, -64, 86, 13, 0xFF38BDF8);
+          rr(c, -40, -20, 40, 0, 4, 0x33FFFFFF);
+          busur(c, -92, -196, 92, -28, 180, 180, 10, 0xFF475569);
+          break;
+        }
+        case "roti": {
+          for (int i = 0; i < 2; i++) {
+            float ph = frac(t * 0.6f + i * 0.5f);
+            kurva(c, -30 + i * 60, -70 - ph * 60, -30 + i * 60 + 14 * (float) Math.sin(t * 3 + i), -96 - ph * 60, -30 + i * 60, -120 - ph * 60, 8, ((int) ((1f - ph) * 150) << 24) | 0xFFFFFF);
+          }
+          rr(c, -135, -50, 135, 75, 52, 0xFFD97706);
+          rr(c, -125, -50, 125, 5, 40, 0xFFF59E0B);
+          for (int i = 0; i < 3; i++) line(c, -70 + i * 70, -34, -40 + i * 70, 4, 9, 0xFFFDE68A);
+          break;
+        }
+        case "buah": {
+          dot(c, -62, 22, 72, 0xFFEF4444);
+          dot(c, -80, 6, 18, 0x66FFFFFF);
+          line(c, -62, -46, -56, -78, 9, 0xFF78350F);
+          oval(c, -36, -70, 30, 13, 0xFF22C55E);
+          dot(c, 70, 30, 62, 0xFFF59E0B);
+          dot(c, 52, 14, 14, 0x66FFFFFF);
+          dot(c, 70, -34, 8, 0xFF16A34A);
+          break;
+        }
+        case "pensil": {
+          rr(c, -15, -150, 15, 95, 4, 0xFFFBBF24);
+          rr(c, -15, -150, -2, 95, 4, 0xFFF59E0B);
+          rr(c, -15, -182, 15, -150, 6, 0xFFF472B6);
+          rr(c, -15, -158, 15, -146, 0, 0xFF94A3B8);
+          tri(c, -15, 95, 15, 95, 0, 150, 0xFFFDE68A);
+          tri(c, -5, 130, 5, 130, 0, 150, 0xFF334155);
+          break;
+        }
+        case "surat": {
+          rr(c, -130, -85, 130, 85, 10, WH);
+          tri(c, -130, -85, 130, -85, 0, 12, 0xFFE2E8F0);
+          line(c, -130, 85, -30, -2, 5, 0xFFE2E8F0); line(c, 130, 85, 30, -2, 5, 0xFFE2E8F0);
+          dot(c, 0, 10, 20, 0xFFEF4444);
+          break;
+        }
+        case "obat": {
+          rr(c, -45, -66, 45, 112, 16, 0xFFF59E0B);
+          rr(c, -36, -112, 36, -64, 8, WH);
+          rr(c, -45, -4, 45, 64, 4, WH);
+          rr(c, -7, 8, 7, 52, 2, 0xFFEF4444); rr(c, -21, 23, 21, 37, 2, 0xFFEF4444);
+          break;
+        }
+        case "telur": {
+          oval(c, -34, 6, 62, 82, 0xFFFFF1E0);
+          oval(c, 54, 30, 58, 76, 0xFFFDE7C8);
+          oval(c, -52, -12, 14, 26, 0x66FFFFFF);
+          break;
+        }
+        case "gunting": {
+          float a = 10f + (float) Math.sin(t * 4f) * 8f;
+          for (int s = -1; s <= 1; s += 2) {
+            c.save(); c.rotate(s * a);
+            tri(c, -13, 0, 13, 0, 0, -178, s < 0 ? 0xFFCBD5E1 : 0xFFE2E8F0);
+            line(c, 0, -6, 0, -170, 3, 0x99FFFFFF);
+            rr(c, -9, 0, 9, 62, 4, 0xFF94A3B8);
+            ring(c, 0, 100, 36, 14, 0xFFEF4444);
+            c.restore();
+          }
+          dot(c, 0, 0, 13, 0xFF475569);
+          dot(c, 0, 0, 5, 0xFFE2E8F0);
+          break;
+        }
+        case "palu": {
+          c.save(); c.translate(0, 120); c.rotate(-28f + (float) Math.sin(t * 5f) * 18f); c.translate(0, -120);
+          rr(c, -14, -70, 14, 150, 6, 0xFFB45309);
+          rr(c, -14, -70, -2, 150, 6, 0xFF92400E);
+          rr(c, -85, -120, 85, -52, 10, 0xFF64748B);
+          rr(c, -85, -120, 85, -100, 10, 0xFF94A3B8);
+          rr(c, -85, -120, -60, -52, 8, 0xFF475569);
+          c.restore();
+          break;
+        }
+        case "sepatu": {
+          float bob = (float) Math.sin(t * 3f) * 5f;
+          c.save(); c.translate(0, bob);
+          rr(c, -125, -70, 0, 72, 18, 0xFFEF4444);
+          oval(c, 55, 38, 82, 42, 0xFFEF4444);
+          rr(c, -125, -84, -10, -52, 10, 0xFF7F1D1D);
+          rr(c, -135, 62, 150, 98, 16, 0xFFF8FAFC);
+          rr(c, -135, 62, 150, 72, 4, 0xFFE2E8F0);
+          for (int i = 0; i < 3; i++) line(c, -4 + i * 30f, -8 + i * 12f, 24 + i * 30f, -26 + i * 12f, 8, 0xFFF8FAFC);
+          kurva(c, -90, 30, -40, 0, 20, 36, 8, 0xFFFCA5A5);
+          c.restore();
+          break;
+        }
+        case "topi": {
+          float bob = (float) Math.sin(t * 3f) * 6f;
+          c.save(); c.translate(0, bob);
+          dot(c, 0, 0, 100, 0xFF2563EB);
+          rr(c, -112, 46, 112, 74, 12, 0xFF1E40AF);
+          oval(c, 62, 76, 100, 20, 0xFF1D4ED8);
+          dot(c, 0, -100, 12, 0xFF1E3A8A);
+          line(c, 0, -90, 0, 40, 4, 0x331E3A8A);
+          kurva(c, -70, -40, -50, -75, -10, -88, 8, 0x66FFFFFF);
+          c.restore();
+          break;
+        }
+        case "tas": {
+          busur(c, -42, -158, 42, -86, 180, 180, 14, 0xFF92400E);
+          rr(c, -92, -112, 92, 112, 42, 0xFFF59E0B);
+          rr(c, -92, -112, 92, -18, 42, 0xFFD97706);
+          rr(c, -62, 22, 62, 96, 18, 0xFFFBBF24);
+          line(c, -62, 48, 62, 48, 5, 0xFF92400E);
+          dot(c, 0, 48, 8, 0xFF92400E);
+          rr(c, -110, -40, -88, 70, 8, 0xFF92400E);
+          rr(c, 88, -40, 110, 70, 8, 0xFF92400E);
+          break;
+        }
+        case "kursi": {
+          rr(c, -85, 28, -62, 145, 6, 0xFF78350F);
+          rr(c, 62, 28, 85, 145, 6, 0xFF78350F);
+          rr(c, -82, -172, 82, -22, 14, 0xFFB45309);
+          rr(c, -62, -154, 62, -40, 8, 0xFFD97706);
+          rr(c, -102, -12, 102, 30, 10, 0xFF92400E);
+          oval(c, 0, 150, 110, 10, 0x33000000);
+          break;
+        }
+        case "meja": {
+          oval(c, 0, 148, 160, 12, 0x33000000);
+          rr(c, -128, 8, -102, 142, 6, 0xFF78350F);
+          rr(c, 102, 8, 128, 142, 6, 0xFF78350F);
+          rr(c, -128, 8, 128, 34, 4, 0xFF92400E);
+          rr(c, -152, -44, 152, -6, 10, 0xFFB45309);
+          rr(c, -152, -10, 152, 10, 6, 0xFF92400E);
+          rr(c, -140, -44, 140, -34, 8, 0xFFD97706);
+          break;
+        }
+        case "kacamata": {
+          float sh = frac(t * 0.5f);
+          dot(c, -68, 0, 52, 0x3393C5FD);
+          dot(c, 68, 0, 52, 0x3393C5FD);
+          ring(c, -68, 0, 52, 12, DK);
+          ring(c, 68, 0, 52, 12, DK);
+          kurva(c, -17, -8, 0, -26, 17, -8, 10, DK);
+          line(c, -120, -6, -155, -22, 9, DK);
+          line(c, 120, -6, 155, -22, 9, DK);
+          float gx = -100 + sh * 60f;
+          if (sh < 0.6f) line(c, gx, -26, gx + 22, -44, 6, 0xAAFFFFFF);
+          break;
+        }
+        case "tenda": {
+          oval(c, 0, 116, 175, 16, 0xFF16A34A);
+          tri(c, -150, 112, 150, 112, 0, -108, 0xFFF97316);
+          tri(c, -150, 112, 0, -108, -40, 112, 0xFFEA580C);
+          tri(c, -52, 112, 52, 112, 0, -30, 0xFF7C2D12);
+          line(c, 0, -30, -52, 112, 4, 0xFFFDBA74);
+          line(c, 0, -30, 52, 112, 4, 0xFFFDBA74);
+          line(c, 0, -108, 0, -158, 8, 0xFF78350F);
+          float w = (float) Math.sin(t * 6f) * 8f;
+          tri(c, 0, -158, 56, -144 + w, 0, -128, 0xFFEF4444);
+          break;
+        }
+        case "perahu": {
+          float rock = (float) Math.sin(t * 2f) * 4f;
+          c.save(); c.rotate(rock);
+          line(c, 0, 24, 0, -160, 8, 0xFF78350F);
+          tri(c, 10, -150, 10, 8, 125, 8, WH);
+          tri(c, -10, -118, -10, 8, -90, 8, 0xFFFDE68A);
+          poli(c, -155, 22, 155, 22, 108, 92, -108, 92, 0xFF92400E);
+          rr(c, -155, 22, 155, 38, 4, 0xFFB45309);
+          dot(c, -40, 62, 9, 0xFFFDE68A); dot(c, 0, 62, 9, 0xFFFDE68A); dot(c, 40, 62, 9, 0xFFFDE68A);
+          c.restore();
+          for (int i = 0; i < 4; i++) {
+            float x = -170 + i * 100f + (float) Math.sin(t * 2f + i) * 10f;
+            kurva(c, x, 104, x + 25, 84, x + 50, 104, 8, 0xAA38BDF8);
+          }
+          break;
+        }
+        case "kereta": {
+          line(c, -125, 146, 125, 146, 8, 0xFF94A3B8);
+          for (int i = -2; i <= 2; i++) line(c, i * 55f - 14, 132, i * 55f + 14, 160, 6, 0xFF78350F);
+          dot(c, 0, -134, 11, 0xFFFDE047);
+          rr(c, -92, -122, 92, 104, 32, 0xFF2563EB);
+          rr(c, -66, -98, 66, -20, 14, 0xFFBAE6FD);
+          line(c, 0, -98, 0, -20, 5, 0xFF2563EB);
+          rr(c, -92, 8, 92, 30, 0, 0xFFFBBF24);
+          float gl = 0.55f + 0.45f * (float) Math.sin(t * 4f);
+          int gc = ((int) (gl * 90) << 24) | 0x00FEF08A;
+          dot(c, -50, 62, 30, gc); dot(c, 50, 62, 30, gc);
+          dot(c, -50, 62, 14, 0xFFFDE047); dot(c, 50, 62, 14, 0xFFFDE047);
+          rr(c, -72, 88, 72, 112, 6, DK);
+          break;
+        }
+        case "baju": {
+          float bob = (float) Math.sin(t * 3f) * 5f;
+          c.save(); c.translate(0, bob);
+          poli(c, -66, -84, -148, -22, -118, 28, -66, -22, 0xFF22C55E);
+          poli(c, 66, -84, 148, -22, 118, 28, 66, -22, 0xFF22C55E);
+          rr(c, -68, -84, 68, 112, 10, 0xFF22C55E);
+          oval(c, 0, -84, 30, 17, 0xFF15803D);
+          rr(c, 18, -22, 56, 24, 4, 0xFF16A34A);
+          rr(c, -68, 84, 68, 112, 6, 0xFF16A34A);
+          c.restore();
+          break;
+        }
+        case "sapu": {
+          c.save(); c.translate(0, 150); c.rotate(-16f + (float) Math.sin(t * 3f) * 10f); c.translate(0, -150);
+          rr(c, -9, -170, 9, 70, 4, 0xFFB45309);
+          poli(c, -28, 62, 28, 62, 62, 160, -62, 160, 0xFFEAB308);
+          for (int i = 0; i < 6; i++) line(c, -22 + i * 9f, 80, -50 + i * 20f, 158, 4, 0xFFCA8A04);
+          rr(c, -32, 50, 32, 74, 6, 0xFF92400E);
+          c.restore();
+          break;
+        }
+        case "pisau": {
+          c.save(); c.rotate(12f + (float) Math.sin(t * 3f) * 4f);
+          tri(c, -20, -170, 22, 36, -20, 36, 0xFFE2E8F0);
+          line(c, -11, -110, -11, 30, 5, 0xCCFFFFFF);
+          rr(c, -28, 36, 28, 56, 5, 0xFF475569);
+          rr(c, -18, 56, 18, 160, 10, 0xFF78350F);
+          dot(c, 0, 90, 4, 0xFFFBBF24); dot(c, 0, 125, 4, 0xFFFBBF24);
+          c.restore();
+          break;
+        }
+        case "cangkul": {
+          c.save(); c.translate(0, 130); c.rotate(-14f + (float) Math.sin(t * 3.5f) * 12f); c.translate(0, -130);
+          rr(c, -8, -170, 8, 135, 4, 0xFFB45309);
+          rr(c, -13, 92, 13, 150, 4, 0xFF475569);
+          poli(c, -90, 112, 8, 100, 8, 142, -90, 168, 0xFF64748B);
+          line(c, -88, 118, -88, 164, 5, 0xFF94A3B8);
+          c.restore();
+          break;
+        }
+        case "pancing": {
+          float bob = (float) Math.sin(t * 3f) * 6f;
+          kurva(c, -125, 150, -20, -70, 125, -158, 9, 0xFF92400E);
+          dot(c, -82, 86, 17, DK);
+          dot(c, -82, 86, 7, 0xFF94A3B8);
+          line(c, 125, -158, 135, 20 + bob, 2.5f, 0xFFE5E7EB);
+          dot(c, 135, 34 + bob, 13, 0xFFEF4444);
+          dot(c, 135, 40 + bob, 13, WH);
+          busur(c, 124, 62 + bob, 146, 88 + bob, 0, 180, 4, 0xFF94A3B8);
+          oval(c, 135, 82, 70, 11, 0x663B82F6);
+          break;
+        }
+        case "perhiasan": {
+          ring(c, 0, 44, 70, 24, 0xFFFBBF24);
+          ring(c, 0, 44, 70, 8, 0xFFFDE68A);
+          poli(c, -30, -84, 30, -84, 46, -48, -46, -48, 0xFF38BDF8);
+          tri(c, -46, -48, 46, -48, 0, -6, 0xFF0EA5E9);
+          line(c, -30, -84, -8, -48, 3, 0x88FFFFFF);
+          float sp = 0.5f + 0.5f * (float) Math.sin(t * 5f);
+          bintangKecil(c, 60, -90, 20 * sp + 6, 0xFFFDE68A);
+          bintangKecil(c, -70, -50, 14 * (1f - sp) + 5, 0xFFFFFFFF);
+          break;
+        }
+        case "mahkota": {
+          float bob = (float) Math.sin(t * 3f) * 6f;
+          c.save(); c.translate(0, bob);
+          tri(c, -112, 64, -112, -72, -38, 64, 0xFFFBBF24);
+          tri(c, -62, 64, 0, -102, 62, 64, 0xFFFBBF24);
+          tri(c, 38, 64, 112, -72, 112, 64, 0xFFFBBF24);
+          rr(c, -112, 14, 112, 90, 8, 0xFFFBBF24);
+          rr(c, -112, 66, 112, 90, 8, 0xFFD97706);
+          dot(c, -112, -80, 13, 0xFFEF4444); dot(c, 0, -110, 14, 0xFF38BDF8); dot(c, 112, -80, 13, 0xFFEF4444);
+          dot(c, -56, 46, 11, 0xFFEF4444); dot(c, 0, 46, 13, 0xFF38BDF8); dot(c, 56, 46, 11, 0xFFEF4444);
+          c.restore();
+          break;
+        }
+        case "pedang": {
+          c.save(); c.translate(-72, 30);
+          rr(c, -62, -62, 62, 36, 18, 0xFF2563EB);
+          tri(c, -62, 22, 62, 22, 0, 118, 0xFF2563EB);
+          rr(c, -62, -62, 62, -42, 18, 0xFF3B82F6);
+          line(c, 0, -48, 0, 78, 9, 0xFFFBBF24);
+          line(c, -38, -8, 38, -8, 9, 0xFFFBBF24);
+          c.restore();
+          c.save(); c.translate(72, 6); c.rotate(14f + (float) Math.sin(t * 3f) * 4f);
+          tri(c, -13, -190, 13, -190, 0, -232, 0xFFE2E8F0);
+          rr(c, -13, -192, 13, 40, 4, 0xFFE2E8F0);
+          line(c, -4, -180, -4, 30, 4, 0xCCFFFFFF);
+          rr(c, -56, 40, 56, 58, 6, 0xFFFBBF24);
+          rr(c, -9, 58, 9, 124, 4, 0xFF78350F);
+          dot(c, 0, 134, 14, 0xFFFBBF24);
+          c.restore();
+          break;
+        }
+        case "camilan": {
+          float bob = (float) Math.sin(t * 3f) * 5f;
+          c.save(); c.translate(0, bob);
+          tri(c, -56, 4, 56, 4, 0, 172, 0xFFFBBF24);
+          for (int i = -1; i <= 1; i++) {
+            line(c, i * 24f - 30, 14, i * 24f + 10, 100, 3, 0xFFD97706);
+            line(c, i * 24f + 30, 14, i * 24f - 10, 100, 3, 0xFFD97706);
+          }
+          dot(c, 0, -22, 64, 0xFFF472B6);
+          oval(c, -40, 2, 20, 26, 0xFFF472B6);
+          oval(c, 40, 2, 20, 26, 0xFFF472B6);
+          dot(c, 0, -76, 50, 0xFF93C5FD);
+          dot(c, -20, -92, 12, 0x66FFFFFF);
+          dot(c, 0, -130, 13, 0xFFEF4444);
+          line(c, 0, -142, 10, -160, 4, 0xFF16A34A);
+          c.restore();
+          break;
+        }
+        case "tv": {
+          line(c, 0, -102, -52, -166, 6, 0xFF94A3B8);
+          line(c, 0, -102, 52, -166, 6, 0xFF94A3B8);
+          rr(c, -62, 90, 62, 110, 6, 0xFF374151);
+          rr(c, -144, -102, 144, 92, 18, 0xFF1F2937);
+          rr(c, -122, -82, 122, 72, 10, 0xFF0F172A);
+          int[] bar = {0xFFEF4444, 0xFFF59E0B, 0xFFFDE047, 0xFF22C55E, 0xFF3B82F6, 0xFF8B5CF6};
+          int sh = (int) (t * 3f) % 6;
+          for (int i = 0; i < 6; i++) rr(c, -122 + i * 40.67f, -82, -122 + (i + 1) * 40.67f, 72, 0, bar[(i + sh) % 6]);
+          float sy = -82 + frac(t * 0.6f) * 142f;
+          rr(c, -122, sy, 122, sy + 12, 0, 0x44FFFFFF);
+          dot(c, 126, 82, 5, 0xFFEF4444);
+          break;
+        }
+        case "radio": {
+          line(c, 100, -72, 62, -172, 6, 0xFF94A3B8);
+          rr(c, -132, -72, 132, 102, 20, 0xFFB45309);
+          rr(c, -112, -52, -10, 82, 12, 0xFF451A03);
+          for (int i = 0; i < 5; i++) line(c, -100, -34 + i * 24f, -22, -34 + i * 24f, 4, 0xFF78350F);
+          rr(c, 20, -52, 116, -10, 6, 0xFFFEF3C7);
+          float nx = 28 + (0.5f + 0.5f * (float) Math.sin(t * 1.2f)) * 80f;
+          line(c, nx, -50, nx, -12, 4, 0xFFEF4444);
+          dot(c, 50, 44, 24, DK); dot(c, 96, 44, 24, DK);
+          line(c, 50, 44, 50, 28, 4, 0xFFE5E7EB); line(c, 96, 44, 108, 32, 4, 0xFFE5E7EB);
+          notaMelayang(c, t, -40, -80, accent);
+          break;
+        }
+        case "papan": {
+          rr(c, -152, -112, 152, 102, 12, 0xFF92400E);
+          rr(c, -136, -96, 136, 84, 6, 0xFF14532D);
+          line(c, -100, -56, 70, -56, 6, 0xCCFFFFFF);
+          line(c, -100, -16, -100 + 170f * frac(t * 0.3f), -16, 6, 0xCCFFFFFF);
+          line(c, -100, 24, -20, 24, 6, 0x99FFFFFF);
+          bintangKecil(c, 100, 36, 16, 0xFFFDE68A);
+          rr(c, -104, 88, 104, 100, 4, 0xFF78350F);
+          rr(c, 40, 78, 72, 88, 3, WH);
           break;
         }
         default: {
