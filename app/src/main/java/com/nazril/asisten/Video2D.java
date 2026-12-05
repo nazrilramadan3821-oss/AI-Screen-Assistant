@@ -369,6 +369,86 @@ public class Video2D {
         || VideoScriptAi.FOREST.contains(bg);
   }
 
+
+  // ============================================================ TOKOH PENDAMPING MANUSIA DARI DIALOG
+  /*
+   * Kalau dialog menyebut orang (ibu, ayah, guru, petani, ...), tokoh itu digambar di samping tokoh utama,
+   * saling berhadapan. Tiap baris: {kata pemicu, "pria"/"wanita", rambut, baju, celana/rok, aksesori, skala tubuh}.
+   * Aksesori: celemek, caping, kacamata, jas, mahkota, toque, atau null. Tambah baris baru untuk orang lain.
+   */
+  static final Object[][] NPC_TABLE = {
+      {"ibu|bunda|mama|emak|mamak", "wanita", 0xFF3B2A20, 0xFFF97316, 0xFF0EA5E9, "celemek", 1.0f},
+      {"ayah|bapak|papa|abah", "pria", 0xFF1F2937, 0xFF15803D, 0xFF1E293B, null, 1.0f},
+      {"kakek", "pria", 0xFFE5E7EB, 0xFF78716C, 0xFF44403C, null, 0.95f},
+      {"nenek", "wanita", 0xFFE5E7EB, 0xFF8B5CF6, 0xFF475569, null, 0.92f},
+      {"guru|ustaz|dosen", "wanita", 0xFF3B2A20, 0xFF0D9488, 0xFF334155, "kacamata", 1.0f},
+      {"petani", "pria", 0xFF1F2937, 0xFF92400E, 0xFF57534E, "caping", 1.0f},
+      {"nelayan", "pria", 0xFF1F2937, 0xFF0EA5E9, 0xFF1E3A8A, "caping", 1.0f},
+      {"dokter|perawat", "wanita", 0xFF3B2A20, 0xFFFFFFFF, 0xFF0F766E, "jas", 1.0f},
+      {"ilmuwan|peneliti", "pria", 0xFF1F2937, 0xFFFFFFFF, 0xFF334155, "jas", 1.0f},
+      {"koki|juru masak", "pria", 0xFF1F2937, 0xFFFFFFFF, 0xFF334155, "toque", 1.0f},
+      {"pedagang|penjual|pelayan|kasir", "pria", 0xFF1F2937, 0xFFDC2626, 0xFF1E293B, "celemek", 1.0f},
+      {"raja|pangeran", "pria", 0xFF1F2937, 0xFF7C2D12, 0xFF1E1B4B, "mahkota", 1.0f},
+      {"ratu|putri", "wanita", 0xFF3B2A20, 0xFFDB2777, 0xFF7C3AED, "mahkota", 1.0f},
+      {"adik|anak kecil|anak-anak|anak", "pria", 0xFF1F2937, 0xFFFACC15, 0xFF2563EB, null, 0.66f},
+      {"teman|sahabat|kawan", "wanita", 0xFF3B2A20, 0xFF8B5CF6, 0xFF0EA5E9, null, 1.0f},
+      // keluarga
+      {"kakak|abang|mas", "pria", 0xFF1F2937, 0xFF0EA5E9, 0xFF334155, null, 1.0f},
+      {"tante|bibi|bude|budhe", "wanita", 0xFF3B2A20, 0xFFEC4899, 0xFF0F766E, null, 1.0f},
+      {"paman|om|pakde", "pria", 0xFF1F2937, 0xFFA16207, 0xFF1E293B, null, 1.0f},
+      {"bayi|cucu", "wanita", 0xFF3B2A20, 0xFFFDA4AF, 0xFFFDA4AF, null, 0.45f},
+      {"tetangga|warga", "pria", 0xFF1F2937, 0xFF16A34A, 0xFF44403C, null, 1.0f},
+      // sekolah dan kantor
+      {"murid|siswa|pelajar", "pria", 0xFF1F2937, 0xFFFFFFFF, 0xFFDC2626, null, 0.8f},
+      {"pustakawan", "wanita", 0xFF3B2A20, 0xFF7C3AED, 0xFF475569, "kacamata", 1.0f},
+      {"bos|atasan|direktur|manajer", "pria", 0xFF1F2937, 0xFF1E3A8A, 0xFF0F172A, "dasi,kacamata", 1.0f},
+      {"karyawan|pegawai|rekan kerja|sekretaris", "wanita", 0xFF3B2A20, 0xFF0EA5E9, 0xFF334155, "dasi", 1.0f},
+      // profesi
+      {"polisi|satpam", "pria", 0xFF1F2937, 0xFF2563EB, 0xFF1E293B, "topi_polisi", 1.0f},
+      {"tentara|prajurit|serdadu", "pria", 0xFF1F2937, 0xFF4D7C0F, 0xFF3F6212, "helm", 1.0f},
+      {"pilot|kapten", "pria", 0xFF1F2937, 0xFFFFFFFF, 0xFF1E3A8A, "topi_polisi,dasi", 1.0f},
+      {"pramugari", "wanita", 0xFF3B2A20, 0xFF1D4ED8, 0xFF1E3A8A, "dasi", 1.0f},
+      {"tukang|pekerja|kuli|montir|buruh", "pria", 0xFF1F2937, 0xFFF97316, 0xFF44403C, "helm,rompi", 1.0f},
+      {"kurir|pengantar|sopir|supir", "pria", 0xFF1F2937, 0xFFF97316, 0xFF1E293B, "rompi", 1.0f},
+      {"pelukis|seniman", "pria", 0xFF1F2937, 0xFF0D9488, 0xFF57534E, "baret", 1.0f},
+      {"penyanyi|musisi|artis|bintang tamu", "wanita", 0xFF3B2A20, 0xFFA855F7, 0xFFDB2777, null, 1.0f},
+      {"atlet|pemain|pelatih|wasit|suporter", "pria", 0xFF1F2937, 0xFFEF4444, 0xFFFFFFFF, null, 1.0f},
+      {"ustaz|kiai|kyai|imam|ulama", "pria", 0xFFE5E7EB, 0xFFF8FAFC, 0xFFF8FAFC, "peci,janggut", 1.0f},
+      {"pendaki|petualang|penjelajah", "pria", 0xFF1F2937, 0xFFEA580C, 0xFF57534E, null, 1.0f},
+      // dongeng
+      {"penyihir|tukang sihir|nenek sihir", "wanita", 0xFF1F2937, 0xFF6D28D9, 0xFF4C1D95, "topi_penyihir", 1.0f},
+      {"peri", "wanita", 0xFFFDE68A, 0xFFF9A8D4, 0xFFC4B5FD, null, 0.7f},
+      {"pahlawan|jagoan|ksatria", "pria", 0xFF1F2937, 0xFFEF4444, 0xFF1D4ED8, null, 1.0f},
+      {"pencuri|penjahat|perampok", "pria", 0xFF111827, 0xFF1F2937, 0xFF111827, null, 1.0f},
+      {"kakek tua|orang tua bijak|tetua", "pria", 0xFFE5E7EB, 0xFF92400E, 0xFF44403C, "janggut", 0.95f},
+  };
+  private static java.util.regex.Pattern[] npcPola = null;
+  private static final java.util.HashMap<String, Object[]> NPC_CACHE = new java.util.HashMap<>();
+  private static final Object[] NPC_TIDAK_ADA = new Object[0];
+
+  /** Tokoh pendamping yang disebut paling awal di kalimat adegan, atau null. */
+  static Object[] npcDari(String text) {
+    if (text == null) return null;
+    Object[] hit;
+    synchronized (NPC_CACHE) { hit = NPC_CACHE.get(text); }
+    if (hit == null) {
+      if (npcPola == null) {
+        java.util.regex.Pattern[] pl = new java.util.regex.Pattern[NPC_TABLE.length];
+        for (int i = 0; i < pl.length; i++)
+          pl[i] = java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}])(" + NPC_TABLE[i][0] + ")(nya)?(?![\\p{L}\\p{N}])");
+        npcPola = pl;
+      }
+      String t = text.toLowerCase(Locale.ROOT);
+      int best = Integer.MAX_VALUE; hit = NPC_TIDAK_ADA;
+      for (int i = 0; i < npcPola.length; i++) {
+        java.util.regex.Matcher mt = npcPola[i].matcher(t);
+        if (mt.find() && mt.start() < best) { best = mt.start(); hit = NPC_TABLE[i]; }
+      }
+      synchronized (NPC_CACHE) { if (NPC_CACHE.size() > 200) NPC_CACHE.clear(); NPC_CACHE.put(text, hit); }
+    }
+    return hit == NPC_TIDAK_ADA ? null : hit;
+  }
+
   static void terapkanLokasi(List<VideoScriptAi.Scene> scenes, Settings st) {
     String mode = st.bgMode == null ? "auto" : st.bgMode;
     if (!"auto".equals(mode)) return;
@@ -1316,14 +1396,16 @@ public class Video2D {
         drawAerialStage(c, VW, icx, icy, iR, hb, s, host, gt, ts, nat, enter0(ts), accent, ps);
       } else {
       boolean hasProp = !"none".equals(s.visual);
-      boolean hasChr = chrNama(s) != null && !"none".equals(chrNama(s));
       boolean human = "pria".equals(host) || "wanita".equals(host);
+      Object[] npc = human ? npcDari(s.text) : null;                       // tokoh manusia yang disebut di dialog
+      boolean hasChr = chrNama(s) != null && !"none".equals(chrNama(s)) && npc == null;
       boolean compact = hasChr || human;
       boolean pegang = hasChr && hasProp && !"rusa".equals(chrNama(s));   // pendamping memegang ilustrasi (rusa: tetap melayang)
       float enter = (ts - 0.05f) / 0.55f;
       boolean speaking = ts < nat - 0.6f;               // mulut bergerak hanya selama narasi
       if (human) {
-        float lo = VW * (hasChr ? 0.20f : 0.22f), hi = VW * (hasChr ? 0.52f : 0.78f);
+        boolean duo = hasChr || npc != null;
+        float lo = VW * (duo ? 0.20f : 0.22f), hi = VW * (duo ? 0.52f : 0.78f);
         float cx = (lo + hi) / 2f, amp = (hi - lo) / 2f, w = 0.55f;
         float hx, v, face;
         if (walkMode) {
@@ -1353,6 +1435,19 @@ public class Video2D {
         c.scale(rs, rs);
         drawRobot(c, 0, 0, gt, enter, s.mood, speaking, accent);
         c.restore();
+      }
+      if (npc != null) {
+        float sk = (Float) npc[6];
+        boolean sW = walkMode; float sWV = walkV, sR = restV; String sA = aksiV;
+        walkMode = false; walkV = 0f; restV = 1f; aksiV = "berdiri";           // pendamping berdiri di tempat, menghadap tokoh utama
+        ovHair = (Integer) npc[2]; ovShirt = (Integer) npc[3]; ovPants = (Integer) npc[4]; npcAks = (String) npc[5];
+        c.save();
+        c.translate(0, cardTop - 50);
+        c.scale(rs * sk, rs * sk);
+        drawHuman(c, VW * (tall ? 0.78f : 0.76f) / (rs * sk), gt, (ts - 0.25f) / 0.55f, false, "wanita".equals(npc[1]), accent, -1f, 0f, "senang");
+        c.restore();
+        ovHair = 0; ovShirt = 0; ovPants = 0; npcAks = null;
+        walkMode = sW; walkV = sWV; restV = sR; aksiV = sA;
       }
       if (hasChr) {
         c.save();
@@ -2963,6 +3058,10 @@ public class Video2D {
 
     // -------------------------------------------------- manusia pembawa cerita (berjalan kiri-kanan)
     /** x: posisi tengah badan (sudah dibagi skala), face: -1 menghadap kiri .. 1 menghadap kanan, v: arah gerak. */
+    boolean ak(String k) { return npcAks != null && ("," + npcAks + ",").contains("," + k + ","); }
+    int ovHair = 0, ovShirt = 0, ovPants = 0;   // diisi saat menggambar tokoh pendamping (0 = warna bawaan)
+    String npcAks = null;
+
     void drawHuman(Canvas c, float x, float t, float enter, boolean speaking, boolean wanita, int accent, float face, float v, String expr) {
       float s = pop(enter);
       if (s <= 0.01f) return;
@@ -2971,6 +3070,9 @@ public class Video2D {
       int shirt = wanita ? 0xFFEC4899 : 0xFF3B82F6;
       int pants = wanita ? 0xFF7C3AED : 0xFF334155;
       int dark = 0xFF1F2937, lip = 0xFF7F1D1D;
+      if (ovHair != 0) hair = ovHair;
+      if (ovShirt != 0) shirt = ovShirt;
+      if (ovPants != 0) pants = ovPants;
       boolean rest = restV > 0.5f;
       boolean duduk = rest && "duduk".equals(aksiV);
       boolean lambai = rest && "lambai".equals(aksiV);
@@ -3032,6 +3134,13 @@ public class Video2D {
         tri(c, -24, -425, 24, -425, 0, -386, 0xFFFFFFFF);
         rr(c, -8, -392, 8, -300, 5, accent);
       }
+      if (ak("celemek")) { rr(c, -46, -372, 46, wanita ? -262 : -215, 18, 0xFFFFFFFF); rr(c, -46, -372, 46, -352, 8, 0xFFE2E8F0); }
+      if (ak("dasi")) { tri(c, -14, -424, 14, -424, 0, -300, 0xFFDC2626); rr(c, -10, -428, 10, -406, 4, 0xFFB91C1C); }
+      if (ak("rompi")) { rr(c, -64, -425, -26, -215, 18, 0xFFF97316); rr(c, 26, -425, 64, -215, 18, 0xFFF97316); rr(c, -64, -330, 64, -312, 0, 0xFFFDE047); }
+      if (ak("jas")) {
+        rr(c, -64, -425, 64, wanita ? -150 : -100, 34, 0xFFFFFFFF); rr(c, -3, -425, 3, wanita ? -150 : -100, 0, 0xFFE2E8F0);
+        busur(c, -32, -432, 32, -330, 0, 180, 6, 0xFF0F766E);
+      }
       // lengan depan: melambai, menunjuk/menjelaskan saat bicara, atau mengayun saat berjalan
       c.save(); c.translate(58, -395);
       if (lambai) {
@@ -3063,6 +3172,20 @@ public class Video2D {
       rr(c, -66, -548, -42, -470, 12, hair);
       if (wanita) dot(c, -34, -552, 9, accent);
       faceExpr(c, t, expr == null ? "senang" : expr, speaking, skin, hair, dark, lip);
+      if (ak("caping")) { oval(c, 0, -548, 118, 22, 0xFFD6A55C); tri(c, -72, -550, 72, -550, 0, -652, 0xFFE8B96A); rr(c, -72, -558, 72, -546, 4, 0xFFB45309); }
+      else if (ak("kacamata")) { ring(c, -26, -494, 19, 5, 0xFF1F2937); ring(c, 26, -494, 19, 5, 0xFF1F2937); line(c, -8, -494, 8, -494, 4, 0xFF1F2937); }
+      else if (ak("mahkota")) {
+        rr(c, -52, -578, 52, -550, 4, 0xFFFBBF24);
+        tri(c, -52, -578, -22, -578, -37, -622, 0xFFFBBF24); tri(c, -16, -578, 16, -578, 0, -632, 0xFFFBBF24); tri(c, 22, -578, 52, -578, 37, -622, 0xFFFBBF24);
+        dot(c, 0, -564, 7, 0xFFEF4444);
+      }
+      else if (ak("peci")) { rr(c, -58, -566, 58, -534, 10, 0xFF111827); }
+      else if (ak("helm")) { oval(c, 0, -548, 74, 46, 0xFFFACC15); rr(c, -82, -556, 82, -540, 6, 0xFFF59E0B); }
+      else if (ak("topi_polisi")) { rr(c, -64, -580, 64, -548, 8, 0xFF1E3A8A); rr(c, -62, -556, 96, -540, 5, 0xFF0F172A); dot(c, 0, -566, 8, 0xFFFBBF24); }
+      else if (ak("topi_penyihir")) { oval(c, 0, -548, 100, 18, 0xFF6D28D9); tri(c, -62, -552, 62, -552, 14, -700, 0xFF7C3AED); dot(c, 6, -610, 8, 0xFFFDE047); }
+      else if (ak("baret")) { oval(c, -6, -556, 76, 26, 0xFFDC2626); dot(c, -6, -584, 7, 0xFFDC2626); }
+      else if (ak("toque")) { rr(c, -58, -648, 58, -552, 28, 0xFFFFFFFF); rr(c, -62, -566, 62, -546, 6, 0xFFF1F5F9); }
+      if (ak("janggut")) { oval(c, 0, -440, 46, 36, 0xFFE5E7EB); }
       c.restore();
       c.restore();
     }
