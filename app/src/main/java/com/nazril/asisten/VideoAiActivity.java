@@ -181,6 +181,7 @@ public class VideoAiActivity extends Activity {
       return;
     }
     sibuk = true;
+    VideoAi.batal = false;
     lastFile = null;
     btnSimpan.setEnabled(false); btnSimpan.setAlpha(0.45f);
     player.setVisibility(View.GONE);
@@ -190,7 +191,7 @@ public class VideoAiActivity extends Activity {
       try {
         float total = VideoAi.render(this, teks, st, out, (pct, msg) -> ui(() -> {
           bar.setProgress(pct);
-          status.setText(msg == null ? (pct + "%") : msg);
+          status.setText(msg == null ? String.valueOf(pct) + "%" : String.valueOf(msg));
         }));
         final float detik = total;
         ui(() -> {
