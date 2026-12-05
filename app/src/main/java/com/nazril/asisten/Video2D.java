@@ -294,7 +294,20 @@ public class Video2D {
       {"berkemah|perkemahan|kemah|tenda", "perkemahan"},
       {"jembatan|menyeberang|sungai deras", "jembatan"},
       {"kota|gedung|perkotaan|jalan raya|metropolitan|macet", "kota"},
-      {"sekolah|ruang kelas|guru|murid|siswa|kampus|upacara bendera", "sekolah"},
+      {"sekolah|guru|murid|siswa|kampus|upacara bendera", "sekolah"},
+      // kunci latar lama (VideoScriptAi) yang sebelumnya hanya muncul kalau AI memilihnya; sekarang bisa dipicu kata di dialog
+      {"kelas|ruang kelas|papan tulis", "kelas"},
+      {"kamar|tempat tidur|bangun tidur|kasur", "kamar"},
+      {"dapur|kompor|memasak di", "dapur"},
+      {"ruang tamu|sofa|ruang keluarga", "ruang_tamu"},
+      {"perpustakaan|rak buku|buku-buku", "perpustakaan"},
+      {"klinik|dokter|rumah sakit|pasien|periksa kesehatan|memeriksakan", "klinik"},
+      {"halaman|pekarangan|teras", "halaman"},
+      {"jalan setapak|trotoar|persimpangan|jalan desa|zebra cross", "jalan"},
+      {"desa|kampung|pedesaan", "desa"},
+      {"sungai|aliran sungai|tepi sungai", "sungai"},
+      {"padang hijau|padang bunga|padang terbuka", "padang"},
+      {"pulau|pulau terpencil|terdampar", "pulau"},
       {"pantai|laut|ombak|pasir putih|berselancar", "pantai"},
       {"gunung|pendakian|mendaki|puncak gunung", "gunung"},
       {"gurun|padang pasir|unta|oasis", "gurun"},
@@ -3665,7 +3678,7 @@ public class Video2D {
           interior(c, VW, VH, gY, 0xFFE0F2FE, 0xFFBAE6FD, 0xFFCBD5E1, 0xFF94A3B8);
           rr(c, 0, gY - 100, VW, gY - 70, 0, 0xFF334155);
           for (int i = 0; i < 4; i++) {
-            float x = VW * (i + 0.5f) / 4f, col = new int[]{0xFF22C55E, 0xFFEF4444, 0xFF3B82F6, 0xFFA855F7}[i];
+            float x = VW * (i + 0.5f) / 4f; int col = new int[]{0xFF22C55E, 0xFFEF4444, 0xFF3B82F6, 0xFFA855F7}[i];
             tri(c, x - 40, gY - 100, x + 40, gY - 100, x, gY - 210, 0x88FFFFFF);
             tri(c, x - 36, gY - 100, x + 36, gY - 100, x, gY - 170, col);
             rr(c, x - 10, gY - 250, x + 10, gY - 205, 0, 0x88FFFFFF);
