@@ -129,7 +129,7 @@ public class Video2DMakerActivity extends Activity {
 
             Video2D.make(getApplicationContext(), adegan, suara.isChecked(),
                     UKURAN[pilih[0]][0], UKURAN[pilih[0]][1], pilih[1], keluar,
-                    new VideoMaker.Callback() {
+                    new Video2D.Callback() {
                         @Override
                         public void onProgress(int persen) {
                             status.setText("Membuat video... " + persen + "%");
