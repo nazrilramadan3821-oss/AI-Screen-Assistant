@@ -105,7 +105,7 @@ ctx.getSharedPreferences("p", 0).registerOnSharedPreferenceChangeListener(ukuran
           }
         } else if (a == MotionEvent.ACTION_UP) {
           ui.removeCallbacks(stopper);
-          if (!moved) listener.onCaptureRequested();
+          if (!moved) tampilMenu();
         } else if (a == MotionEvent.ACTION_CANCEL) {
           ui.removeCallbacks(stopper);
         }
@@ -449,6 +449,7 @@ public void showPanel(String text) {
   }
 
   public void destroy() {
+    tutupMenu();
     tutupGelembung();
     RobotBodyView.bicaraBola = null;
     RobotBodyView.bicaraGerak = null;
@@ -463,4 +464,159 @@ public void showPanel(String text) {
       bubble = null;
     }
   }
+
+  private View menuView;
+  private long menuTutupWaktu = 0;
+
+  private android.graphics.drawable.GradientDrawable kotak(int warna, int r, int garis) {
+    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+    g.setColor(warna); g.setCornerRadius(dp(r));
+    if (garis != 0) g.setStroke(dp(1), garis);
+    return g;
+  }
+
+  private TextView teks(String s, int sp, int warna, boolean tebal) {
+    TextView t = new TextView(ctx);
+    t.setText(s); t.setTextSize(sp); t.setTextColor(warna); t.setGravity(Gravity.CENTER);
+    if (tebal) t.setTypeface(null, android.graphics.Typeface.BOLD);
+    return t;
+  }
+
+  private View kartu(String ikon, String judul, String sub, final Runnable aksi) {
+    LinearLayout k = new LinearLayout(ctx);
+    k.setOrientation(LinearLayout.VERTICAL);
+    k.setGravity(Gravity.CENTER);
+    k.setPadding(dp(8), dp(14), dp(8), dp(14));
+    k.setBackground(kotak(0x33FFFFFF, 18, 0x22FFFFFF));
+    k.addView(teks(ikon, 24, Color.WHITE, false));
+    k.addView(teks(judul, 14, Color.WHITE, true));
+    k.addView(teks(sub, 11, 0xAAFFFFFF, false));
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+    lp.setMargins(dp(4), dp(4), dp(4), dp(4));
+    k.setLayoutParams(lp);
+    k.setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) { tutupMenu(); aksi.run(); }
+    });
+    return k;
+  }
+
+  private LinearLayout baris(View a, View b) {
+    LinearLayout r = new LinearLayout(ctx);
+    r.setOrientation(LinearLayout.HORIZONTAL);
+    r.addView(a); r.addView(b);
+    return r;
+  }
+
+  public void tampilMenu() {
+    if (menuView != null) { tutupMenu(); return; }
+    if (android.os.SystemClock.uptimeMillis() - menuTutupWaktu < 300) return;
+    tutupGelembung();
+
+    LinearLayout root = new LinearLayout(ctx);
+    root.setOrientation(LinearLayout.VERTICAL);
+    root.setPadding(dp(12), dp(14), dp(12), dp(12));
+    root.setBackground(kotak(0xB3101828, 24, 0x33FFFFFF));
+
+    TextView judul = teks("AI Screen Assistant", 16, Color.WHITE, true);
+    judul.setGravity(Gravity.START);
+    judul.setPadding(dp(6), 0, 0, dp(8));
+    root.addView(judul);
+
+    root.addView(baris(
+      kartu("⌨️", "Tulis Jawaban", "Ketik manual", new Runnable() { public void run() { tampilInput("Tulis jawabanmu..."); } }),
+      kartu("📷", "Scan Soal", "Layar yang diizinkan", new Runnable() { public void run() { listener.onCaptureRequested(); } })));
+    root.addView(baris(
+      kartu("💬", "Tanya AI", "Masukkan soal", new Runnable() { public void run() { tampilInput("Ketik soal di sini..."); } }),
+      kartu("⚙️", "Pengaturan", "Atur bola", new Runnable() { public void run() {
+        android.content.Intent i = new android.content.Intent(ctx, MainActivity.class);
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        ctx.startActivity(i);
+      } })));
+
+    android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+    WindowManager.LayoutParams bl = (WindowManager.LayoutParams) bubble.getLayoutParams();
+    final WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+      dp(290), WindowManager.LayoutParams.WRAP_CONTENT,
+      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+      PixelFormat.TRANSLUCENT);
+    p.gravity = Gravity.TOP | Gravity.START;
+    p.x = Math.max(dp(8), Math.min(bl.x, dm.widthPixels - dp(290) - dp(8)));
+    int y = bl.y + bl.height + dp(8);
+    if (y + dp(240) > dm.heightPixels) y = Math.max(dp(8), bl.y - dp(240) - dp(8));
+    p.y = y;
+
+    root.setOnTouchListener(new View.OnTouchListener() {
+      @Override public boolean onTouch(View v, MotionEvent e) {
+        if (e.getAction() == MotionEvent.ACTION_OUTSIDE) tutupMenu();
+        return false;
+      }
+    });
+
+    root.setAlpha(0f); root.setScaleX(0.9f); root.setScaleY(0.9f);
+    menuView = root;
+    wm.addView(root, p);
+    root.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start();
+  }
+
+  public void tutupMenu() {
+    if (menuView != null) {
+      try { wm.removeView(menuView); } catch (Exception e) { }
+      menuView = null;
+      menuTutupWaktu = android.os.SystemClock.uptimeMillis();
+    }
+  }
+
+  private void tampilInput(String petunjuk) {
+    LinearLayout box = new LinearLayout(ctx);
+    box.setOrientation(LinearLayout.VERTICAL);
+    box.setPadding(dp(14), dp(14), dp(14), dp(14));
+    box.setBackground(kotak(0xCC101828, 24, 0x33FFFFFF));
+
+    final android.widget.EditText et = new android.widget.EditText(ctx);
+    et.setHint(petunjuk); et.setHintTextColor(0x88FFFFFF); et.setTextColor(Color.WHITE);
+    et.setMinLines(3); et.setGravity(Gravity.TOP);
+    et.setPadding(dp(12), dp(10), dp(12), dp(10));
+    et.setBackground(kotak(0x22FFFFFF, 14, 0));
+    box.addView(et);
+
+    Button kirim = new Button(ctx);
+    kirim.setText("Kirim");
+    box.addView(kirim);
+
+    WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+      dp(300), WindowManager.LayoutParams.WRAP_CONTENT,
+      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+      WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+      PixelFormat.TRANSLUCENT);
+    p.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+    p.y = dp(120);
+    p.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+      | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN;
+
+    box.setOnTouchListener(new View.OnTouchListener() {
+      @Override public boolean onTouch(View v, MotionEvent e) {
+        if (e.getAction() == MotionEvent.ACTION_OUTSIDE) tutupMenu();
+        return false;
+      }
+    });
+    kirim.setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) {
+        String t = et.getText().toString().trim();
+        if (t.length() == 0) return;
+        tutupMenu();
+        kirimSoal(t);
+      }
+    });
+
+    menuView = box;
+    wm.addView(box, p);
+  }
+
+  private void kirimSoal(final String soal) {
+    showPanel("Memproses...");
+    // TODO: sambungkan ke fungsi Gemini, lalu showPanel(jawaban)
+  }
+
 }
