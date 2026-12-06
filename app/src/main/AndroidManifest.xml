@@ -12,6 +12,9 @@
 
     <queries><intent><action android:name="android.speech.RecognitionService"/></intent><!-- niko-launcher --><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
     <uses-permission android:name="android.permission.VIBRATE" />
+        <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <application android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:label="AI Screen Assistant"
@@ -53,5 +56,9 @@
         </service>
         <activity android:name="com.nazril.asisten.ShapeActivity" android:exported="true" android:label="Bentuk Robot" android:theme="@android:style/Theme.Translucent.NoTitleBar"></activity>
         <activity android:name="com.nazril.asisten.Video2DActivity" android:exported="false" />
+            <activity android:name=".VideoMenuActivity"/>
+        <activity android:name=".VideoAiActivity"/>
+        <activity android:name=".Video3DActivity"/>
+        <service android:name=".VideoAiService" android:exported="false" android:foregroundServiceType="dataSync"/>
     </application>
 </manifest>
