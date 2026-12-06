@@ -574,6 +574,21 @@ public void showPanel(String text) {
     box.setPadding(dp(14), dp(14), dp(14), dp(14));
     box.setBackground(kotak(0xCC101828, 24, 0x33FFFFFF));
 
+    LinearLayout kepalaInput = new LinearLayout(ctx);
+    kepalaInput.setOrientation(LinearLayout.HORIZONTAL);
+    kepalaInput.setGravity(Gravity.CENTER_VERTICAL);
+    kepalaInput.setPadding(dp(4), 0, 0, dp(8));
+    TextView jd = teks("Tanya AI", 15, Color.WHITE, true);
+    jd.setGravity(Gravity.START);
+    kepalaInput.addView(jd, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+    TextView silang = teks("\u2715", 20, Color.WHITE, true);
+    silang.setPadding(dp(14), dp(4), dp(6), dp(4));
+    silang.setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) { tutupMenu(); }
+    });
+    kepalaInput.addView(silang);
+    box.addView(kepalaInput);
+
     final android.widget.EditText et = new android.widget.EditText(ctx);
     et.setHint(petunjuk); et.setHintTextColor(0x88FFFFFF); et.setTextColor(Color.WHITE);
     et.setMinLines(3); et.setGravity(Gravity.TOP);
