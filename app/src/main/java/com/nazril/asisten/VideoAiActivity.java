@@ -110,7 +110,8 @@ public class VideoAiActivity extends Activity {
     sv.addView(root);
     setContentView(sv);
 
-    root.addView(text("Buat Video AI", 26, true, TXT));
+    String gayaAwal = getIntent() == null ? null : getIntent().getStringExtra("gaya");
+    root.addView(text(gayaAwal != null && gayaAwal.contains("3d") ? "Buat Video AI 3D" : "Buat Video AI", 26, true, TXT));
     TextView hint = text("Tiga tahap: (1) AI menulis naskah, Anda sunting. (2) Buat gambar tiap adegan, ulangi yang jelek. "
         + "(3) Render video. Kredit hanya terpakai saat tahap 1 dan 2. Proses tetap jalan walau layar dikunci.", 13, true, SUB);
     hint.setPadding(0, dp(8), 0, dp(6));
@@ -148,8 +149,8 @@ public class VideoAiActivity extends Activity {
     cbSub = check(root, "Subtitel sorot kata", true);
 
     cGaya = chips(root, "Gaya visual (berlaku untuk gambar yang dibuat berikutnya)",
-        new String[]{"Sinematik", "Dokumenter", "Lukisan", "3D realistis"},
-        new String[]{"sinematik", "dokumenter", "lukisan", "render3d"}, 0);
+        new String[]{"Sinematik", "Dokumenter", "Lukisan", "3D realistis", "3D diorama", "3D tanah liat"},
+        new String[]{"sinematik", "dokumenter", "lukisan", "render3d", "diorama3d", "tanahliat"}, 0);
     cVoice = chips(root, "Suara narator", new String[]{"Otomatis", "Pria", "Wanita", "Ceria", "Berat"},
         new String[]{"auto", "pria", "wanita", "ceria", "berat"}, 0);
     cRes = chips(root, "Resolusi (sisi pendek)", new String[]{"480p", "720p", "1080p", "1440p", "2160p"},
@@ -165,6 +166,7 @@ public class VideoAiActivity extends Activity {
     cRes.onChange = cek; cAsp.onChange = cek; cFps.onChange = cek;
     cGenre.onChange = this::terapkanTemplate;
     perbaruiDukungan();
+    if (gayaAwal != null) cGaya.pilihNilai(gayaAwal);   // dari menu: "Video AI 3D" membuka dengan gaya 3D
 
     btnNaskah = button(root, "1. BUAT NASKAH", v -> buatNaskah());
 

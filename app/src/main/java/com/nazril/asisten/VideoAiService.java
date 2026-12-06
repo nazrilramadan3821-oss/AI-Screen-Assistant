@@ -45,6 +45,7 @@ public class VideoAiService extends Service {
 
   private static volatile Tugas menunggu;
   private static volatile String judulTugas = "";
+  private static volatile Class<?> layarTujuan = VideoAiActivity.class;   // layar yang dibuka saat notifikasi diketuk
   private static volatile Pendengar pendengar;
   private static final Handler utama = new Handler(Looper.getMainLooper());
 
@@ -68,8 +69,11 @@ public class VideoAiService extends Service {
     return true;
   }
 
-  /** Memulai tugas. false jika masih ada tugas berjalan atau sistem menolak service latar depan. */
-  public static synchronized boolean mulai(Context c, String judul, Tugas t) {
+  /** Memulai tugas; notifikasi membuka VideoAiActivity. */
+  public static boolean mulai(Context c, String judul, Tugas t) { return mulai(c, judul, VideoAiActivity.class, t); }
+
+  /** Memulai tugas. false jika masih ada tugas berjalan atau sistem menolak service latar depan. layar = layar yang dibuka saat notifikasi diketuk. */
+  public static synchronized boolean mulai(Context c, String judul, Class<?> layar, Tugas t) {
     if (berjalan) return false;
     berjalan = true;
     pct = 0;
@@ -77,6 +81,7 @@ public class VideoAiService extends Service {
     adaHasil = false;
     menunggu = t;
     judulTugas = judul;
+    layarTujuan = layar == null ? VideoAiActivity.class : layar;
     Intent i = new Intent(c.getApplicationContext(), VideoAiService.class);
     try {
       if (Build.VERSION.SDK_INT >= 26) c.getApplicationContext().startForegroundService(i);
@@ -168,7 +173,7 @@ public class VideoAiService extends Service {
     } else {
       // layar sedang tidak terbuka: beri tahu lewat notifikasi
       try {
-        Intent buka = new Intent(this, VideoAiActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Intent buka = new Intent(this, layarTujuan).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 0, buka, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, KANAL) : new Notification.Builder(this);
         b.setSmallIcon(android.R.drawable.stat_sys_download_done)
@@ -193,7 +198,7 @@ public class VideoAiService extends Service {
   }
 
   private Notification notif(String judul, int p, String teks) {
-    Intent buka = new Intent(this, VideoAiActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+    Intent buka = new Intent(this, layarTujuan).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
     PendingIntent pi = PendingIntent.getActivity(this, 0, buka, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     Intent batal = new Intent(this, VideoAiService.class).setAction(AKSI_BATAL);
     PendingIntent pb = PendingIntent.getService(this, 1, batal, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

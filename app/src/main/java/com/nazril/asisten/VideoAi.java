@@ -529,7 +529,9 @@ public class VideoAi {
   private static String gayaPrompt(String g) {
     if ("dokumenter".equals(g)) return "documentary photography, candid, natural colors, realistic, sharp focus, 35mm";
     if ("lukisan".equals(g)) return "detailed digital painting, realistic proportions, painterly brush strokes, soft cinematic lighting, rich color";
-    if ("render3d".equals(g)) return "photorealistic 3D render, physically based materials, soft studio lighting, high detail";
+    if ("render3d".equals(g)) return "photorealistic 3D render, physically based materials, global illumination, soft studio lighting, depth of field, high detail";
+    if ("diorama3d".equals(g)) return "isometric 3D render, miniature diorama, tilt-shift effect, soft studio lighting, clean detailed model, high detail";
+    if ("tanahliat".equals(g)) return "3D render in claymation style, handmade clay texture, soft lighting, stop-motion look, rich color, high detail";
     return "cinematic photorealistic photograph, natural lighting, shallow depth of field, 35mm film look, color graded, ultra detailed";
   }
 
