@@ -1,10 +1,11 @@
 package com.nazril.asisten;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.Color;
+import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -19,6 +20,7 @@ import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.MediaController;
 import android.widget.ProgressBar;
@@ -35,23 +37,39 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Layar "Buat Video AI" (pengganti Buat Video 2D bergaya kartun): gambar AI per adegan + narasi + subtitel.
- * Mesin render ada di VideoAi.java. UI dibuat lewat kode, gayanya sama dengan layar lama.
+ * Layar "Buat Video AI" dengan tiga tahap supaya hasil bisa diatur sebelum memakai kredit:
+ *   1. BUAT NASKAH  -> AI menulis narasi + prompt gambar per adegan (1 kredit chat). Semua bisa disunting/dihapus.
+ *   2. BUAT GAMBAR  -> 1 kredit gambar per adegan (ada konfirmasi dan cek sisa kredit). Tiap adegan bisa ULANGI GAMBAR.
+ *   3. RENDER VIDEO -> suara + subtitel + gerak kamera menjadi MP4. Tidak memakai kredit gambar.
+ * Mesin ada di VideoAi.java.
  */
 public class VideoAiActivity extends Activity {
 
   private static final int BG = 0xFF0A0F2C, PANEL = 0xFF141B4D, CHIP = 0xFF1B2250, ACCENT = 0xFF6C5CFF,
-      TXT = 0xFFFFFFFF, SUB = 0xFFA9C4FF, BTN = 0xFFD8DAD9;
+      TXT = 0xFFFFFFFF, SUB = 0xFFA9C4FF, BTN = 0xFFD8DAD9, BAHAYA = 0xFF8B2C3A;
 
   private EditText input;
   private CheckBox cbAi, cbSuara, cbSuaraAi, cbMusik, cbSub;
   private Chips cGaya, cVoice, cRes, cAsp, cQual, cFps, cDur;
-  private TextView status;
+  private TextView status, tvKredit, tvJudulNaskah;
   private ProgressBar bar;
+  private LinearLayout daftar;
   private VideoView player;
-  private TextView btnBuat, btnSimpan, btnBatal;
+  private TextView btnNaskah, btnGambar, btnRender, btnBatal, btnSimpan;
   private File lastFile;
   private volatile boolean sibuk = false;
+
+  private final List<VideoAi.Adegan> adegan = new ArrayList<>();
+  private final List<Baris> baris = new ArrayList<>();
+
+  /** Tampilan satu adegan di daftar sunting. */
+  private class Baris {
+    LinearLayout box;
+    TextView judul;
+    ImageView thumb;
+    EditText narasi, prompt;
+    TextView ulang, hapus;
+  }
 
   // ------------------------------------------------------------------ UI
 
@@ -66,12 +84,14 @@ public class VideoAiActivity extends Activity {
     sv.addView(root);
     setContentView(sv);
 
-    TextView title = text("Buat Video AI", 26, true, TXT);
-    root.addView(title);
-    TextView hint = text("Cukup ketik TOPIK, AI menulis naskah dan membuat gambar tiap adegan. Atau tulis alur sendiri "
-        + "(satu baris = satu adegan, matikan 'Lengkapi dengan AI' agar baris dipakai persis).", 13, true, SUB);
-    hint.setPadding(0, dp(8), 0, dp(10));
+    root.addView(text("Buat Video AI", 26, true, TXT));
+    TextView hint = text("Tiga tahap: (1) AI menulis naskah, Anda sunting. (2) Buat gambar tiap adegan, ulangi yang jelek. "
+        + "(3) Render video. Kredit hanya terpakai saat tahap 1 dan 2.", 13, true, SUB);
+    hint.setPadding(0, dp(8), 0, dp(6));
     root.addView(hint);
+    tvKredit = text("Kredit: memuat...", 13, true, 0xFFFBBF24);
+    tvKredit.setPadding(0, dp(2), 0, dp(10));
+    root.addView(tvKredit);
 
     input = new EditText(this);
     input.setHint("Contoh topik: sehari di pasar tradisional Makassar saat pagi");
@@ -79,19 +99,20 @@ public class VideoAiActivity extends Activity {
     input.setTextColor(TXT);
     input.setTextSize(16);
     input.setGravity(Gravity.TOP | Gravity.START);
-    input.setMinLines(5);
+    input.setMinLines(4);
     input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
     input.setBackgroundColor(PANEL);
     input.setPadding(dp(14), dp(14), dp(14), dp(14));
     root.addView(input, lp(-1, -2, 0, 0));
 
-    cbAi = check(root, "Lengkapi & rapikan dengan AI", true);
+    cbAi = check(root, "Lengkapi & rapikan dengan AI (matikan: tiap baris dipakai persis)", true);
     cbSuara = check(root, "Suara narasi", true);
     cbSuaraAi = check(root, "Suara AI ekspresif (Gemini)", true);
     cbMusik = check(root, "Musik latar tipis", true);
     cbSub = check(root, "Subtitel", true);
 
-    cGaya = chips(root, "Gaya visual", new String[]{"Sinematik", "Dokumenter", "Lukisan", "3D realistis"},
+    cGaya = chips(root, "Gaya visual (berlaku untuk gambar yang dibuat berikutnya)",
+        new String[]{"Sinematik", "Dokumenter", "Lukisan", "3D realistis"},
         new String[]{"sinematik", "dokumenter", "lukisan", "render3d"}, 0);
     cVoice = chips(root, "Suara narator", new String[]{"Otomatis", "Pria", "Wanita", "Ceria", "Berat"},
         new String[]{"auto", "pria", "wanita", "ceria", "berat"}, 0);
@@ -102,22 +123,35 @@ public class VideoAiActivity extends Activity {
     cQual = chips(root, "Kualitas", new String[]{"Low", "Medium", "High", "Ultra"},
         new String[]{"Low", "Medium", "High", "Ultra"}, 1);
     cFps = chips(root, "FPS", new String[]{"24", "30", "60"}, new String[]{"24", "30", "60"}, 1);
-    cDur = chips(root, "Durasi video", new String[]{"Otomatis", "30 dtk", "1 menit", "2 menit"},
+    cDur = chips(root, "Target durasi (menentukan jumlah adegan)", new String[]{"Otomatis", "30 dtk", "1 menit", "2 menit"},
         new String[]{"0", "30", "60", "120"}, 0);
     Runnable cek = this::perbaruiDukungan;
     cRes.onChange = cek; cAsp.onChange = cek; cFps.onChange = cek;
     perbaruiDukungan();
 
+    btnNaskah = button(root, "1. BUAT NASKAH", v -> buatNaskah());
+
+    tvJudulNaskah = text("Naskah dan gambar (sunting langsung di bawah)", 16, true, TXT);
+    tvJudulNaskah.setPadding(0, dp(22), 0, dp(4));
+    tvJudulNaskah.setVisibility(View.GONE);
+    root.addView(tvJudulNaskah);
+    daftar = new LinearLayout(this);
+    daftar.setOrientation(LinearLayout.VERTICAL);
+    root.addView(daftar);
+
+    btnGambar = button(root, "2. BUAT GAMBAR", v -> buatGambar());
+    btnRender = button(root, "3. RENDER VIDEO", v -> render());
+    btnGambar.setVisibility(View.GONE);
+    btnRender.setVisibility(View.GONE);
+
     bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
     bar.setMax(100);
     bar.setVisibility(View.GONE);
-    LinearLayout.LayoutParams bp = lp(-1, dp(8), 0, 16);
-    root.addView(bar, bp);
+    root.addView(bar, lp(-1, dp(8), 16, 0));
     status = text("", 13, true, SUB);
     status.setPadding(0, dp(6), 0, 0);
     root.addView(status);
 
-    btnBuat = button(root, "BUAT VIDEO", v -> buat());
     btnBatal = button(root, "BATAL", v -> { VideoAi.batal = true; status.setText("Membatalkan..."); });
     btnBatal.setVisibility(View.GONE);
     btnSimpan = button(root, "SIMPAN KE GALERI", v -> simpan());
@@ -127,6 +161,8 @@ public class VideoAiActivity extends Activity {
     player = new VideoView(this);
     player.setVisibility(View.GONE);
     root.addView(player, lp(-1, dp(420), 0, 16));
+
+    muatKredit();
   }
 
   @Override protected void onPause() {
@@ -134,7 +170,7 @@ public class VideoAiActivity extends Activity {
     try { if (player.isPlaying()) player.pause(); } catch (Throwable ignored) {}
   }
 
-  // ------------------------------------------------------------------ pengaturan & naskah
+  // ------------------------------------------------------------------ pengaturan
 
   private VideoAi.Settings settings() {
     VideoAi.Settings st = new VideoAi.Settings();
@@ -153,7 +189,6 @@ public class VideoAiActivity extends Activity {
     return st;
   }
 
-  /** Menonaktifkan resolusi yang tidak didukung encoder HP ini (mis. 4K di 60 fps). */
   private void perbaruiDukungan() {
     VideoAi.Settings t = new VideoAi.Settings();
     t.aspect = cAsp.value();
@@ -169,29 +204,278 @@ public class VideoAiActivity extends Activity {
     if (!cRes.enabled[cRes.sel] && pertama >= 0) cRes.select(pertama, false);
   }
 
-  // ------------------------------------------------------------------ aksi
+  // ------------------------------------------------------------------ kredit
 
-  private void buat() {
+  /** Mengambil sisa kredit dari server dan menampilkannya. Hasil juga diberikan ke callback (null jika tidak terbaca). */
+  private void muatKredit() { muatKredit(null); }
+
+  private void muatKredit(final KreditCb cb) {
+    new Thread(() -> {
+      final int[] k = VideoAi.kredit();
+      ui(() -> {
+        tvKredit.setText(k == null ? "Kredit: tidak terbaca (tetap bisa mencoba)"
+            : "Kredit hari ini: chat " + k[0] + " sisa, gambar " + k[1] + " sisa (reset 00.00 WITA)");
+        if (cb != null) cb.siap(k);
+      });
+    }).start();
+  }
+
+  private interface KreditCb { void siap(int[] k); }
+
+  // ------------------------------------------------------------------ tahap 1: naskah
+
+  private void buatNaskah() {
     final String teks = input.getText().toString().trim();
     if (teks.isEmpty()) { toast("Tulis topik atau alur dulu."); return; }
     if (sibuk) return;
+    if (!adegan.isEmpty()) {
+      new AlertDialog.Builder(this).setTitle("Buat naskah baru?")
+          .setMessage("Naskah dan gambar yang sekarang akan diganti. Gambar baru memakai kredit gambar lagi.")
+          .setNegativeButton("Batal", null)
+          .setPositiveButton("Buat baru", (d, w) -> jalankanNaskah(teks)).show();
+    } else {
+      jalankanNaskah(teks);
+    }
+  }
+
+  private void jalankanNaskah(final String teks) {
+    sibuk = true;
+    atur(true, "AI menulis naskah dan prompt gambar...");
+    bar.setIndeterminate(true);
+    final VideoAi.Settings st = settings();
+    new Thread(() -> {
+      try {
+        final List<VideoAi.Adegan> hasil = VideoAi.naskah(this, teks, st);
+        ui(() -> {
+          bar.setIndeterminate(false);
+          adegan.clear(); adegan.addAll(hasil);
+          lastFile = null;
+          player.setVisibility(View.GONE);
+          btnSimpan.setEnabled(false); btnSimpan.setAlpha(0.45f);
+          tampilkanDaftar();
+          sibuk = false;
+          atur(false, "Naskah siap (" + hasil.size() + " adegan). Sunting narasi atau prompt jika perlu, lalu tekan BUAT GAMBAR.");
+          muatKredit();
+        });
+      } catch (Throwable e) {
+        ui(() -> { bar.setIndeterminate(false); sibuk = false; atur(false, "Gagal: " + pesan(e)); });
+      }
+    }).start();
+  }
+
+  // ------------------------------------------------------------------ daftar adegan (sunting)
+
+  private void tampilkanDaftar() {
+    daftar.removeAllViews();
+    baris.clear();
+    for (int i = 0; i < adegan.size(); i++) {
+      final VideoAi.Adegan a = adegan.get(i);
+      final Baris r = new Baris();
+      r.box = new LinearLayout(this);
+      r.box.setOrientation(LinearLayout.VERTICAL);
+      r.box.setBackgroundColor(PANEL);
+      r.box.setPadding(dp(12), dp(12), dp(12), dp(12));
+      LinearLayout.LayoutParams bp = lp(-1, -2, 12, 0);
+      daftar.addView(r.box, bp);
+
+      r.judul = text("Adegan " + (i + 1), 15, true, TXT);
+      r.box.addView(r.judul);
+
+      r.thumb = new ImageView(this);
+      r.thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+      r.thumb.setBackgroundColor(0xFF000000);
+      r.box.addView(r.thumb, lp(-1, dp(170), 8, 0));
+
+      r.narasi = kotak(a.narasi, "Narasi (dibacakan dan jadi subtitel)", 15);
+      r.box.addView(r.narasi, lp(-1, -2, 8, 0));
+      TextView lab = text("Prompt gambar (bahasa Inggris, boleh disunting)", 12, true, SUB);
+      lab.setPadding(0, dp(8), 0, dp(2));
+      r.box.addView(lab);
+      r.prompt = kotak(a.prompt, "Prompt gambar", 12);
+      r.box.addView(r.prompt);
+
+      LinearLayout aksi = new LinearLayout(this);
+      aksi.setOrientation(LinearLayout.HORIZONTAL);
+      r.ulang = kecil("ULANGI GAMBAR", CHIP);
+      r.hapus = kecil("HAPUS", BAHAYA);
+      final int idx = i;
+      r.ulang.setOnClickListener(v -> ulangiGambar(idx));
+      r.hapus.setOnClickListener(v -> hapusAdegan(idx));
+      LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, dp(44), 1f);
+      p1.rightMargin = dp(8);
+      aksi.addView(r.ulang, p1);
+      aksi.addView(r.hapus, new LinearLayout.LayoutParams(0, dp(44), 1f));
+      r.box.addView(aksi, lp(-1, -2, 10, 0));
+
+      baris.add(r);
+      isiThumb(r, a);
+    }
+    boolean ada = !adegan.isEmpty();
+    tvJudulNaskah.setVisibility(ada ? View.VISIBLE : View.GONE);
+    btnGambar.setVisibility(ada ? View.VISIBLE : View.GONE);
+    btnRender.setVisibility(ada ? View.VISIBLE : View.GONE);
+    perbaruiTombolGambar();
+  }
+
+  private void isiThumb(Baris r, VideoAi.Adegan a) {
+    if (a.gambar != null && a.gambar.exists()) {
+      BitmapFactory.Options o = new BitmapFactory.Options();
+      o.inSampleSize = 4;
+      Bitmap bm = BitmapFactory.decodeFile(a.gambar.getAbsolutePath(), o);
+      r.thumb.setImageBitmap(bm);
+      r.thumb.setVisibility(View.VISIBLE);
+      r.ulang.setText("ULANGI GAMBAR");
+    } else {
+      r.thumb.setImageDrawable(null);
+      r.thumb.setVisibility(View.GONE);
+      r.ulang.setText("BUAT GAMBAR INI");
+    }
+  }
+
+  private int jumlahBelumBergambar() {
+    int n = 0;
+    for (VideoAi.Adegan a : adegan) if (a.gambar == null || !a.gambar.exists()) n++;
+    return n;
+  }
+
+  private void perbaruiTombolGambar() {
+    int n = jumlahBelumBergambar();
+    btnGambar.setText(n == 0 ? "2. GAMBAR SUDAH LENGKAP" : "2. BUAT GAMBAR (" + n + " adegan)");
+  }
+
+  /** Salin isi kotak sunting kembali ke data adegan. Adegan tanpa narasi dibuang. */
+  private void kumpulkan() {
+    for (int i = 0; i < baris.size() && i < adegan.size(); i++) {
+      adegan.get(i).narasi = baris.get(i).narasi.getText().toString().trim();
+      adegan.get(i).prompt = baris.get(i).prompt.getText().toString().trim();
+    }
+  }
+
+  private void hapusAdegan(int idx) {
+    if (sibuk) return;
+    kumpulkan();
+    if (idx >= 0 && idx < adegan.size()) adegan.remove(idx);
+    tampilkanDaftar();
+    status.setText("Adegan dihapus. Sisa " + adegan.size() + " adegan.");
+  }
+
+  // ------------------------------------------------------------------ tahap 2: gambar
+
+  private void buatGambar() {
+    if (sibuk) return;
+    kumpulkan();
+    final int perlu = jumlahBelumBergambar();
+    if (perlu == 0) { toast("Semua adegan sudah bergambar. Pakai ULANGI GAMBAR untuk yang tidak cocok."); return; }
+    for (VideoAi.Adegan a : adegan) if (a.prompt.isEmpty()) { toast("Ada prompt gambar yang kosong."); return; }
+    konfirmasiKredit(perlu, () -> jalankanGambar(perlu));
+  }
+
+  /** Cek sisa kredit gambar, lalu minta konfirmasi sebelum memakainya. */
+  private void konfirmasiKredit(final int perlu, final Runnable lanjut) {
+    status.setText("Memeriksa kredit...");
+    muatKredit(k -> {
+      status.setText("");
+      if (k != null && k[1] >= 0 && k[1] < perlu) {
+        new AlertDialog.Builder(this).setTitle("Kredit gambar tidak cukup")
+            .setMessage("Butuh " + perlu + " kredit gambar, sisa " + k[1] + ". Hapus beberapa adegan, atau coba lagi setelah reset pukul 00.00 WITA.")
+            .setPositiveButton("OK", null).show();
+        return;
+      }
+      String sisa = (k == null || k[1] < 0) ? "" : " (sisa " + k[1] + ")";
+      new AlertDialog.Builder(this).setTitle("Pakai kredit gambar?")
+          .setMessage("Ini memakai " + perlu + " kredit gambar" + sisa + ".")
+          .setNegativeButton("Batal", null)
+          .setPositiveButton("Lanjut", (d, w) -> lanjut.run()).show();
+    });
+  }
+
+  private void jalankanGambar(final int perlu) {
+    if (sibuk) return;
+    sibuk = true;
+    atur(true, "Membuat gambar...");
+    final VideoAi.Settings st = settings();
+    new Thread(() -> {
+      String galat = null;
+      try {
+        VideoAi.gambarSemua(this, adegan, st, (pct, msg) -> ui(() -> { bar.setProgress(pct); status.setText(msg); }));
+      } catch (Throwable e) {
+        galat = pesan(e);
+      }
+      final String g = galat;
+      ui(() -> {
+        for (int i = 0; i < baris.size() && i < adegan.size(); i++) isiThumb(baris.get(i), adegan.get(i));
+        perbaruiTombolGambar();
+        sibuk = false;
+        atur(false, g == null ? "Gambar selesai. Ulangi yang kurang cocok, lalu RENDER VIDEO." : "Gagal sebagian: " + g);
+        muatKredit();
+      });
+    }).start();
+  }
+
+  private void ulangiGambar(final int idx) {
+    if (sibuk || idx < 0 || idx >= adegan.size()) return;
+    kumpulkan();
+    final VideoAi.Adegan a = adegan.get(idx);
+    if (a.prompt.isEmpty()) { toast("Prompt gambar kosong."); return; }
+    konfirmasiKredit(1, () -> {
+      if (sibuk) return;
+      sibuk = true;
+      atur(true, "Membuat ulang gambar adegan " + (idx + 1) + "...");
+      bar.setIndeterminate(true);
+      final VideoAi.Settings st = settings();
+      new Thread(() -> {
+        String galat = null;
+        try { VideoAi.gambarSatu(this, a, st); } catch (Throwable e) { galat = pesan(e); }
+        final String g = galat;
+        ui(() -> {
+          bar.setIndeterminate(false);
+          if (idx < baris.size() && idx < adegan.size() && adegan.get(idx) == a) isiThumb(baris.get(idx), a);
+          perbaruiTombolGambar();
+          sibuk = false;
+          atur(false, g == null ? "Gambar adegan " + (idx + 1) + " diganti." : "Gagal: " + g);
+          muatKredit();
+        });
+      }).start();
+    });
+  }
+
+  // ------------------------------------------------------------------ tahap 3: render
+
+  private void render() {
+    if (sibuk) return;
+    kumpulkan();
+    // buang adegan tanpa narasi
+    for (int i = adegan.size() - 1; i >= 0; i--) if (adegan.get(i).narasi.isEmpty()) adegan.remove(i);
+    if (adegan.isEmpty()) { toast("Belum ada adegan."); return; }
+    tampilkanDaftar();
+    if (jumlahBelumBergambar() > 0) {
+      new AlertDialog.Builder(this).setTitle("Ada adegan tanpa gambar")
+          .setMessage("Adegan itu akan memakai gambar adegan terdekat. Lanjut render, atau buat gambarnya dulu?")
+          .setNegativeButton("Buat gambar dulu", null)
+          .setPositiveButton("Tetap render", (d, w) -> jalankanRender()).show();
+    } else {
+      jalankanRender();
+    }
+  }
+
+  private void jalankanRender() {
     final VideoAi.Settings st = settings();
     if (!VideoAi.isSupported(st.w(), st.h(), st.fps)) {
       toast("HP ini tidak mendukung " + st.label() + ". Turunkan resolusi atau FPS.");
       return;
     }
+    if (sibuk) return;
     sibuk = true;
-    VideoAi.batal = false;
     lastFile = null;
     btnSimpan.setEnabled(false); btnSimpan.setAlpha(0.45f);
     player.setVisibility(View.GONE);
-    atur(true, "Memulai...");
+    atur(true, "Menyiapkan suara...");
     final File out = new File(getCacheDir(), "videoai_" + System.currentTimeMillis() + ".mp4");
     new Thread(() -> {
       try {
-        float total = VideoAi.render(this, teks, st, out, (pct, msg) -> ui(() -> {
+        float total = VideoAi.renderAkhir(this, adegan, st, out, (pct, msg) -> ui(() -> {
           bar.setProgress(pct);
-          status.setText(msg == null ? String.valueOf(pct) + "%" : String.valueOf(msg));
+          status.setText(msg == null ? (pct + "%") : msg);
         }));
         final float detik = total;
         ui(() -> {
@@ -200,6 +484,7 @@ public class VideoAiActivity extends Activity {
           atur(false, "Selesai (" + Math.round(detik) + " detik). Memutar...");
           btnSimpan.setEnabled(true); btnSimpan.setAlpha(1f);
           putar(out);
+          muatKredit();
         });
       } catch (Throwable e) {
         out.delete();
@@ -259,7 +544,8 @@ public class VideoAiActivity extends Activity {
     bar.setVisibility(kerja ? View.VISIBLE : View.GONE);
     if (kerja) bar.setProgress(0);
     status.setText(pesan);
-    btnBuat.setEnabled(!kerja); btnBuat.setAlpha(kerja ? 0.45f : 1f);
+    View[] k = {btnNaskah, btnGambar, btnRender};
+    for (View v : k) { v.setEnabled(!kerja); v.setAlpha(kerja ? 0.45f : 1f); }
     btnBatal.setVisibility(kerja ? View.VISIBLE : View.GONE);
   }
 
@@ -282,6 +568,27 @@ public class VideoAiActivity extends Activity {
     TextView t = new TextView(this);
     t.setText(s); t.setTextSize(sp); t.setTextColor(color);
     if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+    return t;
+  }
+
+  private EditText kotak(String isi, String petunjuk, int sp) {
+    EditText e = new EditText(this);
+    e.setText(isi);
+    e.setHint(petunjuk);
+    e.setHintTextColor(0xFF7B86B8);
+    e.setTextColor(TXT);
+    e.setTextSize(sp);
+    e.setGravity(Gravity.TOP | Gravity.START);
+    e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+    e.setBackgroundColor(0xFF0F1540);
+    e.setPadding(dp(10), dp(10), dp(10), dp(10));
+    return e;
+  }
+
+  private TextView kecil(String s, int warna) {
+    TextView t = text(s, 13, true, TXT);
+    t.setGravity(Gravity.CENTER);
+    t.setBackgroundColor(warna);
     return t;
   }
 

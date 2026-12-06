@@ -103,7 +103,7 @@ public class VideoAi {
     public String narasi = "";
     public String prompt = "";
     public String emosi = "";       // arahan gaya suara (bahasa Inggris) untuk Gemini TTS
-    File gambar;            // berkas jpg di cache (null jika gagal dibuat)
+    public File gambar;     // berkas jpg di cache (null jika belum/gagal dibuat)
     short[] pcm;            // narasi 44,1 kHz mono (null jika tanpa suara)
     float nat, dur, start;
   }
@@ -139,27 +139,49 @@ public class VideoAi {
     }
   }
 
-  // ================================================================ render utama
+  // ================================================================ tahapan (naskah -> gambar -> render)
 
-  /** Blocking. Mengembalikan durasi total (detik). */
-  public static float render(Context ctx, String input, Settings st, File out, Callback cb) throws Exception {
-    batal = false;
+  private static File dirKerja(Context ctx) {
     File dir = new File(ctx.getCacheDir(), "videoai");
     if (!dir.exists()) dir.mkdirs();
-    for (File f : dir.listFiles()) f.delete();
+    return dir;
+  }
 
-    // ---- 1. naskah (0-6%)
-    cb.onProgress(1, "AI menulis naskah dan prompt gambar...");
+  /** Tahap 1: AI menulis naskah (memakai 1 kredit chat). Berkas gambar lama dihapus. */
+  public static List<Adegan> naskah(Context ctx, String input, Settings st) throws Exception {
+    batal = false;
+    File[] lama = dirKerja(ctx).listFiles();
+    if (lama != null) for (File f : lama) f.delete();
     List<Adegan> sc = tulisNaskah(input, st);
-    cek();
     if (sc.isEmpty()) throw new Exception("Naskah kosong.");
-    cb.onProgress(6, "Naskah siap: " + sc.size() + " adegan.");
+    return sc;
+  }
 
-    // ---- 2. gambar per adegan (6-50%)
-    buatGambar(sc, st, dir, cb);
-    cek();
+  /** Tahap 2: membuat gambar untuk adegan yang belum punya gambar (1 kredit gambar per adegan). */
+  public static void gambarSemua(Context ctx, List<Adegan> sc, Settings st, Callback cb) throws Exception {
+    batal = false;
+    buatGambar(sc, st, dirKerja(ctx), cb);
+  }
 
-    // ---- 3. suara narasi (50-62%)
+  /** Mengulang gambar satu adegan (1 kredit gambar). Gambar lama diganti hanya jika yang baru berhasil. */
+  public static void gambarSatu(Context ctx, Adegan a, Settings st) throws Exception {
+    batal = false;
+    File baru = buatSatuGambar(token(), a, st, dirKerja(ctx), "ulang");
+    a.gambar = baru;
+  }
+
+  /** Tahap 3: suara + musik + video dari adegan yang sudah disunting. Blocking. Mengembalikan durasi (detik). */
+  public static float renderAkhir(Context ctx, List<Adegan> sc, Settings st, File out, Callback cb) throws Exception {
+    batal = false;
+    if (sc.isEmpty()) throw new Exception("Naskah kosong.");
+    isiGambarKosong(sc);
+    boolean adaGambar = false;
+    for (Adegan a : sc) if (a.gambar != null) adaGambar = true;
+    if (!adaGambar) throw new Exception("Belum ada gambar. Buat gambar dulu.");
+    File dir = dirKerja(ctx);
+
+    // ---- suara narasi (0-12%)
+    for (Adegan a : sc) a.pcm = null;
     if (st.narasi) synthAll(ctx, sc, st, dir, cb);
     cek();
     float total = 0;
@@ -171,7 +193,7 @@ public class VideoAi {
       total += a.dur;
     }
 
-    // ---- 4. audio AAC (62-68%)
+    // ---- audio AAC
     List<Chunk> audio = null;
     MediaFormat audioFormat = null;
     boolean adaSuara = false;
@@ -194,10 +216,59 @@ public class VideoAi {
     }
     cek();
 
-    // ---- 5. video (68-98%)
+    // ---- video (68-98%)
     encodeVideo(sc, total, st, audio, audioFormat, out, cb);
     cb.onProgress(100, "Selesai");
     return total;
+  }
+
+  /** Semuanya sekaligus (tanpa tahap sunting). */
+  public static float render(Context ctx, String input, Settings st, File out, Callback cb) throws Exception {
+    cb.onProgress(1, "AI menulis naskah dan prompt gambar...");
+    List<Adegan> sc = naskah(ctx, input, st);
+    gambarSemua(ctx, sc, st, cb);
+    return renderAkhir(ctx, sc, st, out, cb);
+  }
+
+  /** Adegan tanpa gambar memakai gambar adegan terdekat supaya video tetap utuh. */
+  private static void isiGambarKosong(List<Adegan> sc) {
+    for (int i = 0; i < sc.size(); i++) {
+      if (sc.get(i).gambar != null && sc.get(i).gambar.exists()) continue;
+      sc.get(i).gambar = null;
+      for (int d = 1; d < sc.size() && sc.get(i).gambar == null; d++) {
+        if (i - d >= 0 && sc.get(i - d).gambar != null) sc.get(i).gambar = sc.get(i - d).gambar;
+        else if (i + d < sc.size() && sc.get(i + d).gambar != null) sc.get(i).gambar = sc.get(i + d).gambar;
+      }
+    }
+  }
+
+  // ================================================================ kredit
+
+  /** Sisa kredit dari server: {chat, gambar}. null jika tidak terbaca (jangan blokir pengguna). */
+  public static int[] kredit() {
+    try {
+      HttpURLConnection c = (HttpURLConnection) new URL("https://niko-gemini.nazril-niko.workers.dev/api/kredit").openConnection();
+      try {
+        c.setRequestMethod("GET");
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(10000);
+        c.setRequestProperty("Authorization", "Bearer " + token());
+        String s = baca(c.getResponseCode() >= 400 ? c.getErrorStream() : c.getInputStream());
+        JSONObject o = new JSONObject(s);
+        if (!o.has("gambar") && !o.has("chat")) {
+          JSONObject d = o.optJSONObject("data");
+          if (d == null) d = o.optJSONObject("kredit");
+          if (d != null) o = d;
+        }
+        JSONObject ch = o.optJSONObject("chat"), gm = o.optJSONObject("gambar");
+        if (ch == null || gm == null) return null;
+        return new int[]{ch.optInt("sisa", -1), gm.optInt("sisa", -1)};
+      } finally {
+        c.disconnect();
+      }
+    } catch (Throwable t) {
+      return null;
+    }
   }
 
   // ================================================================ 1. naskah
@@ -248,9 +319,6 @@ public class VideoAi {
     String tokoh = j.optString("tokoh", "").trim();
     JSONArray arr = j.getJSONArray("scenes");
     List<Adegan> out = new ArrayList<>();
-    String gayaTxt = gayaPrompt(st.gaya);
-    String rasio = st.aspect.equals("16:9") ? "wide 16:9 composition" : st.aspect.equals("1:1") ? "square composition"
-        : st.aspect.equals("4:5") ? "portrait 4:5 composition" : "vertical 9:16 composition";
     for (int i = 0; i < arr.length() && i < 30; i++) {
       JSONObject o = arr.getJSONObject(i);
       Adegan a = new Adegan();
@@ -259,10 +327,17 @@ public class VideoAi {
       String p = o.optString("prompt", "").trim();
       if (a.narasi.isEmpty() || p.isEmpty()) continue;
       if (!tokoh.isEmpty() && !p.toLowerCase(Locale.ROOT).contains(tokoh.toLowerCase(Locale.ROOT).substring(0, Math.min(12, tokoh.length())))) p = tokoh + ". " + p;
-      a.prompt = p + ". " + gayaTxt + ", " + rasio + ", no text, no watermark, no captions";
+      a.prompt = p;
       out.add(a);
     }
     return out;
+  }
+
+  /** Prompt yang dikirim ke pembuat gambar: prompt adegan (boleh disunting pengguna) + gaya + rasio. */
+  private static String promptAkhir(Settings st, Adegan a) {
+    String rasio = st.aspect.equals("16:9") ? "wide 16:9 composition" : st.aspect.equals("1:1") ? "square composition"
+        : st.aspect.equals("4:5") ? "portrait 4:5 composition" : "vertical 9:16 composition";
+    return a.prompt + ". " + gayaPrompt(st.gaya) + ", " + rasio + ", no text, no watermark, no captions";
   }
 
   private static String gayaPrompt(String g) {
@@ -274,43 +349,53 @@ public class VideoAi {
 
   // ================================================================ 2. gambar
 
-  private static void buatGambar(final List<Adegan> sc, Settings st, final File dir, final Callback cb) throws Exception {
+  /** Satu gambar dengan 3 kali percobaan. Melempar Exception jika tetap gagal. */
+  private static File buatSatuGambar(String tok, Adegan a, Settings st, File dir, String tag) throws Exception {
+    String err = "tidak diketahui";
+    for (int percobaan = 0; percobaan < 3 && !batal; percobaan++) {
+      try {
+        JSONObject body = new JSONObject().put("prompt", promptAkhir(st, a));
+        JSONObject r = new JSONObject(postAuth(URL_GAMBAR, body.toString(), 120000, tok));
+        if (r.has("error")) throw new Exception(pesanError(r));
+        byte[] jpg = Base64.decode(r.getString("image"), Base64.DEFAULT);
+        if (jpg.length < 2000) throw new Exception("Gambar kosong");
+        File f = new File(dir, "adegan_" + tag + "_" + System.nanoTime() + ".jpg");
+        try (OutputStream os = new java.io.FileOutputStream(f)) { os.write(jpg); }
+        return f;
+      } catch (Throwable t) {
+        err = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+        if (err.startsWith("Kuota habis")) break;   // kuota: tidak ada gunanya mengulang
+        try { Thread.sleep(1500L * (percobaan + 1)); } catch (InterruptedException ignored) {}
+      }
+    }
+    if (batal) throw new Exception("Dibatalkan.");
+    throw new Exception(err);
+  }
+
+  private static void buatGambar(final List<Adegan> sc, final Settings st, final File dir, final Callback cb) throws Exception {
     final String tok = token();
+    final List<Integer> tugas = new ArrayList<>();
+    for (int i = 0; i < sc.size(); i++) if (sc.get(i).gambar == null || !sc.get(i).gambar.exists()) tugas.add(i);
+    if (tugas.isEmpty()) return;
     final AtomicInteger selesai = new AtomicInteger(0);
     final AtomicInteger gagal = new AtomicInteger(0);
     final String[] galatPertama = {null};
     ExecutorService ex = Executors.newFixedThreadPool(2);
     try {
       List<Future<?>> fs = new ArrayList<>();
-      for (int i = 0; i < sc.size(); i++) {
-        final int idx = i;
+      for (final int idx : tugas) {
         fs.add(ex.submit(new Callable<Object>() {
           @Override public Object call() {
             Adegan a = sc.get(idx);
-            String err = null;
-            for (int percobaan = 0; percobaan < 3 && !batal; percobaan++) {
-              try {
-                JSONObject body = new JSONObject().put("prompt", a.prompt);
-                JSONObject r = new JSONObject(postAuth(URL_GAMBAR, body.toString(), 120000, tok));
-                if (r.has("error")) throw new Exception(pesanError(r));
-                byte[] jpg = Base64.decode(r.getString("image"), Base64.DEFAULT);
-                if (jpg.length < 2000) throw new Exception("Gambar kosong");
-                File f = new File(dir, "adegan_" + idx + ".jpg");
-                try (OutputStream os = new java.io.FileOutputStream(f)) { os.write(jpg); }
-                a.gambar = f;
-                err = null;
-                break;
-              } catch (Throwable t) {
-                err = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
-                try { Thread.sleep(1500L * (percobaan + 1)); } catch (InterruptedException ignored) {}
-              }
-            }
-            if (a.gambar == null) {
+            try {
+              a.gambar = buatSatuGambar(tok, a, st, dir, String.valueOf(idx));
+            } catch (Throwable t) {
+              a.gambar = null;
               gagal.incrementAndGet();
-              synchronized (galatPertama) { if (galatPertama[0] == null) galatPertama[0] = err; }
+              synchronized (galatPertama) { if (galatPertama[0] == null) galatPertama[0] = t.getMessage(); }
             }
             int n = selesai.incrementAndGet();
-            cb.onProgress(6 + (int) (44f * n / sc.size()), "Membuat gambar " + n + "/" + sc.size() + "...");
+            cb.onProgress(100 * n / tugas.size(), "Membuat gambar " + n + "/" + tugas.size() + "...");
             return null;
           }
         }));
@@ -319,16 +404,12 @@ public class VideoAi {
     } finally {
       ex.shutdownNow();
     }
-    if (gagal.get() == sc.size()) {
+    cek();
+    if (gagal.get() == tugas.size()) {
       throw new Exception("Semua gambar gagal dibuat: " + (galatPertama[0] == null ? "tidak diketahui" : galatPertama[0]));
     }
-    // adegan yang gagal memakai gambar adegan terdekat supaya video tetap utuh
-    for (int i = 0; i < sc.size(); i++) {
-      if (sc.get(i).gambar != null) continue;
-      for (int d = 1; d < sc.size() && sc.get(i).gambar == null; d++) {
-        if (i - d >= 0 && sc.get(i - d).gambar != null) sc.get(i).gambar = sc.get(i - d).gambar;
-        else if (i + d < sc.size() && sc.get(i + d).gambar != null) sc.get(i).gambar = sc.get(i + d).gambar;
-      }
+    if (gagal.get() > 0) {
+      throw new Exception(gagal.get() + " gambar gagal (" + galatPertama[0] + "). Tekan BUAT GAMBAR lagi untuk melengkapi atau ULANGI GAMBAR pada adegan itu.");
     }
   }
 
