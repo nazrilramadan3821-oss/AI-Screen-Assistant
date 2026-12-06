@@ -533,6 +533,22 @@ public void showPanel(String text) {
         ctx.startActivity(i);
       } })));
 
+    final TextView kartuSuara = teks("", 13, Color.WHITE, true);
+    kartuSuara.setPadding(dp(8), dp(12), dp(8), dp(12));
+    kartuSuara.setBackground(kotak(0x33FFFFFF, 18, 0x22FFFFFF));
+    kartuSuara.setText(SuaraBola.bisu() ? "\uD83D\uDD07  Suara bola: Mati" : "\uD83D\uDD0A  Suara bola: Aktif");
+    LinearLayout.LayoutParams lpS = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    lpS.setMargins(dp(4), dp(4), dp(4), dp(4));
+    kartuSuara.setLayoutParams(lpS);
+    kartuSuara.setOnClickListener(new View.OnClickListener() {
+      @Override public void onClick(View v) {
+        boolean b = !SuaraBola.bisu();
+        SuaraBola.setBisu(b);
+        ((TextView) v).setText(b ? "\uD83D\uDD07  Suara bola: Mati" : "\uD83D\uDD0A  Suara bola: Aktif");
+      }
+    });
+    root.addView(kartuSuara);
+
     android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
     WindowManager.LayoutParams bl = (WindowManager.LayoutParams) bubble.getLayoutParams();
     final WindowManager.LayoutParams p = new WindowManager.LayoutParams(
@@ -544,7 +560,7 @@ public void showPanel(String text) {
     p.gravity = Gravity.TOP | Gravity.START;
     p.x = Math.max(dp(8), Math.min(bl.x, dm.widthPixels - dp(290) - dp(8)));
     int y = bl.y + bl.height + dp(8);
-    if (y + dp(240) > dm.heightPixels) y = Math.max(dp(8), bl.y - dp(240) - dp(8));
+    if (y + dp(300) > dm.heightPixels) y = Math.max(dp(8), bl.y - dp(300) - dp(8));
     p.y = y;
 
     root.setOnTouchListener(new View.OnTouchListener() {

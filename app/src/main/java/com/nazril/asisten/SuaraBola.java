@@ -75,8 +75,19 @@ public class SuaraBola {
         } catch (Exception e) {}
     }
 
+    public static boolean bisu() {
+        try { return app != null && app.getSharedPreferences("p", 0).getBoolean("bisu_bola", false); }
+        catch (Exception e) { return false; }
+    }
+
+    public static void setBisu(boolean b) {
+        try { if (app != null) app.getSharedPreferences("p", 0).edit().putBoolean("bisu_bola", b).apply(); }
+        catch (Exception e) { }
+        if (b) berhenti();
+    }
+
     public static void musikMulai() {
-        if (!musik || app == null) return;
+        if (bisu() || !musik || app == null) return;
         try {
             if (mp == null) {
                 int id = app.getResources().getIdentifier("orkestra", "raw", app.getPackageName());
@@ -99,7 +110,7 @@ public class SuaraBola {
     }
 
     public static void bicara(String teks) {
-        if (!aktif || teks == null) return;
+        if (bisu() || !aktif || teks == null) return;
         String bersih = teks.replaceAll("[\\p{So}\\p{Cs}]", "").trim();
         if (bersih.isEmpty() || tts == null) return;
         if (!siap) { antrian = bersih; return; }
