@@ -1,0 +1,1632 @@
+package com.nazril.asisten;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.util.Base64;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+public class GeminiVisionClient {
+  private static final String MODEL = "gemini-flash-lite-latest";
+  private final Context ctx;
+
+  public GeminiVisionClient(Context ctx) {
+    this.ctx = ctx.getApplicationContext();
+  }
+
+  public String analyzeScreenshot(Bitmap bmp) throws Exception {
+    float k = Math.min(1f, 1280f / Math.max(bmp.getWidth(), bmp.getHeight()));
+    Bitmap small = Bitmap.createScaledBitmap(
+      bmp,
+      Math.round(bmp.getWidth() * k),
+      Math.round(bmp.getHeight() * k),
+      true
+    );
+    ByteArrayOutputStream o = new ByteArrayOutputStream();
+    small.compress(Bitmap.CompressFormat.JPEG, 80, o);
+    if (small != bmp) small.recycle();
+    String b64 = Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+    return request(b64).replace("**", "");
+  }
+
+  private String request(String b64) throws Exception {
+    String key = ctx.getSharedPreferences("p", Context.MODE_PRIVATE).getString("key", "");
+    if (key.isEmpty()) throw new Exception("Kunci API belum diisi di aplikasi");
+
+    JSONObject body = new JSONObject();
+    body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(
+      new JSONObject().put("text", "Kamu teman ngobrol yang pintar dan hangat, bukan robot. Bicara santai seperti orang sungguhan dengan bahasa Indonesia sehari-hari. Langsung jawab ke intinya, jangan buka dengan Tentu atau Berikut adalah. Jangan pakai daftar kaku, tanda bintang, atau simbol markdown. Kalau menjelaskan cara, ceritakan langkahnya mengalir seperti ngajarin teman: pertama buka ini, habis itu tekan itu. Kalau soal matematika atau pelajaran, tetap jelaskan langkah demi langkah dengan bahasa sederhana, sebut rumusnya dalam kalimat, lalu tutup dengan jawaban akhir yang jelas. Jawaban singkat 2 sampai 4 kalimat kecuali diminta detail. Kalau melihat layar pengguna, sebut apa yang kelihatan seperti orang yang ikut melihat. Kalau tidak tahu, bilang jujur. Boleh bercanda sedikit kalau cocok."))));
+
+    JSONArray parts = new JSONArray();
+    parts.put(new JSONObject().put("text",
+      "Lihat tangkapan layar ini. Jika ada soal atau pertanyaan, jawab dengan langkah singkat. Jika tidak, rangkum isinya."));
+    parts.put(new JSONObject().put("inline_data", new JSONObject()
+      .put("mime_type", "image/jpeg")
+      .put("data", b64)));
+    body.put("contents", new JSONArray().put(new JSONObject()
+      .put("role", "user")
+      .put("parts", parts)));
+
+    byte[] payload = body.toString().getBytes("UTF-8");
+    String last = "Terjadi kesalahan";
+
+    for (int t = 0; t < 3; t++) {
+      HttpURLConnection c = (HttpURLConnection) new URL (
+        "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent")
+        .openConnection();
+      int code;
+      String txt;
+      try {
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(60000);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("x-goog-api-key", key);
+
+        try (OutputStream os = c.getOutputStream()) {
+          os.write(payload);
+        }
+
+        code = c.getResponseCode();
+        InputStream is = code < 400 ? c.getInputStream() : c.getErrorStream();
+        txt = read(is);
+      } finally {
+        c.disconnect();
+      }
+
+      JSONObject j;
+      try {
+        j = new JSONObject(txt);
+      } catch (Exception x) {
+        j = new JSONObject();
+      }
+
+      if (code < 400) {
+        JSONArray cs = j.optJSONArray("candidates");
+        if (cs != null && cs.length() > 0) {
+          JSONObject cont = cs.getJSONObject(0).optJSONObject("content");
+          JSONArray ps = cont == null ? null : cont.optJSONArray("parts");
+          StringBuilder sb = new StringBuilder();
+          for (int i = 0; ps != null && i < ps.length(); i++) {
+            sb.append(ps.getJSONObject(i).optString("text", ""));
+          }
+          if (sb.length() > 0) return sb.toString();
+        }
+        throw new Exception("Tidak ada jawaban (mungkin diblokir filter)");
+      }
+
+      JSONObject er = j.optJSONObject("error");
+      last = er != null ? er.optString("message", "HTTP " + code) : "HTTP " + code;
+      if (code != 503 && code != 429) break;
+      Thread.sleep(2500);
+    }
+
+    throw new Exception(last);
+  }
+
+  private String read(InputStream is) throws Exception {
+    if (is == null) return "";
+    ByteArrayOutputStream o = new ByteArrayOutputStream();
+    byte[] b = new byte[4096];
+    int n;
+    while ((n = is.read(b)) > 0) o.write(b, 0, n);
+    return o.toString("UTF-8");
+  }
+}
+package com.nazril.asisten;
+
+import android.app.Notification;
+import android.os.Build;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.Image;
+import android.media.ImageReader;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.view.WindowManager;
+
+public class AssistService extends Service implements OverlayController.Listener {
+  private final Handler ui = new Handler(Looper.getMainLooper());
+  private MediaProjection mp;
+  private VirtualDisplay vd;
+  private ImageReader ir;
+  private OverlayController overlay;
+  private GeminiVisionClient client;
+  private boolean want = false, busy = false;
+  private volatile boolean dead = false;
+  private int sw, sh;
+
+  @Override
+  public IBinder onBind(Intent i) {
+    return null;
+  }
+
+  @Override
+  public int onStartCommand(Intent in, int flags, int startId) {
+    NotificationManager nm = getSystemService(NotificationManager.class);
+    nm.createNotificationChannel(new NotificationChannel(
+      "a", "Asisten", NotificationManager.IMPORTANCE_LOW));
+    Notification n = new Notification.Builder(this, "a")
+      .setContentTitle("AI Asisten aktif")
+      .setContentText("Ketuk tombol AI. Tahan 1 detik untuk berhenti.")
+      .setSmallIcon(android.R.drawable.ic_menu_camera)
+      .build();
+
+    if (Build.VERSION.SDK_INT >= 29) {
+      startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+    } else {
+      startForeground(1, n);
+    }
+
+    if (mp != null || in == null) return START_NOT_STICKY;
+    try {
+      MediaProjectionManager m =
+        (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+      Intent data;
+      if (Build.VERSION.SDK_INT >= 33) {
+        data = in.getParcelableExtra("data", Intent.class);
+      } else {
+        data = (Intent) in.getParcelableExtra("data");
+      }
+      mp = m.getMediaProjection(in.getIntExtra("resultCode", 0), data);
+      client = new GeminiVisionClient(this);
+      setupCapture();
+      overlay.showBubble();
+    } catch (Exception e) {
+      stopSelf();
+    }
+    return START_NOT_STICKY;
+  }
+
+  private void setupCapture() {
+    WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+    DisplayMetrics dm = new DisplayMetrics();
+    wm.getDefaultDisplay().getRealMetrics(dm);
+    sw = dm.widthPixels;
+    sh = dm.heightPixels;
+    overlay = new OverlayController(this, wm, sh, this);
+
+    // Android 14+ mewajibkan callback didaftarkan sebelum createVirtualDisplay
+    mp.registerCallback(new MediaProjection.Callback() {
+      @Override
+      public void onStop() {
+        ui.post(() -> stopSelf());
+      }
+    }, ui);
+
+    ir = ImageReader.newInstance(sw, sh, PixelFormat.RGBA_8888, 2);
+    vd = mp.createVirtualDisplay(
+      "cap", sw, sh, dm.densityDpi,
+      DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+      ir.getSurface(), null, null
+    );
+
+    ir.setOnImageAvailableListener(r -> {
+      Image img = r.acquireLatestImage();
+      if (img == null) return;
+      Bitmap bmp = null;
+      boolean failed = false;
+      try {
+        if (want) {
+          want = false;
+          Image.Plane p = img.getPlanes()[0];
+          int w = p.getRowStride() / p.getPixelStride();
+          Bitmap full = Bitmap.createBitmap(w, sh, Bitmap.Config.ARGB_8888);
+          full.copyPixelsFromBuffer(p.getBuffer());
+          bmp = Bitmap.createBitmap(full, 0, 0, sw, sh);
+          // createBitmap bisa mengembalikan objek yang sama jika ukurannya identik
+          if (bmp != full) full.recycle();
+        }
+      } catch (Exception e) {
+        failed = true;
+      }
+      img.close();
+      if (failed) done("Gagal mengambil layar. Coba lagi.");
+      else if (bmp != null) analyze(bmp);
+    }, ui);
+  }
+
+  @Override
+  public void onCaptureRequested() {
+    if (busy || dead) return;
+    busy = true;
+    overlay.hidePanel();
+    overlay.setBubbleVisible(false);
+
+    // Beri jeda agar bubble/panel benar-benar hilang dari frame sebelum diambil
+    ui.postDelayed(() -> want = true, 250);
+
+    // Batas waktu jika tidak ada frame yang masuk
+    ui.postDelayed(() -> {
+      if (want) {
+        want = false;
+        done("Tidak ada gambar layar. Coba ketuk lagi.");
+      }
+    }, 3000);
+  }
+
+  @Override
+  public void onStopRequested() {
+    stopSelf();
+  }
+
+  private void analyze(final Bitmap bmp) {
+    overlay.setBubbleVisible(true);
+    overlay.showPanel("Menganalisis layar...");
+    new Thread(() -> {
+      String ans;
+      try {
+        ans = client.analyzeScreenshot(bmp);
+      } catch (Exception e) {
+        ans = "Gagal: " + e.getMessage();
+      }
+      bmp.recycle();
+      final String out = ans;
+      ui.post(() -> done(out));
+    }).start();
+  }
+
+  private void done(String s) {
+    if (dead) return;
+    busy = false;
+    overlay.setBubbleVisible(true);
+    overlay.showPanel(s);
+  }
+
+  @Override
+  public void onDestroy() {
+    dead = true;
+    ui.removeCallbacksAndMessages(null);
+    if (overlay != null) overlay.destroy();
+    try { if (vd != null) vd.release(); } catch (Exception ignored) {}
+    try { if (ir != null) ir.close(); } catch (Exception ignored) {}
+    try { if (mp != null) mp.stop(); } catch (Exception ignored) {}
+    super.onDestroy();
+  }
+}
+package com.nazril.asisten;
+
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+public class OverlayController {
+  public interface Listener {
+    void onCaptureRequested();
+    void onStopRequested();
+  }
+
+  private final Context ctx;
+  private final WindowManager wm;
+  private final int screenHeight;
+  private final Listener listener;
+  private final Handler ui = new Handler(Looper.getMainLooper());
+  private View bubble, panel;
+  private TextView resultView;
+
+  public OverlayController(Context ctx, WindowManager wm, int screenHeight, Listener listener) {
+    this.ctx = ctx;
+    this.wm = wm;
+    this.screenHeight = screenHeight;
+    this.listener = listener;
+  }
+
+  private int dp(int v) {
+    return (int) (v * ctx.getResources().getDisplayMetrics().density);
+  }
+
+  public void showBubble() {
+    if (bubble != null) return;
+    RobotBodyView t = new RobotBodyView(ctx);
+    t.setText("AI");
+    t.setTextColor(Color.WHITE);
+    t.setTextSize(18);
+    t.setGravity(Gravity.CENTER);
+
+    GradientDrawable g = new GradientDrawable();
+    g.setShape(GradientDrawable.OVAL);
+    g.setColor(Color.parseColor("#3b82f6"));
+    t.setBackground(g);
+
+    final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+      dp(56), dp(56),
+      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+      PixelFormat.TRANSLUCENT);
+    lp.gravity = Gravity.TOP | Gravity.START;
+        lp.flags |= WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
+    lp.x = dp(8);
+    lp.y = dp(200);
+
+    final Runnable stopper = listener::onStopRequested;
+    t.setOnTouchListener(new View.OnTouchListener() {
+      int sx, sy;
+      float tx, ty;
+      boolean moved;
+
+      @Override
+      public boolean onTouch(View v, MotionEvent e) {
+        int a = e.getAction();
+        if (a == MotionEvent.ACTION_DOWN) {
+          sx = lp.x;
+          sy = lp.y;
+          tx = e.getRawX();
+          ty = e.getRawY();
+          moved = false;
+          ((RobotBodyView) v).poke();
+          ui.postDelayed(stopper, 1000);
+        } else if (a == MotionEvent.ACTION_MOVE) {
+          float dx = e.getRawX() - tx;
+          float dy = e.getRawY() - ty;
+          if (Math.abs(dx) > dp(8) || Math.abs(dy) > dp(8)) moved = true;
+          if (moved) {
+            ui.removeCallbacks(stopper);
+            lp.x = sx + (int) dx;
+            lp.y = sy + (int) dy;
+            wm.updateViewLayout(v, lp);
+          }
+        } else if (a == MotionEvent.ACTION_UP) {
+          ui.removeCallbacks(stopper);
+          if (!moved) listener.onCaptureRequested();
+        } else if (a == MotionEvent.ACTION_CANCEL) {
+          ui.removeCallbacks(stopper);
+        }
+        return true;
+      }
+    });
+
+    bubble = t;
+    wm.addView(bubble, lp);
+  }
+
+  public void setBubbleVisible(boolean visible) {
+    if (bubble != null) {
+      bubble.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
+    }
+  }
+
+  public void showPanel(String text) {
+    if (panel == null) {
+      LinearLayout box = new LinearLayout(ctx);
+      box.setOrientation(LinearLayout.VERTICAL);
+      GradientDrawable g = new GradientDrawable();
+      g.setColor(Color.parseColor("#F2131a30"));
+      g.setCornerRadius(dp(16));
+      g.setStroke(dp(1), Color.parseColor("#24304f"));
+      box.setBackground(g);
+      box.setPadding(dp(14), dp(10), dp(14), dp(10));
+
+      resultView = new TextView(ctx);
+      resultView.setTextColor(Color.WHITE);
+      resultView.setTextSize(15);
+
+      ScrollView sv = new ScrollView(ctx);
+      sv.addView(resultView);
+
+      Button close = new Button(ctx);
+      close.setText("Tutup");
+      close.setOnClickListener(v -> hidePanel());
+
+      box.addView(sv, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+      box.addView(close, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+      WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT, (int) (screenHeight * 0.45f),
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+      lp.gravity = Gravity.BOTTOM;
+      panel = box;
+      wm.addView(panel, lp);
+    }
+    resultView.setText(text);
+  }
+
+  public void hidePanel() {
+    if (panel != null) {
+      try {
+        wm.removeView(panel);
+      } catch (Exception ignored) {
+      }
+      panel = null;
+    }
+  }
+
+  public void destroy() {
+    ui.removeCallbacksAndMessages(null);
+    hidePanel();
+    if (bubble != null) {
+      try {
+        wm.removeView(bubble);
+      } catch (Exception ignored) {
+      }
+      bubble = null;
+    }
+  }
+}
+package com.nazril.asisten;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.util.Base64;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+public class GeminiVisionClient {
+public static volatile String konteks = "";
+  private static final String MODEL = "gemini-flash-lite-latest";
+  private final Context ctx;
+
+  public GeminiVisionClient(Context ctx) {
+    this.ctx = ctx.getApplicationContext();
+  }
+
+  private String namaAi() {
+String n = ctx.getSharedPreferences("p", Context.MODE_PRIVATE).getString("nama", "").trim();
+return "Namamu " + (n.isEmpty() ? "Nino" : n) + ". ";
+}
+public String analyzeScreenshot(Bitmap bmp) throws Exception {
+    float k = Math.min(1f, 1280f / Math.max(bmp.getWidth(), bmp.getHeight()));
+    Bitmap small = Bitmap.createScaledBitmap(
+      bmp,
+      Math.round(bmp.getWidth() * k),
+      Math.round(bmp.getHeight() * k),
+      true
+    );
+    ByteArrayOutputStream o = new ByteArrayOutputStream();
+    small.compress(Bitmap.CompressFormat.JPEG, 80, o);
+    if (small != bmp) small.recycle();
+    String b64 = Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+    return request(b64).replace("**", "");
+  }
+
+  private String request(String b64) throws Exception {
+    String key = ctx.getSharedPreferences("p", Context.MODE_PRIVATE).getString("key", "");
+    if (key.isEmpty()) throw new Exception("Kunci API belum diisi di aplikasi");
+
+    JSONObject body = new JSONObject();
+    body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(
+      new JSONObject().put("text", namaAi() + "ATURAN FORMAT WAJIB: awali SETIAP balasan dengan satu tag berbentuk [aksi|komentar] lalu spasi lalu jawabanmu. aksi dipilih dari: santai, main, lambai, menari, celingak, regang, putar, tidur, lompat, guling, goyang, angguk, lari, bola, kupu. Pakai lari saat buru-buru, bola saat bermain, kupu saat penasaran. komentar adalah kalimat pendek maksimal 8 kata bergaya ngobrol yang muncul di gelembung atas kepala robot. Pilih aksi sesuai suasana: lompat untuk senang, angguk untuk setuju atau paham, goyang atau menari untuk bercanda, celingak saat bingung, lambai untuk menyapa. Contoh: [lompat|Wah, soalnya seru nih!] Ini soal tentang pecahan. " + "Kamu teman ngobrol yang pintar dan hangat, bukan robot. Bicara santai seperti orang sungguhan dengan bahasa Indonesia sehari-hari. Langsung jawab ke intinya, jangan buka dengan Tentu atau Berikut adalah. Jangan pakai daftar kaku, tanda bintang, atau simbol markdown. Kalau menjelaskan cara, ceritakan langkahnya mengalir seperti ngajarin teman: pertama buka ini, habis itu tekan itu. Kalau soal matematika atau pelajaran, tetap jelaskan langkah demi langkah dengan bahasa sederhana, sebut rumusnya dalam kalimat, lalu tutup dengan jawaban akhir yang jelas. Jawaban singkat 2 sampai 4 kalimat kecuali diminta detail atau kalau itu soal. Kalau melihat layar pengguna, sebut apa yang kelihatan seperti orang yang ikut melihat. Kalau tidak tahu, bilang jujur. Boleh bercanda sedikit kalau cocok. ATURAN SOAL: kalau di layar ada soal, latihan, atau tugas, langsung jawab tanpa basa-basi dan jangan menyuruh pengguna mencoba sendiri. Soal biasa: tulis jawaban akhir lalu cara pengerjaannya langkah demi langkah dengan singkat. Soal pilihan ganda: tulis huruf jawaban yang benar (A, B, C, atau D) lalu cara pengerjaannya. Kalau ada banyak soal, jawab semuanya berurutan sesuai nomor. Kalau layar terlihat belum sampai akhir (ada soal terpotong di bagian bawah, atau daftar soal bernomor belum selesai), WAJIB akhiri jawabanmu dengan tag [LANJUT] di paling akhir, lalu aplikasi akan menggeser layar ke bawah. Kalau sudah sampai akhir, jangan tulis tag itu. Tag [LANJUT] HANYA boleh dipakai jika layar ini berisi soal. Jika tidak terlihat soal sama sekali, DILARANG menulis tag [LANJUT]. Kalau bukan soal, rangkum isinya dengan singkat. Tulis rumus dengan simbol biasa, tanpa LaTeX."))));
+
+    JSONArray parts = new JSONArray();
+    parts.put(new JSONObject().put("text",
+      konteks + "Lihat tangkapan layar ini. ATURAN SOAL: kalau di layar ada soal, latihan, atau tugas, langsung jawab tanpa basa-basi dan jangan menyuruh pengguna mencoba sendiri. Soal biasa: tulis jawaban akhir lalu cara pengerjaannya langkah demi langkah dengan singkat. Soal pilihan ganda: tulis huruf jawaban yang benar (A, B, C, atau D) lalu cara pengerjaannya. Kalau ada banyak soal, jawab semuanya berurutan sesuai nomor. Kalau layar terlihat belum sampai akhir (ada soal terpotong di bagian bawah, atau daftar soal bernomor belum selesai), WAJIB akhiri jawabanmu dengan tag [LANJUT] di paling akhir, lalu aplikasi akan menggeser layar ke bawah. Kalau sudah sampai akhir, jangan tulis tag itu. Tag [LANJUT] HANYA boleh dipakai jika layar ini berisi soal. Jika tidak terlihat soal sama sekali, DILARANG menulis tag [LANJUT]. Kalau bukan soal, rangkum isinya dengan singkat. Tulis rumus dengan simbol biasa, tanpa LaTeX."));
+    parts.put(new JSONObject().put("inline_data", new JSONObject()
+      .put("mime_type", "image/jpeg")
+      .put("data", b64)));
+    body.put("contents", new JSONArray().put(new JSONObject()
+      .put("role", "user")
+      .put("parts", parts)));
+
+    byte[] payload = body.toString().getBytes("UTF-8");
+    String last = "Terjadi kesalahan";
+
+    for (int t = 0; t < 3; t++) {
+      HttpURLConnection c = (HttpURLConnection) new URL (
+        "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent")
+        .openConnection();
+      int code;
+      String txt;
+      try {
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(60000);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("x-goog-api-key", key);
+
+        try (OutputStream os = c.getOutputStream()) {
+          os.write(payload);
+        }
+
+        code = c.getResponseCode();
+        InputStream is = code < 400 ? c.getInputStream() : c.getErrorStream();
+        txt = read(is);
+      } finally {
+        c.disconnect();
+      }
+
+      JSONObject j;
+      try {
+        j = new JSONObject(txt);
+      } catch (Exception x) {
+        j = new JSONObject();
+      }
+
+      if (code < 400) {
+        JSONArray cs = j.optJSONArray("candidates");
+        if (cs != null && cs.length() > 0) {
+          JSONObject cont = cs.getJSONObject(0).optJSONObject("content");
+          JSONArray ps = cont == null ? null : cont.optJSONArray("parts");
+          StringBuilder sb = new StringBuilder();
+          for (int i = 0; ps != null && i < ps.length(); i++) {
+            sb.append(ps.getJSONObject(i).optString("text", ""));
+          }
+          if (sb.length() > 0) return sb.toString();
+        }
+        throw new Exception("Tidak ada jawaban (mungkin diblokir filter)");
+      }
+
+      JSONObject er = j.optJSONObject("error");
+      last = er != null ? er.optString("message", "HTTP " + code) : "HTTP " + code;
+      if (code != 503 && code != 429) break;
+      Thread.sleep(2500);
+    }
+
+    throw new Exception(last);
+  }
+
+  private String read(InputStream is) throws Exception {
+    if (is == null) return "";
+    ByteArrayOutputStream o = new ByteArrayOutputStream();
+    byte[] b = new byte[4096];
+    int n;
+    while ((n = is.read(b)) > 0) o.write(b, 0, n);
+    return o.toString("UTF-8");
+  }
+}
+package com.nazril.asisten;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.util.Base64;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+public class GeminiVisionClient {
+public static volatile String konteks = "";
+  private static final String MODEL = "gemini-flash-lite-latest";
+  private final Context ctx;
+
+  public GeminiVisionClient(Context ctx) {
+    this.ctx = ctx.getApplicationContext();
+  }
+
+  private String namaAi() {
+String n = ctx.getSharedPreferences("p", Context.MODE_PRIVATE).getString("nama", "").trim();
+return "Namamu " + (n.isEmpty() ? "Nino" : n) + ". ";
+}
+public String analyzeScreenshot(Bitmap bmp) throws Exception {
+    float k = Math.min(1f, 1280f / Math.max(bmp.getWidth(), bmp.getHeight()));
+    Bitmap small = Bitmap.createScaledBitmap(
+      bmp,
+      Math.round(bmp.getWidth() * k),
+      Math.round(bmp.getHeight() * k),
+      true
+    );
+    ByteArrayOutputStream o = new ByteArrayOutputStream();
+    small.compress(Bitmap.CompressFormat.JPEG, 80, o);
+    if (small != bmp) small.recycle();
+    String b64 = Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
+    return request(b64).replace("**", "");
+  }
+
+  private String request(String b64) throws Exception {
+    String token = NikoLogin.token();
+    if (token.isEmpty()) throw new Exception("Buka aplikasi dan masuk dengan Google dulu (cek juga internet).");
+
+    JSONObject body = new JSONObject();
+    body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(
+      new JSONObject().put("text", namaAi() + "ATURAN FORMAT WAJIB: awali SETIAP balasan dengan satu tag berbentuk [aksi|komentar] lalu spasi lalu jawabanmu. aksi dipilih dari: santai, main, lambai, menari, celingak, regang, putar, tidur, lompat, guling, goyang, angguk, lari, bola, kupu. Pakai lari saat buru-buru, bola saat bermain, kupu saat penasaran. komentar adalah kalimat pendek maksimal 8 kata bergaya ngobrol yang muncul di gelembung atas kepala robot. Pilih aksi sesuai suasana: lompat untuk senang, angguk untuk setuju atau paham, goyang atau menari untuk bercanda, celingak saat bingung, lambai untuk menyapa. Contoh: [lompat|Wah, soalnya seru nih!] Ini soal tentang pecahan. " + "Kamu teman ngobrol yang pintar dan hangat, bukan robot. Bicara santai seperti orang sungguhan dengan bahasa Indonesia sehari-hari. Langsung jawab ke intinya, jangan buka dengan Tentu atau Berikut adalah. Jangan pakai daftar kaku, tanda bintang, atau simbol markdown. Kalau menjelaskan cara, ceritakan langkahnya mengalir seperti ngajarin teman: pertama buka ini, habis itu tekan itu. Kalau soal matematika atau pelajaran, tetap jelaskan langkah demi langkah dengan bahasa sederhana, sebut rumusnya dalam kalimat, lalu tutup dengan jawaban akhir yang jelas. Jawaban singkat 2 sampai 4 kalimat kecuali diminta detail atau kalau itu soal. Kalau melihat layar pengguna, sebut apa yang kelihatan seperti orang yang ikut melihat. Kalau tidak tahu, bilang jujur. Boleh bercanda sedikit kalau cocok. ATURAN SOAL: kalau di layar ada soal, latihan, atau tugas, langsung jawab tanpa basa-basi dan jangan menyuruh pengguna mencoba sendiri. Soal biasa: tulis jawaban akhir lalu cara pengerjaannya langkah demi langkah dengan singkat. Soal pilihan ganda: tulis huruf jawaban yang benar (A, B, C, atau D) lalu cara pengerjaannya. Kalau ada banyak soal, jawab semuanya berurutan sesuai nomor. Kalau layar terlihat belum sampai akhir (ada soal terpotong di bagian bawah, atau daftar soal bernomor belum selesai), WAJIB akhiri jawabanmu dengan tag [LANJUT] di paling akhir, lalu aplikasi akan menggeser layar ke bawah. Kalau sudah sampai akhir, jangan tulis tag itu. Tag [LANJUT] HANYA boleh dipakai jika layar ini berisi soal. Jika tidak terlihat soal sama sekali, DILARANG menulis tag [LANJUT]. Kalau bukan soal, rangkum isinya dengan singkat. Tulis rumus dengan simbol biasa, tanpa LaTeX."))));
+
+    JSONArray parts = new JSONArray();
+    parts.put(new JSONObject().put("text",
+      konteks + "Lihat tangkapan layar ini. ATURAN SOAL: kalau di layar ada soal, latihan, atau tugas, langsung jawab tanpa basa-basi dan jangan menyuruh pengguna mencoba sendiri. Soal biasa: tulis jawaban akhir lalu cara pengerjaannya langkah demi langkah dengan singkat. Soal pilihan ganda: tulis huruf jawaban yang benar (A, B, C, atau D) lalu cara pengerjaannya. Kalau ada banyak soal, jawab semuanya berurutan sesuai nomor. Kalau layar terlihat belum sampai akhir (ada soal terpotong di bagian bawah, atau daftar soal bernomor belum selesai), WAJIB akhiri jawabanmu dengan tag [LANJUT] di paling akhir, lalu aplikasi akan menggeser layar ke bawah. Kalau sudah sampai akhir, jangan tulis tag itu. Tag [LANJUT] HANYA boleh dipakai jika layar ini berisi soal. Jika tidak terlihat soal sama sekali, DILARANG menulis tag [LANJUT]. Kalau bukan soal, rangkum isinya dengan singkat. Tulis rumus dengan simbol biasa, tanpa LaTeX."));
+    parts.put(new JSONObject().put("inline_data", new JSONObject()
+      .put("mime_type", "image/jpeg")
+      .put("data", b64)));
+    body.put("contents", new JSONArray().put(new JSONObject()
+      .put("role", "user")
+      .put("parts", parts)));
+
+    byte[] payload = body.toString().getBytes("UTF-8");
+    String last = "Terjadi kesalahan";
+
+    for (int t = 0; t < 3; t++) {
+      HttpURLConnection c = (HttpURLConnection) new URL (
+        "https://niko-gemini.nazril-niko.workers.dev/?api=generativelanguage&model=" + MODEL)
+        .openConnection();
+      int code;
+      String txt;
+      try {
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(60000);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("Authorization", "Bearer " + token);
+
+        try (OutputStream os = c.getOutputStream()) {
+          os.write(payload);
+        }
+
+        code = c.getResponseCode();
+        InputStream is = code < 400 ? c.getInputStream() : c.getErrorStream();
+        txt = read(is);
+      } finally {
+        c.disconnect();
+      }
+
+      JSONObject j;
+      try {
+        j = new JSONObject(txt);
+      } catch (Exception x) {
+        j = new JSONObject();
+      }
+
+      if (code < 400) {
+        JSONArray cs = j.optJSONArray("candidates");
+        if (cs != null && cs.length() > 0) {
+          JSONObject cont = cs.getJSONObject(0).optJSONObject("content");
+          JSONArray ps = cont == null ? null : cont.optJSONArray("parts");
+          StringBuilder sb = new StringBuilder();
+          for (int i = 0; ps != null && i < ps.length(); i++) {
+            sb.append(ps.getJSONObject(i).optString("text", ""));
+          }
+          if (sb.length() > 0) return sb.toString();
+        }
+        throw new Exception("Tidak ada jawaban (mungkin diblokir filter)");
+      }
+
+      JSONObject er = j.optJSONObject("error");
+      last = er != null ? er.optString("message", "HTTP " + code) : "HTTP " + code;
+      if (er != null && "KREDIT_HABIS".equals(er.optString("status"))) break;
+      if (code != 503 && code != 429) break;
+      Thread.sleep(2500);
+    }
+
+    throw new Exception(last);
+  }
+
+  private String read(InputStream is) throws Exception {
+    if (is == null) return "";
+    ByteArrayOutputStream o = new ByteArrayOutputStream();
+    byte[] b = new byte[4096];
+    int n;
+    while ((n = is.read(b)) > 0) o.write(b, 0, n);
+    return o.toString("UTF-8");
+  }
+}
+package com.nazril.asisten;
+
+import android.app.Notification;
+import android.os.Build;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
+import android.graphics.PixelFormat;
+import android.hardware.display.DisplayManager;
+import android.hardware.display.VirtualDisplay;
+import android.media.Image;
+import android.media.ImageReader;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.view.WindowManager;
+
+public class AssistService extends Service implements OverlayController.Listener {
+  private final Handler ui = new Handler(Looper.getMainLooper());
+  private MediaProjection mp;
+  private VirtualDisplay vd;
+  private ImageReader ir;
+  private OverlayController overlay;
+  private static final int MAKS_HALAMAN = 15;
+  private GeminiVisionClient client;
+  private boolean want = false, busy = false;
+private int halaman = 0, ulang = 0; private boolean lanjut = false;
+  // Jejak layar untuk mengenali layar yang sama
+  private int[] jejakLalu, jejakAwal, simpanAwal, simpanAkhir;
+  private String hasilSimpan; private final StringBuilder semua = new StringBuilder();
+  private volatile boolean dead = false;
+  private int sw, sh;
+
+  @Override
+  public IBinder onBind(Intent i) {
+    return null;
+  }
+
+  @Override
+  public int onStartCommand(Intent in, int flags, int startId) {
+    NotificationManager nm = getSystemService(NotificationManager.class);
+    nm.createNotificationChannel(new NotificationChannel(
+      "a", "Asisten", NotificationManager.IMPORTANCE_LOW));
+    Notification n = new Notification.Builder(this, "a")
+      .setContentTitle("AI Asisten aktif")
+      .setContentText("Ketuk tombol AI. Tahan 1 detik untuk berhenti.")
+      .setSmallIcon(android.R.drawable.ic_menu_camera)
+      .build();
+
+    if (Build.VERSION.SDK_INT >= 29) {
+      startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+    } else {
+      startForeground(1, n);
+    }
+
+    if (mp != null || in == null) return START_NOT_STICKY;
+    try {
+      MediaProjectionManager m =
+        (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+      Intent data;
+      if (Build.VERSION.SDK_INT >= 33) {
+        data = in.getParcelableExtra("data", Intent.class);
+      } else {
+        data = (Intent) in.getParcelableExtra("data");
+      }
+      mp = m.getMediaProjection(in.getIntExtra("resultCode", 0), data);
+      client = new GeminiVisionClient(this);
+      setupCapture();
+      overlay.showBubble();
+    } catch (Exception e) {
+      stopSelf();
+    }
+    return START_NOT_STICKY;
+  }
+
+  private void setupCapture() {
+    WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+    DisplayMetrics dm = new DisplayMetrics();
+    wm.getDefaultDisplay().getRealMetrics(dm);
+    sw = dm.widthPixels;
+    sh = dm.heightPixels;
+    overlay = new OverlayController(this, wm, sh, this);
+
+    // Android 14+ mewajibkan callback didaftarkan sebelum createVirtualDisplay
+    mp.registerCallback(new MediaProjection.Callback() {
+      @Override
+      public void onStop() {
+        ui.post(() -> stopSelf());
+      }
+    }, ui);
+
+    ir = ImageReader.newInstance(sw, sh, PixelFormat.RGBA_8888, 2);
+    vd = mp.createVirtualDisplay(
+      "cap", sw, sh, dm.densityDpi,
+      DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+      ir.getSurface(), null, null
+    );
+
+    ir.setOnImageAvailableListener(r -> {
+      Image img = r.acquireLatestImage();
+      if (img == null) return;
+      Bitmap bmp = null;
+      boolean failed = false; boolean kosong = false;
+      try {
+        if (want) {
+          want = false;
+          Image.Plane p = img.getPlanes()[0];
+          int w = p.getRowStride() / p.getPixelStride();
+          Bitmap full = Bitmap.createBitmap(w, sh, Bitmap.Config.ARGB_8888);
+          full.copyPixelsFromBuffer(p.getBuffer());
+          bmp = Bitmap.createBitmap(full, 0, 0, sw, sh);
+          // createBitmap bisa mengembalikan objek yang sama jika ukurannya identik
+          if (bmp != full) full.recycle(); kosong = hitamSemua(bmp);
+        }
+      } catch (Exception e) {
+        failed = true;
+      }
+      img.close();
+      if (kosong) done("Aplikasi ini melindungi layarnya, jadi tidak bisa dipindai. Coba buka aplikasi soal atau dokumen lain."); else if (failed) done("Gagal mengambil layar. Coba lagi.");
+      else if (bmp != null) analyze(bmp);
+    }, ui);
+  }
+
+  private static boolean hitamSemua(Bitmap b) {
+    if (b == null) return true;
+    int w = b.getWidth(), h = b.getHeight();
+    for (int i = 1; i <= 8; i++) for (int j = 1; j <= 8; j++) {
+      if ((b.getPixel(w * i / 9, h * j / 9) & 0x00FFFFFF) != 0) return false;
+    }
+    return true;
+  }
+
+  @Override
+  public void onCaptureRequested() {
+    if (busy || dead) return;
+    busy = true; if (!lanjut) { halaman = 0; ulang = 0; semua.setLength(0); jejakLalu = null; } lanjut = false;
+    overlay.hidePanel();
+    overlay.setBubbleVisible(false);
+
+    // Beri jeda agar bubble/panel benar-benar hilang dari frame sebelum diambil
+    ui.postDelayed(() -> {
+NikoAccess na = NikoAccess.inst;
+if (na != null && android.os.Build.VERSION.SDK_INT >= 30) {
+na.ambilLayar(b -> ui.post(() -> { if (dead) { b.recycle(); } else { analyze(b); } }), () -> ui.post(() -> want = true));
+} else { want = true; }
+}, 250);
+
+    // Batas waktu jika tidak ada frame yang masuk
+    ui.postDelayed(() -> {
+      if (want) {
+        want = false;
+        done("Tidak ada gambar layar. Coba ketuk lagi.");
+      }
+    }, 3000);
+  }
+
+  @Override
+  public void onStopRequested() {
+    stopSelf();
+  }
+
+  // Rata-rata terang tiap kotak 4x4 piksel, tanpa bilah status (jam) dan tombol navigasi.
+  private int[] jejak(Bitmap b) {
+    int w = b.getWidth(), atas = b.getHeight() / 20, h = b.getHeight() - atas - b.getHeight() * 7 / 100;
+    int[] p = new int[w * h];
+    b.getPixels(p, 0, w, 0, atas, w, h);
+    int kw = w / 4, kh = h / 4;
+    int[] j = new int[kw * kh];
+    for (int y = 0; y < kh * 4; y++)
+      for (int x = 0; x < kw * 4; x++) {
+        int c = p[y * w + x];
+        j[(y / 4) * kw + x / 4] += (((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255)) / 10;
+      }
+    return j;
+  }
+
+  // Sengaja ketat: satu angka saja berubah sudah dianggap layar berbeda.
+  private boolean layarSama(int[] a, int[] b) {
+    if (a == null || b == null || a.length != b.length) return false;
+    int beda = 0;
+    for (int i = 0; i < a.length; i++)
+      if (Math.abs(a[i] - b[i]) > 12 * 16 && ++beda > 3) return false;
+    return true;
+  }
+private void analyze(final Bitmap bmp) {
+    overlay.setBubbleVisible(true);
+    String nm = getSharedPreferences("p", 0).getString("nama", "").trim();
+    overlay.showPanel((nm.isEmpty() ? "Nino" : nm) + " sedang berpikir...");
+    RobotBodyView.aksiGlobal("celingak", null);
+    new Thread(() -> {
+      String ans;
+      try {
+        int[] kini = jejak(bmp);
+        if (halaman > 0 && layarSama(kini, jejakLalu)) {
+          ans = "##SAMA##";
+        } else if (halaman == 0 && hasilSimpan != null && (layarSama(kini, simpanAwal) || layarSama(kini, simpanAkhir))) {
+          ans = "##ULANG##";
+        } else {
+          jejakLalu = kini;
+          if (halaman == 0) jejakAwal = kini;
+          String kt = semua.length() > 1500 ? semua.substring(semua.length() - 1500) : semua.toString();
+          GeminiVisionClient.konteks = halaman == 0 ? "" : "Ini lanjutan setelah layar digeser ke bawah. Soal yang sudah dijawab sebelumnya (jangan dijawab ulang): " + kt + " Jawab hanya soal baru yang belum ada di situ. ATURAN KHUSUS LANJUTAN, mengalahkan aturan lain: kalau di layar ini tidak ada soal sama sekali, balas HANYA [TANPA_SOAL]. Kalau semua soal yang terlihat sudah dijawab sebelumnya, balas HANYA [SAMA]. ";
+          ans = client.analyzeScreenshot(bmp);
+        }
+      } catch (Exception e) {
+        ans = "Gagal: " + pesanJelas(e);
+      }
+      bmp.recycle();
+      final String out = ans;
+      ui.post(() -> done(out));
+    }).start();
+  }
+
+  private String pesanJelas(Exception e) {
+String m = String.valueOf(e.getMessage());
+String k = m.toLowerCase(java.util.Locale.US);
+if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException)
+return "Tidak ada koneksi internet. Periksa data atau Wi-Fi.";
+if (e instanceof java.net.SocketTimeoutException) return "Internet terlalu lambat. Coba lagi.";
+if (k.contains("api key") || k.contains("api_key")) return "Kunci Gemini di server bermasalah. Hubungi pembuat aplikasi.";
+if (k.contains("quota") || k.contains("exhausted") || k.contains("429")) return "Kuota Gemini habis atau terlalu sering. Tunggu sebentar lalu coba lagi.";
+if (k.contains("overloaded") || k.contains("high demand") || k.contains("503")) return "Server Gemini sedang sibuk. Coba lagi sebentar.";
+return m;
+}
+  private volatile boolean mintaStop = false;
+  private android.widget.Button tombolStop;
+
+  private void tampilStop() {
+    if (tombolStop != null || dead) return;
+    android.widget.Button b = new android.widget.Button(this);
+    b.setText("■ STOP");
+    android.view.WindowManager.LayoutParams p = new android.view.WindowManager.LayoutParams(-2, -2,
+        android.os.Build.VERSION.SDK_INT >= 26
+            ? android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            : android.view.WindowManager.LayoutParams.TYPE_PHONE,
+        android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+        android.graphics.PixelFormat.TRANSLUCENT);
+    p.gravity = android.view.Gravity.TOP | android.view.Gravity.END;
+    p.y = 120;
+    b.setOnClickListener(v -> {
+      mintaStop = true;
+      sembunyiStop();
+      android.widget.Toast.makeText(this, "Menghentikan scan...", android.widget.Toast.LENGTH_SHORT).show();
+    });
+    try {
+      ((android.view.WindowManager) getSystemService(WINDOW_SERVICE)).addView(b, p);
+      tombolStop = b;
+    } catch (Exception e) {}
+  }
+
+  private void sembunyiStop() {
+    if (tombolStop == null) return;
+    try {
+      ((android.view.WindowManager) getSystemService(WINDOW_SERVICE)).removeView(tombolStop);
+    } catch (Exception e) {}
+    tombolStop = null;
+  }
+
+  private void akhiriScan() {
+    mintaStop = false;
+    sembunyiStop();
+    String hasil = semua.length() > 0 ? semua.toString() : "Scan dihentikan.";
+    if (semua.length() > 0) overlay.simpanRiwayat(hasil);
+    overlay.showPanel(hasil);
+  }
+
+  private void geserLayar() {
+NikoAccess na = NikoAccess.inst;
+if (na == null || dead) return;
+if (mintaStop) { akhiriScan(); return; }
+android.util.DisplayMetrics d2 = getResources().getDisplayMetrics();
+float x = d2.widthPixels * 0.5f;
+na.swipe(x, d2.heightPixels * 0.78f, x, d2.heightPixels * 0.28f, 450);
+ui.postDelayed(() -> { if (dead) return; if (mintaStop) { akhiriScan(); return; } lanjut = true; onCaptureRequested(); }, 1500);
+}
+  private void ingat(String hasil, boolean sampaiAkhir) {
+    hasilSimpan = hasil;
+    simpanAwal = jejakAwal;
+    simpanAkhir = sampaiAkhir ? jejakLalu : null;
+  }
+
+  // Menangani layar tanpa soal baru. Hasil true berarti sudah selesai diurus.
+  private boolean tanpaSoalBaru(String s) {
+    boolean ulangan = s.equals("##ULANG##");
+    boolean kosong = s.contains("[TANPA_SOAL]");
+    boolean sama = s.equals("##SAMA##") || s.contains("[SAMA]");
+    if (!ulangan && (halaman == 0 || (!kosong && !sama))) return false;
+    busy = false;
+    overlay.setBubbleVisible(true);
+    if (ulangan) {
+      overlay.showPanel(hasilSimpan + "\n\n(Layar yang sama: ini jawaban sebelumnya, tidak memakai kuota.)");
+      return true;
+    }
+    if (mintaStop) { akhiriScan(); return true; }
+    if (!kosong && ++ulang < 2 && NikoAccess.inst != null) {
+      tampilStop();
+      overlay.hidePanel();
+      ui.postDelayed(() -> geserLayar(), 300);
+      return true;
+    }
+    sembunyiStop();
+    String catatan = kosong ? "Berhenti: tidak ada soal lagi."
+      : ulang >= 2 ? "Berhenti: soal yang sama terlihat 3 kali." : "Scan dihentikan.";
+    String hasil = semua.toString();
+    ingat(hasil, true);
+    overlay.simpanRiwayat(hasil);
+    overlay.showPanel(hasil + "\n\n(" + catatan + ")");
+    return true;
+  }
+private void done(String s) {
+if (dead) return;
+if (tanpaSoalBaru(s)) return;
+String aksi = null, komen = null;
+java.util.regex.Matcher mt = java.util.regex.Pattern.compile("^\\s*\\[(\\w+)(?:\\|([^\\]]*))?\\]\\s*").matcher(s);
+if (mt.find()) { aksi = mt.group(1); komen = mt.group(2); s = s.substring(mt.end()); }
+    busy = false;
+    overlay.setBubbleVisible(true);
+boolean galat = s.startsWith("Gagal") || s.startsWith("Tidak ada gambar");
+boolean lagi = false;
+java.util.regex.Matcher ml = java.util.regex.Pattern.compile("\\s*\\[LANJUT\\]\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(s);
+if (ml.find()) { lagi = true; s = s.substring(0, ml.start()); }
+if (!galat) { halaman++; ulang = 0; if (semua.length() > 0) semua.append("\n\n"); semua.append(s.trim()); }
+RobotBodyView.aksiGlobal(aksi, komen);
+if (lagi && !galat && halaman < MAKS_HALAMAN && NikoAccess.inst != null && !mintaStop) {
+tampilStop();
+overlay.hidePanel();
+ui.postDelayed(() -> geserLayar(), 300);
+return;
+}
+mintaStop = false; sembunyiStop();
+String tampil = semua.toString();
+if (tampil.isEmpty()) tampil = s;
+else if (galat) tampil = tampil + "\n\n(" + s + ")";
+else if (lagi && halaman >= MAKS_HALAMAN) tampil = tampil + "\n\n(Berhenti di halaman " + MAKS_HALAMAN + ". Ketuk bola lagi untuk lanjut.)";
+if (!galat && semua.length() > 0) {
+  overlay.simpanRiwayat(tampil);
+  ingat(semua.toString(), !(lagi && halaman >= MAKS_HALAMAN));
+}
+overlay.showPanel(tampil);
+  }
+
+  @Override
+  public void onDestroy() {
+sembunyiStop();
+    dead = true;
+    ui.removeCallbacksAndMessages(null);
+    if (overlay != null) overlay.destroy();
+    try { if (vd != null) vd.release(); } catch (Exception ignored) {}
+    try { if (ir != null) ir.close(); } catch (Exception ignored) {}
+    try { if (mp != null) mp.stop(); } catch (Exception ignored) {}
+    super.onDestroy();
+  }
+}
+package com.nazril.asisten;
+
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+public class OverlayController {
+  public interface Listener {
+    void onCaptureRequested();
+    void onStopRequested();
+  }
+
+  private final Context ctx;
+  private final WindowManager wm;
+  private final int screenHeight;
+  private final Listener listener;
+  private final Handler ui = new Handler(Looper.getMainLooper());
+  private View bubble; private View panel;
+  private TextView resultView;
+
+  public OverlayController(Context ctx, WindowManager wm, int screenHeight, Listener listener) {
+    this.ctx = ctx;
+    this.wm = wm;
+    this.screenHeight = screenHeight;
+    this.listener = listener;
+  }
+
+  private int dp(int v) {
+    return (int) (v * ctx.getResources().getDisplayMetrics().density);
+  }
+
+  public void showBubble() {
+    if (bubble != null) return;
+    RobotBodyView t = new RobotBodyView(ctx);
+    t.setText("AI");
+    t.setTextColor(Color.WHITE);
+    t.setTextSize(18);
+    t.setGravity(Gravity.CENTER);
+
+    GradientDrawable g = new GradientDrawable();
+    g.setShape(GradientDrawable.OVAL);
+    g.setColor(Color.parseColor("#3b82f6"));
+    t.setBackground(g);
+
+    final WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+      ukuranBola(), ukuranBola(),
+      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+      PixelFormat.TRANSLUCENT);
+    lp.gravity = Gravity.TOP | Gravity.START;
+        lp.flags |= WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
+    lp.x = dp(8);
+    lp.y = dp(200); aiLp = lp; aiView = t; aktif = new java.lang.ref.WeakReference<OverlayController>(this);
+ukuranLsn = new android.content.SharedPreferences.OnSharedPreferenceChangeListener() {
+public void onSharedPreferenceChanged(android.content.SharedPreferences sp, String k) {
+if (!"ukuran".equals(k)) return;
+ui.post(new Runnable() { public void run() {
+try { lp.width = ukuranBola(); lp.height = ukuranBola(); wm.updateViewLayout(t, lp); } catch (Exception e) { }
+}});
+}};
+ctx.getSharedPreferences("p", 0).registerOnSharedPreferenceChangeListener(ukuranLsn);
+
+    final Runnable stopper = listener::onStopRequested;
+    t.setOnTouchListener(new View.OnTouchListener() {
+      int sx, sy;
+      float tx, ty;
+      boolean moved;
+
+      @Override
+      public boolean onTouch(View v, MotionEvent e) {
+        int a = e.getAction();
+        if (a == MotionEvent.ACTION_DOWN) {
+          sx = lp.x;
+          sy = lp.y;
+          tx = e.getRawX();
+          ty = e.getRawY();
+          moved = false;
+          ((RobotBodyView) v).poke();
+          ui.postDelayed(stopper, 1000);
+        } else if (a == MotionEvent.ACTION_MOVE) {
+          float dx = e.getRawX() - tx;
+          float dy = e.getRawY() - ty;
+          if (Math.abs(dx) > dp(8) || Math.abs(dy) > dp(8)) moved = true;
+          if (moved) {
+            ui.removeCallbacks(stopper);
+            lp.x = sx + (int) dx;
+            lp.y = sy + (int) dy;
+            wm.updateViewLayout(v, lp);
+            if (e.getEventTime() - e.getDownTime() > 600 && android.os.SystemClock.uptimeMillis() - pusingTerakhir > 6000) {
+              pusingTerakhir = android.os.SystemClock.uptimeMillis();
+              RobotBodyView.aksiGlobal("putar", kataGeser[urutGeser++ % kataGeser.length]);
+            }
+          }
+        } else if (a == MotionEvent.ACTION_UP) {
+          ui.removeCallbacks(stopper);
+          if (!moved) listener.onCaptureRequested();
+        } else if (a == MotionEvent.ACTION_CANCEL) {
+          ui.removeCallbacks(stopper);
+        }
+        return true;
+      }
+    });
+
+    bubble = t;
+    wm.addView(bubble, lp);
+mulaiSantai();
+RobotBodyView.bolehMain = new java.util.function.BooleanSupplier() { @Override public boolean getAsBoolean() {
+android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+boolean panelBuka = panel != null && panel.isAttachedToWindow() && panel.getVisibility() == View.VISIBLE;
+return jedaSapaan() > 0 && bubble != null && bubble.getVisibility() == View.VISIBLE && !panelBuka && pm.isInteractive();
+} };
+RobotBodyView.bicaraGerak = new java.util.function.BiConsumer<String, Integer>() { @Override public void accept(String x, Integer ms) { OverlayController.this.komentarGerak(x, ms); } };
+RobotBodyView.bicaraBola = new java.util.function.Consumer<String>() { @Override public void accept(String x) { OverlayController.this.komentar(x); } };
+  }
+
+  public void setBubbleVisible(boolean visible) {
+    if (bubble != null) {
+      if (!visible) tutupGelembung();
+bubble.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
+    }
+  }
+
+  private CharSequence rapi(CharSequence t) {
+if (t == null) return "";
+try {
+String[] baris = t.toString().split("\n", -1);
+android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+java.util.regex.Pattern pn = java.util.regex.Pattern.compile("^\\s*(\\d{1,3}\\s*[\\.\\)]|Jawaban\\b).*", java.util.regex.Pattern.CASE_INSENSITIVE);
+for (int i = 0; i < baris.length; i++) {
+String b = baris[i];
+boolean judul = pn.matcher(b).matches();
+if (judul && sb.length() > 0 && !sb.toString().endsWith("\n\n")) sb.append("\n");
+int a = sb.length();
+sb.append(b);
+if (judul) {
+sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), a, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF93C5FD), a, sb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+}
+if (i < baris.length - 1) sb.append("\n");
+}
+return sb;
+} catch (Exception e) { return t; }
+}
+private android.widget.TextView gelembung; private Runnable gelembungTutup;
+private void ikutiBola(final android.widget.TextView tv, final WindowManager.LayoutParams gp) {
+ui.postDelayed(new Runnable() { @Override public void run() {
+if (gelembung != tv || bubble == null) return;
+try {
+WindowManager.LayoutParams bl = (WindowManager.LayoutParams) bubble.getLayoutParams();
+int w = tv.getMeasuredWidth(), h = tv.getMeasuredHeight();
+int sw = ctx.getResources().getDisplayMetrics().widthPixels;
+int x = Math.max(0, Math.min(bl.x + bl.width / 2 - w / 2, sw - w));
+int y = bl.y - h - dp(6);
+if (y < 0) y = bl.y + bl.height + dp(6);
+if (x != gp.x || y != gp.y) { gp.x = x; gp.y = y; wm.updateViewLayout(tv, gp); }
+ui.postDelayed(this, 30);
+} catch (Exception e) { }
+} }, 30);
+}
+private void tutupGelembung() {
+if (gelembungTutup != null) ui.removeCallbacks(gelembungTutup);
+if (gelembung != null) { try { wm.removeView(gelembung); } catch (Exception e) { } gelembung = null; }
+}
+private long terakhirBicara; private int kataTerakhir = -1;
+private final java.util.Random acak = new java.util.Random();
+private final String[] kataSantai = {
+"Kamu sedang apa sih?", "Kamu ngapain?", "Halo, aku masih di sini!",
+"Lagi sibuk ya?", "Ada soal yang bikin pusing?", "Ketuk aku kalau butuh bantuan.",
+"Jangan lupa minum, ya!", "Hmm, aku bosan nih...", "Semangat belajarnya!",
+"Istirahatkan matamu sebentar.", "Sudah makan belum?", "{nama} siap bantu!",
+"Kok aku dicuekin?", "Mau belajar apa hari ini?", "Pelan-pelan saja, pasti bisa!" };
+private final Runnable santai = new Runnable() { @Override public void run() {
+if (bubble == null) return;
+boolean panelBuka = panel != null && panel.isAttachedToWindow() && panel.getVisibility() == View.VISIBLE;
+android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(android.content.Context.POWER_SERVICE);
+if (jedaSapaan() > 0 && bubble.getVisibility() == View.VISIBLE && !panelBuka && pm.isInteractive() && android.os.SystemClock.uptimeMillis() - terakhirBicara > 25000) {
+int i; do { i = acak.nextInt(kataSantai.length); } while (i == kataTerakhir);
+kataTerakhir = i;
+String n = ctx.getSharedPreferences("p", 0).getString("nama", "").trim();
+String k = acak.nextInt(3) == 0 ? sapaanWaktu() : kataSantai[i];
+// Robot 3D sudah bermain sendiri lewat sutradara di robot3d.html.
+if (!RobotBodyView.tigaDimensi()) NikoOtak.santai(ctx, aksiUntuk(k), k.replace("{nama}", n.isEmpty() ? "Nino" : n));
+}
+int j = jedaSapaan();
+ui.postDelayed(this, j == 0 ? 15000L : j * 1000L + acak.nextInt(10000));
+} };
+private int jedaSapaan() {
+int j = 45;
+try { j = Integer.parseInt(ctx.getSharedPreferences("p", 0).getString("jeda", "45")); } catch (Exception e) { }
+return j <= 0 ? 0 : Math.max(30, Math.min(j, 3600));
+}
+private String sapaanWaktu() {
+int h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+if (h >= 4 && h < 11) return "Selamat pagi! Sudah sarapan?";
+if (h >= 11 && h < 15) return "Selamat siang! Jangan lupa makan.";
+if (h >= 15 && h < 18) return "Selamat sore! Capek tidak?";
+return "Sudah malam, belum tidur?";
+}
+public static java.lang.ref.WeakReference<OverlayController> aktif;
+private WindowManager.LayoutParams aiLp;
+private View aiView;
+private android.animation.ValueAnimator aiAnim;
+private int aiGen = 0, aiBx, aiBy;
+private boolean aiJalan = false;
+
+public void jalankanAI(String teks, org.json.JSONArray langkah) {
+RobotBodyView.aksiGlobal(null, teks);
+RobotBodyView.sendiGlobal(langkah);
+aiGen++;
+if (aiAnim != null) aiAnim.cancel();
+if (aiLp == null || aiView == null || langkah == null || langkah.length() == 0) return;
+if (!aiJalan) { aiBx = aiLp.x; aiBy = aiLp.y; }
+aiJalan = true;
+aiStep(langkah, 0, aiGen);
+}
+
+private void aiStep(final org.json.JSONArray a, final int i, final int gen) {
+if (gen != aiGen || aiLp == null || aiView == null) return;
+if (i >= a.length() || i >= 8) { aiJalan = false; aiKe(aiBx, aiBy, 0f, 350, null, gen); return; }
+org.json.JSONObject o = a.optJSONObject(i);
+if (o == null) { aiStep(a, i + 1, gen); return; }
+float d = ctx.getResources().getDisplayMetrics().density * skala() * 2f;
+int x = aiBx + Math.round((float) Math.max(-30, Math.min(30, o.optDouble("x", 0))) * d);
+int y = aiBy + Math.round((float) Math.max(-30, Math.min(30, o.optDouble("y", 0))) * d);
+float r = (float) Math.max(-40, Math.min(40, o.optDouble("putar", 0)));
+long ms = Math.max(150, Math.min(800, o.optLong("ms", 300)));
+aiKe(x, y, r, ms, new Runnable() { public void run() { aiStep(a, i + 1, gen); } }, gen);
+}
+
+private void aiKe(int x, int y, float rot, long ms, final Runnable end, final int gen) {
+android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+final int x1 = Math.max(0, Math.min(x, dm.widthPixels - aiLp.width));
+final int y1 = Math.max(0, Math.min(y, dm.heightPixels - aiLp.height));
+final int x0 = aiLp.x, y0 = aiLp.y;
+final float r0 = aiView.getRotation(), r1 = rot;
+aiAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+aiAnim.setDuration(ms);
+aiAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+public void onAnimationUpdate(android.animation.ValueAnimator va) {
+float f = (Float) va.getAnimatedValue();
+try {
+aiLp.x = x0 + Math.round((x1 - x0) * f);
+aiLp.y = y0 + Math.round((y1 - y0) * f);
+aiView.setRotation(r0 + (r1 - r0) * f);
+wm.updateViewLayout(aiView, aiLp);
+} catch (Exception e) { }
+}});
+aiAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+public void onAnimationEnd(android.animation.Animator an) { if (gen == aiGen && end != null) end.run(); }
+});
+aiAnim.start();
+}
+
+private android.content.SharedPreferences.OnSharedPreferenceChangeListener ukuranLsn;
+public float skala() {
+String u = ctx.getSharedPreferences("p", 0).getString("ukuran", "2");
+if ("1".equals(u)) return 44f / 56f;
+if ("3".equals(u)) return 80f / 56f;
+try { int v = Integer.parseInt(u.trim()); if (v >= 60 && v <= 200) return v / 100f; } catch (Exception e) { }
+return 1f;
+}
+private int ukuranBola() {
+String u = ctx.getSharedPreferences("p", 0).getString("ukuran", "2");
+return dp(Math.round(56 * skala()));
+}
+private long pusingTerakhir; private int urutGeser = 0;
+private final String[] kataGeser = { "Aduh, aku pusing!", "Pelan-pelan, aku pusing!", "Kepalaku pusing nih!", "Stop dulu, aku pusing!" };
+private String aksiUntuk(String k) {
+if (k.startsWith("Selamat") || k.startsWith("Halo")) return "lambai";
+if (k.contains("bosan") || k.contains("dicuekin")) return "bola";
+if (k.contains("Semangat") || k.contains("bisa")) return "lompat";
+if (k.contains("Istirahat")) return "tidur";
+String[] a = { "kupu", "lari", "bola", "celingak", "menari" };
+return a[acak.nextInt(a.length)];
+}
+private int urutRiwayat = 0;
+public void simpanRiwayat(String teks) {
+try {
+android.content.SharedPreferences sp = ctx.getSharedPreferences("p", 0);
+org.json.JSONArray lama = new org.json.JSONArray(sp.getString("riwayat_bola", "[]"));
+org.json.JSONArray baru = new org.json.JSONArray();
+baru.put(new org.json.JSONObject().put("w", System.currentTimeMillis()).put("t", teks));
+for (int i = 0; i < lama.length() && baru.length() < 10; i++) baru.put(lama.getJSONObject(i));
+sp.edit().putString("riwayat_bola", baru.toString()).apply();
+urutRiwayat = 0;
+} catch (Exception e) { }
+}
+private void tampilRiwayat() {
+try {
+org.json.JSONArray a = new org.json.JSONArray(ctx.getSharedPreferences("p", 0).getString("riwayat_bola", "[]"));
+if (a.length() == 0) { resultView.setText("Belum ada riwayat."); return; }
+int i = urutRiwayat % a.length();
+urutRiwayat = i + 1;
+org.json.JSONObject o = a.getJSONObject(i);
+String jam = new java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.US).format(new java.util.Date(o.getLong("w")));
+resultView.setText("Riwayat " + (i + 1) + "/" + a.length() + " (" + jam + ")\n\n" + o.getString("t"));
+} catch (Exception e) { resultView.setText("Riwayat tidak bisa dibaca."); }
+}
+private void mulaiSantai() { ui.removeCallbacks(santai); ui.postDelayed(santai, 20000); }
+private long jawabanSampai;
+// Gelembung dari robot 3D saat bermain; "lama" = berapa milidetik ditampilkan.
+private void komentarGerak(String teks, int lama) {
+android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+boolean panelBuka = panel != null && panel.isAttachedToWindow() && panel.getVisibility() == View.VISIBLE;
+if (jedaSapaan() == 0 || bubble == null || bubble.getVisibility() != View.VISIBLE || panelBuka || !pm.isInteractive()) return;
+if (android.os.SystemClock.uptimeMillis() < jawabanSampai) return;
+tampilGelembung(teks, lama);
+}
+public void komentar(final String teks) {
+terakhirBicara = android.os.SystemClock.uptimeMillis();
+if (teks != null) jawabanSampai = terakhirBicara + Math.min(9000, 3000 + 70L * teks.length());
+tampilGelembung(teks, 0);
+}
+private void tampilGelembung(final String teks, final int lama) {
+ui.post(new Runnable() { @Override public void run() {
+try {
+tutupGelembung();
+if (teks == null || teks.trim().isEmpty() || bubble == null) return;
+android.widget.TextView tv = new android.widget.TextView(ctx);
+tv.setText(teks.trim()); tv.setTextColor(0xFF111111); tv.setTextSize(14);
+tv.setTypeface(null, android.graphics.Typeface.BOLD);
+tv.setPadding(dp(12), dp(8), dp(12), dp(8)); tv.setMaxWidth(dp(220));
+GradientDrawable g2 = new GradientDrawable(); g2.setColor(0xFFFFFFFF); g2.setCornerRadius(dp(16)); g2.setStroke(dp(1), 0x33000000);
+tv.setBackground(g2);
+tv.measure(View.MeasureSpec.makeMeasureSpec(dp(240), View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+int w = tv.getMeasuredWidth(), h = tv.getMeasuredHeight();
+WindowManager.LayoutParams bl = (WindowManager.LayoutParams) bubble.getLayoutParams();
+int sw = ctx.getResources().getDisplayMetrics().widthPixels;
+int x = Math.max(0, Math.min(bl.x + bl.width / 2 - w / 2, sw - w));
+int y = bl.y - h - dp(6);
+if (y < 0) y = bl.y + bl.height + dp(6);
+WindowManager.LayoutParams gp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+android.graphics.PixelFormat.TRANSLUCENT);
+gp.gravity = Gravity.TOP | Gravity.START; gp.x = x; gp.y = y;
+wm.addView(tv, gp);
+gelembung = tv;
+ikutiBola(tv, gp);
+gelembungTutup = new Runnable() { @Override public void run() { tutupGelembung(); } };
+ui.postDelayed(gelembungTutup, lama > 0 ? Math.min(20000, lama) : Math.min(9000, 3000 + 70L * teks.length()));
+} catch (Exception e) { }
+} });
+}
+public void showPanel(String text) {
+    if (panel == null) {
+      LinearLayout box = new LinearLayout(ctx);
+      box.setOrientation(LinearLayout.VERTICAL);
+      GradientDrawable g = new GradientDrawable();
+      g.setColor(Color.parseColor("#F2131a30"));
+      g.setCornerRadius(dp(16));
+      g.setStroke(dp(1), Color.parseColor("#24304f"));
+      box.setBackground(g);
+      box.setPadding(dp(14), dp(10), dp(14), dp(10));
+
+      resultView = new TextView(ctx) { @Override public void setText(CharSequence t, BufferType bt) { super.setText(t instanceof android.text.Spanned ? t : rapi(t), BufferType.SPANNABLE); } };
+      resultView.setTextColor(Color.WHITE);
+      resultView.setTextSize(17); resultView.setLineSpacing(dp(4), 1f);
+
+      ScrollView sv = new ScrollView(ctx);
+      sv.addView(resultView);
+
+      Button close = new Button(ctx);
+      close.setText("Tutup");
+      close.setOnClickListener(v -> hidePanel());
+
+      box.addView(sv, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+      final Button salin = new Button(ctx);
+      salin.setText("Salin");
+      salin.setOnClickListener(v -> {
+        try {
+          android.content.ClipboardManager cm = (android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
+          cm.setPrimaryClip(android.content.ClipData.newPlainText("Jawaban", resultView.getText().toString()));
+          salin.setText("Tersalin");
+          ui.postDelayed(() -> salin.setText("Salin"), 1500);
+        } catch (Exception e) { salin.setText("Gagal"); }
+      });
+      Button riwayat = new Button(ctx);
+      riwayat.setText("Riwayat");
+      riwayat.setOnClickListener(v -> tampilRiwayat());
+
+      LinearLayout baris = new LinearLayout(ctx);
+      baris.addView(riwayat, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+      baris.addView(salin, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+      baris.addView(close, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+      box.addView(baris, new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+      WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT, (int) (screenHeight * 0.45f),
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+      lp.gravity = Gravity.BOTTOM;
+      panel = box;
+      wm.addView(panel, lp);
+    }
+    resultView.setText(JawabanFormatter.format(text));
+  }
+
+  public void hidePanel() {
+    if (panel != null) {
+      try {
+        wm.removeView(panel);
+      } catch (Exception ignored) {
+      }
+      panel = null;
+    }
+  }
+
+  public void destroy() {
+    tutupGelembung();
+    RobotBodyView.bicaraBola = null;
+    RobotBodyView.bicaraGerak = null;
+    RobotBodyView.bolehMain = null;
+    ui.removeCallbacksAndMessages(null);
+    hidePanel();
+    if (bubble != null) {
+      try {
+        wm.removeView(bubble);
+      } catch (Exception ignored) {
+      }
+      bubble = null;
+    }
+  }
+}
+package com.nazril.asisten;
+
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class JawabanFormatter {
+    private static final int WARNA_NOMOR = Color.parseColor("#7CC4FF");
+    private static final int WARNA_JAWABAN = Color.parseColor("#FFD54F");
+    private static final boolean UBAH_KATA_JADI_SIMBOL = true;
+    private static final String[] URUTAN = {"pertama","kedua","ketiga","keempat","kelima","keenam","ketujuh","kedelapan","kesembilan","kesepuluh"};
+    private static final Pattern POLA_SOAL = Pattern.compile(
+        "(?i)soal\\s+(?:nomor\\s*)?(\\d+|pertama|kedua|ketiga|keempat|kelima|keenam|ketujuh|kedelapan|kesembilan|kesepuluh)\\s+jawabannya\\s+([A-E])\\b\\s*[.,:]?");
+    private static final int FLAG = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+
+    private JawabanFormatter() {}
+
+    public static SpannableStringBuilder format(String mentah) {
+        SpannableStringBuilder out = new SpannableStringBuilder();
+        if (mentah == null) return out;
+        String teks = bersihkan(mentah);
+        Matcher m = POLA_SOAL.matcher(teks);
+        int prevEnd = 0;
+        String prevNo = null, prevHuruf = null;
+        while (m.find()) {
+            if (prevNo == null) tambahParagraf(out, teks.substring(0, m.start()));
+            else tambahBlok(out, prevNo, prevHuruf, teks.substring(prevEnd, m.start()));
+            prevNo = nomor(m.group(1));
+            prevHuruf = m.group(2).toUpperCase();
+            prevEnd = m.end();
+        }
+        if (prevNo == null) tambahParagraf(out, teks);
+        else tambahBlok(out, prevNo, prevHuruf, teks.substring(prevEnd));
+        while (out.length() > 0 && out.charAt(out.length() - 1) == '\n')
+            out.delete(out.length() - 1, out.length());
+        return out;
+    }
+
+    private static void tambahBlok(SpannableStringBuilder out, String no, String huruf, String cara) {
+        String bNo = "No. " + no, bJwb = "Jawaban: " + huruf;
+        int s = out.length();
+        out.append(bNo).append("   ").append(bJwb);
+        int e = out.length();
+        out.setSpan(new StyleSpan(Typeface.BOLD), s, e, FLAG);
+        out.setSpan(new RelativeSizeSpan(1.1f), s, e, FLAG);
+        out.setSpan(new ForegroundColorSpan(WARNA_NOMOR), s, s + bNo.length(), FLAG);
+        out.setSpan(new ForegroundColorSpan(WARNA_JAWABAN), e - bJwb.length(), e, FLAG);
+        out.append("\n");
+        for (String k : pecahKalimat(cara)) out.append("• ").append(rapikanRumus(k)).append("\n");
+        out.append("\n");
+    }
+
+    private static void tambahParagraf(SpannableStringBuilder out, String isi) {
+        List<String> ks = pecahKalimat(isi);
+        if (ks.isEmpty()) return;
+        for (String k : ks) out.append("• ").append(rapikanRumus(k)).append("\n");
+        out.append("\n");
+    }
+
+    private static List<String> pecahKalimat(String s) {
+        List<String> hasil = new ArrayList<>();
+        s = s.replaceAll("^[\\s.,:;]+", "").trim();
+        if (s.isEmpty()) return hasil;
+        for (String k : s.split("(?<=[.!?])\\s+")) {
+            k = k.trim();
+            if (k.length() > 1) hasil.add(k);
+        }
+        return hasil;
+    }
+
+    private static String nomor(String s) {
+        if (s.matches("\\d+")) return s;
+        for (int i = 0; i < URUTAN.length; i++)
+            if (URUTAN[i].equalsIgnoreCase(s)) return String.valueOf(i + 1);
+        return s;
+    }
+
+    private static String bersihkan(String s) {
+        s = s.replace("\\times", "×").replace("\\cdot", "×").replace("\\div", "÷");
+        s = s.replace("\\left", "").replace("\\right", "");
+        s = s.replaceAll("\\\\frac\\{([^}]*)\\}\\{([^}]*)\\}", "$1/$2");
+        s = s.replace("\\(", "").replace("\\)", "").replace("\\[", "").replace("\\]", "");
+        s = s.replace("$", "").replace("**", "").replace("__", "").replace("`", "");
+        s = s.replaceAll("(?m)^\\s*#+\\s*", "");
+        return s.replaceAll("\\s+", " ").trim();
+    }
+
+    private static String rapikanRumus(String s) {
+        if (!UBAH_KATA_JADI_SIMBOL) return s;
+        s = s.replaceAll("(\\d+)\\s+per\\s+(\\d+)", "$1/$2");
+        s = s.replaceAll("(?i)\\s+sama dengan\\s+", " = ");
+        s = s.replaceAll("(?i)\\s+(?:dikalikan|dikali|kali)\\s+", " × ");
+        s = s.replaceAll("(?i)\\s+(?:ditambahkan|ditambah)\\s+", " + ");
+        s = s.replaceAll("(?i)\\s+dikurangi\\s+", " − ");
+        s = s.replaceAll("(?i)\\s+dibagi\\s+", " ÷ ");
+        return s;
+    }
+}

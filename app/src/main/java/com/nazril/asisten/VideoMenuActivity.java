@@ -11,7 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** Menu pilihan jenis video: Video AI, Video AI 3D, dan Video 3D Orang Lidi. */
+/** Menu pilihan jenis video: Video 2D, Video AI, Video AI 3D, dan Video 3D Orang Lidi. */
 public class VideoMenuActivity extends Activity {
   private static final int BG = 0xFF0A0F2C, PANEL = 0xFF141B4D, TXT = 0xFFFFFFFF, SUB = 0xFFA9C4FF;
 
@@ -31,6 +31,9 @@ public class VideoMenuActivity extends Activity {
     s.setPadding(0, dp(6), 0, dp(10));
     root.addView(s);
 
+    kartu(root, "Video 2D",
+        "Animasi 2D kartun datar dengan tokoh, latar, narasi suara, musik, dan subtitel. Cocok untuk cerita anak dan penjelasan. Tanpa kredit gambar.",
+        v -> bukaKelas("com.nazril.asisten.Video2DMakerActivity", "Video 2D"));
     kartu(root, "Video AI",
         "Gambar nyata per adegan dibuat AI sesuai cerita, lengkap dengan narasi berekspresi, subtitel, dan musik. Bisa sunting naskah dan ulangi gambar.",
         v -> startActivity(new Intent(this, VideoAiActivity.class)));
@@ -48,6 +51,17 @@ public class VideoMenuActivity extends Activity {
       startActivity(new Intent(this, Class.forName("com.nazril.asisten.Video3DActivity")));
     } catch (ClassNotFoundException e) {
       android.widget.Toast.makeText(this, "Video 3D Orang Lidi belum tersedia di versi ini.", android.widget.Toast.LENGTH_LONG).show();
+    } catch (Throwable e) {
+      android.widget.Toast.makeText(this, "Gagal membuka: " + e, android.widget.Toast.LENGTH_LONG).show();
+    }
+  }
+
+  /** Dibuka lewat nama kelas supaya menu tetap bisa dikompilasi walau layarnya belum ada di proyek. */
+  private void bukaKelas(String nama, String label) {
+    try {
+      startActivity(new Intent(this, Class.forName(nama)));
+    } catch (ClassNotFoundException e) {
+      android.widget.Toast.makeText(this, label + " belum tersedia di versi ini.", android.widget.Toast.LENGTH_LONG).show();
     } catch (Throwable e) {
       android.widget.Toast.makeText(this, "Gagal membuka: " + e, android.widget.Toast.LENGTH_LONG).show();
     }

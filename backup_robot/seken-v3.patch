@@ -1,0 +1,166 @@
+diff --git a/app/src/main/java/com/nazril/asisten/AssistService.java b/app/src/main/java/com/nazril/asisten/AssistService.java
+index 89ccfb5..776bc63 100644
+--- a/app/src/main/java/com/nazril/asisten/AssistService.java
++++ b/app/src/main/java/com/nazril/asisten/AssistService.java
+@@ -30,7 +30,10 @@ public class AssistService extends Service implements OverlayController.Listener
+   private OverlayController overlay;
+   private GeminiVisionClient client;
+   private boolean want = false, busy = false;
+-private int halaman = 0, sigLalu = 0; private boolean lanjut = false; private final StringBuilder semua = new StringBuilder();
++private int halaman = 0, ulang = 0; private boolean lanjut = false;
++  // Jejak layar untuk mengenali layar yang sama
++  private int[] jejakLalu, jejakAwal, simpanAwal, simpanAkhir;
++  private String hasilSimpan; private final StringBuilder semua = new StringBuilder();
+   private volatile boolean dead = false;
+   private int sw, sh;
+ 
+@@ -127,7 +130,7 @@ private int halaman = 0, sigLalu = 0; private boolean lanjut = false; private fi
+   @Override
+   public void onCaptureRequested() {
+     if (busy || dead) return;
+-    busy = true; if (!lanjut) { halaman = 0; semua.setLength(0); sigLalu = 0; } lanjut = false;
++    busy = true; if (!lanjut) { halaman = 0; ulang = 0; semua.setLength(0); jejakLalu = null; } lanjut = false;
+     overlay.hidePanel();
+     overlay.setBubbleVisible(false);
+ 
+@@ -153,13 +156,29 @@ na.ambilLayar(b -> ui.post(() -> { if (dead) { b.recycle(); } else { analyze(b);
+     stopSelf();
+   }
+ 
+-  private int sigBmp(Bitmap b) {
+-Bitmap t = Bitmap.createScaledBitmap(b, 16, 16, true);
+-int h = 17;
+-for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { int c = t.getPixel(x, y); h = h * 31 + ((c >> 20) & 15) * 256 + ((c >> 12) & 15) * 16 + ((c >> 4) & 15); }
+-if (t != b) t.recycle();
+-return h;
+-}
++  // Rata-rata terang tiap kotak 4x4 piksel, tanpa bilah status (jam) dan tombol navigasi.
++  private int[] jejak(Bitmap b) {
++    int w = b.getWidth(), atas = b.getHeight() / 20, h = b.getHeight() - atas - b.getHeight() * 7 / 100;
++    int[] p = new int[w * h];
++    b.getPixels(p, 0, w, 0, atas, w, h);
++    int kw = w / 4, kh = h / 4;
++    int[] j = new int[kw * kh];
++    for (int y = 0; y < kh * 4; y++)
++      for (int x = 0; x < kw * 4; x++) {
++        int c = p[y * w + x];
++        j[(y / 4) * kw + x / 4] += (((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255)) / 10;
++      }
++    return j;
++  }
++
++  // Sengaja ketat: satu angka saja berubah sudah dianggap layar berbeda.
++  private boolean layarSama(int[] a, int[] b) {
++    if (a == null || b == null || a.length != b.length) return false;
++    int beda = 0;
++    for (int i = 0; i < a.length; i++)
++      if (Math.abs(a[i] - b[i]) > 12 * 16 && ++beda > 3) return false;
++    return true;
++  }
+ private void analyze(final Bitmap bmp) {
+     overlay.setBubbleVisible(true);
+     String nm = getSharedPreferences("p", 0).getString("nama", "").trim();
+@@ -168,14 +187,18 @@ private void analyze(final Bitmap bmp) {
+     new Thread(() -> {
+       String ans;
+       try {
+-        int sg = sigBmp(bmp);
+-if (halaman > 0 && sg == sigLalu) { ans = "##END##"; }
+-else {
+-sigLalu = sg;
+-String kt = semua.length() > 400 ? semua.substring(semua.length() - 400) : semua.toString();
+-GeminiVisionClient.konteks = halaman == 0 ? "" : "Ini lanjutan setelah layar digeser ke bawah. Soal yang sudah dijawab sebelumnya (jangan dijawab ulang): " + kt + " Jawab hanya soal baru yang belum ada di situ. ";
+-ans = client.analyzeScreenshot(bmp);
+-}
++        int[] kini = jejak(bmp);
++        if (halaman > 0 && layarSama(kini, jejakLalu)) {
++          ans = "##SAMA##";
++        } else if (halaman == 0 && hasilSimpan != null && (layarSama(kini, simpanAwal) || layarSama(kini, simpanAkhir))) {
++          ans = "##ULANG##";
++        } else {
++          jejakLalu = kini;
++          if (halaman == 0) jejakAwal = kini;
++          String kt = semua.length() > 1500 ? semua.substring(semua.length() - 1500) : semua.toString();
++          GeminiVisionClient.konteks = halaman == 0 ? "" : "Ini lanjutan setelah layar digeser ke bawah. Soal yang sudah dijawab sebelumnya (jangan dijawab ulang): " + kt + " Jawab hanya soal baru yang belum ada di situ. ATURAN KHUSUS LANJUTAN, mengalahkan aturan lain: kalau di layar ini tidak ada soal sama sekali, balas HANYA [TANPA_SOAL]. Kalau semua soal yang terlihat sudah dijawab sebelumnya, balas HANYA [SAMA]. ";
++          ans = client.analyzeScreenshot(bmp);
++        }
+       } catch (Exception e) {
+         ans = "Gagal: " + pesanJelas(e);
+       }
+@@ -247,21 +270,55 @@ float x = d2.widthPixels * 0.5f;
+ na.swipe(x, d2.heightPixels * 0.78f, x, d2.heightPixels * 0.28f, 450);
+ ui.postDelayed(() -> { if (dead) return; if (mintaStop) { akhiriScan(); return; } lanjut = true; onCaptureRequested(); }, 1500);
+ }
++  private void ingat(String hasil, boolean sampaiAkhir) {
++    hasilSimpan = hasil;
++    simpanAwal = jejakAwal;
++    simpanAkhir = sampaiAkhir ? jejakLalu : null;
++  }
++
++  // Menangani layar tanpa soal baru. Hasil true berarti sudah selesai diurus.
++  private boolean tanpaSoalBaru(String s) {
++    boolean ulangan = s.equals("##ULANG##");
++    boolean kosong = s.contains("[TANPA_SOAL]");
++    boolean sama = s.equals("##SAMA##") || s.contains("[SAMA]");
++    if (!ulangan && (halaman == 0 || (!kosong && !sama))) return false;
++    busy = false;
++    overlay.setBubbleVisible(true);
++    if (ulangan) {
++      overlay.showPanel(hasilSimpan + "\n\n(Layar yang sama: ini jawaban sebelumnya, tidak memakai kuota.)");
++      return true;
++    }
++    if (mintaStop) { akhiriScan(); return true; }
++    if (!kosong && ++ulang < 2 && NikoAccess.inst != null) {
++      tampilStop();
++      overlay.hidePanel();
++      ui.postDelayed(() -> geserLayar(), 300);
++      return true;
++    }
++    sembunyiStop();
++    String catatan = kosong ? "Berhenti: tidak ada soal lagi."
++      : ulang >= 2 ? "Berhenti: soal yang sama terlihat 3 kali." : "Scan dihentikan.";
++    String hasil = semua.toString();
++    ingat(hasil, true);
++    overlay.simpanRiwayat(hasil);
++    overlay.showPanel(hasil + "\n\n(" + catatan + ")");
++    return true;
++  }
+ private void done(String s) {
++if (dead) return;
++if (tanpaSoalBaru(s)) return;
+ String aksi = null, komen = null;
+ java.util.regex.Matcher mt = java.util.regex.Pattern.compile("^\\s*\\[(\\w+)(?:\\|([^\\]]*))?\\]\\s*").matcher(s);
+ if (mt.find()) { aksi = mt.group(1); komen = mt.group(2); s = s.substring(mt.end()); }
+-    if (dead) return;
+     busy = false;
+     overlay.setBubbleVisible(true);
+-    boolean habis = s.startsWith("##END##");
+-boolean galat = !habis && (s.startsWith("Gagal") || s.startsWith("Tidak ada gambar"));
++boolean galat = s.startsWith("Gagal") || s.startsWith("Tidak ada gambar");
+ boolean lagi = false;
+ java.util.regex.Matcher ml = java.util.regex.Pattern.compile("\\s*\\[LANJUT\\]\\s*$", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(s);
+ if (ml.find()) { lagi = true; s = s.substring(0, ml.start()); }
+-if (!galat && !habis) { halaman++; if (semua.length() > 0) semua.append("\n\n"); semua.append(s.trim()); }
++if (!galat) { halaman++; ulang = 0; if (semua.length() > 0) semua.append("\n\n"); semua.append(s.trim()); }
+ RobotBodyView.aksiGlobal(aksi, komen);
+-if (lagi && !galat && !habis && halaman < 6 && NikoAccess.inst != null && !mintaStop) {
++if (lagi && !galat && halaman < 6 && NikoAccess.inst != null && !mintaStop) {
+ tampilStop();
+ overlay.hidePanel();
+ ui.postDelayed(() -> geserLayar(), 300);
+@@ -269,10 +326,13 @@ return;
+ }
+ mintaStop = false; sembunyiStop();
+ String tampil = semua.toString();
+-if (tampil.isEmpty()) tampil = habis ? "Tidak ada yang berubah di layar." : s;
++if (tampil.isEmpty()) tampil = s;
+ else if (galat) tampil = tampil + "\n\n(" + s + ")";
+ else if (lagi && halaman >= 6) tampil = tampil + "\n\n(Berhenti di halaman 6. Ketuk bola lagi untuk lanjut.)";
+-if (!galat && semua.length() > 0) overlay.simpanRiwayat(tampil);
++if (!galat && semua.length() > 0) {
++  overlay.simpanRiwayat(tampil);
++  ingat(semua.toString(), !(lagi && halaman >= 6));
++}
+ overlay.showPanel(tampil);
+   }
+ 
