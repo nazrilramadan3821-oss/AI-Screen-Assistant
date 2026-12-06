@@ -721,6 +721,11 @@ public class VideoAiActivity extends Activity {
       uriGaleri = dst;
       return dst;
     }
+    // Android 8 dan 9: menulis ke folder Movies butuh izin penyimpanan (Android 10+ tidak perlu)
+    if (checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE") != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"}, 12);
+      throw new IllegalStateException("Beri izin penyimpanan, lalu tekan tombolnya lagi.");
+    }
     File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "AI Screen Assistant");
     if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Folder Movies tidak bisa dibuat (izin penyimpanan?).");
     File dst = new File(dir, nama);
