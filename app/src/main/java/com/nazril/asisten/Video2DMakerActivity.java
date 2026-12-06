@@ -127,32 +127,53 @@ public class Video2DMakerActivity extends Activity {
             if (dir == null) dir = getFilesDir();
             File keluar = new File(dir, "video2d_" + System.currentTimeMillis() + ".mp4");
 
-            Video2D.make(getApplicationContext(), adegan, suara.isChecked(),
-                    UKURAN[pilih[0]][0], UKURAN[pilih[0]][1], pilih[1], keluar,
-                    new Video2D.Callback() {
-                        @Override
-                        public void onProgress(int persen, String info) {
-                            status.setText("Membuat video... " + persen + "%");
-                        }
+                    final Video2D.Settings st = new Video2D.Settings();
+        st.shortSide = 720;
+        final String[] ASPEK = {"9:16", "4:5", "16:9"};
+        final String[] SUARA = {"auto", "pria", "wanita", "ceria", "berat"};
+        st.aspect = ASPEK[pilih[0]];
+        st.voice = SUARA[pilih[1]];
+        final File hasil = keluar;
 
-                        @Override
-                        public void onDone(File f, String catatan) {
-                            lastVideo = f;
-                            tombol.setEnabled(true);
-                            btnSave.setEnabled(true);
-                            status.setText("Selesai. " + catatan + "\nKetuk Simpan ke Galeri.");
-                            video.setVideoURI(Uri.fromFile(f));
-                            video.setOnPreparedListener(mp -> mp.setLooping(true));
-                            video.start();
-                        }
-
-                        @Override
-                        public void onError(String pesan) {
-                            tombol.setEnabled(true);
-                            status.setText("Gagal: " + pesan);
-                        }
-                    });
+        new Thread(() -> {
+            try {
+                List<VideoScriptAi.Scene> scenes = new ArrayList<>();
+                for (String baris : adegan) {
+                    String tema = "hutan";
+                    String teks = baris;
+                    int p = baris.indexOf('|');
+                    if (p > 0) {
+                        tema = baris.substring(0, p).trim();
+                        teks = baris.substring(p + 1).trim();
+                    }
+                    VideoScriptAi.Scene sc = new VideoScriptAi.Scene();
+                    sc.text = teks;
+                    sc.kind = "isi";
+                    sc.visual = "star";
+                    sc.bg = tema;
+                    scenes.add(sc);
+                }
+                Video2D.render(getApplicationContext(), scenes, st, true, hasil,
+                    (persen, pesan) -> runOnUiThread(() ->
+                        status.setText("Membuat video... " + persen + "% " + pesan)));
+                runOnUiThread(() -> {
+                    lastVideo = hasil;
+                    tombol.setEnabled(true);
+                    btnSave.setEnabled(true);
+                    status.setText("Selesai.\nKetuk Simpan ke Galeri.");
+                    video.setVideoURI(Uri.fromFile(hasil));
+                    video.setOnPreparedListener(mp -> mp.setLooping(true));
+                    video.start();
+                });
+            } catch (Throwable e) {
+                runOnUiThread(() -> {
+                    tombol.setEnabled(true);
+                    status.setText("Gagal: " + e);
+                });
+            }
+        }).start();
         });
+            
     }
 
     private String simpanKeGaleri(File src) {
