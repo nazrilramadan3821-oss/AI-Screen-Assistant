@@ -20,8 +20,11 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import android.text.Layout;
+import android.text.Spannable;
+import android.text.SpannableString;
 import android.text.StaticLayout;
 import android.text.TextPaint;
+import android.text.style.ForegroundColorSpan;
 import android.util.Base64;
 import android.view.Surface;
 
@@ -36,11 +39,16 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.ByteBuffer;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Random;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -52,18 +60,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Generator video AI gaya "gambar AI per adegan" (pengganti Video2D bergaya kartun).
  *
- * Alur:
- *   1. Gemini (worker niko-gemini) menulis naskah: narasi + prompt gambar per adegan, tokoh konsisten.
- *   2. Worker niko-gambar membuat satu gambar per adegan dari prompt itu (sinematik / realistis).
- *   3. TTS membacakan narasi; durasi adegan mengikuti panjang suara.
- *   4. Tiap gambar digerakkan (zoom/geser sinematik), crossfade antar adegan, subtitel, musik latar tipis.
- *   5. Semua dienkode H.264 + AAC menjadi MP4 (tanpa izin rekam layar).
- *
- * Semua pemanggilan bersifat blocking: jalankan dari thread latar.
+ * Tahap (masing-masing blocking, panggil dari thread latar atau VideoAiService):
+ *   naskah()      AI menulis judul, penutup, narasi, prompt gambar, gerak kamera, tempo, suasana suara per adegan
+ *   gambarSemua() / gambarSatu()   gambar AI per adegan (cache menurut prompt, hemat kredit)
+ *   renderAkhir() suara Gemini + ambient + musik + gerak kamera + kartu judul/penutup + subtitel sorot kata -> MP4
+ * Proyek (naskah + gambar) tersimpan di penyimpanan aplikasi sehingga bisa dilanjutkan.
  */
 public class VideoAi {
 
-  // ================================================================ pengaturan
+  // ================================================================ data
 
   public static class Settings {
     public int shortSide = 720;          // 480, 720, 1080, 1440, 2160
@@ -72,13 +77,17 @@ public class VideoAi {
     public int fps = 30;                 // 24, 30, 60
     public int durSec = 0;               // 0 = otomatis (6-8 adegan); selain itu target total detik
     public String gaya = "sinematik";    // sinematik | dokumenter | lukisan | render3d
-    public String voice = "auto";        // auto | pria | wanita | ceria | berat | normal
+    public String genre = "umum";        // umum | edukasi | cerita | promosi | berita | motivasi
+    public String voice = "auto";        // auto | pria | wanita | ceria | berat
     public boolean narasi = true;
-    public boolean suaraAi = true;       // suara ekspresif dari Gemini TTS; gagal -> otomatis pakai TTS bawaan HP
+    public boolean suaraAi = true;       // suara ekspresif Gemini; gagal -> suara bawaan HP
     public boolean subtitle = true;
+    public boolean kartuJudul = true;    // kartu judul di awal dan kartu penutup di akhir
     public boolean musik = true;
+    public boolean ambien = true;        // suara suasana (hujan, ombak, pasar, dst.) per adegan
     public boolean rapikanAi = true;     // false: tiap baris pengguna dipakai persis sebagai narasi
     public float musikVol = 0.05f;
+    public float ambienVol = 0.07f;
 
     public int w() { return dim(true); }
     public int h() { return dim(false); }
@@ -94,29 +103,183 @@ public class VideoAi {
       return (int) Math.min(60_000_000L, Math.max(500_000L, (long) (w() * (double) h() * fps * bpp)));
     }
     public String label() { return shortSide + "p " + aspect + " " + fps + "fps " + quality; }
+
+    JSONObject toJson() throws Exception {
+      return new JSONObject().put("shortSide", shortSide).put("aspect", aspect).put("quality", quality).put("fps", fps)
+          .put("durSec", durSec).put("gaya", gaya).put("genre", genre).put("voice", voice).put("narasi", narasi)
+          .put("suaraAi", suaraAi).put("subtitle", subtitle).put("kartuJudul", kartuJudul).put("musik", musik)
+          .put("ambien", ambien).put("rapikanAi", rapikanAi);
+    }
+    void dariJson(JSONObject o) {
+      if (o == null) return;
+      shortSide = o.optInt("shortSide", shortSide); aspect = o.optString("aspect", aspect);
+      quality = o.optString("quality", quality); fps = o.optInt("fps", fps); durSec = o.optInt("durSec", durSec);
+      gaya = o.optString("gaya", gaya); genre = o.optString("genre", genre); voice = o.optString("voice", voice);
+      narasi = o.optBoolean("narasi", narasi); suaraAi = o.optBoolean("suaraAi", suaraAi);
+      subtitle = o.optBoolean("subtitle", subtitle); kartuJudul = o.optBoolean("kartuJudul", kartuJudul);
+      musik = o.optBoolean("musik", musik); ambien = o.optBoolean("ambien", ambien);
+      rapikanAi = o.optBoolean("rapikanAi", rapikanAi);
+    }
   }
 
   public interface Callback { void onProgress(int pct, String msg); }
 
-  /** Hasil naskah per adegan. */
+  /** Satu adegan. */
   public static class Adegan {
     public String narasi = "";
-    public String prompt = "";
-    public String emosi = "";       // arahan gaya suara (bahasa Inggris) untuk Gemini TTS
-    public File gambar;     // berkas jpg di cache (null jika belum/gagal dibuat)
-    short[] pcm;            // narasi 44,1 kHz mono (null jika tanpa suara)
+    public String prompt = "";           // prompt gambar (Inggris), boleh disunting pengguna
+    public String emosi = "";            // arahan gaya suara (Inggris) untuk Gemini TTS
+    public String gerak = "auto";        // zoom_in | zoom_out | pan_kiri | pan_kanan | naik | turun | auto
+    public String tempo = "sedang";      // tenang | sedang | cepat
+    public String suasana = "";          // hujan | ombak | angin | hutan | malam | kota | keramaian | "" (hening)
+    public File gambar;                  // berkas jpg (null jika belum/gagal dibuat)
+    short[] pcm;                         // narasi 44,1 kHz mono
     float nat, dur, start;
+  }
+
+  /** Satu proyek video: judul, penutup, daftar adegan. */
+  public static class Proyek {
+    public String id;
+    public String input = "";
+    public String judul = "";
+    public String penutup = "";
+    public long diubah;
+    public final List<Adegan> adegan = new ArrayList<>();
+  }
+
+  /** Ringkasan proyek tersimpan untuk daftar pilihan. */
+  public static class Ringkas {
+    public String id, judul;
+    public long diubah;
+    public int jumlah;
   }
 
   private static final String URL_GEMINI = "https://niko-gemini.nazril-niko.workers.dev/?api=generativelanguage&model=gemini-flash-lite-latest";
   private static final String URL_GAMBAR = "https://niko-gambar.nazril-niko.workers.dev";
   private static final int SR = 44100;
   private static final String AVC = "video/avc";
+  static final String[] GERAK = {"zoom_in", "zoom_out", "pan_kiri", "pan_kanan", "naik", "turun"};
+  static final String[] SUASANA = {"hujan", "ombak", "angin", "hutan", "malam", "kota", "keramaian"};
 
   /** Set true dari UI untuk membatalkan; dicek di sela tiap langkah. */
   public static volatile boolean batal = false;
 
   private static void cek() throws Exception { if (batal) throw new Exception("Dibatalkan."); }
+
+  // ================================================================ penyimpanan proyek
+
+  static File dirGambar(Context c) { File d = new File(c.getFilesDir(), "videoai/img"); d.mkdirs(); return d; }
+  static File dirProyek(Context c) { File d = new File(c.getFilesDir(), "videoai/proyek"); d.mkdirs(); return d; }
+  static File dirTemp(Context c) { File d = new File(c.getCacheDir(), "videoai"); d.mkdirs(); return d; }
+
+  private static String tulisBerkas(File f, String isi) throws Exception {
+    try (OutputStream os = new java.io.FileOutputStream(f)) { os.write(isi.getBytes("UTF-8")); }
+    return f.getName();
+  }
+
+  private static String bacaBerkas(File f) throws Exception {
+    try (InputStream is = new FileInputStream(f)) { return baca(is); }
+  }
+
+  /** Menyimpan proyek (naskah + referensi gambar + pengaturan). Gagal diam-diam: penyimpanan tidak boleh menghentikan kerja. */
+  public static void simpanProyek(Context ctx, Proyek p, Settings st) {
+    try {
+      if (p.id == null) p.id = String.valueOf(System.currentTimeMillis());
+      p.diubah = System.currentTimeMillis();
+      JSONObject j = new JSONObject().put("id", p.id).put("judul", p.judul).put("penutup", p.penutup)
+          .put("input", p.input).put("diubah", p.diubah).put("set", st.toJson());
+      JSONArray arr = new JSONArray();
+      for (Adegan a : p.adegan) {
+        arr.put(new JSONObject().put("narasi", a.narasi).put("prompt", a.prompt).put("emosi", a.emosi)
+            .put("gerak", a.gerak).put("tempo", a.tempo).put("suasana", a.suasana)
+            .put("gambar", a.gambar == null ? "" : a.gambar.getName()));
+      }
+      j.put("adegan", arr);
+      tulisBerkas(new File(dirProyek(ctx), p.id + ".json"), j.toString());
+    } catch (Throwable ignored) {}
+  }
+
+  public static List<Ringkas> daftarProyek(Context ctx) {
+    List<Ringkas> out = new ArrayList<>();
+    File[] fs = dirProyek(ctx).listFiles();
+    if (fs == null) return out;
+    for (File f : fs) {
+      try {
+        JSONObject j = new JSONObject(bacaBerkas(f));
+        Ringkas r = new Ringkas();
+        r.id = j.getString("id");
+        r.judul = j.optString("judul", "").trim();
+        if (r.judul.isEmpty()) {
+          String in = j.optString("input", "").trim().replace('\n', ' ');
+          r.judul = in.length() > 40 ? in.substring(0, 40) + "..." : in;
+        }
+        r.diubah = j.optLong("diubah", f.lastModified());
+        r.jumlah = j.optJSONArray("adegan") == null ? 0 : j.getJSONArray("adegan").length();
+        out.add(r);
+      } catch (Throwable ignored) {}
+    }
+    Collections.sort(out, new Comparator<Ringkas>() {
+      @Override public int compare(Ringkas a, Ringkas b) { return Long.compare(b.diubah, a.diubah); }
+    });
+    return out;
+  }
+
+  /** Memuat proyek; pengaturan tersimpannya disalin ke st. */
+  public static Proyek muatProyek(Context ctx, String id, Settings st) throws Exception {
+    JSONObject j = new JSONObject(bacaBerkas(new File(dirProyek(ctx), id + ".json")));
+    Proyek p = new Proyek();
+    p.id = j.getString("id");
+    p.judul = j.optString("judul", "");
+    p.penutup = j.optString("penutup", "");
+    p.input = j.optString("input", "");
+    p.diubah = j.optLong("diubah", 0);
+    if (st != null) st.dariJson(j.optJSONObject("set"));
+    JSONArray arr = j.getJSONArray("adegan");
+    File img = dirGambar(ctx);
+    for (int i = 0; i < arr.length(); i++) {
+      JSONObject o = arr.getJSONObject(i);
+      Adegan a = new Adegan();
+      a.narasi = o.optString("narasi", ""); a.prompt = o.optString("prompt", ""); a.emosi = o.optString("emosi", "");
+      a.gerak = o.optString("gerak", "auto"); a.tempo = o.optString("tempo", "sedang");
+      a.suasana = o.optString("suasana", "");
+      String g = o.optString("gambar", "");
+      if (!g.isEmpty() && new File(img, g).exists()) a.gambar = new File(img, g);
+      p.adegan.add(a);
+    }
+    return p;
+  }
+
+  public static void hapusProyek(Context ctx, String id) {
+    new File(dirProyek(ctx), id + ".json").delete();
+    pangkasGambar(ctx);
+  }
+
+  /** Menghapus gambar yatim (tidak dipakai proyek mana pun) yang lebih tua dari file ke-120 terbaru. */
+  static void pangkasGambar(Context ctx) {
+    try {
+      Set<String> dipakai = new HashSet<>();
+      File[] ps = dirProyek(ctx).listFiles();
+      if (ps != null) {
+        // simpan hanya 15 proyek terbaru
+        Arrays.sort(ps, new Comparator<File>() {
+          @Override public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); }
+        });
+        for (int i = 0; i < ps.length; i++) {
+          if (i >= 15) { ps[i].delete(); continue; }
+          try {
+            JSONArray arr = new JSONObject(bacaBerkas(ps[i])).getJSONArray("adegan");
+            for (int k = 0; k < arr.length(); k++) dipakai.add(arr.getJSONObject(k).optString("gambar", ""));
+          } catch (Throwable ignored) {}
+        }
+      }
+      File[] gs = dirGambar(ctx).listFiles();
+      if (gs == null) return;
+      Arrays.sort(gs, new Comparator<File>() {
+        @Override public int compare(File a, File b) { return Long.compare(b.lastModified(), a.lastModified()); }
+      });
+      for (int i = 120; i < gs.length; i++) if (!dipakai.contains(gs[i].getName())) gs[i].delete();
+    } catch (Throwable ignored) {}
+  }
 
   // ================================================================ dukungan perangkat
 
@@ -141,46 +304,48 @@ public class VideoAi {
 
   // ================================================================ tahapan (naskah -> gambar -> render)
 
-  private static File dirKerja(Context ctx) {
-    File dir = new File(ctx.getCacheDir(), "videoai");
-    if (!dir.exists()) dir.mkdirs();
-    return dir;
+  /** Tahap 1: AI menulis naskah (1 kredit chat). Proyek langsung disimpan. */
+  public static Proyek naskah(Context ctx, String input, Settings st) throws Exception {
+    batal = false;
+    Proyek p = tulisNaskah(input, st);
+    if (p.adegan.isEmpty()) throw new Exception("Naskah kosong.");
+    p.input = input;
+    p.id = String.valueOf(System.currentTimeMillis());
+    simpanProyek(ctx, p, st);
+    pangkasGambar(ctx);
+    return p;
   }
 
-  /** Tahap 1: AI menulis naskah (memakai 1 kredit chat). Berkas gambar lama dihapus. */
-  public static List<Adegan> naskah(Context ctx, String input, Settings st) throws Exception {
+  /** Tahap 2: gambar untuk adegan yang belum punya gambar (1 kredit gambar per adegan, kecuali ada di cache prompt). */
+  public static void gambarSemua(Context ctx, Proyek p, Settings st, Callback cb) throws Exception {
     batal = false;
-    File[] lama = dirKerja(ctx).listFiles();
-    if (lama != null) for (File f : lama) f.delete();
-    List<Adegan> sc = tulisNaskah(input, st);
-    if (sc.isEmpty()) throw new Exception("Naskah kosong.");
-    return sc;
+    try {
+      buatGambar(p.adegan, st, dirGambar(ctx), cb);
+    } finally {
+      simpanProyek(ctx, p, st);
+    }
   }
 
-  /** Tahap 2: membuat gambar untuk adegan yang belum punya gambar (1 kredit gambar per adegan). */
-  public static void gambarSemua(Context ctx, List<Adegan> sc, Settings st, Callback cb) throws Exception {
+  /** Mengulang gambar satu adegan (selalu minta gambar baru, 1 kredit gambar). Lama diganti hanya jika yang baru berhasil. */
+  public static void gambarSatu(Context ctx, Proyek p, Adegan a, Settings st) throws Exception {
     batal = false;
-    buatGambar(sc, st, dirKerja(ctx), cb);
+    a.gambar = buatSatuGambar(token(), a, st, dirGambar(ctx), true);
+    simpanProyek(ctx, p, st);
   }
 
-  /** Mengulang gambar satu adegan (1 kredit gambar). Gambar lama diganti hanya jika yang baru berhasil. */
-  public static void gambarSatu(Context ctx, Adegan a, Settings st) throws Exception {
+  /** Tahap 3: suara + ambient + musik + video. Blocking. Mengembalikan durasi total (detik). */
+  public static float renderAkhir(Context ctx, Proyek p, Settings st, File out, Callback cb) throws Exception {
     batal = false;
-    File baru = buatSatuGambar(token(), a, st, dirKerja(ctx), "ulang");
-    a.gambar = baru;
-  }
-
-  /** Tahap 3: suara + musik + video dari adegan yang sudah disunting. Blocking. Mengembalikan durasi (detik). */
-  public static float renderAkhir(Context ctx, List<Adegan> sc, Settings st, File out, Callback cb) throws Exception {
-    batal = false;
+    List<Adegan> sc = p.adegan;
     if (sc.isEmpty()) throw new Exception("Naskah kosong.");
     isiGambarKosong(sc);
     boolean adaGambar = false;
     for (Adegan a : sc) if (a.gambar != null) adaGambar = true;
     if (!adaGambar) throw new Exception("Belum ada gambar. Buat gambar dulu.");
-    File dir = dirKerja(ctx);
+    simpanProyek(ctx, p, st);
+    File dir = dirTemp(ctx);
 
-    // ---- suara narasi (0-12%)
+    // ---- suara narasi
     for (Adegan a : sc) a.pcm = null;
     if (st.narasi) synthAll(ctx, sc, st, dir, cb);
     cek();
@@ -193,17 +358,21 @@ public class VideoAi {
       total += a.dur;
     }
 
-    // ---- audio AAC
+    // ---- audio AAC: narasi + ambient + musik
     List<Chunk> audio = null;
     MediaFormat audioFormat = null;
     boolean adaSuara = false;
     for (Adegan a : sc) if (a.pcm != null) adaSuara = true;
-    if (adaSuara || st.musik) {
+    if (adaSuara || st.musik || st.ambien) {
       cb.onProgress(62, "Memproses audio...");
       int n = (int) (total * SR) + SR / 5;
+      float[] bed = st.musik ? musikPad(n, st.musikVol) : new float[n];
+      if (st.ambien) {
+        float[] amb = ambienMix(sc, n, st.ambienVol);
+        for (int j = 0; j < n; j++) bed[j] += amb[j];
+      }
       short[] mix = new short[n];
-      float[] pad = st.musik ? musikPad(n, st.musikVol) : null;
-      for (int j = 0; j < n; j++) mix[j] = clip16(pad == null ? 0 : (int) (pad[j] * 32767f));
+      for (int j = 0; j < n; j++) mix[j] = clip16((int) (bed[j] * 32767f));
       for (Adegan a : sc) {
         if (a.pcm == null) continue;
         int off = (int) (a.start * SR) + SR / 8;
@@ -216,18 +385,10 @@ public class VideoAi {
     }
     cek();
 
-    // ---- video (68-98%)
-    encodeVideo(sc, total, st, audio, audioFormat, out, cb);
+    // ---- video
+    encodeVideo(sc, total, st, audio, audioFormat, out, cb, p.judul, p.penutup);
     cb.onProgress(100, "Selesai");
     return total;
-  }
-
-  /** Semuanya sekaligus (tanpa tahap sunting). */
-  public static float render(Context ctx, String input, Settings st, File out, Callback cb) throws Exception {
-    cb.onProgress(1, "AI menulis naskah dan prompt gambar...");
-    List<Adegan> sc = naskah(ctx, input, st);
-    gambarSemua(ctx, sc, st, cb);
-    return renderAkhir(ctx, sc, st, out, cb);
   }
 
   /** Adegan tanpa gambar memakai gambar adegan terdekat supaya video tetap utuh. */
@@ -236,8 +397,8 @@ public class VideoAi {
       if (sc.get(i).gambar != null && sc.get(i).gambar.exists()) continue;
       sc.get(i).gambar = null;
       for (int d = 1; d < sc.size() && sc.get(i).gambar == null; d++) {
-        if (i - d >= 0 && sc.get(i - d).gambar != null) sc.get(i).gambar = sc.get(i - d).gambar;
-        else if (i + d < sc.size() && sc.get(i + d).gambar != null) sc.get(i).gambar = sc.get(i + d).gambar;
+        if (i - d >= 0 && sc.get(i - d).gambar != null && sc.get(i - d).gambar.exists()) sc.get(i).gambar = sc.get(i - d).gambar;
+        else if (i + d < sc.size() && sc.get(i + d).gambar != null && sc.get(i + d).gambar.exists()) sc.get(i).gambar = sc.get(i + d).gambar;
       }
     }
   }
@@ -279,19 +440,35 @@ public class VideoAi {
     return t;
   }
 
-  private static List<Adegan> tulisNaskah(String input, Settings st) throws Exception {
+  private static String genreArahan(String g) {
+    if ("edukasi".equals(g)) return "Genre EDUKASI: jelaskan langkah demi langkah dengan bahasa sederhana, fakta jelas, nada ramah seperti guru yang menarik.";
+    if ("cerita".equals(g)) return "Genre CERITA PENDEK: alur bercerita dengan tokoh, konflik kecil, dan akhir yang berkesan; nada naratif dan emosional.";
+    if ("promosi".equals(g)) return "Genre PROMOSI PRODUK: nada persuasif dan positif, tonjolkan manfaat nyata, tutup dengan ajakan bertindak yang jelas. Jangan mengarang klaim palsu.";
+    if ("berita".equals(g)) return "Genre BERITA SINGKAT: nada netral dan lugas ala pembaca berita, urutan 5W1H, tanpa opini.";
+    if ("motivasi".equals(g)) return "Genre MOTIVASI: nada hangat dan membangkitkan semangat, kalimat pendek yang kuat, tutup dengan pesan yang mengena.";
+    return "";
+  }
+
+  private static Proyek tulisNaskah(String input, Settings st) throws Exception {
     int target = st.durSec > 0 ? Math.max(4, Math.min(20, Math.round(st.durSec / 6f))) : 0;
     StringBuilder sys = new StringBuilder();
     sys.append("Kamu sutradara video pendek bergaya generator video AI: tiap adegan = satu gambar sinematik + satu narasi suara. ");
     sys.append("Balas HANYA JSON valid tanpa markdown dengan bentuk: ");
-    sys.append("{\"tokoh\":\"deskripsi singkat tokoh utama dalam bahasa Inggris (usia, rambut, pakaian, ciri), kosong jika tidak ada tokoh\",");
-    sys.append("\"scenes\":[{\"narasi\":\"...\",\"emosi\":\"...\",\"prompt\":\"...\"}]}. ");
+    sys.append("{\"judul\":\"...\",\"penutup\":\"...\",\"tokoh\":\"deskripsi singkat tokoh utama dalam bahasa Inggris (usia, rambut, pakaian, ciri), kosong jika tidak ada tokoh\",");
+    sys.append("\"scenes\":[{\"narasi\":\"...\",\"emosi\":\"...\",\"gerak\":\"...\",\"tempo\":\"...\",\"suasana\":\"...\",\"prompt\":\"...\"}]}. ");
+    sys.append("ATURAN judul: judul pendek yang menarik, bahasa Indonesia, maksimal 6 kata. ");
+    sys.append("ATURAN penutup: kalimat penutup atau ajakan pendek, bahasa Indonesia, maksimal 8 kata. ");
     sys.append("ATURAN narasi: bahasa Indonesia yang natural untuk dibacakan, 1-2 kalimat, maksimal 150 karakter, tanpa emoji, tanpa tanda kurung. ");
     sys.append("ATURAN emosi: 3-8 kata bahasa Inggris tentang cara narator mengucapkan adegan itu, berbeda tiap adegan sesuai isi (contoh: warm and curious, excited and fast, soft and nostalgic, serious and slow, joyful, awed whisper). ");
+    sys.append("ATURAN gerak (gerak kamera pada gambar), pilih satu: zoom_in (pembuka atau penekanan), zoom_out (hasil atau kesimpulan), pan_kiri atau pan_kanan (pemandangan luas, perjalanan), naik (langit, bangunan tinggi, harapan), turun (detail di bawah, fokus pada sesuatu). Variasikan antar adegan sesuai isi. ");
+    sys.append("ATURAN tempo gerak: tenang, sedang, atau cepat, sesuai suasana adegan. ");
+    sys.append("ATURAN suasana (suara latar tipis), pilih satu: hujan, ombak, angin, hutan, malam, kota, keramaian, atau hening. Pilih selain hening HANYA jika cocok dengan tempat dan waktu di adegan; jika ragu pilih hening. ");
     sys.append("ATURAN prompt: bahasa Inggris, satu foto konkret yang MENGGAMBARKAN PERSIS isi narasi adegan itu: subjek, aksi, lokasi, waktu, cahaya, sudut kamera. ");
     sys.append("Setiap prompt harus berdiri sendiri: ulangi deskripsi tokoh utama (dari field tokoh) dan lokasi yang sama agar konsisten antar adegan. ");
     sys.append("Dilarang ada teks, huruf, logo, atau layar ponsel/aplikasi di gambar kecuali topik memang tentang itu. ");
-    sys.append("Isi gambar tidak boleh keluar dari topik dan cerita; jangan menambah benda yang tidak disebut cerita.");
+    sys.append("Isi gambar tidak boleh keluar dari topik dan cerita; jangan menambah benda yang tidak disebut cerita. ");
+    String ga = genreArahan(st.genre);
+    if (!ga.isEmpty()) sys.append(ga);
     String user;
     if (st.rapikanAi) {
       user = "Topik atau alur dari pengguna:\n" + input + "\n\n"
@@ -299,7 +476,7 @@ public class VideoAi {
           + " Susun: pembuka yang menarik, isi yang berurutan, penutup. Baris berawalan 'Contoh' adalah adegan contoh.";
     } else {
       user = "Pengguna menulis alur sendiri, satu baris = satu adegan. Pakai tiap baris sebagai narasi PERSIS (boleh perbaiki ejaan saja). "
-          + "Jangan menambah atau mengurangi adegan. Buat prompt gambar untuk tiap baris.\n\n" + input;
+          + "Jangan menambah atau mengurangi adegan. Buat prompt gambar dan field lain untuk tiap baris.\n\n" + input;
     }
     JSONObject body = new JSONObject();
     body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys.toString()))));
@@ -316,9 +493,12 @@ public class VideoAi {
     String js = sb.toString().trim();
     if (js.startsWith("```")) { js = js.replaceAll("^```[a-zA-Z]*", "").replaceAll("```\\s*$", "").trim(); }
     JSONObject j = new JSONObject(js);
+    Proyek pr = new Proyek();
+    pr.judul = j.optString("judul", "").trim();
+    pr.penutup = j.optString("penutup", "").trim();
     String tokoh = j.optString("tokoh", "").trim();
     JSONArray arr = j.getJSONArray("scenes");
-    List<Adegan> out = new ArrayList<>();
+    List<String> gerakOk = Arrays.asList(GERAK), suasanaOk = Arrays.asList(SUASANA);
     for (int i = 0; i < arr.length() && i < 30; i++) {
       JSONObject o = arr.getJSONObject(i);
       Adegan a = new Adegan();
@@ -328,12 +508,18 @@ public class VideoAi {
       if (a.narasi.isEmpty() || p.isEmpty()) continue;
       if (!tokoh.isEmpty() && !p.toLowerCase(Locale.ROOT).contains(tokoh.toLowerCase(Locale.ROOT).substring(0, Math.min(12, tokoh.length())))) p = tokoh + ". " + p;
       a.prompt = p;
-      out.add(a);
+      String g = o.optString("gerak", "").trim().toLowerCase(Locale.ROOT);
+      a.gerak = gerakOk.contains(g) ? g : "auto";
+      String t = o.optString("tempo", "").trim().toLowerCase(Locale.ROOT);
+      a.tempo = ("tenang".equals(t) || "cepat".equals(t)) ? t : "sedang";
+      String su = o.optString("suasana", "").trim().toLowerCase(Locale.ROOT);
+      a.suasana = suasanaOk.contains(su) ? su : "";
+      pr.adegan.add(a);
     }
-    return out;
+    return pr;
   }
 
-  /** Prompt yang dikirim ke pembuat gambar: prompt adegan (boleh disunting pengguna) + gaya + rasio. */
+  /** Prompt yang dikirim ke pembuat gambar: prompt adegan (boleh disunting) + gaya + rasio. */
   private static String promptAkhir(Settings st, Adegan a) {
     String rasio = st.aspect.equals("16:9") ? "wide 16:9 composition" : st.aspect.equals("1:1") ? "square composition"
         : st.aspect.equals("4:5") ? "portrait 4:5 composition" : "vertical 9:16 composition";
@@ -347,19 +533,37 @@ public class VideoAi {
     return "cinematic photorealistic photograph, natural lighting, shallow depth of field, 35mm film look, color graded, ultra detailed";
   }
 
-  // ================================================================ 2. gambar
+  // ================================================================ 2. gambar (dengan cache menurut prompt)
 
-  /** Satu gambar dengan 3 kali percobaan. Melempar Exception jika tetap gagal. */
-  private static File buatSatuGambar(String tok, Adegan a, Settings st, File dir, String tag) throws Exception {
+  private static String sha1(String s) {
+    try {
+      byte[] d = MessageDigest.getInstance("SHA-1").digest(s.getBytes("UTF-8"));
+      StringBuilder sb = new StringBuilder();
+      for (byte b : d) sb.append(String.format("%02x", b));
+      return sb.toString();
+    } catch (Exception e) {
+      return Integer.toHexString(s.hashCode());
+    }
+  }
+
+  /**
+   * Satu gambar. Tanpa paksa: prompt yang sama dengan gambar yang sudah ada di cache dipakai ulang (tanpa kredit).
+   * Dengan paksa (ULANGI GAMBAR): selalu minta gambar baru. Melempar Exception jika tetap gagal setelah 3 percobaan.
+   */
+  private static File buatSatuGambar(String tok, Adegan a, Settings st, File dir, boolean paksa) throws Exception {
+    String pa = promptAkhir(st, a);
+    String kunci = sha1(pa);
+    File cache = new File(dir, kunci + ".jpg");
+    if (!paksa && cache.exists() && cache.length() > 2000) { cache.setLastModified(System.currentTimeMillis()); return cache; }
     String err = "tidak diketahui";
     for (int percobaan = 0; percobaan < 3 && !batal; percobaan++) {
       try {
-        JSONObject body = new JSONObject().put("prompt", promptAkhir(st, a));
+        JSONObject body = new JSONObject().put("prompt", pa);
         JSONObject r = new JSONObject(postAuth(URL_GAMBAR, body.toString(), 120000, tok));
         if (r.has("error")) throw new Exception(pesanError(r));
         byte[] jpg = Base64.decode(r.getString("image"), Base64.DEFAULT);
         if (jpg.length < 2000) throw new Exception("Gambar kosong");
-        File f = new File(dir, "adegan_" + tag + "_" + System.nanoTime() + ".jpg");
+        File f = paksa ? new File(dir, kunci + "_" + System.nanoTime() + ".jpg") : cache;
         try (OutputStream os = new java.io.FileOutputStream(f)) { os.write(jpg); }
         return f;
       } catch (Throwable t) {
@@ -370,6 +574,21 @@ public class VideoAi {
     }
     if (batal) throw new Exception("Dibatalkan.");
     throw new Exception(err);
+  }
+
+  /** Jumlah adegan yang benar-benar butuh permintaan ke server (bukan dari cache). Dipakai untuk perkiraan kredit. */
+  public static int perluKredit(Context ctx, List<Adegan> sc, Settings st) {
+    File dir = dirGambar(ctx);
+    int n = 0;
+    Set<String> sudah = new HashSet<>();
+    for (Adegan a : sc) {
+      if (a.gambar != null && a.gambar.exists()) continue;
+      String k = sha1(promptAkhir(st, a));
+      File c = new File(dir, k + ".jpg");
+      if (c.exists() && c.length() > 2000) continue;
+      if (sudah.add(k)) n++;
+    }
+    return n;
   }
 
   private static void buatGambar(final List<Adegan> sc, final Settings st, final File dir, final Callback cb) throws Exception {
@@ -388,7 +607,7 @@ public class VideoAi {
           @Override public Object call() {
             Adegan a = sc.get(idx);
             try {
-              a.gambar = buatSatuGambar(tok, a, st, dir, String.valueOf(idx));
+              a.gambar = buatSatuGambar(tok, a, st, dir, false);
             } catch (Throwable t) {
               a.gambar = null;
               gagal.incrementAndGet();
@@ -411,6 +630,155 @@ public class VideoAi {
     if (gagal.get() > 0) {
       throw new Exception(gagal.get() + " gambar gagal (" + galatPertama[0] + "). Tekan BUAT GAMBAR lagi untuk melengkapi atau ULANGI GAMBAR pada adegan itu.");
     }
+  }
+
+  // ================================================================ suara suasana (ambient) buatan kode
+
+  /** Campuran suara suasana semua adegan (tipis), dengan fade 0,5 detik di tepi tiap adegan. */
+  private static float[] ambienMix(List<Adegan> sc, int n, float vol) {
+    float[] o = new float[n];
+    Random rnd = new Random(7);
+    List<String> ok = Arrays.asList(SUASANA);
+    int fade = SR / 2;
+    for (Adegan a : sc) {
+      if (a.suasana == null || !ok.contains(a.suasana)) continue;
+      int s0 = Math.max(0, (int) ((a.start - 0.5f) * SR)), s1 = Math.min(n, (int) ((a.start + a.dur + 0.5f) * SR));
+      int len = s1 - s0;
+      if (len <= 0) continue;
+      float[] g = ambienGenerasi(a.suasana, len, rnd);
+      for (int j = 0; j < len; j++) {
+        float f = 1f;
+        if (j < fade) f = j / (float) fade; else if (len - j < fade) f = (len - j) / (float) fade;
+        o[s0 + j] += g[j] * f * vol;
+      }
+    }
+    return o;
+  }
+
+  private static void norm(float[] g, float puncak) {
+    float m = 1e-6f;
+    for (float v : g) m = Math.max(m, Math.abs(v));
+    float k = puncak / m;
+    for (int i = 0; i < g.length; i++) g[i] *= k;
+  }
+
+  private static float[] ambienGenerasi(String tipe, int len, Random r) {
+    float[] g = new float[len];
+    final double DUA_PI = 2 * Math.PI;
+    switch (tipe) {
+      case "hujan": {
+        float lp = 0;
+        for (int i = 0; i < len; i++) {
+          float w = r.nextFloat() * 2 - 1;
+          lp += (w - lp) * 0.35f;
+          g[i] = (w - lp) * 0.9f;
+          if (r.nextInt(900) == 0) g[i] += (r.nextFloat() - 0.5f) * 1.2f;   // tetes sesekali
+        }
+        break;
+      }
+      case "ombak": {
+        float b = 0;
+        for (int i = 0; i < len; i++) {
+          b = b * 0.997f + (r.nextFloat() * 2 - 1) * 0.03f;
+          float m = (float) Math.pow(0.5 + 0.5 * Math.sin(DUA_PI * i / (SR * 9.0)), 1.6);
+          g[i] = b * (0.25f + 0.75f * m);
+        }
+        break;
+      }
+      case "angin": {
+        float l = 0;
+        for (int i = 0; i < len; i++) {
+          float t = i / (float) SR;
+          l += ((r.nextFloat() * 2 - 1) - l) * 0.03f;
+          float m = 0.55f + 0.45f * (float) (Math.sin(DUA_PI * 0.17 * t) * Math.sin(DUA_PI * 0.41 * t + 1));
+          g[i] = l * m;
+        }
+        break;
+      }
+      case "hutan": {
+        float l = 0;
+        for (int i = 0; i < len; i++) {            // angin tipis
+          l += ((r.nextFloat() * 2 - 1) - l) * 0.03f;
+          g[i] = l * 0.35f;
+        }
+        int pos = (int) (SR * (0.4 + r.nextFloat()));
+        while (pos < len) {                        // kicau burung: 1-3 nada menyapu naik atau turun
+          int kali = 1 + r.nextInt(3);
+          float f0 = 2200 + r.nextInt(1500);
+          boolean naik = r.nextBoolean();
+          int p = pos;
+          for (int k = 0; k < kali; k++) {
+            int d = (int) (SR * (0.08 + r.nextFloat() * 0.12));
+            double ph = 0;
+            for (int s = 0; s < d && p + s < len; s++) {
+              float t = s / (float) d;
+              double f = f0 + (naik ? 1 : -1) * 900 * t;
+              ph += DUA_PI * f / SR;
+              g[p + s] += 0.5f * (float) (Math.sin(ph) * Math.sin(Math.PI * t));
+            }
+            p += d + (int) (SR * 0.09);
+          }
+          pos += (int) (SR * (0.9 + r.nextFloat() * 2.8));
+        }
+        break;
+      }
+      case "malam": {
+        float l = 0;
+        double ph1 = 0, ph2 = 0;
+        for (int i = 0; i < len; i++) {            // jangkrik: 3 denyut cepat per kelompok, dua "ekor" berbeda
+          float t = i / (float) SR;
+          l += ((r.nextFloat() * 2 - 1) - l) * 0.02f;
+          float gp1 = t % 0.38f, gp2 = (t + 0.11f) % 0.43f;
+          float e1 = gp1 < 0.12f && (gp1 % 0.04f) < 0.022f ? 1f : 0f;
+          float e2 = gp2 < 0.12f && (gp2 % 0.04f) < 0.022f ? 1f : 0f;
+          ph1 += DUA_PI * 4200 / SR;
+          ph2 += DUA_PI * 4550 / SR;
+          g[i] = l * 0.5f + 0.3f * (float) (Math.sin(ph1) * e1) + 0.22f * (float) (Math.sin(ph2) * e2);
+        }
+        break;
+      }
+      case "kota": {
+        float b = 0, w2 = 0;
+        int next = (int) (SR * (1 + r.nextInt(4)));
+        int akhirLewat = -1, mulaiLewat = 0;
+        for (int i = 0; i < len; i++) {
+          b = b * 0.998f + (r.nextFloat() * 2 - 1) * 0.02f;
+          float v = b;
+          if (i >= next && akhirLewat < 0) { mulaiLewat = i; akhirLewat = i + (int) (SR * 3.2); }
+          if (akhirLewat > 0) {                    // kendaraan lewat: desir tengah yang naik lalu turun
+            float t = (i - mulaiLewat) / (float) (akhirLewat - mulaiLewat);
+            w2 += ((r.nextFloat() * 2 - 1) - w2) * 0.12f;
+            v += w2 * (float) Math.sin(Math.PI * t) * 0.9f;
+            if (i >= akhirLewat) { akhirLewat = -1; next = i + (int) (SR * (4 + r.nextInt(8))); }
+          }
+          g[i] = v;
+        }
+        break;
+      }
+      default: {                                   // keramaian: gumam beberapa "suara" tanpa kata + denting sesekali
+        int V = 7;
+        float[] a1 = new float[V], a2 = new float[V], env = new float[V], tgt = new float[V];
+        int[] sisa = new int[V];
+        for (int i = 0; i < len; i++) {
+          float sum = 0;
+          for (int v = 0; v < V; v++) {
+            if (sisa[v] <= 0) { tgt[v] = r.nextFloat() < 0.25f ? 0.05f : 0.3f + r.nextFloat() * 0.7f; sisa[v] = (int) (SR * (0.12 + r.nextFloat() * 0.18)); }
+            sisa[v]--;
+            env[v] += (tgt[v] - env[v]) * 0.0008f;
+            float w = r.nextFloat() * 2 - 1;
+            float kc = 0.05f + 0.012f * v;         // tiap suara punya pita sedikit berbeda
+            a1[v] += (w - a1[v]) * kc;
+            a2[v] += (a1[v] - a2[v]) * kc * 1.6f;
+            sum += (a1[v] - a2[v]) * env[v];
+          }
+          g[i] = sum;
+          if (r.nextInt(14000) == 0) g[i] += (r.nextFloat() - 0.5f) * 3f;   // denting piring atau barang
+        }
+        break;
+      }
+    }
+    norm(g, 0.9f);
+    return g;
   }
 
   // ================================================================ HTTP
@@ -814,7 +1182,7 @@ public class VideoAi {
   }
 
   private static void encodeVideo(List<Adegan> sc, float total, Settings q, List<Chunk> audio, MediaFormat audioFormat,
-                                  File out, Callback cb) throws Exception {
+                                  File out, Callback cb, String judul, String penutup) throws Exception {
     final int FPS = q.fps, W = q.w(), H = q.h();
     MediaFormat vf = MediaFormat.createVideoFormat(AVC, W, H);
     int br = q.bitrate();
@@ -832,6 +1200,9 @@ public class VideoAi {
     MediaMuxer muxer = null;
     boolean muxStarted = false;
     Painter pt = new Painter(W, H, q.subtitle);
+    pt.judul = judul == null ? "" : judul;
+    pt.penutup = penutup == null ? "" : penutup;
+    pt.kartu = q.kartuJudul;
     try {
       try {
         enc.configure(vf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
@@ -917,14 +1288,23 @@ public class VideoAi {
 
   // ================================================================ penggambar frame
 
-  /** Menggambar satu frame: gambar adegan + gerak kamera sinematik + crossfade + vinyet + subtitel + fade awal/akhir. */
+  /**
+   * Menggambar satu frame: gambar adegan + gerak kamera (sesuai pilihan AI per adegan) + crossfade + vinyet
+   * + kartu judul/penutup + subtitel sorot kata + fade awal/akhir.
+   */
   private static class Painter {
     static final float XF = 0.6f;          // lama crossfade antar adegan (detik)
+    static final float KARTU = 2.6f;       // lama kartu judul dan kartu penutup (detik)
+    static final int KUNING = 0xFFFFD54F;
     final int W, H;
     final boolean subtitle;
+    String judul = "", penutup = "";
+    boolean kartu = false;
     final Paint pImg = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
     final Paint pFill = new Paint();
     final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    final TextPaint tpJudul = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    final TextPaint tpPenutup = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     final Matrix m = new Matrix();
     final Paint pGrad = new Paint();
     final Paint pVig = new Paint();
@@ -935,10 +1315,18 @@ public class VideoAi {
 
     Painter(int w, int h, boolean sub) {
       W = w; H = h; subtitle = sub;
-      tp.setColor(0xFFFFFFFF);
+      float s = Math.min(W, H);
       tp.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-      tp.setTextSize(Math.min(W, H) * 0.052f);
-      tp.setShadowLayer(Math.min(W, H) * 0.012f, 0, Math.min(W, H) * 0.004f, 0xCC000000);
+      tp.setTextSize(s * 0.052f);
+      tp.setShadowLayer(s * 0.012f, 0, s * 0.004f, 0xCC000000);
+      tpJudul.setColor(0xFFFFFFFF);
+      tpJudul.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+      tpJudul.setTextSize(s * 0.092f);
+      tpJudul.setShadowLayer(s * 0.016f, 0, s * 0.006f, 0xDD000000);
+      tpPenutup.setColor(0xFFFFFFFF);
+      tpPenutup.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+      tpPenutup.setTextSize(s * 0.070f);
+      tpPenutup.setShadowLayer(s * 0.014f, 0, s * 0.005f, 0xDD000000);
       pGrad.setShader(new LinearGradient(0, H * 0.55f, 0, H, 0x00000000, 0xB3000000, Shader.TileMode.CLAMP));
       pVig.setShader(new RadialGradient(W / 2f, H / 2f, Math.max(W, H) * 0.75f, 0x00000000, 0x55000000, Shader.TileMode.CLAMP));
     }
@@ -967,7 +1355,7 @@ public class VideoAi {
 
     static float ease(float x) { x = Math.max(0f, Math.min(1f, x)); return x * x * (3f - 2f * x); }
 
-    /** Gambar satu adegan penuh dengan gerak kamera; progres 0..1 dalam adegan. */
+    /** Gambar satu adegan penuh dengan gerak kamera pilihan AI; prog 0..1 dalam adegan. */
     void gambarAdegan(Canvas c, Adegan a, int k, float prog, int alpha) {
       Bitmap b = muat(a.gambar);
       if (b == null) {
@@ -977,12 +1365,17 @@ public class VideoAi {
         return;
       }
       float e = ease(prog);
+      float amp = "cepat".equals(a.tempo) ? 0.22f : "tenang".equals(a.tempo) ? 0.08f : 0.14f;
+      String g = (a.gerak == null || "auto".equals(a.gerak)) ? GERAK[k % 4] : a.gerak;
       float zoom, panX = 0f, panY = 0f;      // pan -1..1
-      switch (k % 4) {
-        case 0:  zoom = 1.04f + 0.14f * e; break;                              // zoom in
-        case 1:  zoom = 1.18f - 0.14f * e; break;                              // zoom out
-        case 2:  zoom = 1.14f; panX = -0.8f + 1.6f * e; panY = -0.15f; break;  // geser kiri -> kanan
-        default: zoom = 1.14f; panX = 0.8f - 1.6f * e; panY = 0.15f; break;    // geser kanan -> kiri
+      float zPan = 1.15f + amp * 0.3f;
+      switch (g) {
+        case "zoom_out":  zoom = 1.04f + amp * (1f - e); break;
+        case "pan_kanan": zoom = zPan; panX = 0.85f - 1.7f * e; panY = -0.1f; break;   // kamera bergerak ke kanan
+        case "pan_kiri":  zoom = zPan; panX = -0.85f + 1.7f * e; panY = 0.1f; break;   // kamera bergerak ke kiri
+        case "naik":      zoom = zPan; panY = -0.85f + 1.7f * e; break;                 // kamera miring ke atas
+        case "turun":     zoom = zPan; panY = 0.85f - 1.7f * e; break;                  // kamera miring ke bawah
+        default:          zoom = 1.04f + amp * e; break;                                // zoom_in
       }
       float iw = b.getWidth(), ih = b.getHeight();
       float s = Math.max(W / iw, H / ih) * zoom;
@@ -1011,6 +1404,8 @@ public class VideoAi {
       // vinyet + gradasi bawah untuk subtitel
       c.drawRect(0, 0, W, H, pVig);
       if (subtitle) c.drawRect(0, 0, W, H, pGrad);
+      if (kartu && !judul.isEmpty() && t < KARTU) kartuTeks(c, judul, tpJudul, H * 0.30f, t, true);
+      if (kartu && !penutup.isEmpty() && total - t < KARTU && total > KARTU * 1.5f) kartuTeks(c, penutup, tpPenutup, H * 0.40f, KARTU - (total - t), false);
       if (subtitle) subtitel(c, a, ts);
       // fade dari/ke hitam
       float fade = 1f;
@@ -1023,7 +1418,31 @@ public class VideoAi {
       }
     }
 
-    /** Subtitel per potongan frasa (maks. 6 kata), waktu tiap potongan sebanding panjang hurufnya. */
+    /** Kartu teks besar di atas gambar: meredupkan latar, teks masuk halus, garis aksen di bawahnya. */
+    void kartuTeks(Canvas c, String teks, TextPaint paint, float yTengah, float tt, boolean keluar) {
+      float a = Math.min(1f, tt / 0.5f);
+      if (keluar) a = Math.min(a, Math.max(0f, (KARTU - tt) / 0.6f));
+      a = ease(a);
+      if (a <= 0f) return;
+      pFill.setColor(0xFF000000);
+      pFill.setAlpha((int) (110 * a));
+      c.drawRect(0, 0, W, H, pFill);
+      int lebar = (int) (W * 0.82f);
+      paint.setAlpha((int) (255 * a));
+      StaticLayout lay = StaticLayout.Builder.obtain(teks, 0, teks.length(), paint, lebar)
+          .setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, 1.05f).build();
+      float naik = (1f - a) * H * 0.02f;     // sedikit bergerak naik saat muncul
+      c.save();
+      c.translate((W - lebar) / 2f, yTengah - lay.getHeight() / 2f + naik);
+      lay.draw(c);
+      c.restore();
+      pFill.setColor(KUNING);
+      pFill.setAlpha((int) (255 * a));
+      float lw = W * 0.18f, ly = yTengah + lay.getHeight() / 2f + H * 0.012f + naik;
+      c.drawRect((W - lw) / 2f, ly, (W + lw) / 2f, ly + Math.max(3f, H * 0.004f), pFill);
+    }
+
+    /** Subtitel per potongan frasa (maks. 6 kata). Kata yang sedang/ sudah diucapkan berwarna kuning (sorot kata). */
     void subtitel(Canvas c, Adegan a, float ts) {
       String[] kata = a.narasi.trim().split("\\s+");
       List<String> pot = new ArrayList<>();
@@ -1043,22 +1462,34 @@ public class VideoAi {
       if (ts < mulai) return;
       int tot = 0;
       for (String p : pot) tot += p.length();
-      float cur = mulai, alpha = 1f;
+      float cur = mulai, alpha = 1f, frak = 1f;
       String tampil = pot.get(pot.size() - 1);
       for (String p : pot) {
         float d = (akhir - mulai) * p.length() / tot;
         if (ts < cur + d) {
           tampil = p;
-          alpha = Math.min(1f, Math.min((ts - cur) / 0.15f, 1f));
+          frak = Math.max(0f, Math.min(1f, (ts - cur) / d));
+          alpha = Math.min(1f, (ts - cur) / 0.12f + 0.15f);
           break;
         }
         cur += d;
       }
       if (ts > akhir) alpha = Math.max(0f, 1f - (ts - akhir) / 0.4f);
       if (alpha <= 0f) return;
-      tp.setAlpha((int) (255 * Math.max(0f, Math.min(1f, alpha))));
+      // sorot kata: kata ke-i berwarna kuning bila porsi hurufnya sudah dilewati
+      String[] kt = tampil.split(" ");
+      int jumlah = tampil.length();
+      SpannableString ss = new SpannableString(tampil);
+      int al = (int) (255 * Math.max(0f, Math.min(1f, alpha))) << 24;
+      int pos = 0;
+      for (String w : kt) {
+        int akhirKata = pos + w.length();
+        boolean sudah = (akhirKata / (float) jumlah) <= frak + 0.04f || pos == 0 && frak > 0.02f;
+        ss.setSpan(new ForegroundColorSpan(al | (sudah ? (KUNING & 0xFFFFFF) : 0xFFFFFF)), pos, akhirKata, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        pos = akhirKata + 1;
+      }
       int lebar = (int) (W * 0.84f);
-      StaticLayout lay = StaticLayout.Builder.obtain(tampil, 0, tampil.length(), tp, lebar)
+      StaticLayout lay = StaticLayout.Builder.obtain(ss, 0, ss.length(), tp, lebar)
           .setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, 1.05f).build();
       c.save();
       c.translate((W - lebar) / 2f, H * 0.90f - lay.getHeight());
