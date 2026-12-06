@@ -82,6 +82,7 @@ public class Video2D {
     public int subWarna = 0;             // 0 = otomatis; selain itu warna teks 0xRRGGBB
     public boolean subTepi = false;      // garis tepi teks supaya terbaca di latar apa pun
     public String subFont = "tebal";     // tebal | normal | serif | mono
+    public String kostum = "auto";       // kostum tokoh utama: auto (dipilih dari isi cerita) | kasual | merah | petani | dokter | koki | ... (lihat Painter.KOSTUM)
     public String labelIsi = "auto";     // label adegan isi di atas layar: auto (CERITA bila video menceritakan satu tokoh, selain itu MATERI) | teks bebas
 
     public int w() { return dim(true); }
@@ -642,6 +643,7 @@ public class Video2D {
     terapkanLatar(satu, st);
     Painter pt = new Painter();
     pt.setLatar(st, latar);
+    pt.setKostum(st, satu);
     pt.drawFrame(c, vw, vh, s, 0, 1, 1.5f, 6f, 1f, 2f, st.host);
     return bmp;
   }
@@ -1083,6 +1085,7 @@ public class Video2D {
       }
       pt.setLatar(q, latarBmp);
       pt.setJalan(scenes, dur);
+      pt.setKostum(q, scenes);
       int totalFrames = Math.round(totalSec * FPS);
       MediaCodec.BufferInfo bi = new MediaCodec.BufferInfo();
       State st2 = new State();
@@ -1325,6 +1328,15 @@ public class Video2D {
         }
       }
       return false;
+    }
+
+    /** True kalau kalimat berisi ucapan (tanda kutip, "berkata", "bertanya", dst.): tokoh pendamping yang bicara. */
+    static boolean npcBicara(String teks) {
+      if (teks == null) return false;
+      String l = teks.toLowerCase(Locale.ROOT) + " ";
+      if (l.indexOf('"') >= 0 || l.indexOf('“') >= 0) return true;
+      return ada(l, "berkata", "bertanya", "menjawab", "menyahut", "berseru", "berteriak", "bilang",
+          "memanggil", "berbisik", "mengatakan", "menegur", "mengingatkan", "menasihati", "katanya", "ujar");
     }
 
     /** Aksi yang digambar khusus (tokoh berdiri di tempat dan melakukan sesuatu). null = tidak ada. */
@@ -1802,6 +1814,8 @@ public class Video2D {
       float ps = Math.min(1f, stageH / 480f);
 
       float icx = VW / 2f, icy = hb + stageH * 0.5f, iR = Math.min(VW * 0.40f, stageH * 0.46f);
+      { Object[] npcF = humanHost ? npcDari(s.text) : null;     // close-up ke tokoh pendamping yang bicara
+        fokusX = (npcF != null && npcBicara(s.text)) ? VW * (tall ? 0.78f : 0.76f) : -1f; }
       kamera(c, VW, VH, ts, dur, gt);                  // zoom + geser pelan (gaya sinematik); HUD dan teks tidak ikut
       if ("kustom".equals(s.bg)) {
         drawKustom(c, VW, VH);
@@ -1877,6 +1891,7 @@ public class Video2D {
       boolean tangan = human && hasProp && !hasChr && npc == null && !"lambai".equals(aksiV) && !aksiSpesial(aksiV) && pegangDari(s.visual) != null;   // tokoh manusia memegang bendanya sendiri (saat melambai, benda melayang lagi)
       float enter = (ts - 0.05f) / 0.55f;
       boolean speaking = ts < nat - 0.6f;               // mulut bergerak hanya selama narasi
+      boolean npcTalk = npc != null && speaking && npcBicara(s.text);   // kalimat berisi ucapan tokoh pendamping: dia yang bicara
       if (human) {
         boolean duo = hasChr || npc != null;
         float lo = VW * (duo ? 0.20f : 0.22f), hi = VW * (duo ? 0.52f : 0.78f);
@@ -1902,7 +1917,9 @@ public class Video2D {
         pegangKey = tangan ? s.visual : null;
         pegangPe = pop((ts - 0.45f) / 0.5f);
         pegangAcc = accent;
-        drawHuman(c, hx / rs, gt, enter, speaking, "wanita".equals(host), accent, face, v, exprDari(s));
+        ovHair = kosHair; ovShirt = kosShirt; ovPants = kosPants; ovSkin = kosSkin; npcAks = kosAks;   // kostum tokoh utama
+        drawHuman(c, hx / rs, gt, enter, speaking && !npcTalk, "wanita".equals(host), accent, face, v, exprDari(s));
+        ovHair = 0; ovShirt = 0; ovPants = 0; ovSkin = 0; npcAks = null;
         pegangKey = null;
         fxX = hx; fxY = cardTop - 50 - 640 * rs;
         c.restore();
@@ -1926,9 +1943,18 @@ public class Video2D {
         pegangKey = tanganNpc ? s.visual : null;
         pegangPe = pop((ts - 0.7f) / 0.5f);
         pegangAcc = accent;
-        drawHuman(c, VW * (tall ? 0.78f : 0.76f) / (rs * sk), gt, (ts - 0.25f) / 0.55f, false, "wanita".equals(npc[1]), accent, -1f, 0f, "senang");
+        drawHuman(c, VW * (tall ? 0.78f : 0.76f) / (rs * sk), gt, (ts - 0.25f) / 0.55f, npcTalk, "wanita".equals(npc[1]), accent, -1f, 0f, exprDari(s));   // ekspresi mengikuti kalimat; mulut bergerak saat dia bicara
         pegangKey = null;
         c.restore();
+        if (npcTalk) {   // label nama pembicara di atas kepala (seperti video contoh)
+          String nama = ((String) npc[0]).split("\\|")[0].toUpperCase(Locale.ROOT);
+          float tx = VW * (tall ? 0.78f : 0.76f), ty = cardTop - 50 - 700f * rs * sk;
+          tp.setTextSize(30);
+          float tw = tp.measureText(nama) + 40;
+          rr(c, tx - tw / 2, ty - 36, tx + tw / 2, ty + 10, 22, 0xDD0F172A);
+          tp.setColor(0xFFFFFFFF);
+          c.drawText(nama, tx - tw / 2 + 20, ty - 4, tp);
+        }
         ovHair = 0; ovShirt = 0; ovPants = 0; npcAks = null;
         walkMode = sW; walkV = sWV; restV = sR; aksiV = sA;
       }
@@ -1990,6 +2016,7 @@ public class Video2D {
     }
 
     /** Zoom pelan + geser halus. Pemanggil wajib c.restore(). */
+    float fokusX = -1f;   // > 0: kamera memperbesar ke posisi x ini (tokoh yang sedang bicara)
     int camVar = 0;   // nomor adegan: menentukan gaya kamera (zoom masuk, zoom keluar, geser) supaya tiap adegan terasa beda
 
     void kamera(Canvas c, float VW, float VH, float ts, float dur, float gt) {
@@ -2000,8 +2027,17 @@ public class Video2D {
       else if (mv == 1) z = 1.055f - 0.035f * q;
       else if (mv == 2) { z = 1.045f; pxk = (q - 0.5f) * VW * 0.03f * (((camVar / 4) % 2 == 0) ? 1f : -1f); }
       else { z = 1.03f + 0.085f * q; pyk = VH * 0.56f; }   // mendekat pelan ke tokoh (close-up)
+      float pivX = VW / 2f;
+      if (fokusX > 0f) {            // ada tokoh pendamping yang bicara: kamera mendekat ke dia (close-up)
+        float e = clamp(ts / 0.6f);
+        e = e * e * (3f - 2f * e);
+        z = z + (1.30f - z) * e;
+        pxk = 0f;
+        pivX = VW / 2f + (fokusX - VW / 2f) * e;
+        pyk = VH * (0.56f + 0.06f * e);
+      }
       c.save();
-      c.scale(z, z, VW / 2f, pyk);
+      c.scale(z, z, pivX, pyk);
       c.translate(pxk + (float) Math.sin(gt * 0.35f) * VW * 0.006f, (float) Math.cos(gt * 0.28f) * VH * 0.003f);
     }
 
@@ -3613,7 +3649,87 @@ public class Video2D {
     // -------------------------------------------------- manusia pembawa cerita (berjalan kiri-kanan)
     /** x: posisi tengah badan (sudah dibagi skala), face: -1 menghadap kiri .. 1 menghadap kanan, v: arah gerak. */
     boolean ak(String k) { return npcAks != null && ("," + npcAks + ",").contains("," + k + ","); }
-    int ovHair = 0, ovShirt = 0, ovPants = 0;   // diisi saat menggambar tokoh pendamping (0 = warna bawaan)
+    int ovHair = 0, ovShirt = 0, ovPants = 0, ovSkin = 0;   // diisi saat menggambar tokoh pendamping / kostum tokoh utama (0 = warna bawaan)
+
+    // ---------------------------------------------------------------- KOSTUM TOKOH UTAMA
+    /** {id, rambut (0 = acak), baju, celana/rok, aksesori}. Baju 0 = bawaan (biru untuk pria, pink untuk wanita). */
+    static final Object[][] KOSTUM = {
+        {"kasual", 0, 0, 0, null},
+        {"merah", 0, 0xFFEF4444, 0xFF1E293B, null},
+        {"hijau", 0, 0xFF22C55E, 0xFF334155, null},
+        {"kuning", 0, 0xFFFACC15, 0xFF1D4ED8, null},
+        {"ungu", 0, 0xFF8B5CF6, 0xFF1E293B, null},
+        {"oranye", 0, 0xFFF97316, 0xFF334155, null},
+        {"petani", 0, 0xFF92400E, 0xFF57534E, "caping"},
+        {"nelayan", 0, 0xFF0EA5E9, 0xFF1E3A8A, "caping"},
+        {"dokter", 0, 0xFFFFFFFF, 0xFF0F766E, "jas"},
+        {"koki", 0, 0xFFFFFFFF, 0xFF334155, "toque,celemek"},
+        {"guru", 0, 0xFF0D9488, 0xFF334155, "kacamata"},
+        {"pilot", 0, 0xFFFFFFFF, 0xFF1E3A8A, "topi_polisi,dasi"},
+        {"polisi", 0, 0xFF2563EB, 0xFF1E293B, "topi_polisi"},
+        {"pekerja", 0, 0xFFF97316, 0xFF44403C, "helm,rompi"},
+        {"pendaki", 0, 0xFFEA580C, 0xFF57534E, null},
+        {"pelukis", 0, 0xFF0D9488, 0xFF57534E, "baret"},
+        {"penyihir", 0xFF1F2937, 0xFF6D28D9, 0xFF4C1D95, "topi_penyihir"},
+        {"raja", 0, 0xFF7C2D12, 0xFF1E1B4B, "mahkota"},
+        {"pengusaha", 0, 0xFF1E3A8A, 0xFF0F172A, "dasi,kacamata"},
+        {"ustaz", 0, 0xFFF8FAFC, 0xFFF8FAFC, "peci"},
+    };
+    /** Kata yang memilih kostum otomatis dari isi cerita. */
+    static final String[][] KOS_KATA = {
+        {"petani", "sawah|petani|ladang|padi|bercocok tanam"},
+        {"nelayan", "nelayan|memancing|danau|perahu|pelabuhan"},
+        {"dokter", "dokter|klinik|rumah sakit|pasien"},
+        {"koki", "memasak|dapur|koki|restoran"},
+        {"guru", "sekolah|guru|kelas|murid"},
+        {"pilot", "pilot|bandara|pesawat"},
+        {"polisi", "polisi|satpam"},
+        {"pekerja", "tukang|proyek|bangunan"},
+        {"pendaki", "gunung|mendaki|hutan|berkemah|kemah|perkemahan"},
+        {"pelukis", "melukis|pelukis|lukisan"},
+        {"penyihir", "penyihir|sihir|fantasi|peri|naga"},
+        {"raja", "raja|ratu|istana|pangeran|putri"},
+        {"pengusaha", "kantor|rapat|bisnis|pengusaha"},
+        {"ustaz", "masjid|salat|sholat|ibadah|mengaji"},
+    };
+    int kosHair = 0, kosShirt = 0, kosPants = 0, kosSkin = 0;
+    String kosAks = null;
+
+    /** Memilih kostum tokoh utama sekali untuk seluruh video: pilihan pengguna, atau otomatis dari isi cerita. */
+    void setKostum(Settings st, List<VideoScriptAi.Scene> sc) {
+      StringBuilder sb = new StringBuilder();
+      if (sc != null) for (VideoScriptAi.Scene s : sc) if (s != null && s.text != null) sb.append(s.text.toLowerCase(Locale.ROOT)).append(' ');
+      String all = sb.toString();
+      int h = Math.abs(all.hashCode() % 9973);
+      String pilih = st.kostum == null ? "auto" : st.kostum;
+      if ("auto".equals(pilih)) {
+        int best = 0;
+        pilih = null;
+        for (String[] k : KOS_KATA) {
+          if (all.contains(k[0])) continue;      // peran yang disebut di cerita sudah muncul sebagai tokoh pendamping
+          java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}])(" + k[1] + ")(?![\\p{L}\\p{N}])").matcher(all);
+          int n = 0;
+          while (m.find()) n++;
+          if (n > best) { best = n; pilih = k[0]; }
+        }
+        if (pilih == null) {
+          String[] w = {"merah", "hijau", "kuning", "ungu", "oranye", "kasual"};
+          pilih = w[h % w.length];
+        }
+      }
+      final int[] rambut = {0xFF1F2937, 0xFF5B3A29, 0xFF111827, 0xFF7C2D12, 0xFF3B2A20};
+      final int[] kulit = {0xFFF3C9A0, 0xFFE5B07A, 0xFFC68642, 0xFF8D5524, 0xFFFFDBB4};
+      kosHair = rambut[(h / 7) % rambut.length];
+      kosSkin = kulit[(h / 3) % kulit.length];
+      kosShirt = 0; kosPants = 0; kosAks = null;
+      for (Object[] o : KOSTUM) {
+        if (!o[0].equals(pilih)) continue;
+        if ((Integer) o[1] != 0) kosHair = (Integer) o[1];
+        kosShirt = (Integer) o[2];
+        kosPants = (Integer) o[3];
+        kosAks = (String) o[4];
+      }
+    }
     String npcAks = null;
 
     void drawHuman(Canvas c, float x, float t, float enter, boolean speaking, boolean wanita, int accent, float face, float v, String expr) {
@@ -3624,6 +3740,7 @@ public class Video2D {
       int shirt = wanita ? 0xFFEC4899 : 0xFF3B82F6;
       int pants = wanita ? 0xFF7C3AED : 0xFF334155;
       int dark = 0xFF1F2937, lip = 0xFF7F1D1D;
+      if (ovSkin != 0) skin = ovSkin;
       if (ovHair != 0) hair = ovHair;
       if (ovShirt != 0) shirt = ovShirt;
       if (ovPants != 0) pants = ovPants;

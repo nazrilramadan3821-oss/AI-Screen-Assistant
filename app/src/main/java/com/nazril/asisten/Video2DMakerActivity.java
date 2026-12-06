@@ -1,7 +1,10 @@
 package com.nazril.asisten;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -74,11 +77,46 @@ public class Video2DMakerActivity extends Activity {
     private static final float[] MVOL = {0.05f, 0.09f, 0.12f};
     private static final String[] N_HOST = {"pria", "wanita", "robot"};
     private static final String[] HOST = {"pria", "wanita", "robot"};
+    private static final String[] N_KOSTUM = {"otomatis", "kasual", "merah", "hijau", "kuning", "ungu", "oranye", "petani", "nelayan",
+            "dokter", "koki", "guru", "pilot", "polisi", "pekerja", "pendaki", "pelukis", "penyihir", "raja", "pengusaha", "ustaz"};
     private static final String[] N_DUR = {"otomatis", "30 detik", "1 menit", "2 menit", "5 menit"};
     private static final int[] DUR = {0, 30, 60, 120, 300};
-    private static final String[] N_BGMODE = {"otomatis (AI)", "satu tema", "warna polos", "foto sendiri"};
+    private static final String[] N_BGMODE = {"otomatis (dari kalimat)", "satu tema", "warna polos", "foto sendiri"};
+
+    // ---- ide cerita siap pakai (tombol "Isi contoh" bergantian) dan prompt untuk AI lain
+    private static final String[] CONTOH = {
+        "Pagi itu Budi berjalan ke hutan sambil membawa keranjang.\n"
+            + "Ibu berkata, \"Budi, hati-hati ya di hutan.\"\n"
+            + "Budi kaget karena tiba-tiba seekor kelinci melompat di depannya.\n"
+            + "Budi memotret kelinci itu dengan kamera dan tertawa gembira.\n"
+            + "Malam tiba, Budi lelah lalu duduk istirahat di dekat api unggun.\n"
+            + "Terima kasih sudah menonton, sampai jumpa.",
+        "Pagi ini Dina berangkat ke sekolah bersama ayah.\n"
+            + "Guru berkata, \"Hari ini kita belajar menjaga kebersihan.\"\n"
+            + "Dina bingung lalu bertanya, \"Bagaimana caranya, Bu?\"\n"
+            + "Guru menjawab, \"Buang sampah pada tempatnya, Nak.\"\n"
+            + "Dina semangat dan berjanji menjaga sekolahnya.\n"
+            + "Terima kasih sudah menonton, sampai jumpa.",
+        "Rudi adalah nelayan muda yang bermimpi menjadi juara.\n"
+            + "Setiap pagi Rudi memancing di danau dengan sabar.\n"
+            + "Teman-temannya bertanya, \"Kenapa kamu tidak menyerah?\"\n"
+            + "Rudi tersenyum dan menjawab, \"Karena usaha tidak pernah mengkhianati hasil.\"\n"
+            + "Akhirnya Rudi berhasil dan memenangkan piala kejuaraan.\n"
+            + "Terima kasih sudah menonton, sampai jumpa."
+    };
+    private int contohKe = 0;
+    private static final String PROMPT_AI =
+        "Buatkan naskah video pendek berbahasa Indonesia tentang [TOPIK]. Aturan: 6 sampai 10 baris, "
+        + "satu baris satu adegan, tiap baris maksimal 2 kalimat pendek. Baris pertama berisi sapaan pembuka "
+        + "(misalnya: Halo semuanya...), baris terakhir berisi penutup (misalnya: Terima kasih sudah menonton, sampai jumpa). "
+        + "Tulis nama tokoh utama dengan huruf kapital. Sebut tempat (hutan, sawah, pasar, pantai, gunung, sekolah, dapur, kota, danau, desa), "
+        + "waktu (pagi, sore, malam), dan benda (kopi, gitar, kamera, peta, payung, kue, bola) dengan jelas di kalimat, "
+        + "karena gambar dibuat otomatis dari kata-kata itu. Kalau ada tokoh lain, sebut perannya (ibu, ayah, guru, petani, dokter, teman) "
+        + "dan tulis ucapannya dengan tanda kutip, contoh: Ibu berkata, \"Hati-hati ya.\" "
+        + "Tunjukkan perasaan lewat kata seperti kaget, bingung, takut, lelah, sedih, gembira. "
+        + "Jangan pakai nomor, tanda |, atau penjelasan tambahan. Keluarkan hanya barisnya saja.";
     private static final String[] BGMODE = {"auto", "tema", "warna", "gambar"};
-    private static final String[] TEMA = {"hutan", "hutan_senja", "hutan_malam", "sungai", "padang", "taman", "kota", "malam", "kamar"};
+    private static final String[] TEMA = {"otomatis", "hutan", "hutan_senja", "hutan_malam", "sungai", "padang", "taman", "kota", "malam", "kamar"};
     private static final String[] N_WARNA = {"biru", "hijau", "merah", "ungu", "hitam", "oranye"};
     private static final int[] WARNA = {0xFF1E3A8A, 0xFF166534, 0xFF991B1B, 0xFF5B21B6, 0xFF0B0B0B, 0xFFC2410C};
     private static final String[] N_ZOOM = {"1x", "1,5x", "2x", "3x"};
@@ -99,8 +137,8 @@ public class Video2DMakerActivity extends Activity {
     private static final int O_UKURAN = 0, O_SUARA = 1, O_RES = 2, O_FPS = 3, O_KUAL = 4, O_MUSIK = 5,
             O_MUSVOL = 6, O_AMB = 7, O_HOST = 8, O_DUR = 9, O_BGMODE = 10, O_TEMA = 11, O_WARNA = 12,
             O_ZOOM = 13, O_SUBUK = 14, O_SUBWARNA = 15, O_SUBTEPI = 16, O_SUBFONT = 17, O_NARVOL = 18,
-            O_AMBVOL = 19, O_LABEL = 20, O_CERITA = 21;
-    private final int[] opt = {0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0};
+            O_AMBVOL = 19, O_LABEL = 20, O_CERITA = 21, O_KOSTUM = 22;
+    private final int[] opt = {0, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0};
 
     // ============================================================ bantu UI
 
@@ -257,6 +295,8 @@ public class Video2DMakerActivity extends Activity {
         st.subTepi = opt[O_SUBTEPI] == 0;
         st.subFont = SUBFONT[Math.min(opt[O_SUBFONT], SUBFONT.length - 1)];
         st.labelIsi = LABEL[Math.min(opt[O_LABEL], LABEL.length - 1)];
+        String ko = N_KOSTUM[Math.min(opt[O_KOSTUM], N_KOSTUM.length - 1)];
+        st.kostum = "otomatis".equals(ko) ? "auto" : ko;
         return st;
     }
 
@@ -329,17 +369,18 @@ public class Video2DMakerActivity extends Activity {
                 int n = 0;
                 for (String t : e.toString().split("\n")) if (!t.trim().isEmpty()) n++;
                 hitung.setText(Math.min(n, 30) + " adegan" + (n > 30 ? " (maks. 30, sisanya diabaikan)" : ""));
+                getSharedPreferences("video2d", MODE_PRIVATE).edit().putString("draf", e.toString()).apply();   // draf tersimpan otomatis
             }
         });
+        input.setText(getSharedPreferences("video2d", MODE_PRIVATE).getString("draf", ""));
 
         final LinearLayout barisTeks = new LinearLayout(this);
         barisTeks.setOrientation(LinearLayout.HORIZONTAL);
         final Button btnContoh = aksi("Isi contoh", 0xFF334155);
-        btnContoh.setOnClickListener(x -> input.setText(
-                "sungai | Budi berjalan pagi ke sungai bersama ibu.\n"
-                        + "sungai | Budi melihat ikan kecil berenang di air yang jernih.\n"
-                        + "sungai | Ibu berkata, Budi, jaga sungai kita tetap bersih.\n"
-                        + "sungai | Budi tersenyum dan berjanji tidak membuang sampah."));
+        btnContoh.setOnClickListener(x -> {
+            input.setText(CONTOH[contohKe % CONTOH.length]);
+            contohKe++;
+        });
         final Button btnBersih = aksi("Hapus teks", 0xFF334155);
         btnBersih.setOnClickListener(x -> input.setText(""));
         LinearLayout.LayoutParams lpA = new LinearLayout.LayoutParams(0, dp(46), 1f);
@@ -349,6 +390,18 @@ public class Video2DMakerActivity extends Activity {
         barisTeks.addView(btnContoh, lpA);
         barisTeks.addView(btnBersih, lpB);
         kCerita.addView(barisTeks);
+
+        final Button btnPrompt = aksi("Salin prompt untuk AI (ChatGPT/Claude)", 0xFF334155);
+        btnPrompt.setOnClickListener(x -> {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(ClipData.newPlainText("prompt", PROMPT_AI));
+                status.setText("Prompt tersalin. Tempel ke ChatGPT/Claude, ganti [TOPIK], lalu tempel hasilnya di kolom Cerita.");
+            } catch (Throwable e) {
+                status.setText("Gagal menyalin prompt: " + e);
+            }
+        });
+        kCerita.addView(btnPrompt);
 
         final CheckBox suara = new CheckBox(this);
         suara.setText("Suara narasi");
@@ -367,6 +420,7 @@ public class Video2DMakerActivity extends Activity {
 
         LinearLayout bSuara = bagian(root, "Suara: narator, musik, suara latar");
         pilihan(bSuara, "Pembawa cerita", N_HOST, O_HOST);
+        pilihan(bSuara, "Kostum tokoh", N_KOSTUM, O_KOSTUM);
         pilihan(bSuara, "Suara narator", N_SUARA, O_SUARA);
         pilihan(bSuara, "Volume narasi", N_NARVOL, O_NARVOL);
         pilihan(bSuara, "Musik latar", N_NYALA, O_MUSIK);
@@ -422,9 +476,9 @@ public class Video2DMakerActivity extends Activity {
         bar.setProgress(0);
         bar.setVisibility(View.GONE);
         kStatus.addView(bar);
-        status = teks("Satu baris = satu adegan (maks. 30). Awali dengan tema lalu tanda |, "
-                + "contoh: sungai | teks. Tema: taman, sungai, kota, malam, kamar. "
-                + "Tanpa tema, dipilih otomatis dari isi kalimat.", 0xFFBFDBFE, 14, false);
+        status = teks("Satu baris = satu adegan (maks. 30). Latar, benda, tokoh, dan ekspresi dipilih otomatis dari isi kalimat. "
+                + "Tulis ucapan tokoh dengan tanda kutip supaya kamera mendekat dan namanya muncul. "
+                + "Mau tema tetap? Awali baris dengan tema lalu tanda |, contoh: sungai | teks.", 0xFFBFDBFE, 14, false);
         kStatus.addView(status);
 
         final VideoView video = new VideoView(this);
@@ -511,12 +565,13 @@ public class Video2DMakerActivity extends Activity {
                     // adegan pertama = pembuka, terakhir = penutup (tokoh melambai pamit)
                     String temaTetap = null;
                     if (cerita) {
-                        temaTetap = TEMA[Math.min(opt[O_TEMA], TEMA.length - 1)];
+                        String dasar = TEMA[Math.min(opt[O_TEMA], TEMA.length - 1)];
+                        temaTetap = "otomatis".equals(dasar) ? null : dasar;   // otomatis: latar mengikuti isi kalimat
                         for (String baris : adegan) {
                             int q = baris.indexOf('|');
                             if (q > 0) { temaTetap = baris.substring(0, q).trim(); break; }
                         }
-                        if ("auto".equals(st.bgMode)) {
+                        if ("auto".equals(st.bgMode) && temaTetap != null) {
                             st.bgMode = "tema";
                             st.bgTema = temaTetap;
                         }
