@@ -39,7 +39,18 @@ public class VideoMenuActivity extends Activity {
         v -> startActivity(new Intent(this, VideoAiActivity.class).putExtra("gaya", "render3d")));
     kartu(root, "Video 3D Orang Lidi",
         "Animasi aksi orang lidi 3D (duel, tebasan, tendangan) dengan kamera sinematik. Tanpa kredit gambar.",
-        v -> startActivity(new Intent(this, Video3DActivity.class)));
+        v -> bukaOrangLidi());
+  }
+
+  /** Dibuka lewat nama kelas supaya menu tetap bisa dikompilasi walau Video3DActivity belum ada di proyek. */
+  private void bukaOrangLidi() {
+    try {
+      startActivity(new Intent(this, Class.forName("com.nazril.asisten.Video3DActivity")));
+    } catch (ClassNotFoundException e) {
+      android.widget.Toast.makeText(this, "Video 3D Orang Lidi belum tersedia di versi ini.", android.widget.Toast.LENGTH_LONG).show();
+    } catch (Throwable e) {
+      android.widget.Toast.makeText(this, "Gagal membuka: " + e, android.widget.Toast.LENGTH_LONG).show();
+    }
   }
 
   private void kartu(LinearLayout root, String judul, String isi, View.OnClickListener l) {
