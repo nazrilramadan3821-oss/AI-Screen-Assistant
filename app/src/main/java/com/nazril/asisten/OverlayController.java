@@ -616,7 +616,22 @@ public void showPanel(String text) {
 
   private void kirimSoal(final String soal) {
     showPanel("Memproses...");
-    // TODO: sambungkan ke fungsi Gemini, lalu showPanel(jawaban)
+    new Thread(new Runnable() { public void run() {
+      String hasil;
+      try {
+        android.text.TextPaint tp = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        tp.setColor(Color.BLACK); tp.setTextSize(36);
+        int w = 1000;
+        android.text.StaticLayout sl = new android.text.StaticLayout("Soal:\n" + soal, tp, w - 80,
+          android.text.Layout.Alignment.ALIGN_NORMAL, 1.2f, 0f, false);
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(w, sl.getHeight() + 80, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(bmp);
+        c.drawColor(Color.WHITE); c.translate(40, 40); sl.draw(c);
+        hasil = new GeminiVisionClient(ctx).analyzeScreenshot(bmp);
+      } catch (Exception e) { hasil = "Gagal: " + e.getMessage(); }
+      final String h = hasil;
+      ui.post(new Runnable() { public void run() { showPanel(h); } });
+    } }).start();
   }
 
 }
