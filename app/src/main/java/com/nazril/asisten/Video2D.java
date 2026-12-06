@@ -1314,6 +1314,251 @@ public class Video2D {
       }
     }
 
+    // ---------------------------------------------------------------- AKSI KHUSUS TOKOH
+    /** True kalau salah satu kata kunci muncul di awal kata. */
+    static boolean ada(String l, String... ks) {
+      for (String k : ks) {
+        int i = l.indexOf(k);
+        while (i >= 0) {
+          if (i == 0 || !Character.isLetter(l.charAt(i - 1))) return true;
+          i = l.indexOf(k, i + 1);
+        }
+      }
+      return false;
+    }
+
+    /** Aksi yang digambar khusus (tokoh berdiri di tempat dan melakukan sesuatu). null = tidak ada. */
+    static String aksiKhusus(String teks) {
+      String l = teks + " ";
+      if (ada(l, "memancing", "mancing", "pancing")) return "memancing";
+      if (ada(l, "memasak", "masak", "menggoreng", "merebus", "mengaduk", "memanggang")) return "memasak";
+      if (ada(l, "menyanyi", "bernyanyi", "nyanyi", "menyanyikan", "bersenandung")) return "menyanyi";
+      if (ada(l, "menari", "berdansa", "dansa", "berjoget", "joget")) return "menari";
+      if (ada(l, "menendang", "sepak bola", "bola ", "bola,", "bola.", "bola!")) return "bola";
+      if (ada(l, "mengetik", "laptop", "komputer", "ngoding", "mengoding", "coding")) return "mengetik";
+      if (ada(l, "menulis", "menuliskan", "mencatat", "tulis")) return "menulis";
+      if (ada(l, "membaca", "baca", "membuka buku")) return "membaca";
+      if (ada(l, "minum ", "minum,", "minum.", "minum!", "meminum", "meneguk", "menyeruput")) return "minum";
+      if (ada(l, "makan ", "makan,", "makan.", "makan!", "memakan", "menyantap", "sarapan", "mengunyah", "mencicipi")) return "makan";
+      if (ada(l, "bertepuk", "tepuk tangan", "menepuk")) return "tepuk";
+      if (ada(l, "berdoa", "berdo'a")) return "berdoa";
+      if (ada(l, "menunjuk ", "menunjuk,", "menunjuk.", "tunjuk ")) return "menunjuk";
+      if (ada(l, "memotret", "memfoto", "berfoto", "selfie", "kamera")) return "memotret";
+      if (ada(l, "menelepon", "menelpon", "menelfon", "telepon", "video call")) return "menelepon";
+      if (ada(l, "melompat", "meloncat", "loncat", "lompat")) return "melompat";
+      if (ada(l, "menyapu")) return "menyapu";
+      if (ada(l, "berlari", "berlarian", "lari ", "lari,", "lari.", "lari!")) return "berlari";
+      return null;
+    }
+
+    /** Aksi khusus yang digambar di tempat (berlari tidak termasuk: itu jalan yang lebih cepat). */
+    static boolean aksiSpesial(String a) {
+      return a != null && !"jalan".equals(a) && !"diam".equals(a) && !"duduk".equals(a) && !"lambai".equals(a)
+          && !"berdiri".equals(a) && !"berlari".equals(a);
+    }
+
+    // ---- pose lengan dengan IK (dua ruas): tangan menuju titik (tx,ty) di koordinat badan
+    float hx = 0f, hy = 0f;     // posisi tangan depan hasil IK terakhir
+    float[] ikLengan(float tx, float ty) {
+      final float sx = 58f, sy = -395f, l1 = 106f, l2 = 108f;
+      float dx = tx - sx, dy = ty - sy;
+      float d = (float) Math.sqrt(dx * dx + dy * dy);
+      d = Math.max(30f, Math.min(d, l1 + l2 - 2f));
+      double base = Math.atan2(dy, dx);
+      double cosA = (l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d);
+      cosA = Math.max(-1.0, Math.min(1.0, cosA));
+      double A = Math.acos(cosA);
+      double t1 = base + A, t2 = base - A;
+      double th1 = (sy + l1 * Math.sin(t1)) > (sy + l1 * Math.sin(t2)) ? t1 : t2;   // siku di bawah
+      float ex = (float) (sx + l1 * Math.cos(th1)), ey = (float) (sy + l1 * Math.sin(th1));
+      double th2 = Math.atan2(ty - ey, tx - ex);
+      hx = (float) (ex + l2 * Math.cos(th2));
+      hy = (float) (ey + l2 * Math.sin(th2));
+      return new float[]{(float) Math.toDegrees(th1 - Math.PI / 2), (float) Math.toDegrees(th2 - th1)};
+    }
+
+    float[] tanganAksi(String k, float t) {
+      float tx = 140f, ty = -330f;
+      float sn = (float) Math.sin(t * 5f);
+      if ("memancing".equals(k)) {
+        float tarik = Math.max(0f, (float) Math.sin(t * 0.8f));
+        tarik = tarik * tarik * tarik * tarik;
+        tx = 200f; ty = -385f - 45f * tarik;
+      } else if ("makan".equals(k) || "minum".equals(k)) {
+        float q = 0.5f + 0.5f * (float) Math.sin(t * 2.6f);
+        tx = 150f - 76f * q; ty = -320f - 120f * q;
+      } else if ("menulis".equals(k)) {
+        tx = 150f + (float) Math.sin(t * 9f) * 9f; ty = -295f + (float) Math.sin(t * 5f) * 4f;
+      } else if ("mengetik".equals(k)) {
+        tx = 150f + (float) Math.sin(t * 14f) * 8f; ty = -285f + (float) Math.sin(t * 11f) * 5f;
+      } else if ("membaca".equals(k)) {
+        tx = 135f; ty = -335f;
+      } else if ("menari".equals(k)) {
+        tx = 170f + 40f * sn; ty = -520f + 70f * sn;
+      } else if ("menyanyi".equals(k)) {
+        tx = 76f; ty = -452f;
+      } else if ("memasak".equals(k)) {
+        tx = 150f + (float) Math.sin(t * 4f) * 18f; ty = -285f;
+      } else if ("menyapu".equals(k)) {
+        tx = 105f; ty = -300f;
+      } else if ("bola".equals(k)) {
+        tx = 100f; ty = -260f + (float) Math.sin(t * 5f) * 20f;
+      } else if ("tepuk".equals(k)) {
+        float q = 0.5f + 0.5f * (float) Math.sin(t * 9f);
+        tx = 96f + 22f * q; ty = -378f;
+      } else if ("berdoa".equals(k)) {
+        tx = 80f; ty = -385f;
+      } else if ("menunjuk".equals(k)) {
+        tx = 250f; ty = -410f;
+      } else if ("melompat".equals(k)) {
+        tx = 150f; ty = -560f + (float) Math.sin(t * 8f) * 20f;
+      } else if ("menelepon".equals(k)) {
+        tx = 78f; ty = -482f;
+      } else if ("memotret".equals(k)) {
+        tx = 70f; ty = -470f;
+      }
+      return ikLengan(tx, ty);
+    }
+
+    /** Sudut lengan belakang (satu ruas) untuk aksi khusus. */
+    float sudutBelakang(String k, float t) {
+      if ("memancing".equals(k)) return -75f;
+      if ("makan".equals(k) || "minum".equals(k)) return -55f;
+      if ("menulis".equals(k)) return -62f;
+      if ("mengetik".equals(k)) return -75f;
+      if ("membaca".equals(k)) return -68f;
+      if ("menari".equals(k)) return -130f - 30f * (float) Math.sin(t * 5f);
+      if ("menyanyi".equals(k)) return -150f + (float) Math.sin(t * 3f) * 10f;
+      if ("memasak".equals(k)) return -60f;
+      if ("menyapu".equals(k)) return -55f;
+      if ("bola".equals(k)) return 20f * (float) Math.sin(t * 5f);
+      if ("tepuk".equals(k)) return -84f;
+      if ("berdoa".equals(k)) return -80f;
+      if ("menunjuk".equals(k)) return 10f;
+      if ("melompat".equals(k)) return -150f + (float) Math.sin(t * 8f) * 15f;
+      if ("menelepon".equals(k)) return 8f;
+      if ("memotret".equals(k)) return -78f;
+      return 0f;
+    }
+
+    /** Sudut tendangan kaki depan (negatif = ke depan). */
+    float tendang(float t) {
+      float ph = (t % 2.4f) / 2.4f;
+      if (ph < 0.2f) return 0f;
+      if (ph < 0.35f) return 30f * (ph - 0.2f) / 0.15f;
+      if (ph < 0.5f) return 30f - 100f * (ph - 0.35f) / 0.15f;
+      if (ph < 0.7f) return -70f + 70f * (ph - 0.5f) / 0.2f;
+      return 0f;
+    }
+
+    /** Benda dan efek aksi khusus. Dipanggil setelah kepala digambar (benda di dekat wajah tampil di depan). */
+    void propAksi(Canvas c, String k, float t, int skin) {
+      if ("memancing".equals(k)) {
+        float ang = (float) Math.toRadians(40);
+        float tipX = hx + 220f * (float) Math.cos(ang), tipY = hy - 220f * (float) Math.sin(ang);
+        line(c, hx - 60f * (float) Math.cos(ang), hy + 60f * (float) Math.sin(ang), tipX, tipY, 9, 0xFF92400E);
+        dot(c, hx + 10, hy + 12, 11, 0xFF64748B);
+        float bx = tipX + 14f, by = 6f, bob = (float) Math.sin(t * 2.2f) * 4f;
+        oval(c, bx, 10, 100, 15, 0xAA3B82F6);
+        ring(c, bx, 10, 18f + (t * 14f) % 34f, 3, 0x66FFFFFF);
+        line(c, tipX, tipY, bx, by + bob - 6, 2.5f, 0xFFE2E8F0);
+        dot(c, bx, by + bob - 6, 11, 0xFFEF4444);
+        dot(c, bx, by + bob + 2, 6, 0xFFFFFFFF);
+        float ph = (t % 8f) / 8f;
+        if (ph > 0.62f && ph < 0.80f) {      // ikan melompat dari air
+          float u = (ph - 0.62f) / 0.18f;
+          float fx = bx - 70f + 140f * u, fy = by - (float) Math.sin(u * Math.PI) * 170f;
+          oval(c, fx, fy, 26, 13, 0xFFF59E0B);
+          tri(c, fx + 22, fy, fx + 46, fy - 15, fx + 46, fy + 15, 0xFFF59E0B);
+          dot(c, fx - 14, fy - 3, 3, 0xFF111827);
+        }
+      } else if ("makan".equals(k)) {
+        oval(c, 86, -292, 52, 10, 0xFFF8FAFC);
+        oval(c, 86, -304, 30, 14, 0xFFFDE68A);
+        dot(c, 108, -300, 10, 0xFFB45309);
+        dot(c, 78, -300, 19, shade(skin, 0.9f));
+        line(c, hx - 4, hy + 6, hx + 24, hy - 20, 6, 0xFFCBD5E1);
+        dot(c, hx + 26, hy - 22, 12, 0xFFFDE68A);
+      } else if ("minum".equals(k)) {
+        rr(c, hx - 16, hy - 40, hx + 22, hy + 14, 6, 0xFFE2E8F0);
+        rr(c, hx - 13, hy - 24, hx + 19, hy + 11, 5, 0xFF60A5FA);
+        line(c, hx + 6, hy - 40, hx + 22, hy - 62, 4, 0xFFEF4444);
+      } else if ("menulis".equals(k)) {
+        rr(c, 108, -330, 232, -246, 6, 0xFFFFFFFF);
+        for (int i = 0; i < 4; i++) line(c, 120, -312 + i * 16, 218, -312 + i * 16, 3, 0xFF94A3B8);
+        line(c, hx - 4, hy + 4, hx + 10, hy - 32, 6, 0xFF1D4ED8);
+      } else if ("mengetik".equals(k)) {
+        rr(c, 100, -262, 290, -248, 4, 0xFF94A3B8);
+        rr(c, 130, -384, 266, -262, 6, 0xFF1E293B);
+        rr(c, 138, -376, 258, -270, 4, 0xFF38BDF8);
+        line(c, 148, -350, 148 + (t * 30f) % 80f, -350, 4, 0xFFFFFFFF);
+        line(c, 148, -332, 148 + (t * 22f) % 60f, -332, 4, 0xFFFFFFFF);
+      } else if ("membaca".equals(k)) {
+        rr(c, 88, -378, 150, -296, 4, 0xFFFFFFFF);
+        rr(c, 152, -378, 214, -296, 4, 0xFFF1F5F9);
+        for (int i = 0; i < 4; i++) {
+          line(c, 98, -356 + i * 16, 140, -356 + i * 16, 3, 0xFF94A3B8);
+          line(c, 162, -356 + i * 16, 204, -356 + i * 16, 3, 0xFF94A3B8);
+        }
+      } else if ("menari".equals(k) || "menyanyi".equals(k)) {
+        for (int i = 0; i < 3; i++) {
+          float nx = -170f + i * 190f + (float) Math.sin(t * 2f + i) * 14f;
+          float ny = -400f - (t * 40f + i * 70f) % 190f;
+          dot(c, nx, ny, 9, 0xFFFDE047);
+          line(c, nx + 8, ny, nx + 8, ny - 34, 4, 0xFFFDE047);
+        }
+        if ("menyanyi".equals(k)) {
+          line(c, hx + 16, hy - 8, hx - 10, hy + 36, 10, 0xFF1F2937);
+          dot(c, hx + 16, hy - 12, 14, 0xFF64748B);
+        }
+      } else if ("memasak".equals(k)) {
+        rr(c, 96, -232, 340, 0, 6, 0xFF92400E);
+        rr(c, 90, -240, 346, -224, 4, 0xFFB45309);
+        rr(c, 150, -300, 290, -240, 8, 0xFF64748B);
+        rr(c, 144, -306, 296, -292, 5, 0xFF94A3B8);
+        for (int i = 0; i < 3; i++) oval(c, 190f + i * 40f + (float) Math.sin(t * 2f + i) * 8f, -330f - (t * 30f + i * 25f) % 70f, 14, 10, 0x66FFFFFF);
+        line(c, hx, hy, 220f + (float) Math.sin(t * 4f) * 14f, -270, 7, 0xFFD6A55C);
+      } else if ("menyapu".equals(k)) {
+        float sw2 = (float) Math.sin(t * 3f) * 45f, ex = hx + 50f + sw2;
+        line(c, hx + 6, hy - 170, ex, -14, 9, 0xFF92400E);
+        tri(c, ex, -72, ex - 52, 0, ex + 52, 0, 0xFFEAB308);
+        dot(c, ex + 70f + (t * 40f) % 50f, -8f - (t * 20f) % 24f, 5, 0x88D6D3D1);
+      } else if ("bola".equals(k)) {
+        float ph = (t % 2.4f) / 2.4f, bx = 105f, by = -24f;
+        if (ph >= 0.45f) {
+          float u = (ph - 0.45f) / 0.55f;
+          bx = 105f + u * 230f;
+          by = -24f - Math.abs((float) Math.sin(u * Math.PI * 3f)) * 70f * (1f - u);
+        }
+        dot(c, bx, by, 24, 0xFFFFFFFF);
+        ring(c, bx, by, 24, 4, 0xFF111827);
+        dot(c, bx, by, 9, 0xFF111827);
+      } else if ("tepuk".equals(k)) {
+        float q = 0.5f + 0.5f * (float) Math.sin(t * 9f);
+        if (q > 0.88f) {
+          for (int i = 0; i < 4; i++) {
+            float a = (float) Math.toRadians(-90 + i * 40 - 60);
+            line(c, hx + 14 + 24f * (float) Math.cos(a), hy - 20 + 24f * (float) Math.sin(a),
+                hx + 14 + 44f * (float) Math.cos(a), hy - 20 + 44f * (float) Math.sin(a), 4, 0xFFFDE047);
+          }
+        }
+      } else if ("berdoa".equals(k)) {
+        dot(c, hx + 40, hy - 80f + (float) Math.sin(t * 3f) * 6f, 5, 0xFFFDE047);
+        dot(c, hx - 30, hy - 120f + (float) Math.sin(t * 2f) * 6f, 4, 0xFFFDE047);
+      } else if ("menunjuk".equals(k)) {
+        rr(c, hx, hy - 8, hx + 46, hy + 4, 5, skin);
+      } else if ("menelepon".equals(k)) {
+        rr(c, hx - 10, hy - 46, hx + 10, hy + 16, 5, 0xFF111827);
+        rr(c, hx - 6, hy - 40, hx + 6, hy + 8, 3, 0xFF38BDF8);
+      } else if ("memotret".equals(k)) {
+        rr(c, hx - 44, hy - 26, hx + 36, hy + 24, 8, 0xFF1F2937);
+        dot(c, hx - 4, hy, 16, 0xFF38BDF8);
+        dot(c, hx - 4, hy, 8, 0xFF0F172A);
+        if ((t % 3f) < 0.15f) oval(c, hx, hy, 70, 60, 0x88FFFFFF);
+      }
+      dot(c, hx, hy, 19, skin);     // telapak menggenggam benda
+    }
+
     /** True kalau kalimat scene menyebut tokoh berhenti / beristirahat / duduk, jadi tokoh tidak boleh berjalan. */
     static boolean diam(VideoScriptAi.Scene s) {
       if (s == null) return false;
@@ -1337,6 +1582,10 @@ public class Video2D {
       String a = s.aksi == null ? "" : s.aksi;
       if ("duduk".equals(a) || "diam".equals(a) || "lambai".equals(a)) return a;
       String l = s.text == null ? "" : s.text.toLowerCase(Locale.ROOT);
+      if (!"penutup".equals(s.kind)) {
+        String kh = aksiKhusus(l);
+        if (kh != null) return kh;
+      }
       if (diam(s)) {
         String[] dudukKata = {"istirahat", "rehat", "melepas lelah", "melepaskan lelah", "duduk", "bersantai",
             "bersandar", "bermalam", "tertidur", "terlelap"};
@@ -1360,7 +1609,7 @@ public class Video2D {
       float v = 1f, d = 0f;
       for (int i = 0; i < n; i++) {
         wv0[i] = v;
-        wvt[i] = "jalan".equals(aksiDari(sc.get(i))) ? 1f : 0f;
+        { String ax = aksiDari(sc.get(i)); wvt[i] = ("jalan".equals(ax) || "berlari".equals(ax)) ? 1f : 0f; }
         wd0[i] = d;
         d = jalanDetik(i, dur[i]);
         v = wvt[i];
@@ -1539,7 +1788,7 @@ public class Video2D {
       // adegan penutup: setelah berhenti berjalan, tokoh melambai pamit
       if (humanHost && "jalan".equals(ak) && "penutup".equals(s.kind) && idx == total - 1 && (!walkMode || walkV < 0.05f)) ak = "lambai";
       aksiV = ak;
-      restV = "jalan".equals(ak) ? 0f : 1f;
+      restV = ("jalan".equals(ak) || "berlari".equals(ak)) ? 0f : 1f;
       scroll = walkMode ? 150f * Math.max(0f, wSec) : 0f;
 
       // tata letak adaptif (dihitung dulu karena latar hutan butuh garis tanah)
@@ -1625,7 +1874,7 @@ public class Video2D {
       boolean compact = hasChr || human;
       boolean pegang = hasChr && hasProp && !"rusa".equals(chrNama(s));   // pendamping memegang ilustrasi (rusa: tetap melayang)
       boolean tanganNpc = human && hasProp && !hasChr && npc != null && pegangDari(s.visual) != null;   // pendamping menyodorkan benda ke tokoh utama
-      boolean tangan = human && hasProp && !hasChr && npc == null && !"lambai".equals(aksiV) && pegangDari(s.visual) != null;   // tokoh manusia memegang bendanya sendiri (saat melambai, benda melayang lagi)
+      boolean tangan = human && hasProp && !hasChr && npc == null && !"lambai".equals(aksiV) && !aksiSpesial(aksiV) && pegangDari(s.visual) != null;   // tokoh manusia memegang bendanya sendiri (saat melambai, benda melayang lagi)
       float enter = (ts - 0.05f) / 0.55f;
       boolean speaking = ts < nat - 0.6f;               // mulut bergerak hanya selama narasi
       if (human) {
@@ -3381,10 +3630,15 @@ public class Video2D {
       boolean rest = restV > 0.5f;
       boolean duduk = rest && "duduk".equals(aksiV);
       boolean lambai = rest && "lambai".equals(aksiV);
+      final String spk = aksiSpesial(aksiV) ? aksiV : null;     // aksi khusus (memancing, makan, dst.)
       float amp = Math.min(1f, Math.abs(v) * 2.5f);
       float stride = walkMode ? t * 7f : x * 0.045f;
+      if ("berlari".equals(aksiV)) { amp = Math.max(amp, 1f) * 1.5f; stride = t * 11f; }
+      if ("menari".equals(spk) || "melompat".equals(spk)) { amp = 0.7f; stride = t * 6f; }
       float sw = (float) Math.sin(stride) * 26f * amp;
       float bounce = -Math.abs((float) Math.sin(stride)) * 10f * amp + (rest ? (float) Math.sin(t * 2.4f) * 4f : 0f);
+      if ("melompat".equals(spk)) bounce -= Math.abs((float) Math.sin(t * 4f)) * 90f;
+      else if ("menari".equals(spk)) bounce -= Math.abs((float) Math.sin(t * 5f)) * 14f;
       if (Math.abs(face) < 0.08f) face = face < 0 ? -0.08f : 0.08f;
 
       c.save();
@@ -3414,7 +3668,7 @@ public class Video2D {
       }
 
       // lengan belakang
-      c.save(); c.translate(-58, -395); c.rotate(-sw * 0.9f);
+      c.save(); c.translate(-58, -395); c.rotate(spk != null ? sudutBelakang(spk, t) : -sw * 0.9f);
       rr(c, -15, 0, 15, 160, 14, shade(shirt, 0.8f)); dot(c, 0, 166, 19, skin);
       c.restore();
       // kaki
@@ -3431,7 +3685,7 @@ public class Video2D {
       } else {
         for (int k = 0; k < 2; k++) {
           float sgn = k == 0 ? 1f : -1f;
-          c.save(); c.translate(sgn * 24, -205); c.rotate(sgn * sw);
+          c.save(); c.translate(sgn * 24, -205); c.rotate(sgn * sw + (k == 0 && "bola".equals(spk) ? tendang(t) : 0f));
           if (wanita) { rr(c, -13, 0, 13, 200, 10, skin); rr(c, -16, 186, 42, 210, 10, 0xFFE11D48); }
           else { rr(c, -18, 0, 18, 200, 10, pants); rr(c, -20, 186, 44, 210, 10, 0xFF111827); }
           c.restore();
@@ -3458,7 +3712,7 @@ public class Video2D {
         busur(c, -32, -432, 32, -330, 0, 180, 6, 0xFF0F766E);
       }
       // lengan depan: melambai, menunjuk/menjelaskan saat bicara, atau mengayun saat berjalan
-      Object[] pg = (pegangKey != null && !lambai) ? pegangDari(pegangKey) : null;
+      Object[] pg = (pegangKey != null && !lambai && spk == null) ? pegangDari(pegangKey) : null;
       float[] ikh = pg != null ? pegangLengan(pg) : null;
       c.save(); c.translate(58, -395);
       if (ikh != null) {          // memegang benda: lengan menekuk menjangkau titik genggam
@@ -3467,6 +3721,14 @@ public class Video2D {
         c.translate(0, 106);
         c.rotate(ikh[1]);
         rr(c, -14, 0, 14, 102, 12, shirt);
+      } else if (spk != null) {      // aksi khusus: lengan dua ruas menuju titik tujuan
+        float[] ka = tanganAksi(spk, t);
+        c.rotate(ka[0]);
+        rr(c, -15, 0, 15, 112, 14, shirt);
+        c.translate(0, 106);
+        c.rotate(ka[1]);
+        rr(c, -14, 0, 14, 102, 12, shirt);
+        dot(c, 0, 108, 19, skin);
       } else if (lambai) {
         c.rotate(-155f + (float) Math.sin(t * 7f) * 22f);
         rr(c, -15, 0, 15, 160, 14, shirt);
@@ -3513,6 +3775,7 @@ public class Video2D {
       else if (ak("toque")) { rr(c, -58, -648, 58, -552, 28, 0xFFFFFFFF); rr(c, -62, -566, 62, -546, 6, 0xFFF1F5F9); }
       if (ak("janggut")) { oval(c, 0, -440, 46, 36, 0xFFE5E7EB); }
       c.restore();
+      if (spk != null) propAksi(c, spk, t, skin);
       if (ikh != null) {          // benda di tangan: digambar di atas lengan, lalu telapak tangan menggenggamnya
         float sc = (Float) pg[3] * Math.max(0.02f, Math.min(1.15f, pegangPe));
         float gxp = (Float) pg[1], gyp = (Float) pg[2];
