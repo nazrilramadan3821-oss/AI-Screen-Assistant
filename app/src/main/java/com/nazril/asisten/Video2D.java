@@ -1359,7 +1359,7 @@ public class Video2D {
 
     // ---- pose lengan dengan IK (dua ruas): tangan menuju titik (tx,ty) di koordinat badan
     float hx = 0f, hy = 0f;     // posisi tangan depan hasil IK terakhir
-    float[] ikLengan(float tx, float ty) {
+    float[] ikAksi(float tx, float ty) {
       final float sx = 58f, sy = -395f, l1 = 106f, l2 = 108f;
       float dx = tx - sx, dy = ty - sy;
       float d = (float) Math.sqrt(dx * dx + dy * dy);
@@ -1417,7 +1417,7 @@ public class Video2D {
       } else if ("memotret".equals(k)) {
         tx = 70f; ty = -470f;
       }
-      return ikLengan(tx, ty);
+      return ikAksi(tx, ty);
     }
 
     /** Sudut lengan belakang (satu ruas) untuk aksi khusus. */
