@@ -178,6 +178,22 @@ public void bukaVideo() {
             runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + h + ")", null));
         }).start();
     }
+    @JavascriptInterface public void buatPengingat(String judul, long mulai) {
+        try {
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_INSERT)
+                .setData(android.provider.CalendarContract.Events.CONTENT_URI)
+                .putExtra(android.provider.CalendarContract.Events.TITLE, judul)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, mulai)
+                .putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, mulai + 60L * 60 * 1000)
+                .putExtra(android.provider.CalendarContract.Events.HAS_ALARM, 1)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            android.widget.Toast.makeText(MainActivity.this, "Aplikasi kalender tidak ditemukan", android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+    @JavascriptInterface public String privasiDaftar() { return PrivacyMode.daftarJson(MainActivity.this); }
+    @JavascriptInterface public void privasiSet(String pkg, boolean blok) { PrivacyMode.set(MainActivity.this, pkg, blok); }
     @JavascriptInterface public void bukaTautan(String url) {
         if (!"https://www.tiktok.com/@nazz38210".equals(url) && !"https://discord.gg/BHGxGFGph".equals(url)) return;
         try {

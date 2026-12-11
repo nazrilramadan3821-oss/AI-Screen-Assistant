@@ -16,7 +16,10 @@ public class NikoAccess extends AccessibilityService {
 
     public static volatile int kodeGagal = 0;
 
+  public static final int KODE_PRIVASI = -99;
+
   public static String artiKode(int c) {
+    if (c == KODE_PRIVASI) return "aplikasi ini dilindungi Mode Privasi";
     if (c == android.accessibilityservice.AccessibilityService.ERROR_TAKE_SCREENSHOT_NO_ACCESSIBILITY_ACCESS) return "izin aksesibilitas NIKO belum aktif";
     if (c == android.accessibilityservice.AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) return "jeda antar-screenshot terlalu rapat";
     if (c == android.accessibilityservice.AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW) return "aplikasi yang terbuka melindungi layarnya";
@@ -46,6 +49,7 @@ public class NikoAccess extends AccessibilityService {
 
   public void ambilLayar(final java.util.function.Consumer<android.graphics.Bitmap> ok, final Runnable gagal) {
 kodeGagal = 0;
+if (PrivacyMode.diblokir(this, paketAktif())) { kodeGagal = KODE_PRIVASI; gagal.run(); return; }
 if (android.os.Build.VERSION.SDK_INT < 30) { gagal.run(); return; }
 try {
 takeScreenshot(android.view.Display.DEFAULT_DISPLAY, getMainExecutor(), new AccessibilityService.TakeScreenshotCallback() {

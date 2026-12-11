@@ -158,6 +158,10 @@ private int halaman = 0, ulang = 0; private boolean lanjut = false;
       done("Nono ya, gaboleh nyontek! 🙅 Dasar penyontek!");
       return;
     }
+    if (NikoAccess.inst != null && PrivacyMode.diblokir(this, NikoAccess.inst.paketAktif())) { // MODE_PRIVASI
+      done("Aplikasi ini dilindungi Mode Privasi, jadi layarnya tidak dibaca.");
+      return;
+    }
     if (!lanjut) {
       // Susulan: hasil lama tetap, hanya kalau ada nomor terlewat (atau batas halaman tercapai) dan panelnya masih terbuka.
       boolean tambah = bisaSusulan && semua.length() > 0 && overlay.panelTerbuka();
