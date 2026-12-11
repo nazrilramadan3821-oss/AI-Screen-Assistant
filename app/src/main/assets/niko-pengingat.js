@@ -60,7 +60,7 @@
     if(!tgl||isNaN(w))return null;
     // tanpa tanggal, hanya jam, dan jamnya sudah lewat → besok
     if(w<=sekarang&&jam!==null&&jam<12&&w.getHours()+12<24&&startHari(w).getTime()===startHari(sekarang).getTime()&&!/(pagi)/.test(tl)){var w2=new Date(w.getTime()+12*36e5);if(w2>sekarang)w=w2;}
-    if(w<=sekarang&&!/\d{4}/.test(tl)&&jam!==null&&!/(besok|lusa|senin|selasa|rabu|kamis|jumat|sabtu|minggu|\d{1,2}\s+[a-z]{3,})/.test(tl))w=tambahHari(w,1);
+    if(w<=sekarang&&!/\d{4}/.test(tl)&&jam!==null&&!/(besok|lusa|senin|selasa|rabu|kamis|jumat|sabtu|minggu|\d{1,2}\s+(?:jan|feb|mar|apr|mei|jun|jul|agu|agt|sep|okt|nov|des))/.test(tl))w=tambahHari(w,1);
     if(w<sekarang)return null; // jadwal yang sudah lewat tidak ditawarkan
     return {waktu:w,judul:judulDari(teks)};
   }
