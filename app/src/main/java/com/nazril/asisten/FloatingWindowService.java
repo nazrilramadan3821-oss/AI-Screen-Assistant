@@ -28,6 +28,7 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -41,6 +42,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -64,6 +66,12 @@ public class FloatingWindowService extends Service {
 
     /** Jumlah jendela yang sedang terbuka (dibaca oleh FloatingBridge). */
     public static volatile int jumlahAktif = 0;
+
+    /** Aksi pratinjau HTML. HTML-nya dititip lewat field statik (Intent terbatas ukurannya). */
+    public static final String ACTION_BUKA_HTML = "com.nazril.asisten.JENDELA_BUKA_HTML";
+    public static volatile String htmlTertunda;
+    /** Galat JavaScript dari jendela pratinjau (maks 30), dibaca lewat FloatingBridge.galatPratinjau(). */
+    public static final List<String> galatPratinjau = Collections.synchronizedList(new ArrayList<String>());
 
     private static final String CHANNEL = "jendela_mengambang";
     private static final int NOTIF_ID = 4107;
@@ -119,6 +127,14 @@ public class FloatingWindowService extends Service {
                 .putExtra(EXTRA_JUDUL, judul)
                 .putExtra(EXTRA_DESKTOP, desktop);
         mulai(c, i);
+    }
+
+    /** Buka HTML sebagai pratinjau. Jendela ini TIDAK punya jembatan JS ke aplikasi. */
+    public static void bukaHtml(Context c, String html, String judul) {
+        htmlTertunda = html;
+        mulai(c, new Intent(c, FloatingWindowService.class)
+                .setAction(ACTION_BUKA_HTML)
+                .putExtra(EXTRA_JUDUL, judul));
     }
 
     public static void tutupSemua(Context c) {
@@ -180,10 +196,24 @@ public class FloatingWindowService extends Service {
                     String judul = intent.getStringExtra(EXTRA_JUDUL);
                     if (judul == null || judul.trim().isEmpty()) judul = Uri.parse(url).getHost();
                     try {
-                        bukaJendela(url, judul, intent.getBooleanExtra(EXTRA_DESKTOP, false));
+                        bukaJendela(url, judul, intent.getBooleanExtra(EXTRA_DESKTOP, false), null);
                     } catch (Exception e) {
                         toast("Gagal membuka jendela: " + e.getMessage());
                     }
+                }
+            }
+        }
+        if (ACTION_BUKA_HTML.equals(aksi)) {
+            String html = htmlTertunda;
+            htmlTertunda = null;
+            if (!Settings.canDrawOverlays(this)) {
+                toast("Izin \"Tampil di atas aplikasi lain\" belum diberikan.");
+            } else if (html != null) {
+                String judul = intent.getStringExtra(EXTRA_JUDUL);
+                try {
+                    bukaJendela("html:" + (idUrut + 1), judul == null ? "Pratinjau" : judul, false, html);
+                } catch (Exception e) {
+                    toast("Gagal membuka pratinjau: " + e.getMessage());
                 }
             }
         }
@@ -254,7 +284,13 @@ public class FloatingWindowService extends Service {
 
     // ------------------------------------------------------------------ membuat jendela
 
-    private void bukaJendela(final String url, String judul, boolean desktop) {
+    private void bukaJendela(final String url, String judul, boolean desktop, final String html) {
+        if (html != null) {
+            // Hanya satu pratinjau pada satu waktu: yang lama diganti.
+            for (J lama : new ArrayList<>(daftar)) {
+                if (lama.url.startsWith("html:")) bersihkanJendela(lama);
+            }
+        }
         for (J j : daftar) {
             if (j.url.equals(url)) { // sudah terbuka: cukup dimunculkan
                 if (j.kecil) pulihkan(j);
@@ -388,7 +424,13 @@ public class FloatingWindowService extends Service {
         j.rootTerpasang = true;
         daftar.add(j);
         jumlahAktif = daftar.size();
-        j.web.loadUrl(url);
+        if (html != null) {
+            galatPratinjau.clear();
+            // Basis https tak bisa dijangkau (.invalid): sumber daya lokal sudah disisipkan di HTML.
+            j.web.loadDataWithBaseURL("https://pratinjau.invalid/", html, "text/html", "UTF-8", null);
+        } else {
+            j.web.loadUrl(url);
+        }
     }
 
     @SuppressWarnings("SetJavaScriptEnabled")
@@ -422,6 +464,16 @@ public class FloatingWindowService extends Service {
             }
         });
         j.web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage cm) {
+                if (j.url.startsWith("html:")
+                        && cm.messageLevel() == ConsoleMessage.MessageLevel.ERROR
+                        && galatPratinjau.size() < 30) {
+                    galatPratinjau.add(cm.message() + " (baris " + cm.lineNumber() + ")");
+                }
+                return true;
+            }
+
             @Override
             public void onProgressChanged(WebView v, int p) {
                 progres.setProgress(p);
@@ -515,7 +567,7 @@ public class FloatingWindowService extends Service {
         j.lp.height = dm.heightPixels - sb;
     }
 
-    private void tutupJendela(J j) {
+    private void bersihkanJendela(J j) {
         lepas(j.root);
         lepas(j.bubble);
         j.rootTerpasang = false;
@@ -532,11 +584,15 @@ public class FloatingWindowService extends Service {
         }
         daftar.remove(j);
         jumlahAktif = daftar.size();
+    }
+
+    private void tutupJendela(J j) {
+        bersihkanJendela(j);
         berhentiKalauKosong();
     }
 
     private void tutupSemuaJendela() {
-        for (J j : new ArrayList<>(daftar)) tutupJendela(j);
+        for (J j : new ArrayList<>(daftar)) bersihkanJendela(j);
     }
 
     // ------------------------------------------------------------------ sentuhan

@@ -70,5 +70,10 @@
             android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
             android:value="Jendela web mengambang yang dibuka sendiri oleh pengguna" />
     </service>
+        <activity
+        android:name="com.nazril.asisten.BerkasPilihActivity"
+        android:exported="false"
+        android:theme="@android:style/Theme.Translucent.NoTitleBar"
+        android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
     </application>
 </manifest>

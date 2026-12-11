@@ -221,6 +221,7 @@ public void bukaVideo() {
                                                                                                                                         w.addJavascriptInterface(this, "Android");
                                                                                                                                         w.addJavascriptInterface(new FloatingBridge(MainActivity.this), "Jendela");
                                                                                                                                         w.addJavascriptInterface(new ZipBridge(MainActivity.this), "Zip");
+                                                                                                                                        w.addJavascriptInterface(new BerkasBridge(MainActivity.this, w), "Berkas");
 
                                                                                                                                                 w.setWebViewClient(new WebViewClient() {
                                                                                                                                                             @Override

@@ -89,6 +89,35 @@ public class FloatingBridge {
         return "ok";
     }
 
+    /**
+     * Pratinjau HTML di jendela mengambang yang tidak punya jembatan JS (aman untuk kode dari AI).
+     * @return "ok", "izin", atau "besar" (lebih dari 1,5 juta karakter)
+     */
+    @JavascriptInterface
+    public String bukaHtml(String html, String judul) {
+        if (html == null || html.isEmpty() || html.length() > 1500000) return "besar";
+        if (!Settings.canDrawOverlays(ctx)) return "izin";
+        final String h = html;
+        final String j = (judul == null || judul.trim().isEmpty()) ? "Pratinjau" : judul;
+        utama.post(new Runnable() {
+            @Override
+            public void run() {
+                FloatingWindowService.bukaHtml(ctx, h, j);
+            }
+        });
+        return "ok";
+    }
+
+    /** JSON array berisi galat JavaScript yang tercatat di jendela pratinjau terakhir. */
+    @JavascriptInterface
+    public String galatPratinjau() {
+        JSONArray arr = new JSONArray();
+        synchronized (FloatingWindowService.galatPratinjau) {
+            for (String g : FloatingWindowService.galatPratinjau) arr.put(g);
+        }
+        return arr.toString();
+    }
+
     /** JSON: [{"p":"com.whatsapp","n":"WhatsApp"}, ...] aplikasi dengan layar peluncur, terurut nama. */
     @JavascriptInterface
     public String daftarAplikasi() {

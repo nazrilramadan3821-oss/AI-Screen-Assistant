@@ -57,13 +57,17 @@
     var files=ambilFile(teks),cadangan=false;
     if(!files.length){files=ambilBlok(teks);cadangan=true;}
     if(!files.length)return;
+    var label=files.length+(cadangan?' blok kode':' file');
+    if(typeof window.nikoZipGabung==='function'){
+      try{var g=window.nikoZipGabung(files);if(g&&g.files&&g.files.length){files=g.files;label=g.label||label;}}catch(e){}
+    }
     var daftar=document.querySelectorAll('.msg.ai');
     var gel=daftar[daftar.length-1];
     if(!gel||gel.querySelector('.nzip-bar'))return;
 
     var bar=mk('div','display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px');
     bar.className='nzip-bar';
-    var simpan=mk('button',BTN,'📦 Simpan ZIP ('+files.length+(cadangan?' blok kode':' file')+')');
+    var simpan=mk('button',BTN,'📦 Simpan ZIP ('+label+')');
     var bagi=mk('button',BTN,'Bagikan');bagi.style.display='none';
     var info=mk('span','font-size:12px;color:var(--mut,#7f89aa)');
     var uri='';
@@ -77,6 +81,7 @@
       if(h.ok){
         info.textContent='Tersimpan di folder Download: '+h.nama;info.style.color='#34d399';
         uri=h.uri||'';if(uri)bagi.style.display='inline-block';
+        try{if(typeof window.nikoZipSelesai==='function')window.nikoZipSelesai(files);}catch(e){}
       }else{
         info.textContent=h.pesan||'Gagal menyimpan.';info.style.color='#f87171';
       }
@@ -87,6 +92,7 @@
     };
     bar.appendChild(simpan);bar.appendChild(bagi);bar.appendChild(info);
     gel.appendChild(bar);
+    try{if(typeof window.nikoZipTambahan==='function')window.nikoZipTambahan(bar,files,function(t,w){info.textContent=t;info.style.color=w||'var(--mut,#7f89aa)';});}catch(e){}
     var chat=document.getElementById('chat');if(chat)chat.scrollTop=chat.scrollHeight;
   }
 
