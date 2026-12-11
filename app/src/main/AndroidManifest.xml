@@ -15,6 +15,7 @@
         <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <application android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:label="AI Screen Assistant"
@@ -61,5 +62,13 @@
         <activity android:name=".VideoAiActivity"/>
         <activity android:name=".Video3DActivity"/>
         <service android:name=".VideoAiService" android:exported="false" android:foregroundServiceType="dataSync"/>
+        <service
+        android:name="com.nazril.asisten.FloatingWindowService"
+        android:exported="false"
+        android:foregroundServiceType="specialUse">
+        <property
+            android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+            android:value="Jendela web mengambang yang dibuka sendiri oleh pengguna" />
+    </service>
     </application>
 </manifest>

@@ -216,6 +216,7 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
 <script src="niko-pengingat.js"></script>
 <script src="niko-tema.js"></script>
 <script src="niko-privasi.js"></script>
+<script src="niko-jendela.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const box=$('#box'), send=$('#send'), chat=$('#chat'), sheet=$('#sheet');
@@ -309,6 +310,8 @@ const SEK=[
   {k:'teks',t:'Ukuran teks',type:'range',min:85,max:130,step:5,u:'%'}]],
   ['privasi','Mode Privasi',[
   {t:'Pilih aplikasi yang tidak boleh dibaca AI…',type:'btn',run:()=>nikoPrivasiPanel()}]],
+  ['jendela','Jendela Mengambang',[
+  {t:'Buka aplikasi atau situs sebagai jendela mengambang…',type:'btn',run:()=>nikoJendelaPanel()}]],
   ['nama','Nama AI',[
   {k:'nama',t:'Nama AI',h:'Tampil di judul halaman',type:'text'}]],
  ['sapaan','Jeda sapaan',[
