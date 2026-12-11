@@ -220,6 +220,7 @@ public void bukaVideo() {
                                                                                                                                 // Jembatan agar JavaScript bisa memanggil Android.startScreenCapture()
                                                                                                                                         w.addJavascriptInterface(this, "Android");
                                                                                                                                         w.addJavascriptInterface(new FloatingBridge(MainActivity.this), "Jendela");
+                                                                                                                                        w.addJavascriptInterface(new ZipBridge(MainActivity.this), "Zip");
 
                                                                                                                                                 w.setWebViewClient(new WebViewClient() {
                                                                                                                                                             @Override
