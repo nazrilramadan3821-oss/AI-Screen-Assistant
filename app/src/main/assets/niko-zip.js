@@ -6,14 +6,36 @@
  * Dipasang tanpa mengubah kirim(): membungkus window.mintaJawaban dan window.__awalan
  * setelah halaman selesai dimuat. */
 (function(){
-  var ATURAN='[Format berkas: kalau jawabanmu berisi kode untuk satu file atau lebih, atau pengguna meminta proyek atau ZIP, '
-    +'tulis SETIAP file sebagai blok kode berpagar tiga backtick, dan di baris tepat sebelum blok itu tulis '
-    +'"File: jalur/nama.ext" (jalur relatif, tanpa awalan / dan tanpa ..). Satu blok berisi satu file lengkap, jangan dipotong dengan "...". '
-    +'Jangan taruh nama file di dalam blok. Aplikasi akan menawarkan tombol Simpan ZIP otomatis.] ';
+  var ATURAN='[ATURAN KHUSUS MODE PROGRAMMER, mengalahkan aturan "tanpa simbol markdown" yang lain. '
+    +'Setiap file kode ditulis PERSIS dengan penanda berikut, tanpa tiga backtick:\n'
+    +'=== FILE: jalur/nama.ext ===\n(isi file lengkap, apa adanya, jangan dipotong dengan "...")\n=== END FILE ===\n'
+    +'Jalur relatif, tanpa awalan / dan tanpa ... Satu penanda untuk satu file. Penjelasan singkat boleh ditulis di luar penanda. '
+    +'Aplikasi akan menampilkan kodenya rapi dan menawarkan tombol Simpan ZIP.] ';
   var MAKS=200;
 
   // "File: x" / "**File: x**" / "Berkas: `x`", lalu blok berpagar ``` atau ~~~ di baris berikutnya
   var RE=/^[ \t>*#_-]*(?:File|Berkas|Nama file|Filename)[ \t]*:[ \t*_`]*([^\n`*]+?)[ \t*_`]*[ \t]*\n+[ \t]*(`{3,}|~{3,})[^\n]*\n([\s\S]*?)\n[ \t]*\2[ \t]*(?=\n|$)/gmi;
+
+  // === FILE: x === ... === END FILE ===   ->   "File: x" + blok berpagar (ditampilkan rapi oleh NikoMD)
+  var RE_PENANDA=/^[ \t]*={3,}[ \t]*(?:FILE|BERKAS)[ \t]*:[ \t]*([^\n=]+?)[ \t]*={3,}[ \t]*\n([\s\S]*?)\n?[ \t]*={3,}[ \t]*(?:END|AKHIR)[ \t]*(?:FILE|BERKAS)?[ \t]*={3,}[ \t]*(?=\n|$)/gmi;
+  function ekstensi(p){var m=/\.([A-Za-z0-9]{1,6})$/.exec(p);return m?m[1].toLowerCase():'';}
+  function ubahPenanda(teks){
+    return teks.replace(RE_PENANDA,function(m,p,isi){
+      var pagar='```';while(isi.indexOf(pagar)>=0)pagar+='`';
+      return 'File: '+p.trim()+'\n'+pagar+ekstensi(p)+'\n'+isi.replace(/\s+$/,'')+'\n'+pagar;
+    });
+  }
+  // Cadangan: blok kode berpagar tanpa nama file -> kode-1.java, kode-2.py, ... (blok perintah shell dilewati)
+  var EKS={java:'java',python:'py',py:'py',javascript:'js',js:'js',typescript:'ts',ts:'ts',html:'html',css:'css',json:'json',kotlin:'kt',kt:'kt',c:'c',cpp:'cpp','c++':'cpp',csharp:'cs',cs:'cs',go:'go',rust:'rs',php:'php',ruby:'rb',swift:'swift',sql:'sql',xml:'xml',yaml:'yml',yml:'yml',markdown:'md',md:'md'};
+  var LEWATI={bash:1,sh:1,shell:1,console:1,zsh:1,cmd:1,powershell:1,text:1,txt:1,'':1};
+  function ambilBlok(teks){
+    var r=[],re=/^[ \t]*(`{3,}|~{3,})[ \t]*([A-Za-z0-9+#]*)[^\n]*\n([\s\S]*?)\n[ \t]*\1[ \t]*(?=\n|$)/gm,m,n=0;
+    while((m=re.exec(teks))!==null&&r.length<MAKS){
+      var lang=m[2].toLowerCase();if(LEWATI[lang])continue;
+      n++;r.push({p:'kode-'+n+'.'+(EKS[lang]||'txt'),c:m[3]});
+    }
+    return r;
+  }
 
   function ambilFile(teks){
     var peta={},urut=[],m;
@@ -32,7 +54,8 @@
   var BTN='border:1px solid var(--line,#334155);background:var(--raise,#141c33);color:var(--tx,#e9edfb);border-radius:10px;padding:8px 12px;font:600 13px system-ui;cursor:pointer';
 
   function tempel(teks){
-    var files=ambilFile(teks);
+    var files=ambilFile(teks),cadangan=false;
+    if(!files.length){files=ambilBlok(teks);cadangan=true;}
     if(!files.length)return;
     var daftar=document.querySelectorAll('.msg.ai');
     var gel=daftar[daftar.length-1];
@@ -40,7 +63,7 @@
 
     var bar=mk('div','display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px');
     bar.className='nzip-bar';
-    var simpan=mk('button',BTN,'📦 Simpan ZIP ('+files.length+' file)');
+    var simpan=mk('button',BTN,'📦 Simpan ZIP ('+files.length+(cadangan?' blok kode':' file')+')');
     var bagi=mk('button',BTN,'Bagikan');bagi.style.display='none';
     var info=mk('span','font-size:12px;color:var(--mut,#7f89aa)');
     var uri='';
@@ -82,13 +105,16 @@
       window.mintaJawaban=function(){
         var m=modeSekarang();
         return Promise.resolve(minta.apply(this,arguments)).then(function(t){
-          // Ditunda sedikit: kirim() menggambar jawabannya dulu, baru tombol ditempel.
-          if(m==='Programmer'&&typeof t==='string')setTimeout(function(){try{tempel(t);}catch(e){}},80);
+          if(m==='Programmer'&&typeof t==='string'){
+            try{t=ubahPenanda(t);}catch(e){}
+            // Ditunda sedikit: kirim() menggambar jawabannya dulu, baru tombol ditempel.
+            var akhir=t;setTimeout(function(){try{tempel(akhir);}catch(e){}},80);
+          }
           return t;
         });
       };
     }
   });
 
-  window.nikoZipUji={ambilFile:ambilFile}; // untuk pengujian
+  window.nikoZipUji={ambilFile:ambilFile,ubahPenanda:ubahPenanda,ambilBlok:ambilBlok}; // untuk pengujian
 })();
