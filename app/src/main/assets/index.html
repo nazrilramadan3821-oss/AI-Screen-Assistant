@@ -213,6 +213,9 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
 <button id="genBtn" hidden aria-hidden="true"></button>
 <script src="niko-markdown.js"></script>
 <script src="niko-gambar.js"></script>
+<script src="niko-pengingat.js"></script>
+<script src="niko-tema.js"></script>
+<script src="niko-privasi.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const box=$('#box'), send=$('#send'), chat=$('#chat'), sheet=$('#sheet');
@@ -284,7 +287,7 @@ async function kirim(teks){
   const balasan=tambah('ai','…');if(window.NikoMD){try{NikoMD.menunggu(balasan)}catch(z){}}
   // SAMBUNGKAN: ganti dengan pemanggilan AI kamu yang lama.
   // window.mintaJawaban(teks, mode) harus mengembalikan teks jawaban.
-  try{const jw=window.mintaJawaban?await window.mintaJawaban(teks,mode,cfg):'Halaman siap. Sambungkan ke fungsi AI kamu.';let suara=jw;if(window.NikoMD&&mode!=='Terjemahan'){try{NikoMD.tampil(balasan,jw);suara=NikoMD.polos(jw)}catch(z){balasan.textContent=jw}}else{balasan.textContent=jw}try{bicara(suara)}catch(z){};try{tombolKontak(balasan)}catch(z){}}
+  try{const jw=window.mintaJawaban?await window.mintaJawaban(teks,mode,cfg):'Halaman siap. Sambungkan ke fungsi AI kamu.';let suara=jw;if(window.NikoMD&&mode!=='Terjemahan'){try{NikoMD.tampil(balasan,jw);suara=NikoMD.polos(jw)}catch(z){balasan.textContent=jw}}else{balasan.textContent=jw}try{bicara(suara)}catch(z){};try{tombolKontak(balasan)}catch(z){}try{tombolPengingat(balasan)}catch(z){}}
   catch(e){balasan.textContent='Gagal menjawab. Coba kirim lagi.\n('+(e&&e.message?e.message:String(e))+')'}
   chat.scrollTop=chat.scrollHeight;
 }
@@ -294,15 +297,18 @@ async function kirim(teks){
 // Fungsi mintaJawaban(teks, mode, pengaturan) juga menerima semua pengaturan ini.
 const DEF={nama:'AI Asisten',akun:'Nazril',sapaan:true,jedaSapaan:30,tema:'Gelap',aksen:0,teks:100,orbTampil:true,kos:{av:{bentuk:'Bulat',ukuran:52,warna:'asli',isi:'',foto:''},fl:{bentuk:'Bulat',ukuran:56,warna:'asli',isi:'',foto:''}},suara:false,kecepatan:1,nada:1,bahasa:'Indonesia',gaya:'Normal',bahasaJawab:'Otomatis',perNomor:true,isiOtomatis:true,guliHabis:true,jeda:5,cekUlang:true,rasio:'9:16',durasi:60,riwayat:true};
 const AKSEN=[['Biru','#3b82f6','#7c5cff'],['Ungu','#8b5cf6','#d946ef'],['Merah','#f43f5e','#fb923c'],['Hijau','#10b981','#06b6d4'],['Oranye','#f59e0b','#ef4444']];
-const KEY='asisten-setelan';
+const KEY='asisten-setelan';window.getCfg=function(){return cfg};
 let cfg=JSON.parse(JSON.stringify(DEF));
 try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 
 const SEK=[
  ['tampilan','Tampilan aplikasi',[
-  {k:'tema',t:'Tema',type:'choice',o:['Gelap','Terang']},
+  {k:'tema',t:'Tema',type:'choice',o:['Gelap','Terang','Hutan','Laut','Senja','Sakura','Antariksa','Kustom']},
+  {t:'Atur tema, warna & foto latar…',type:'btn',run:()=>nikoTemaPanel()},
   {k:'aksen',t:'Warna aksen',type:'swatch',o:AKSEN.map(a=>`linear-gradient(135deg,${a[1]},${a[2]})`),n:AKSEN.map(a=>a[0])},
   {k:'teks',t:'Ukuran teks',type:'range',min:85,max:130,step:5,u:'%'}]],
+  ['privasi','Mode Privasi',[
+  {t:'Pilih aplikasi yang tidak boleh dibaca AI…',type:'btn',run:()=>nikoPrivasiPanel()}]],
   ['nama','Nama AI',[
   {k:'nama',t:'Nama AI',h:'Tampil di judul halaman',type:'text'}]],
  ['sapaan','Jeda sapaan',[
@@ -348,6 +354,7 @@ function apply(){
   $('.ttl b').textContent=document.title=cfg.nama||'AI Asisten';
   $('#akunLabel').textContent='Akun: '+cfg.akun;
   $('#gelembung').style.bottom=(cfg.kos.av.ukuran+24)+'px';
+  try{nikoTema(cfg)}catch(e){}
   jadwalSapa();
 }
 
