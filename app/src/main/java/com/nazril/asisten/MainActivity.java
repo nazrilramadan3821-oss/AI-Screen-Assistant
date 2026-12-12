@@ -106,6 +106,28 @@ public void bukaVideo() {
             startActivity(i);
         } catch (Exception e) {}
     }
+    /** Salin teks ke papan klip. Mengembalikan true kalau berhasil. */
+    @JavascriptInterface public boolean salin(String teks) {
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("AI Asisten", teks == null ? "" : teks));
+            return true;
+        } catch (Exception e) { return false; }
+    }
+    /** Buka menu bagikan HP (WhatsApp, Catatan, Drive, dll.) dengan teks ini. */
+    @JavascriptInterface public void bagikan(String teks, String judul) {
+        final String t = teks == null ? "" : teks;
+        final String j = judul == null ? "" : judul;
+        runOnUiThread(() -> {
+            try {
+                android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(android.content.Intent.EXTRA_TEXT, t);
+                if (!j.isEmpty()) i.putExtra(android.content.Intent.EXTRA_SUBJECT, j);
+                startActivity(android.content.Intent.createChooser(i, "Bagikan lewat"));
+            } catch (Exception e) {}
+        });
+    }
     @JavascriptInterface public String daftarSuara() { return SuaraBola.daftarSuara(); }
     @JavascriptInterface public void pilihSuara(String n) { SuaraBola.pilihSuara(n); }
     @JavascriptInterface public void tesSuara() { SuaraBola.bicara("Halo, aku NIKO. Suara ini sudah dipilih."); }

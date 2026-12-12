@@ -36,6 +36,14 @@ header{display:flex;align-items:center;gap:12px;padding:14px 20px 10px}
 .ttl b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em}
 .ttl small{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
 .ttl small::before{content:"";width:7px;height:7px;border-radius:50%;background:#34d399}
+/* Aksi di bawah jawaban AI */
+.aksiMsg{align-self:flex-start;display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.aksiMsg button{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;font-size:12.5px;background:var(--panel);border:1px solid var(--line);color:var(--mut)}
+.aksiMsg button svg{width:14px;height:14px}
+.aksiMsg button:active{background:var(--raise)}
+.aksiMsg .belajar{color:var(--tx);border-color:var(--blue)}
+.ttl small.cad::before{background:#fbbf24}
+
 .icon-btn{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--panel);border:1px solid var(--line);color:var(--tx)}
 
 /* Mode */
@@ -159,6 +167,7 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
     <button data-buka="kostum"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-1-.8-1.4-.8-2.2 0-.8.6-1.4 1.5-1.4H17a4 4 0 0 0 4-4c0-4.4-4-8.6-9-8.6z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/></svg> Kostum bola</button>
     <button data-aksi="Kuis"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg> Kuis latihan</button>
     <button data-aksi="Akun"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> <span id="akunLabel">Akun: Nazril</span></button>
+    <button id="mEkspor"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg> <span>Ekspor obrolan</span></button>
     <button id="mHapus"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> <span>Hapus obrolan</span></button>
     <button data-aksi="Kredit"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg> Kredit Saya</button>
   </div>
@@ -303,16 +312,70 @@ function tambah(peran,teks){
   const el=document.createElement('div');el.className='msg '+peran;el.textContent=teks;
   chat.insertBefore(el,$('#orb'));chat.scrollTop=chat.scrollHeight;return el;
 }
-async function kirim(teks){
+async function kirim(teks,tampil,asal){
   teks=(teks||box.value).trim();if(!teks)return;
   $('#hero').hidden=true;
-  tambah('user',teks);box.value='';fit();
+  tambah('user',tampil||teks);box.value='';fit();
   const balasan=tambah('ai','…');if(window.NikoMD){try{NikoMD.menunggu(balasan)}catch(z){}}
   // SAMBUNGKAN: ganti dengan pemanggilan AI kamu yang lama.
   // window.mintaJawaban(teks, mode) harus mengembalikan teks jawaban.
-  try{const jw=window.mintaJawaban?await window.mintaJawaban(teks,mode,cfg):'Halaman siap. Sambungkan ke fungsi AI kamu.';let suara=jw;if(window.NikoMD&&mode!=='Terjemahan'){try{NikoMD.tampil(balasan,jw);suara=NikoMD.polos(jw)}catch(z){balasan.textContent=jw}}else{balasan.textContent=jw}try{bicara(suara)}catch(z){};try{tombolKontak(balasan)}catch(z){}try{tombolPengingat(balasan)}catch(z){}}
+  try{const jw=window.mintaJawaban?await window.mintaJawaban(teks,mode,cfg):'Halaman siap. Sambungkan ke fungsi AI kamu.';let suara=jw;if(window.NikoMD&&mode!=='Terjemahan'){try{NikoMD.tampil(balasan,jw);suara=NikoMD.polos(jw)}catch(z){balasan.textContent=jw}}else{balasan.textContent=jw}try{bicara(suara)}catch(z){};try{tombolKontak(balasan)}catch(z){}try{tombolPengingat(balasan)}catch(z){}try{modeCadangan(CAD_RE.test(jw))}catch(z){}try{aksiPesan(balasan,asal||teks,jw)}catch(z){}}
   catch(e){balasan.textContent='Gagal menjawab. Coba kirim lagi.\n('+(e&&e.message?e.message:String(e))+')'}
   chat.scrollTop=chat.scrollHeight;
+}
+
+
+// ===== Aksi jawaban: salin, bagikan, belajar; ekspor obrolan; indikator mode cadangan =====
+const CAD_RE=/\(Mode cadangan:/;
+const CAD_AKHIR=/\n*\(Mode cadangan:[^)]*\)\s*$/;
+const IKON={
+  salin:'<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+  bagi:'<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>'
+};
+function salinTeks(t){
+  try{if(window.Android&&Android.salin&&Android.salin(t))return true}catch(e){}
+  try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}
+}
+function bagikanTeks(t,judul){
+  try{if(window.Android&&Android.bagikan){Android.bagikan(t,judul||'');return true}}catch(e){}
+  try{if(navigator.share){navigator.share({text:t,title:judul||''});return true}}catch(e){}
+  return false;
+}
+function bersihJawaban(t){return String(t||'').replace(CAD_AKHIR,'').trim()}
+function tombolMsg(baris,ikon,label,fn,kelas){
+  const b=document.createElement('button');if(kelas)b.className=kelas;
+  b.innerHTML=(ikon||'')+'<span>'+label+'</span>';
+  b.onclick=()=>fn(b,b.querySelector('span'));baris.appendChild(b);return b;
+}
+function kedipLabel(sp,teks,asli){sp.textContent=teks;setTimeout(()=>{sp.textContent=asli},1400)}
+const GAGAL_RE=/^(Maaf|Gagal|Kamu belum masuk|Akunmu|Kredit chat|Layanan AI|Tidak ada koneksi|Internet terlalu)/;
+function aksiPesan(el,pertanyaan,jawaban){
+  const isi=bersihJawaban(jawaban);
+  if(!isi||GAGAL_RE.test(isi)||el.classList.contains('err'))return;
+  const baris=document.createElement('div');baris.className='aksiMsg';
+  tombolMsg(baris,IKON.salin,'Salin',(b,sp)=>kedipLabel(sp,salinTeks(isi)?'Tersalin ✓':'Gagal menyalin','Salin'));
+  tombolMsg(baris,IKON.bagi,'Bagikan',(b,sp)=>{if(!bagikanTeks(isi,cfg.nama||'AI Asisten'))kedipLabel(sp,'Tidak bisa','Bagikan')});
+  if(mode==='Pemecah Soal'){
+    const dasar='Soal:\n'+pertanyaan+'\n\n';
+    tombolMsg(baris,'','Jelaskan langkahnya',()=>kirim(dasar+'Jawaban sebelumnya:\n'+isi+'\n\nJelaskan langkah demi langkah dengan bahasa sederhana, seperti mengajari teman. Sebutkan rumus atau konsep yang dipakai di tiap langkah.','Jelaskan langkahnya',pertanyaan),'belajar');
+    tombolMsg(baris,'','Soal serupa',()=>kirim(dasar+'Buat 3 soal latihan yang mirip dengan soal di atas (tingkat kesulitan sama, angka berbeda). Tulis soalnya dulu, lalu kunci jawaban singkat di bagian paling bawah.','Buat soal serupa',pertanyaan),'belajar');
+  }
+  el.parentNode.insertBefore(baris,el.nextSibling);
+  chat.scrollTop=chat.scrollHeight;
+}
+function teksObrolan(){
+  const baris=[];
+  document.querySelectorAll('#chat .msg').forEach(m=>{
+    if(m.classList.contains('me')||m.classList.contains('user'))baris.push('Aku: '+m.textContent.trim());
+    else baris.push((cfg.nama||'AI')+': '+bersihJawaban(m.textContent));
+  });
+  if(!baris.length)return '';
+  return (cfg.nama||'AI Asisten')+' - obrolan '+new Date().toLocaleString('id-ID')+'\n\n'+baris.join('\n\n');
+}
+function modeCadangan(on){
+  const k=document.querySelector('.ttl small');if(!k)return;
+  k.classList.toggle('cad',!!on);
+  k.textContent=on?'Mode cadangan (teks saja)':'Siap membantu';
 }
 
 // ===== Pengaturan =====
@@ -454,6 +517,13 @@ function bicara(t){
 // Hapus obrolan (dari Menu: tekan dua kali)
 function hapusObrolan(){document.querySelectorAll('.msg').forEach(m=>m.remove());$('#hero').hidden=false;window.aksi&&window.aksi('HapusObrolan')}
 let tH;
+$('#mEkspor').onclick=e=>{
+  e.stopPropagation();
+  const sp=$('#mEkspor span'),t=teksObrolan();
+  if(!t){sp.textContent='Belum ada obrolan';setTimeout(()=>{sp.textContent='Ekspor obrolan'},1500);return}
+  sheet.hidden=true;
+  if(!bagikanTeks(t,(cfg.nama||'AI Asisten')+' - obrolan')){salinTeks(t)}
+};
 $('#mHapus').onclick=e=>{
   const l=e.currentTarget.querySelector('span');
   if(l.dataset.yakin){clearTimeout(tH);delete l.dataset.yakin;l.textContent='Hapus obrolan';sheet.hidden=true;hapusObrolan()}
