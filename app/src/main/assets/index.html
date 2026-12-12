@@ -69,7 +69,13 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
 
 /* Dock */
 .dock{padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--ink) 85%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
-.tray{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:8px}
+.dock{position:relative}
+.tray{display:none;position:absolute;left:16px;right:16px;bottom:100%;margin-bottom:8px;grid-template-columns:repeat(4,1fr);gap:4px;padding:12px 8px;background:var(--raise);border:1px solid var(--line);border-radius:20px;box-shadow:0 16px 40px rgba(0,0,0,.5);z-index:15}
+.tray.buka{display:grid;animation:trayMuncul .16s ease-out}
+@keyframes trayMuncul{from{opacity:0;transform:translateY(8px) scale(.97)}}
+.plus{background:var(--raise);color:var(--tx);border:1px solid var(--line);transition:transform .2s}
+.plus.buka{transform:rotate(45deg)}
+.plus svg{width:20px;height:20px}
 .tool{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0;border-radius:12px;font-size:10.5px;color:var(--mut)}
 .tool svg{width:22px;height:22px;color:var(--tx)}
 .tool:active{background:var(--panel)}
@@ -96,6 +102,12 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
 @keyframes naik{from{transform:translateY(40px);opacity:0}}
 .set-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:18px 0 12px;background:var(--ink)}
 .set-head b{font-size:20px;font-weight:800;letter-spacing:-.01em}
+ #setelan .set-head{box-sizing:border-box;height:72px;padding:0}
+.set-tabs{position:sticky;top:72px;z-index:1;display:flex;gap:6px;overflow-x:auto;padding:2px 0 12px;background:var(--ink);border-bottom:1px solid var(--line);scrollbar-width:none}
+.set-tabs::-webkit-scrollbar{display:none}
+.set-tabs button{flex:none;padding:8px 13px;border-radius:99px;font-size:13.5px;background:var(--panel);border:1px solid var(--line);color:var(--mut)}
+.set-tabs button[aria-pressed="true"]{background:var(--grad);border-color:transparent;color:#fff;font-weight:700}
+#setelan h2{scroll-margin-top:130px}
 .set h2{font-size:13.5px;font-weight:700;color:var(--blue);margin:22px 0 2px;scroll-margin-top:70px}
 .row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
 .row.col{flex-direction:column;align-items:stretch;gap:10px}
@@ -144,14 +156,9 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
 
   <div class="sheet" id="sheet" hidden>
     <button data-buka="pengaturan"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg> Pengaturan</button>
+    <button data-buka="kostum"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-1-.8-1.4-.8-2.2 0-.8.6-1.4 1.5-1.4H17a4 4 0 0 0 4-4c0-4.4-4-8.6-9-8.6z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/></svg> Kostum bola</button>
     <button data-aksi="Kuis"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg> Kuis latihan</button>
     <button data-aksi="Akun"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> <span id="akunLabel">Akun: Nazril</span></button>
-    <button data-buka="nama"><svg viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13v2M15 13v2"/></svg> Nama AI</button>
-    <button data-buka="sapaan"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg> Jeda sapaan</button>
-    <button data-buka="bola"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg> Ukuran bola</button>
-    <button data-buka="tampilan"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg> Tampilan aplikasi</button>
-    <button data-buka="kostum"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-1-.8-1.4-.8-2.2 0-.8.6-1.4 1.5-1.4H17a4 4 0 0 0 4-4c0-4.4-4-8.6-9-8.6z"/><circle cx="8" cy="11" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="11" r="1"/></svg> Kostum bola</button>
-    <button data-buka="jawaban"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> Bahasa jawaban</button>
     <button id="mHapus"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> <span>Hapus obrolan</span></button>
     <button data-aksi="Kredit"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg> Kredit Saya</button>
   </div>
@@ -188,6 +195,7 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
       <button class="tool" data-aksi="BuatVideo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Video</button>
     </div>
     <div class="composer">
+      <button class="round plus" id="plus" aria-label="Alat lainnya" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
       <textarea id="box" rows="1" placeholder="Tulis pertanyaan atau soal…" aria-label="Pertanyaan"></textarea>
       <button class="round send" id="send" aria-label="Kirim" disabled><svg viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg></button>
     </div>
@@ -197,6 +205,7 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
 <div class="set" id="setelan" hidden>
   <div class="set-panel" role="dialog" aria-label="Pengaturan">
     <div class="set-head"><b>Pengaturan</b><button class="icon-btn" id="setX" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="set-tabs" id="setTabs" role="tablist"></div>
     <div id="setBody"></div>
   </div>
 </div>
@@ -274,6 +283,16 @@ document.querySelectorAll('[data-aksi]').forEach(b=>b.onclick=()=>{
   // SAMBUNGKAN: panggil fitur lama kamu (foto, layar, bicara, kunci, skin, hapus, dst.) di sini
   if(window.aksi)window.aksi(b.dataset.aksi);
 });
+// Menu alat (tombol +): Foto, Layar, Bicara, Suara, Riwayat, Gambar, Video
+(function(){
+  const tray=$('#tray'),plus=$('#plus');
+  function tutup(){tray.classList.remove('buka');plus.classList.remove('buka');plus.setAttribute('aria-expanded','false')}
+  plus.onclick=e=>{e.stopPropagation();sheet.hidden=true;
+    const b=tray.classList.toggle('buka');plus.classList.toggle('buka',b);plus.setAttribute('aria-expanded',String(b))};
+  tray.addEventListener('click',e=>{if(e.target.closest('.tool'))tutup()});
+  document.addEventListener('click',e=>{if(!tray.contains(e.target))tutup()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')tutup()});
+})();
 document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{box.value=b.dataset.q+' ';fit();box.focus()});
 $('#orb').onclick=()=>window.aksi&&window.aksi('Layar');
 $('#menuBtn').onclick=e=>{e.stopPropagation();sheet.hidden=!sheet.hidden};
@@ -315,9 +334,9 @@ const SEK=[
   {t:'Pilih aplikasi yang tidak boleh dibaca AI…',type:'btn',run:()=>nikoPrivasiPanel()}]],
   ['jendela','Jendela Mengambang',[
   {t:'Buka aplikasi atau situs sebagai jendela mengambang…',type:'btn',run:()=>nikoJendelaPanel()}]],
-  ['nama','Nama AI',[
+  ['nama','Identitas',[
   {k:'nama',t:'Nama AI',h:'Tampil di judul halaman',type:'text'}]],
- ['sapaan','Jeda sapaan',[
+ ['sapaan','Sapaan',[
   {k:'sapaan',t:'Sapaan otomatis',h:'Bola menyapa sendiri tiap beberapa saat',type:'switch'},
   {k:'jedaSapaan',t:'Jeda antar sapaan',type:'range',min:5,max:120,step:5,u:' detik'}]],
   ['bola','Bola avatar',[
@@ -387,16 +406,36 @@ function baris(it){
   }
   return r;
 }
+const GRUP=[
+  ['Tampilan',['tampilan','nama','bola']],
+  ['AI',['jawaban','layar']],
+  ['Suara',['suara','sapaan']],
+  ['Media',['media']],
+  ['Lainnya',['privasi','jendela','izin','data']]
+];
+let tabAktif=0;
 function render(){
+  const T=$('#setTabs');T.innerHTML='';
+  GRUP.forEach(([nm],i)=>{
+    const b=document.createElement('button');b.textContent=nm;b.setAttribute('role','tab');b.setAttribute('aria-pressed',i===tabAktif);
+    b.onclick=()=>{tabAktif=i;render();$('#setelan .set-panel').scrollTop=0};
+    T.appendChild(b);
+  });
   const B=$('#setBody');B.innerHTML='';
-  SEK.forEach(([id,judul,items])=>{
+  GRUP[tabAktif][1].map(id=>SEK.find(x=>x[0]===id)).filter(Boolean).forEach(([id,judul,items])=>{
     B.insertAdjacentHTML('beforeend',`<h2 id="s-${id}">${judul}</h2>`);
     items.forEach(it=>B.appendChild(baris(it)));
   });
 }
 
 // Buka / tutup
-function bukaSetelan(bagian){$('#setelan').hidden=false;const h=bagian&&$('#s-'+bagian);if(h)h.scrollIntoView()}
+function bukaSetelan(bagian){
+  const i=bagian?GRUP.findIndex(g=>g[1].includes(bagian)):-1;
+  if(i>=0&&i!==tabAktif){tabAktif=i;render()}
+  $('#setelan').hidden=false;
+  const h=bagian&&$('#s-'+bagian);
+  if(h)h.scrollIntoView();else $('#setelan .set-panel').scrollTop=0;
+}
 document.querySelectorAll('[data-buka]').forEach(b=>b.onclick=()=>{
   sheet.hidden=true;const k=b.dataset.buka;
   if(k==='bola')bukaKostum('fl','ukuran');else if(k==='kostum')bukaKostum('fl');else bukaSetelan(k==='pengaturan'?'':k);
@@ -600,8 +639,7 @@ function pasangPintasan(){
     bt.onclick=()=>{sh.hidden=true;fn()};
     return bt;
   };
-  sh.insertBefore(mk('pintasIzin','Izin dan pengaturan',bukaIzin),ref);
-  sh.insertBefore(mk('pintasSuara','Ganti suara robot',bukaPilihSuara),ref);
+  // 'Izin dan pengaturan' & 'Ganti suara robot' sekarang ada di dalam Pengaturan (tab Lainnya / Suara)
 }
 window.__cb={};
 window.__jawab=(id,t)=>{const f=window.__cb[id];if(f){delete window.__cb[id];f(t)}};
