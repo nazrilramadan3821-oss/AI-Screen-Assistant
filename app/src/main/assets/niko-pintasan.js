@@ -10,14 +10,31 @@
     {n:'Jelaskan sederhana',t:'Jelaskan teks berikut dengan bahasa yang sangat sederhana dan beri satu contoh.'},
     {n:'Cek kesalahan',t:'Periksa teks, hitungan, atau rencana berikut. Tunjukkan kesalahan logika atau perhitungan beserta perbaikannya.'},
     {n:'Urutkan prioritas',t:'Dari daftar tugas berikut, urutkan mana yang dikerjakan lebih dulu berdasarkan kepentingan dan tenggat, beri alasan singkat.'},
-    {n:'Susun jadwal',t:'Susun jadwal harian yang efisien dari daftar tugas berikut, lengkap dengan jam.'}
+    {n:'Susun jadwal',t:'Susun jadwal harian yang efisien dari daftar tugas berikut, lengkap dengan jam.'},
+    {n:'Jelaskan untuk anak SD',baru:2,t:'Jelaskan teks berikut seperti kepada anak SD: kalimat pendek, kata sehari-hari, dan satu perumpamaan yang mudah dibayangkan.'},
+    {n:'Jelaskan untuk pelajar',baru:2,t:'Jelaskan teks berikut untuk pelajar SMP atau SMA: runtut, jelas, dengan satu contoh soal atau kasus.'},
+    {n:'Jelaskan versi ahli',baru:2,t:'Jelaskan teks berikut secara mendalam dan teknis seperti kepada ahli, lengkap dengan istilah yang tepat.'},
+    {n:'Buat soal latihan',baru:2,t:'Buat 5 soal latihan pilihan ganda dari materi berikut, lengkap dengan kunci jawaban dan pembahasan singkat tiap soal.'},
+    {n:'Bandingkan',baru:2,t:'Bandingkan hal-hal berikut dalam bentuk tabel kelebihan dan kekurangan, lalu beri kesimpulan singkat.'},
+    {n:'Koreksi + cara baca',baru:2,t:'Perbaiki kalimat berikut, jelaskan kesalahannya dengan singkat, lalu tuliskan cara membacanya yang benar.'},
+    {n:'Rapikan ide',baru:2,t:'Susun ide-ide berikut menjadi daftar yang rapi per kategori, lalu tandai satu ide yang paling layak dikerjakan lebih dulu.'}
   ];
+  var VERSI=2;
 
+  function salin(x){return {n:x.n,t:x.t};}
   function muat(){
-    try{var s=JSON.parse(localStorage.getItem(KUNCI)||'null');if(Array.isArray(s))return s;}catch(e){}
-    return BAWAAN.map(function(x){return {n:x.n,t:x.t};});
+    var s=null,v=1;
+    try{s=JSON.parse(localStorage.getItem(KUNCI)||'null');v=+localStorage.getItem(KUNCI+'-v')||1;}catch(e){}
+    if(Array.isArray(s)){
+      if(v<VERSI){ // tambahkan pintasan bawaan yang baru; yang sudah kamu hapus sebelumnya tidak dikembalikan
+        BAWAAN.forEach(function(b){if((b.baru||0)>v&&!s.some(function(x){return x.n===b.n;}))s.push(salin(b));});
+        simpan(s);
+      }
+      return s;
+    }
+    return BAWAAN.map(salin);
   }
-  function simpan(a){try{localStorage.setItem(KUNCI,JSON.stringify(a));}catch(e){}}
+  function simpan(a){try{localStorage.setItem(KUNCI,JSON.stringify(a));localStorage.setItem(KUNCI+'-v',String(VERSI));}catch(e){}}
   var daftar=muat();
 
   function pasangGaya(){
@@ -106,7 +123,7 @@
       box.appendChild(tmb);
 
       var rs=document.createElement('button');rs.textContent='Kembalikan pintasan bawaan';rs.style.cssText=GAYA+';text-align:center';
-      rs.onclick=function(){daftar=BAWAAN.map(function(x){return {n:x.n,t:x.t};});simpan(daftar);gambar();isi();};box.appendChild(rs);
+      rs.onclick=function(){daftar=BAWAAN.map(salin);simpan(daftar);gambar();isi();};box.appendChild(rs);
       var tt=document.createElement('button');tt.textContent='Tutup';tt.style.cssText=GAYA+';text-align:center';
       tt.onclick=function(){ov.style.display='none';};box.appendChild(tt);
     }
