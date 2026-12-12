@@ -41,6 +41,33 @@ public class OverlayController {
     return (int) (v * ctx.getResources().getDisplayMetrics().density);
   }
 
+  /** Setelah digeser: bola menempel ke tepi kiri/kanan terdekat dan posisinya disimpan. */
+  private void snapKeTepi(final WindowManager.LayoutParams lp, final View v) {
+    try {
+      android.util.DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+      final int w = lp.width > 0 ? lp.width : v.getWidth();
+      final int h = lp.height > 0 ? lp.height : v.getHeight();
+      final int maxX = Math.max(0, dm.widthPixels - w), maxY = Math.max(0, dm.heightPixels - h);
+      final int margin = dp(4);
+      final int tujuanX = (lp.x + w / 2 < dm.widthPixels / 2) ? margin : Math.max(margin, maxX - margin);
+      final int tujuanY = Math.max(0, Math.min(lp.y, maxY));
+      final int dariX = lp.x, dariY = lp.y;
+      ctx.getSharedPreferences("niko_posisi", 0).edit().putInt("x", tujuanX).putInt("y", tujuanY).apply();
+      android.animation.ValueAnimator va = android.animation.ValueAnimator.ofFloat(0f, 1f);
+      va.setDuration(180);
+      va.setInterpolator(new android.view.animation.DecelerateInterpolator());
+      va.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+        @Override public void onAnimationUpdate(android.animation.ValueAnimator a) {
+          float f = (Float) a.getAnimatedValue();
+          lp.x = dariX + (int) ((tujuanX - dariX) * f);
+          lp.y = dariY + (int) ((tujuanY - dariY) * f);
+          try { wm.updateViewLayout(v, lp); } catch (Exception e) { }
+        }
+      });
+      va.start();
+    } catch (Exception e) { }
+  }
+
   public void showBubble() {
     if (bubble != null) return;
     RobotBodyView t = new RobotBodyView(ctx);
@@ -61,8 +88,13 @@ public class OverlayController {
       PixelFormat.TRANSLUCENT);
     lp.gravity = Gravity.TOP | Gravity.START;
         lp.flags |= WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
-    lp.x = dp(8);
-    lp.y = dp(200); aiLp = lp; aiView = t; aktif = new java.lang.ref.WeakReference<OverlayController>(this);
+    { // pulihkan posisi terakhir (disimpan saat jari diangkat)
+      android.util.DisplayMetrics dm0 = ctx.getResources().getDisplayMetrics();
+      android.content.SharedPreferences sp0 = ctx.getSharedPreferences("niko_posisi", 0);
+      lp.x = Math.max(0, Math.min(sp0.getInt("x", dp(8)), Math.max(0, dm0.widthPixels - ukuranBola())));
+      lp.y = Math.max(0, Math.min(sp0.getInt("y", dp(200)), Math.max(0, dm0.heightPixels - ukuranBola())));
+    }
+    aiLp = lp; aiView = t; aktif = new java.lang.ref.WeakReference<OverlayController>(this);
 ukuranLsn = new android.content.SharedPreferences.OnSharedPreferenceChangeListener() {
 public void onSharedPreferenceChanged(android.content.SharedPreferences sp, String k) {
 if (!"ukuran".equals(k)) return;
@@ -105,7 +137,7 @@ ctx.getSharedPreferences("p", 0).registerOnSharedPreferenceChangeListener(ukuran
           }
         } else if (a == MotionEvent.ACTION_UP) {
           ui.removeCallbacks(stopper);
-          if (!moved) tampilMenu();
+          if (!moved) tampilMenu(); else snapKeTepi(lp, v);
         } else if (a == MotionEvent.ACTION_CANCEL) {
           ui.removeCallbacks(stopper);
         }
