@@ -5,6 +5,7 @@ import { dompet } from "./kredit.js";
 import { CORS, reply, galat } from "./balas.js";
 import { denganKredit, belumMasuk } from "./potong.js";
 import { solve } from "./solve.js";
+import { keFormatPesan, cadanganLuar } from "./cadangan2.js";
 export { Kredit } from "./kredit.js";
 
 // Hanya model ini yang boleh dipakai lewat chat dan pindai layar.
@@ -151,31 +152,27 @@ function bersihkan(teks, ok, isi) {
 }
 
 // Cadangan saat kuota Gemini habis: teks saja, tanpa gambar.
+// Urutan: Cloudflare Workers AI -> Groq -> OpenRouter (dua terakhir aktif kalau kuncinya dipasang).
+function jawabanGemini(teks) {
+  return new Response(
+    JSON.stringify({
+      candidates: [{ content: { role: "model", parts: [{ text: rapikanMatematika(teks) }] }, finishReason: "STOP" }],
+    }),
+    { status: 200, headers: { ...CORS, "Content-Type": "application/json" } }
+  );
+}
 async function cadangan(env, isi, gagal) {
   try {
-    if (!env.AI) return gagal;
-    const pesan = [];
-    const sys = (isi.systemInstruction?.parts || []).map((p) => p.text || "").join("");
-    if (sys) pesan.push({ role: "system", content: sys });
-    for (const c of isi.contents) {
-      const parts = c.parts || [];
-      if (parts.some((p) => p.inlineData || p.fileData)) return gagal;
-      pesan.push({
-        role: c.role === "model" ? "assistant" : "user",
-        content: parts.map((p) => p.text || "").join(""),
-      });
+    const pesan = keFormatPesan(isi);
+    if (!pesan) return gagal; // ada gambar/berkas: cadangan teks tidak bisa membantu
+    if (env.AI) {
+      try {
+        const out = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", { messages: pesan, max_tokens: 1024 });
+        if (out && out.response) return jawabanGemini(out.response);
+      } catch (e) { console.log("CADANGAN workers-ai gagal"); }
     }
-    const out = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
-      messages: pesan,
-      max_tokens: 1024,
-    });
-    if (!out || !out.response) return gagal;
-    return new Response(
-      JSON.stringify({
-        candidates: [{ content: { role: "model", parts: [{ text: rapikanMatematika(out.response) }] }, finishReason: "STOP" }],
-      }),
-      { status: 200, headers: { ...CORS, "Content-Type": "application/json" } }
-    );
+    const teks = await cadanganLuar(env, pesan, 1024);
+    return teks ? jawabanGemini(teks) : gagal;
   } catch (e) {
     return gagal;
   }
