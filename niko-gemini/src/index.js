@@ -47,10 +47,14 @@ async function rute(req, env) {
     const b = await bacaIsi(req, 8000);
     const teks = b?.contents?.[0]?.parts?.[0]?.text;
     if (typeof teks !== "string" || teks.length > 4000) return galat(400, "Permintaan tidak sah.", "SALAH");
-    return denganKredit(req, env, "sapaan", () => gemini(env, "gemini-flash-lite-latest", {
+    const isiSapa = {
       contents: [{ role: "user", parts: [{ text: teks }] }],
       generationConfig: { temperature: 1.1, responseMimeType: "application/json", maxOutputTokens: 2048 },
-    }));
+    };
+    return denganKredit(req, env, "sapaan", async () => {
+      const r = await gemini(env, "gemini-flash-lite-latest", isiSapa);
+      return [429, 500, 503, 504].includes(r.status) ? await cadangan(env, isiSapa, r) : r;
+    });
   }
 
   if (url.pathname !== "/") return galat(404, "Alamat tidak ada.", "SALAH");
@@ -153,12 +157,13 @@ function bersihkan(teks, ok, isi) {
 
 // Cadangan saat kuota Gemini habis: teks saja, tanpa gambar.
 // Urutan: Cloudflare Workers AI -> Groq -> OpenRouter (dua terakhir aktif kalau kuncinya dipasang).
-function jawabanGemini(teks) {
+function jawabanGemini(teks, sumber) {
   return new Response(
     JSON.stringify({
       candidates: [{ content: { role: "model", parts: [{ text: rapikanMatematika(teks) }] }, finishReason: "STOP" }],
+      cadangan: sumber, // penanda untuk aplikasi: jawaban ini bukan dari Gemini
     }),
-    { status: 200, headers: { ...CORS, "Content-Type": "application/json" } }
+    { status: 200, headers: { ...CORS, "Content-Type": "application/json", "X-Mode": "cadangan" } }
   );
 }
 async function cadangan(env, isi, gagal) {
@@ -168,11 +173,11 @@ async function cadangan(env, isi, gagal) {
     if (env.AI) {
       try {
         const out = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", { messages: pesan, max_tokens: 1024 });
-        if (out && out.response) return jawabanGemini(out.response);
+        if (out && out.response) return jawabanGemini(out.response, "workers-ai");
       } catch (e) { console.log("CADANGAN workers-ai gagal"); }
     }
     const teks = await cadanganLuar(env, pesan, 1024);
-    return teks ? jawabanGemini(teks) : gagal;
+    return teks ? jawabanGemini(teks.teks, teks.sumber) : gagal;
   } catch (e) {
     return gagal;
   }

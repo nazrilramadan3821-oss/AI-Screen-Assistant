@@ -132,7 +132,9 @@ public void bukaVideo() {
                 int n;
                 while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
                 String raw = bo.toString("UTF-8"); if (c.getResponseCode() >= 400) { String pesanErr = raw; try { org.json.JSONObject ej = new org.json.JSONObject(raw); pesanErr = ej.optString("pesan", ej.optString("error", ej.optString("message", raw))); } catch (Exception z) {} throw new Exception("HTTP " + c.getResponseCode() + ": " + pesanErr); }
-                String t = new org.json.JSONObject(raw).getJSONArray("candidates").getJSONObject(0)
+                org.json.JSONObject rj = new org.json.JSONObject(raw);
+                boolean modeCadangan = rj.optString("cadangan", "").length() > 0;
+                String t = rj.getJSONArray("candidates").getJSONObject(0)
                     .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");
                 try {
                     org.json.JSONObject j = new org.json.JSONObject(t);
@@ -140,12 +142,13 @@ public void bukaVideo() {
                 } catch (Exception x) {
                     jawaban = t;
                 }
+                if (modeCadangan) jawaban = jawaban + "\n\n(Mode cadangan: Gemini sedang penuh, jawaban ini teks saja. Scan gambar baru bisa lagi nanti.)";
             } catch (Exception e) {
                 String em = String.valueOf(e.getMessage());
                 if (em.contains("diblokir")) { int ix = em.indexOf(": "); jawaban = ix >= 0 ? em.substring(ix + 2) : "Akunmu diblokir. Hubungi admin."; }
                 else if (em.contains("MENUNGGU")) jawaban = "Akunmu sedang menunggu persetujuan admin. Kamu bisa chat setelah disetujui, silakan hubungi admin.";
                 else if (em.contains("BELUM_MASUK")) jawaban = "Kamu belum masuk. Buka menu lalu Akun untuk masuk dengan Google.";
-                else if (em.contains("KREDIT_HABIS")) jawaban = "Kredit chat hari ini sudah habis. Coba lagi besok.";
+                else if (em.contains("KREDIT_HABIS")) jawaban = "Kredit chat hari ini sudah habis. Reset pukul 00.00 WITA.";
                 else if (em.contains("GAGAL")) jawaban = "Layanan AI sedang bermasalah. Coba lagi sebentar lagi.";
                 else jawaban = "Maaf, aku belum bisa menjawab sekarang. Coba lagi.\n(" + em + ")";
             }

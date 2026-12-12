@@ -62,14 +62,14 @@ async function tanya(penyedia, env, pesan, maksToken) {
   }
 }
 
-// Mengembalikan teks jawaban, atau null kalau semua penyedia gagal / tidak ada kunci.
+// Mengembalikan { teks, sumber }, atau null kalau semua penyedia gagal / tidak ada kunci.
 export async function cadanganLuar(env, pesan, maksToken = 1024) {
   for (const p of PENYEDIA) {
     if (!env[p.kunci]) continue;
     const teks = await tanya(p, env, pesan, maksToken);
     if (teks) {
       console.log("CADANGAN", p.nama, "berhasil");
-      return teks;
+      return { teks, sumber: p.nama };
     }
     console.log("CADANGAN", p.nama, "gagal");
   }
