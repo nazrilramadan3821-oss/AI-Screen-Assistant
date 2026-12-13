@@ -32,6 +32,8 @@ svg{width:1.25em;height:1.25em;fill:none;stroke:currentColor;stroke-width:1.8;st
 header{display:flex;align-items:center;gap:12px;padding:14px 20px 10px}
 .logo{width:40px;height:40px;border-radius:13px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 6px 20px rgba(91,110,255,.35)}
 .logo svg{width:22px;height:22px;fill:#fff;stroke:none}
+.logo.wajah{width:64px;background:none;box-shadow:none;border-radius:12px;overflow:hidden}
+.logo.wajah canvas{width:64px;height:40px;display:block}
 .ttl{flex:1;min-width:0}
 .ttl b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em}
 .ttl small{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
@@ -382,7 +384,7 @@ async function kirim(teks,tampil,asal){
 // Meminta jawaban AI ke elemen balasan. Dipakai juga oleh tombol "Coba lagi".
 async function minta(balasan,teks,asal,tampil){
   if(sedangMenjawab)return;
-  const sesi={batal:false,balasan,teks,asal,tampil,idAlir:null};sedangMenjawab=sesi;modeKirim(true);
+  const sesi={batal:false,balasan,teks,asal,tampil,idAlir:null};sedangMenjawab=sesi;modeKirim(true);try{NikoAvatar.mikir()}catch(z){}
   let bingkai=0,terakhir='';
   // Tampilkan jawaban sedikit demi sedikit kalau server mengalirkannya
   const gambarSebagian=acc=>{
@@ -403,6 +405,7 @@ async function minta(balasan,teks,asal,tampil){
     if(bingkai){cancelAnimationFrame(bingkai);bingkai=0}
     let suara=jw;
     if(window.NikoMD&&mode!=='Terjemahan'){try{NikoMD.tampil(balasan,jw);suara=NikoMD.polos(jw)}catch(z){balasan.textContent=jw}}else{balasan.textContent=jw}
+    try{NikoAvatar.jawab(suara,teks)}catch(z){}
     try{bicara(suara)}catch(z){}
     try{tombolKontak(balasan)}catch(z){}
     try{tombolPengingat(balasan)}catch(z){}
@@ -418,6 +421,7 @@ async function minta(balasan,teks,asal,tampil){
     if(sesi.batal)return;
     if(bingkai){cancelAnimationFrame(bingkai);bingkai=0}
     balasan.textContent='Gagal menjawab. Coba kirim lagi.\n('+(e&&e.message?e.message:String(e))+')';
+    try{NikoAvatar.galat()}catch(z){}
     tombolUlang(balasan,teks,asal,tampil);
   }finally{
     if(sedangMenjawab===sesi){sedangMenjawab=null;modeKirim(false)}
@@ -499,7 +503,7 @@ function modeKirim(sibuk){
 }
 function berhenti(){
   const s=sedangMenjawab;if(!s)return;
-  s.batal=true;sedangMenjawab=null;modeKirim(false);
+  s.batal=true;sedangMenjawab=null;modeKirim(false);try{NikoAvatar.reda()}catch(z){}
   try{speechSynthesis.cancel()}catch(e){}
   s.balasan.textContent='Dihentikan.';s.balasan.classList.add('henti');
   if(s.idAlir){try{Android.hentikanAlir(s.idAlir)}catch(e){}}
@@ -720,8 +724,10 @@ function bacaJawaban(isi,btn,sp){
   let t=isi;try{if(window.NikoMD)t=NikoMD.polos(isi)}catch(e){}
   try{
     const u=new SpeechSynthesisUtterance(t);
-    u.rate=cfg.kecepatan;u.pitch=cfg.nada;u.lang=cfg.bahasa==='English'?'en-US':'id-ID';
-    u.onend=u.onerror=()=>{if(sedangBaca===btn)resetBaca()};
+    let m={p:1,r:1};try{m=NikoAvatar.suara(t)}catch(z){}
+    u.rate=Math.min(2,Math.max(.5,cfg.kecepatan*m.r));u.pitch=Math.min(2,Math.max(.5,cfg.nada*m.p));u.lang=cfg.bahasa==='English'?'en-US':'id-ID';
+    u.onstart=()=>{try{NikoAvatar.bicara(true,t)}catch(z){}};
+    u.onend=u.onerror=()=>{try{NikoAvatar.bicara(false)}catch(z){}if(sedangBaca===btn)resetBaca()};
     sedangBaca=btn;sp.textContent='Berhenti';
     speechSynthesis.speak(u);
   }catch(e){resetBaca();kedipLabel(sp,'Gagal','Dengar')}
@@ -730,7 +736,7 @@ function bacaJawaban(isi,btn,sp){
 // ===== Pengaturan =====
 // Setiap perubahan disimpan dan dikirim ke window.aksi('Setelan', semuaPengaturan).
 // Fungsi mintaJawaban(teks, mode, pengaturan) juga menerima semua pengaturan ini.
-const DEF={nama:'AI Asisten',akun:'Nazril',sapaan:true,jedaSapaan:30,tema:'Gelap',aksen:0,teks:100,orbTampil:true,kos:{av:{bentuk:'Bulat',ukuran:52,warna:'asli',isi:'',foto:''},fl:{bentuk:'Bulat',ukuran:56,warna:'asli',isi:'',foto:''}},suara:false,kecepatan:1,nada:1,bahasa:'Indonesia',gaya:'Normal',bahasaJawab:'Otomatis',perNomor:true,isiOtomatis:true,guliHabis:true,jeda:5,cekUlang:true,rasio:'9:16',durasi:60,riwayat:true};
+const DEF={nama:'AI Asisten',akun:'Nazril',sapaan:true,jedaSapaan:30,tema:'Gelap',aksen:0,teks:100,orbTampil:true,kos:{av:{bentuk:'Bulat',ukuran:52,warna:'asli',isi:'',foto:''},fl:{bentuk:'Bulat',ukuran:56,warna:'asli',isi:'',foto:''}},suara:false,kecepatan:1,nada:1,bahasa:'Indonesia',gaya:'Normal',bahasaJawab:'Otomatis',perNomor:true,isiOtomatis:true,guliHabis:true,jeda:5,cekUlang:true,rasio:'9:16',durasi:60,riwayat:true,wajahAI:true,efekSuara:true};
 const AKSEN=[['Biru','#3b82f6','#7c5cff'],['Ungu','#8b5cf6','#d946ef'],['Merah','#f43f5e','#fb923c'],['Hijau','#10b981','#06b6d4'],['Oranye','#f59e0b','#ef4444']];
 const KEY='asisten-setelan';window.getCfg=function(){return cfg};
 let cfg=JSON.parse(JSON.stringify(DEF));
@@ -753,9 +759,11 @@ const SEK=[
   {k:'jedaSapaan',t:'Jeda antar sapaan',type:'range',min:5,max:120,step:5,u:' detik'}]],
   ['bola','Bola avatar',[
   {k:'orbTampil',t:'Tampilkan bola',type:'switch'},
+  {k:'wajahAI',t:'Wajah AI di atas',h:'Wajah berubah sesuai nada jawaban',type:'switch'},
   {t:'Atur tampilan AI',type:'btn',run:()=>bukaKostum('av')}]],
  ['suara','Suara',[
   {k:'suara',t:'Bacakan jawaban',h:'Jawaban AI dibacakan dengan suara',type:'switch'},
+  {k:'efekSuara',t:'Efek suara kecil',h:'Bunyi lembut saat jawaban selesai',type:'switch'},
   {k:'kecepatan',t:'Kecepatan bicara',type:'range',min:.5,max:2,step:.1,u:'x'},
   {k:'nada',t:'Nada suara',type:'range',min:.5,max:2,step:.1,u:'x'},
   {k:'bahasa',t:'Bahasa suara',type:'choice',o:['Indonesia','English']},{k:'robotBersuara',t:'Robot bersuara',h:'Robot membacakan gelembung bicaranya',type:'switch'},{k:'musikBola',t:'Musik orkestra',h:'Musik terdengar saat robot bicara',type:'switch'},{t:'Ganti suara robot',type:'btn',run:()=>bukaPilihSuara()}]],
@@ -860,7 +868,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#setelan').hidden
 function bicara(t){
   if(!cfg.suara||!window.speechSynthesis)return;
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);
-    u.rate=cfg.kecepatan;u.pitch=cfg.nada;u.lang=cfg.bahasa==='English'?'en-US':'id-ID';speechSynthesis.speak(u)}catch(e){}
+    let m={p:1,r:1};try{m=NikoAvatar.suara(t)}catch(z){}
+    u.rate=Math.min(2,Math.max(.5,cfg.kecepatan*m.r));u.pitch=Math.min(2,Math.max(.5,cfg.nada*m.p));u.lang=cfg.bahasa==='English'?'en-US':'id-ID';
+    u.onstart=()=>{try{NikoAvatar.bicara(true,t)}catch(z){}};u.onend=u.onerror=()=>{try{NikoAvatar.bicara(false)}catch(z){}};
+    speechSynthesis.speak(u)}catch(e){}
 }
 
 // Hapus obrolan (dari Menu: tekan dua kali)
@@ -1294,10 +1305,11 @@ window.mintaJawabanFile=(teks,mime,b64)=>new Promise(res=>{
 async function mintaBerkas(balasan,label,tanya,mime,b64){
   if(sedangMenjawab)return;
   const sesi={batal:false,balasan,teks:tanya,asal:label,tampil:label,idAlir:null,ulang:b=>mintaBerkas(b,label,tanya,mime,b64)};
-  sedangMenjawab=sesi;modeKirim(true);
+  sedangMenjawab=sesi;modeKirim(true);try{NikoAvatar.mikir()}catch(z){}
   try{
     const jw=await window.mintaJawabanFile(tanya,mime,b64);
     if(sesi.batal)return;
+    try{NikoAvatar.jawab(String(jw),tanya)}catch(z){}
     if(window.NikoMD){try{NikoMD.tampil(balasan,jw)}catch(z){balasan.textContent=jw}}else balasan.textContent=jw;
     const r=String(jw).trim();
     if(RETRY_RE.test(r))tombolUlang(balasan,tanya,label,label,sesi.ulang);
@@ -1305,7 +1317,7 @@ async function mintaBerkas(balasan,label,tanya,mime,b64){
     setTimeout(segarKredit,300);
   }catch(e){
     if(sesi.batal)return;
-    balasan.textContent='Maaf, aku belum bisa membaca berkas itu.\n('+(e&&e.message?e.message:String(e))+')';
+    balasan.textContent='Maaf, aku belum bisa membaca berkas itu.\n('+(e&&e.message?e.message:String(e))+')';try{NikoAvatar.galat()}catch(z){}
     tombolUlang(balasan,tanya,label,label,sesi.ulang);
   }finally{
     if(sedangMenjawab===sesi){sedangMenjawab=null;modeKirim(false)}
@@ -1542,5 +1554,7 @@ function tombolTutupPanel(box){
 <div id="menuAtur" hidden></div>
 <script src="Kuis.js"></script>
 <script src="niko-alat.js"></script>
+<script src="robot-expressions.js"></script>
+<script src="niko-avatar.js"></script>
 </body>
 </html>
