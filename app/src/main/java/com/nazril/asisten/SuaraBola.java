@@ -141,19 +141,28 @@ public class SuaraBola {
         return new float[]{p, r};
     }
 
+    /** {nada, kecepatan} akhir dari gaya, setelan pengguna, dan emosi. */
+    private static float[] hitungGayaEmosi(String aksi, String teks) {
+        SharedPreferences sp = sp();
+        String gaya = sp.getString("suara_gaya", "Normal");
+        float[] dasar = GAYA_NILAI[0];
+        for (int i = 0; i < GAYA.length; i++) if (GAYA[i].equals(gaya)) dasar = GAYA_NILAI[i];
+        float up = sp.getFloat("suara_pitch", 1f), ur = sp.getFloat("suara_rate", 1f);
+        float[] e = sp.getBoolean("suara_emosi", true) ? emosi(aksi, teks) : new float[]{1f, 1f};
+        return new float[]{batas(dasar[0] * up * e[0]), batas(dasar[1] * ur * e[1])};
+    }
+
     private static void terapkanGayaDanEmosi(String aksi, String teks) {
         if (tts == null || app == null) return;
         try {
-            SharedPreferences sp = sp();
-            String gaya = sp.getString("suara_gaya", "Normal");
-            float[] dasar = GAYA_NILAI[0];
-            for (int i = 0; i < GAYA.length; i++) if (GAYA[i].equals(gaya)) dasar = GAYA_NILAI[i];
-            float up = sp.getFloat("suara_pitch", 1f), ur = sp.getFloat("suara_rate", 1f);
-            float[] e = sp.getBoolean("suara_emosi", true) ? emosi(aksi, teks) : new float[]{1f, 1f};
-            tts.setPitch(batas(dasar[0] * up * e[0]));
-            tts.setSpeechRate(batas(dasar[1] * ur * e[1]));
+            float[] x = hitungGayaEmosi(aksi, teks);
+            tts.setPitch(x[0]);
+            tts.setSpeechRate(x[1]);
         } catch (Exception ex) {}
     }
+
+    static void mulutMulai() { h.post(() -> { h.removeCallbacks(kedip); h.post(kedip); }); }
+    static void mulutSelesai() { selesai(); }
 
     public static boolean bisu() {
         try { return app != null && app.getSharedPreferences("p", 0).getBoolean("bisu_bola", false); }
@@ -194,7 +203,15 @@ public class SuaraBola {
     public static void bicara(String teks, String aksi) {
         if (bisu() || !aktif || teks == null) return;
         String bersih = teks.replaceAll("[\\p{So}\\p{Cs}]", "").trim();
-        if (bersih.isEmpty() || tts == null) return;
+        if (bersih.isEmpty()) return;
+        if (PiperSuara.dipakai(app)) {
+            float[] x = hitungGayaEmosi(aksi, bersih);
+            PiperSuara.bicara(app, bersih, x[1], x[0], null, true);
+            if (ORKESTRA.matcher(bersih).find()) musikMulai();
+            else musikBerhenti();
+            return;
+        }
+        if (tts == null) return;
         if (!siap) { antrian = bersih; return; }
         terapkanGayaDanEmosi(aksi, bersih);
         tts.speak(bersih, TextToSpeech.QUEUE_FLUSH, null, "bola" + System.nanoTime());
@@ -203,6 +220,7 @@ public class SuaraBola {
     }
 
     public static void berhenti() {
+        PiperSuara.berhenti();
         if (tts != null) tts.stop();
         musikBerhenti();
         selesai();
