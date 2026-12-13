@@ -737,7 +737,7 @@ function bacaJawaban(isi,btn,sp){
 // ===== Pengaturan =====
 // Setiap perubahan disimpan dan dikirim ke window.aksi('Setelan', semuaPengaturan).
 // Fungsi mintaJawaban(teks, mode, pengaturan) juga menerima semua pengaturan ini.
-const DEF={nama:'AI Asisten',akun:'Nazril',sapaan:true,jedaSapaan:30,tema:'Gelap',aksen:0,teks:100,orbTampil:true,kos:{av:{bentuk:'Bulat',ukuran:52,warna:'asli',isi:'',foto:''},fl:{bentuk:'Bulat',ukuran:56,warna:'asli',isi:'',foto:''}},suara:false,kecepatan:1,nada:1,bahasa:'Indonesia',gaya:'Normal',bahasaJawab:'Otomatis',perNomor:true,isiOtomatis:true,guliHabis:true,jeda:5,cekUlang:true,rasio:'9:16',durasi:60,riwayat:true,wajahAI:true,modeTeman:true,efekSuara:true};
+const DEF={nama:'AI Asisten',akun:'Nazril',sapaan:true,jedaSapaan:30,tema:'Gelap',aksen:0,teks:100,orbTampil:true,kos:{av:{bentuk:'Bulat',ukuran:52,warna:'asli',isi:'',foto:''},fl:{bentuk:'Bulat',ukuran:56,warna:'asli',isi:'',foto:''}},suara:false,kecepatan:1,nada:1,bahasa:'Indonesia',gaya:'Normal',bahasaJawab:'Otomatis',perNomor:true,isiOtomatis:true,guliHabis:true,jeda:5,cekUlang:true,rasio:'9:16',durasi:60,riwayat:true,wajahAI:true,efekSuara:true};
 const AKSEN=[['Biru','#3b82f6','#7c5cff'],['Ungu','#8b5cf6','#d946ef'],['Merah','#f43f5e','#fb923c'],['Hijau','#10b981','#06b6d4'],['Oranye','#f59e0b','#ef4444']];
 const KEY='asisten-setelan';window.getCfg=function(){return cfg};
 let cfg=JSON.parse(JSON.stringify(DEF));
@@ -760,7 +760,6 @@ const SEK=[
   {k:'jedaSapaan',t:'Jeda antar sapaan',type:'range',min:5,max:120,step:5,u:' detik'}]],
   ['bola','Bola avatar',[
   {k:'orbTampil',t:'Tampilkan bola',type:'switch'},
-  {k:'modeTeman',t:'Robot melayang di tengah',h:'Robot besar dengan aura warna sesuai emosi (menggantikan wajah kecil di atas)',type:'switch'},
   {k:'wajahAI',t:'Wajah AI di atas',h:'Wajah berubah sesuai nada jawaban',type:'switch'},
   {t:'Atur tampilan AI',type:'btn',run:()=>bukaKostum('av')}]],
  ['suara','Suara',[

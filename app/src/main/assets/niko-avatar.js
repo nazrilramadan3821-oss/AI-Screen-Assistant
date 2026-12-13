@@ -18,12 +18,6 @@
     try { var c = window.getCfg && window.getCfg(); return !c || c[k] !== false; } catch (e) { return true; }
   }
 
-  // Mode teman (niko-teman.js): robot besar di tengah layar menggantikan wajah kecil di header
-  function wajahHeader() {
-    var teman = window.NIKO_TEMAN_AKTIF !== undefined ? window.NIKO_TEMAN_AKTIF : cfgOn('modeTeman');
-    return cfgOn('wajahAI') && !teman;
-  }
-
   var F = new window.RobotFace();
   var asli = logo.innerHTML;
   var vis = document.createElement('canvas');
@@ -54,7 +48,7 @@
     vctx.drawImage(F.canvas, 0, 0, 128, 80);
   }
   requestAnimationFrame(loop);
-  setInterval(function () { pasang(wajahHeader()); }, 1000);
+  setInterval(function () { pasang(cfgOn('wajahAI')); }, 1000);
 
   // ---- emosi dari teks
   var POS = /^(happy|laughing|excited|grin|giggle|joyful|grateful|proud|victory|love|idea|wink|amazed|starstruck|hopeful)$/;
@@ -168,5 +162,5 @@
     emosi: function () { return emosiAkhir; }
   };
 
-  pasang(wajahHeader());
+  pasang(cfgOn('wajahAI'));
 })();
