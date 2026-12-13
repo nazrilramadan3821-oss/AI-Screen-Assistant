@@ -81,6 +81,10 @@ public class AdminActivity extends Activity {
     getWindow().setNavigationBarColor(LATAR);
     setContentView(bangun());
     kunci = pref.getString("kunci", "");
+    if (android.os.Build.VERSION.SDK_INT >= 33
+        && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+    }
     if (!kunci.isEmpty()) muat(true);
   }
 
@@ -327,6 +331,10 @@ public class AdminActivity extends Activity {
         kolomKunci.setText("");
         panelMasuk.setVisibility(View.GONE);
         panelIsi.setVisibility(View.VISIBLE);
+        java.util.Set<String> menunggu = new java.util.HashSet<>();
+        for (JSONObject u : semua) if ("menunggu".equals(u.optString("status"))) menunggu.add(u.optString("uid"));
+        PeriksaJob.tandaiDilihat(AdminActivity.this, menunggu);
+        PeriksaJob.jadwalkan(AdminActivity.this);
         info.setText("Diperbarui " + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(new java.util.Date()));
         gambar();
       });
@@ -374,7 +382,8 @@ public class AdminActivity extends Activity {
   private void keluarAkun() {
     masuk = false;
     kunci = "";
-    pref.edit().remove("kunci").apply();
+    pref.edit().remove("kunci").remove("dilihat").apply();
+    PeriksaJob.batalkan(this);
     semua.clear();
     panelIsi.setVisibility(View.GONE);
     panelMasuk.setVisibility(View.VISIBLE);
