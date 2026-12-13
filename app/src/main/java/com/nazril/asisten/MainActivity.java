@@ -143,6 +143,20 @@ public void bukaVideo() {
     @JavascriptInterface public void tesSuara() { SuaraBola.bicara("Halo, aku NIKO. Suara ini sudah dipilih."); }
     @JavascriptInterface public String ambilSetelanSuara() { return SuaraBola.ambilSetelan(); }
     @JavascriptInterface public void aturSuara(String gaya, double kecepatan, double nada, boolean emosi) { SuaraBola.aturSetelan(gaya, kecepatan, nada, emosi); }
+    @JavascriptInterface public String statusPiper() { return PiperSuara.status(this); }
+    @JavascriptInterface public void unduhPiper() { PiperSuara.unduh(getApplicationContext()); }
+    @JavascriptInterface public void hapusPiper() { PiperSuara.hapus(getApplicationContext()); }
+    @JavascriptInterface public void pilihMesinSuara(String m) {
+        getSharedPreferences("p", MODE_PRIVATE).edit().putString("mesin_suara", "piper".equals(m) ? "piper" : "hp").apply();
+    }
+    /** Membacakan jawaban chat dengan Piper. false = Piper tidak dipakai, pemanggil memakai suara HP. */
+    @JavascriptInterface public boolean bacaPiper(String teks, double kecepatan, double nada) {
+        if (!PiperSuara.dipakai(this)) return false;
+        PiperSuara.bicara(this, teks, (float) kecepatan, (float) nada,
+            () -> runOnUiThread(() -> w.evaluateJavascript("try{NikoAvatar.bicara(false)}catch(e){}", null)), false);
+        return true;
+    }
+    @JavascriptInterface public void berhentiPiper() { PiperSuara.berhenti(); }
     @JavascriptInterface public void musikBola(boolean on) { SuaraBola.musik = on; if (!on) SuaraBola.musikBerhenti(); }
     @JavascriptInterface public void mintaJawaban(String teks, String id) {
         new Thread(() -> {

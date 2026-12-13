@@ -504,6 +504,7 @@ function modeKirim(sibuk){
 function berhenti(){
   const s=sedangMenjawab;if(!s)return;
   s.batal=true;sedangMenjawab=null;modeKirim(false);try{NikoAvatar.reda()}catch(z){}
+  try{Android.berhentiPiper()}catch(e){}
   try{speechSynthesis.cancel()}catch(e){}
   s.balasan.textContent='Dihentikan.';s.balasan.classList.add('henti');
   if(s.idAlir){try{Android.hentikanAlir(s.idAlir)}catch(e){}}
@@ -866,7 +867,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#setelan').hidden
 
 // Suara balasan
 function bicara(t){
-  if(!cfg.suara||!window.speechSynthesis)return;
+  if(!cfg.suara)return;
+  try{
+    if(window.Android&&typeof Android.bacaPiper==='function'){
+      const mm=NikoAvatar.suara(t);
+      if(Android.bacaPiper(t,Math.min(2,Math.max(.5,cfg.kecepatan*mm.r)),Math.min(1.3,Math.max(.8,cfg.nada*mm.p)))){try{NikoAvatar.bicara(true,t)}catch(z){}return}
+    }
+  }catch(z){}
+  if(!window.speechSynthesis)return;
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);
     let m={p:1,r:1};try{m=NikoAvatar.suara(t)}catch(z){}
     u.rate=Math.min(2,Math.max(.5,cfg.kecepatan*m.r));u.pitch=Math.min(2,Math.max(.5,cfg.nada*m.p));u.lang=cfg.bahasa==='English'?'en-US':'id-ID';
@@ -1042,6 +1050,44 @@ function bukaPilihSuara(){
   ov.style.display='flex';
   const box=document.getElementById('suaraBox');box.textContent='';
   const h=document.createElement('h3');h.textContent='Pilih suara robot';h.style.margin='0 0 12px';box.appendChild(h);
+  try{
+    if(typeof Android.statusPiper==='function'){
+      const lb=document.createElement('div');lb.textContent='Mesin suara';lb.style.cssText='margin:6px 0;font-size:13px;color:#94a3b8';box.appendChild(lb);
+      const baris=document.createElement('div');baris.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
+      const cip={};
+      [['hp','Suara HP'],['piper','Piper Indonesia (offline)']].forEach(([k,t])=>{
+        const c=document.createElement('button');c.type='button';c.textContent=t;
+        c.style.cssText='background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:99px;padding:8px 14px;font:14px system-ui';
+        c.onclick=()=>{try{Android.pilihMesinSuara(k)}catch(e){};segar()};
+        cip[k]=c;baris.appendChild(c);
+      });
+      box.appendChild(baris);
+      const info=document.createElement('div');info.style.cssText='margin:8px 0;font-size:13px;color:#94a3b8';box.appendChild(info);
+      const aksi=document.createElement('button');aksi.type='button';
+      aksi.style.cssText='background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:10px 14px;font:14px system-ui;margin-bottom:6px';
+      box.appendChild(aksi);
+      let aksiFn=null;aksi.onclick=()=>{if(aksiFn)aksiFn()};
+      function segar(){
+        let s;try{s=JSON.parse(Android.statusPiper())}catch(e){return}
+        const pakai=s.mesin==='piper'&&s.siap?'piper':'hp';
+        for(const k in cip)cip[k].style.borderColor=k===pakai?'#3b82f6':'#334155';
+        aksi.hidden=false;aksi.disabled=false;
+        if(s.unduh){
+          info.textContent=s.tahap==='ekstrak'?'Menyiapkan model...':'Mengunduh model... '+Math.max(0,s.persen)+'%';
+          aksi.hidden=true;
+        }else if(s.siap){
+          info.textContent=s.mesin==='piper'?'Suara Piper aktif. Berjalan tanpa internet.':'Model Piper sudah terpasang. Pilih Piper di atas untuk memakainya.';
+          aksi.textContent='Hapus model Piper';aksiFn=()=>{try{Android.hapusPiper()}catch(e){};segar()};
+        }else{
+          info.textContent=(s.galat?s.galat+'. ':'')+'Model Piper belum diunduh (sekitar 70 MB, perlu internet sekali). Suara ini hanya untuk pemakaian pribadi.';
+          aksi.textContent='Unduh model Piper';aksiFn=()=>{try{Android.unduhPiper()}catch(e){};setTimeout(segar,300)};
+          if(s.mesin==='piper'){info.textContent='Pilih Piper dipakai setelah model diunduh. '+info.textContent}
+        }
+      }
+      segar();
+      const timer=setInterval(()=>{if(!document.body.contains(box)||ov.style.display==='none'){clearInterval(timer);return}segar()},900);
+    }
+  }catch(e){}
   try{
     const st=JSON.parse(Android.ambilSetelanSuara());
     const simpan=()=>{try{Android.aturSuara(st.gaya,st.kecepatan,st.nada,st.emosi)}catch(e){}};
