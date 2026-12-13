@@ -10,3 +10,5 @@ node_modules/
 .niko-backup/
 *.swp
 *.bak*
+
+app/libs/

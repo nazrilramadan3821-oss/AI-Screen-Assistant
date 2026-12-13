@@ -31,6 +31,14 @@ jobs:
           fi
           keytool -list -keystore ~/.android/debug.keystore -storepass android 2>&1 | grep -i "fingerprint" || true
 
+      - name: Unduh pustaka suara sherpa-onnx (AAR)
+        run: |
+          mkdir -p app/libs
+          P=$(curl -fsSL https://huggingface.co/api/models/csukuangfj/sherpa-onnx-libs/tree/main/android/aar | python3 -c "import sys,json,re; f=[x['path'] for x in json.load(sys.stdin) if x['path'].endswith('.aar')]; f.sort(key=lambda p:[int(n) for n in re.findall(r'\d+',p.split('/')[-1])]); print(f[-1])")
+          echo "AAR: $P"
+          curl -fsSL -o app/libs/sherpa-onnx.aar "https://huggingface.co/csukuangfj/sherpa-onnx-libs/resolve/main/$P"
+          ls -la app/libs
+
       - name: Build debug APK
         run: gradle assembleDebug --stacktrace
 

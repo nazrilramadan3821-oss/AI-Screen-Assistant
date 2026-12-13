@@ -31,7 +31,9 @@ android {
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.8.0'
-    implementation 'com.k2fsa.sherpa.onnx:sherpa-onnx-android:1.+'
+    // Pustaka suara sherpa-onnx tidak ada di Maven Central; berkas AAR diunduh oleh workflow ke app/libs.
+    implementation files('libs/sherpa-onnx.aar')
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'
     implementation 'org.apache.commons:commons-compress:1.26.1'
     implementation platform('com.google.firebase:firebase-bom:33.1.2')
     implementation 'com.google.firebase:firebase-auth'
