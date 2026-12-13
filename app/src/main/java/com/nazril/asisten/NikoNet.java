@@ -38,15 +38,19 @@ public final class NikoNet {
     if (!"https".equalsIgnoreCase(u.getProtocol())) return (HttpURLConnection) u.openConnection();
     final String host = u.getHost();
 
-    // 1) DNS bawaan HP. Kalau hasilnya benar, pakai jalur biasa.
-    boolean sistemOk = false;
-    try {
-      InetAddress[] a = InetAddress.getAllByName(host);
-      sistemOk = a != null && a.length > 0 && !dicurigai(a[0]);
-    } catch (UnknownHostException e) {
-      sistemOk = false;
+    // 1) Alamat workers.dev sering dibelokkan operator ke IP palsu yang tampak normal.
+    //    Untuk alamat itu, DoH didahulukan; DNS bawaan hanya dipakai kalau DoH gagal.
+    boolean workers = host.toLowerCase().endsWith(".workers.dev");
+    if (!workers) {
+      boolean sistemOk = false;
+      try {
+        InetAddress[] a = InetAddress.getAllByName(host);
+        sistemOk = a != null && a.length > 0 && !dicurigai(a[0]);
+      } catch (UnknownHostException e) {
+        sistemOk = false;
+      }
+      if (sistemOk) return (HttpURLConnection) u.openConnection();
     }
-    if (sistemOk && !CACHE.containsKey("!" + host)) return (HttpURLConnection) u.openConnection();
 
     // 2) Cadangan: DNS-over-HTTPS.
     String ip = cari(host);
@@ -80,7 +84,6 @@ public final class NikoNet {
         String ip = tanyaDoh(p);
         if (ip != null) {
           CACHE.put(host, new Object[]{ip, System.currentTimeMillis() + TTL_MS});
-          CACHE.put("!" + host, new Object[]{"1", Long.MAX_VALUE});
           return ip;
         }
       } catch (Exception ignored) {
