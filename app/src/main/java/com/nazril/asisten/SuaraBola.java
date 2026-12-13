@@ -19,6 +19,7 @@ public class SuaraBola {
     private static TextToSpeech tts;
     private static Context app;
     private static boolean siap = false;
+    private static volatile boolean bahasaOk = true;
     private static String antrian = null;
     private static MediaPlayer mp;
     private static final Pattern ORKESTRA = Pattern.compile("o[rs]kest[a-z]*", Pattern.CASE_INSENSITIVE);
@@ -38,7 +39,7 @@ public class SuaraBola {
         tts = new TextToSpeech(app, s -> {
             if (s != TextToSpeech.SUCCESS) return;
             siap = true;
-            tts.setLanguage(new Locale("id", "ID"));
+            bahasaOk = tts.setLanguage(new Locale("id", "ID")) >= TextToSpeech.LANG_AVAILABLE;
             terapkanSuara(app.getSharedPreferences("p", Context.MODE_PRIVATE).getString("suara_tts", null));
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) { h.post(() -> { h.removeCallbacks(kedip); h.post(kedip); }); }
@@ -200,8 +201,26 @@ public class SuaraBola {
 
     public static void bicara(String teks) { bicara(teks, null); }
 
-    public static void bicara(String teks, String aksi) {
-        if (bisu() || !aktif || teks == null) return;
+    public static void bicara(String teks, String aksi) { bicara(teks, aksi, false); }
+
+    /**
+     * Tes suara dari panel Pilih suara: tetap berbunyi walau robot sedang dibisukan.
+     * Mengembalikan keadaan supaya layar bisa menjelaskan kalau ada yang menghalangi:
+     * ok, bisu, mati, tts_belum_siap, atau bahasa_kurang.
+     */
+    public static String tes(String teks) {
+        if (app == null) return "tts_belum_siap";
+        String ket = "ok";
+        if (bisu()) ket = "bisu";
+        else if (!aktif) ket = "mati";
+        else if (!PiperSuara.dipakai(app) && !siap) ket = "tts_belum_siap";
+        else if (!PiperSuara.dipakai(app) && !bahasaOk) ket = "bahasa_kurang";
+        bicara(teks, null, true);
+        return ket;
+    }
+
+    private static void bicara(String teks, String aksi, boolean paksa) {
+        if (teks == null || (!paksa && (bisu() || !aktif))) return;
         String bersih = teks.replaceAll("[\\p{So}\\p{Cs}]", "").trim();
         if (bersih.isEmpty()) return;
         if (PiperSuara.dipakai(app)) {

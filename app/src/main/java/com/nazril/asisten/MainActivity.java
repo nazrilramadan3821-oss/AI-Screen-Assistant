@@ -140,7 +140,7 @@ public void bukaVideo() {
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); bacaAksiCepat(i); jalankanAksiCepat(); }
     @JavascriptInterface public String daftarSuara() { return SuaraBola.daftarSuara(); }
     @JavascriptInterface public void pilihSuara(String n) { SuaraBola.pilihSuara(n); }
-    @JavascriptInterface public void tesSuara() { SuaraBola.bicara("Halo, aku NIKO. Suara ini sudah dipilih."); }
+    @JavascriptInterface public String tesSuara() { return SuaraBola.tes("Halo, aku NIKO. Suara ini sudah dipilih."); }
     @JavascriptInterface public String ambilSetelanSuara() { return SuaraBola.ambilSetelan(); }
     @JavascriptInterface public void aturSuara(String gaya, double kecepatan, double nada, boolean emosi) { SuaraBola.aturSetelan(gaya, kecepatan, nada, emosi); }
     @JavascriptInterface public String statusPiper() { return PiperSuara.status(this); }

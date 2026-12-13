@@ -1050,6 +1050,9 @@ function bukaPilihSuara(){
   ov.style.display='flex';
   const box=document.getElementById('suaraBox');box.textContent='';
   const h=document.createElement('h3');h.textContent='Pilih suara robot';h.style.margin='0 0 12px';box.appendChild(h);
+  const cat=document.createElement('div');cat.style.cssText='margin:0 0 10px;font-size:13px;color:#fbbf24;display:none';box.appendChild(cat);
+  const PESAN={bisu:'Robot sedang dibisukan (tombol bisu di robot). Tes tetap diputar, tapi robot tidak akan bicara sendiri sampai suaranya dinyalakan lagi.',mati:'"Robot bersuara" sedang mati di Pengaturan, jadi robot tidak bicara sendiri. Tes tetap diputar.',tts_belum_siap:'Mesin suara HP belum siap atau tidak ada. Cek pengaturan Text-to-speech di HP, atau pakai Piper Indonesia.',bahasa_kurang:'Suara Bahasa Indonesia belum terpasang di HP ini, jadi suaranya bisa berbahasa Inggris. Pasang di pengaturan Text-to-speech HP, atau pakai Piper Indonesia.'};
+  const tesSuaraUI=()=>{let r='ok';try{r=Android.tesSuara()||'ok'}catch(e){}cat.textContent=PESAN[r]||'';cat.style.display=PESAN[r]?'block':'none'};
   try{
     if(typeof Android.statusPiper==='function'){
       const lb=document.createElement('div');lb.textContent='Mesin suara';lb.style.cssText='margin:6px 0;font-size:13px;color:#94a3b8';box.appendChild(lb);
@@ -1076,7 +1079,7 @@ function bukaPilihSuara(){
           info.textContent=s.tahap==='ekstrak'?'Menyiapkan model...':'Mengunduh model... '+Math.max(0,s.persen)+'%';
           aksi.hidden=true;
         }else if(s.siap){
-          info.textContent=s.mesin==='piper'?'Suara Piper aktif. Berjalan tanpa internet.':'Model Piper sudah terpasang. Pilih Piper di atas untuk memakainya.';
+          info.textContent=(s.galat?s.galat+'. Dikembalikan ke suara HP. ':'')+(s.mesin==='piper'?'Suara Piper aktif. Berjalan tanpa internet.':'Model Piper sudah terpasang. Pilih Piper di atas untuk memakainya.');
           aksi.textContent='Hapus model Piper';aksiFn=()=>{try{Android.hapusPiper()}catch(e){};segar()};
         }else{
           info.textContent=(s.galat?s.galat+'. ':'')+'Model Piper belum diunduh (sekitar 70 MB, perlu internet sekali). Suara ini hanya untuk pemakaian pribadi.';
@@ -1099,7 +1102,7 @@ function bukaPilihSuara(){
     (st.daftarGaya||[]).forEach(g=>{
       const c=document.createElement('button');c.type='button';c.textContent=g;c.dataset.g=g;
       c.style.cssText='background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:99px;padding:8px 14px;font:14px system-ui';
-      c.onclick=()=>{st.gaya=g;warna();simpan();try{Android.tesSuara()}catch(e){}};
+      c.onclick=()=>{st.gaya=g;warna();simpan();tesSuaraUI()};
       chips.push(c);wrap.appendChild(c);
     });
     box.appendChild(wrap);warna();
@@ -1109,7 +1112,7 @@ function bukaPilihSuara(){
       const r=document.createElement('input');r.type='range';r.min='0.5';r.max='1.6';r.step='0.05';r.value=st[kunci];r.style.flex='1';
       const tampil=()=>{t.textContent=nama+' '+Number(r.value).toFixed(2)+'x'};
       r.oninput=()=>{st[kunci]=parseFloat(r.value);tampil()};
-      r.onchange=()=>{simpan();try{Android.tesSuara()}catch(e){}};
+      r.onchange=()=>{simpan();tesSuaraUI()};
       tampil();baris.appendChild(t);baris.appendChild(r);box.appendChild(baris);
     };
     slider('Kecepatan','kecepatan');slider('Nada','nada');
@@ -1129,11 +1132,11 @@ function bukaPilihSuara(){
   const gaya='display:block;width:100%;text-align:left;margin:6px 0;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:12px;font:15px system-ui';
   daftar.forEach(n=>{
     const bt=document.createElement('button');bt.textContent=n;bt.style.cssText=gaya;
-    bt.onclick=()=>{try{Android.pilihSuara(n);Android.tesSuara()}catch(e){}};
+    bt.onclick=()=>{try{Android.pilihSuara(n)}catch(e){}tesSuaraUI()};
     box.appendChild(bt);
   });
   const tes=document.createElement('button');tes.textContent='Tes suara';tes.style.cssText=gaya;
-  tes.onclick=()=>{try{Android.tesSuara()}catch(e){}};
+  tes.onclick=()=>{tesSuaraUI()};
   box.appendChild(tes);tombolTutupPanel(box);
 }
 function pasangPintasan(){
