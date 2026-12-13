@@ -101,14 +101,18 @@ public class PeriksaJob extends JobService {
         if (u == null || !"menunggu".equals(u.optString("status"))) continue;
         String uid = u.optString("uid");
         menunggu.add(uid);
-        if (!dilihat.contains(uid)) { baru++; if (contoh.isEmpty()) contoh = u.optString("email"); }
+        if (!dilihat.contains(uid)) {
+          baru++;
+          if (contoh.isEmpty()) contoh = u.optString("email");
+          Riwayat.tambah(this, Riwayat.BARU, u.optString("email", uid));
+        }
       }
     }
     if (baru == 0) return;
 
     // Catat supaya tidak diberitahu dua kali; yang sudah tidak menunggu ikut dibuang dari catatan.
     pref.edit().putStringSet(DILIHAT, menunggu).apply();
-    tampilkan(baru, contoh);
+    if (pref.getBoolean("notif", true)) tampilkan(baru, contoh);
   }
 
   private void tampilkan(int baru, String contoh) {
