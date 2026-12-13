@@ -69,6 +69,15 @@
             <activity android:name=".VideoMenuActivity"/>
         <activity android:name=".VideoAiActivity"/>
         <activity android:name=".Video3DActivity"/>
+        <activity
+            android:name=".ClaudeKeyActivity"
+            android:exported="true"
+            android:label="Pengaturan Claude">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <service android:name=".VideoAiService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service
         android:name="com.nazril.asisten.FloatingWindowService"
