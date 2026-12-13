@@ -32,7 +32,7 @@
     '#temanLayar .t-judul b{display:block;font-size:16px}' +
     '#temanLayar .t-judul small{color:var(--aura);font-size:12.5px;font-weight:700;transition:color .8s}' +
     '#temanLayar .t-panggung{position:relative;flex:1;min-height:0;display:grid;place-items:center}' +
-    '#temanLayar .t-robot{position:relative;width:min(82vw,340px);height:min(100%,420px)}' +
+    '#temanLayar .t-robot{position:relative;width:min(94vw,390px);height:min(100%,440px)}' +
     '.t-aura{position:absolute;inset:-12% -26%;border-radius:50%;' +
       'background:radial-gradient(closest-side,color-mix(in srgb,var(--aura) 80%,transparent) 0%,' +
       'color-mix(in srgb,var(--aura) 34%,transparent) 50%,transparent 100%);' +
@@ -65,6 +65,120 @@
     '@media (prefers-reduced-motion:reduce){.t-aura,.t-cincin,.t-melayang,.t-bayang{animation:none!important}}';
   document.head.appendChild(st);
 
+  // ================= maskot 2D (gaya kartun, efek berbeda tiap emosi) =================
+  var NAMA = ['tenang', 'ceria', 'marah', 'sedih', 'cinta', 'pikir', 'takut', 'kaget'];
+  var css2 =
+    '#temanLayar .t-melayang{display:grid;place-items:center}' +
+    '#temanLayar[data-k="maskot"] .t-bayang,#temanLayar[data-k="maskot"] .t-cincin{display:none}' +
+    '.mk{width:100%;height:auto;max-height:100%;overflow:visible;stroke:none}' +
+    '.mk .pil{fill:#f6f7fb;stroke:var(--aura);stroke-width:12}' +
+    '.mk .wj,.mk .fx,.mk .mb{opacity:0;transition:opacity .25s}' +
+    '.mk .gerak{transform-box:fill-box;transform-origin:50% 100%}' +
+    '.mk .mt{transform-box:fill-box;transform-origin:center;animation:tKedip 4.6s infinite}' +
+    '.mk.bicara .mu{opacity:0}.mk.bicara .mb{opacity:1}' +
+    '.mk .mb{transform-box:fill-box;transform-origin:center}' +
+    '.mk.bicara .mb{animation:tMulut .26s ease-in-out infinite alternate}' +
+    '.mk .bars{opacity:0;transition:opacity .3s}.mk.bicara .bars,.mk.dengar .bars{opacity:1}' +
+    '.mk .br{transform-box:fill-box;transform-origin:center;animation:tBar .5s ease-in-out infinite alternate}' +
+    '.mk .br:nth-child(2){animation-delay:.1s}.mk .br:nth-child(3){animation-delay:.2s}.mk .br:nth-child(4){animation-delay:.05s}' +
+    '.mk .br:nth-child(5){animation-delay:.25s}.mk .br:nth-child(6){animation-delay:.15s}.mk .br:nth-child(7){animation-delay:.3s}' +
+    '.mk .api{transform-box:fill-box;transform-origin:50% 100%;animation:tApi .32s ease-in-out infinite alternate}' +
+    '.mk .uap{animation:tUap 1.8s ease-out infinite}.mk .uap.b{animation-delay:.9s}' +
+    '.mk .kl{transform-box:fill-box;transform-origin:center;animation:tKilau 1.2s ease-in-out infinite}' +
+    '.mk .kl.b{animation-delay:.4s}.mk .kl.c{animation-delay:.8s}' +
+    '.mk .hati{animation:tHati 2.4s ease-out infinite}.mk .hati.b{animation-delay:.8s}.mk .hati.c{animation-delay:1.6s}' +
+    '.mk .rg{animation:tHujan .8s linear infinite}.mk .rg.b{animation-delay:.27s}.mk .rg.c{animation-delay:.53s}' +
+    '.mk .tetes{animation:tHujan 1.6s ease-in infinite}' +
+    '.mk .tt{animation:tTitik 1.2s ease-in-out infinite}.mk .tt.b{animation-delay:.25s}.mk .tt.c{animation-delay:.5s}' +
+    '.mk .tanya{transform-box:fill-box;transform-origin:center;animation:tNapas 1.8s ease-in-out infinite}' +
+    '.mk .ledak{transform-box:fill-box;transform-origin:50% 100%;animation:tLedak .5s ease-out infinite alternate}' +
+    '.mk[data-e="marah"] .gerak,.mk[data-e="takut"] .gerak{animation:tGetar .12s linear infinite}' +
+    '.mk[data-e="ceria"] .gerak{animation:tLompat .8s ease-in-out infinite}' +
+    '.mk[data-e="sedih"] .gerak{animation:tLunglai 3.4s ease-in-out infinite}' +
+    '.mk[data-e="cinta"] .gerak{animation:tGoyang 2.2s ease-in-out infinite}' +
+    '.mk[data-e="kaget"] .gerak{animation:tLompat .5s ease-out 2}' +
+    '@keyframes tKedip{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}' +
+    '@keyframes tMulut{from{transform:scaleY(.35)}to{transform:scaleY(1.1)}}' +
+    '@keyframes tBar{from{transform:scaleY(.3)}to{transform:scaleY(1.7)}}' +
+    '@keyframes tApi{from{transform:scale(.94,.88)}to{transform:scale(1.04,1.14)}}' +
+    '@keyframes tUap{0%{transform:translateY(0) scale(.7);opacity:0}25%{opacity:.95}100%{transform:translateY(-30px) scale(1.3);opacity:0}}' +
+    '@keyframes tKilau{0%,100%{transform:scale(.3) rotate(0);opacity:.2}50%{transform:scale(1.1) rotate(25deg);opacity:1}}' +
+    '@keyframes tHati{0%{transform:translateY(14px) scale(.6);opacity:0}25%{opacity:1}100%{transform:translateY(-34px) scale(1);opacity:0}}' +
+    '@keyframes tHujan{0%{transform:translateY(-6px);opacity:0}30%{opacity:1}100%{transform:translateY(24px);opacity:0}}' +
+    '@keyframes tTitik{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-6px)}}' +
+    '@keyframes tLedak{from{transform:scale(.8)}to{transform:scale(1.15)}}' +
+    '@keyframes tGetar{0%{transform:translateX(-2.5px)}50%{transform:translateX(2.5px)}100%{transform:translateX(-2.5px)}}' +
+    '@keyframes tLompat{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-16px) scale(.98,1.04)}}' +
+    '@keyframes tLunglai{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(7px) scale(1.03,.96)}}' +
+    '@keyframes tGoyang{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}' +
+    '@media (prefers-reduced-motion:reduce){.mk *{animation:none!important}}';
+  NAMA.forEach(function (n) {
+    css2 += '.mk[data-e="' + n + '"] .wj-' + n + ',.mk[data-e="' + n + '"] .fx-' + n + '{opacity:1}';
+  });
+  var st2 = document.createElement('style');
+  st2.textContent = css2;
+  document.head.appendChild(st2);
+
+  function maskotSVG() {
+    var K = 'fill="none" stroke="#161a2b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"';
+    var mata = function (x, y, rx, ry) { return '<ellipse class="mt" cx="' + x + '" cy="' + y + '" rx="' + rx + '" ry="' + ry + '" fill="#161a2b"/>'; };
+    var pipi = '<circle cx="92" cy="204" r="10" fill="#ff9db0" opacity=".55"/><circle cx="228" cy="204" r="10" fill="#ff9db0" opacity=".55"/>';
+    var hati = 'M0 8C-18-4-14-18-6-16 -2-15 0-11 0-9 0-11 2-15 6-16 14-18 18-4 0 8Z';
+    var bintang = 'M0-14 4-4 14 0 4 4 0 14-4 4-14 0-4-4Z';
+    var o = '<svg class="mk" data-e="tenang" viewBox="0 0 320 300" aria-hidden="true">';
+    o += '<ellipse cx="160" cy="268" rx="78" ry="9" fill="rgba(0,0,0,.38)"/>';
+    o += '<g class="gerak">';
+    // efek di sekitar badan
+    o += '<g class="fx fx-marah"><g class="api"><polygon points="72,118 80,72 98,102 112,50 130,100 148,36 166,98 184,46 200,102 216,58 228,106 246,80 250,120" fill="#ff4d1f"/>' +
+         '<polygon points="102,118 118,86 132,110 148,68 164,110 180,80 194,114" fill="#ffb703"/></g>' +
+         '<g class="uap"><circle cx="40" cy="122" r="16" fill="#d5d9e4"/><circle cx="56" cy="106" r="12" fill="#d5d9e4"/></g>' +
+         '<g class="uap b"><circle cx="280" cy="122" r="16" fill="#d5d9e4"/><circle cx="264" cy="106" r="12" fill="#d5d9e4"/></g></g>';
+    o += '<g class="fx fx-ceria">' +
+         '<g transform="translate(58 92)"><path class="kl" d="' + bintang + '" fill="#ffd60a"/></g>' +
+         '<g transform="translate(268 84) scale(1.2)"><path class="kl b" d="' + bintang + '" fill="#ffd60a"/></g>' +
+         '<g transform="translate(236 46)"><path class="kl c" d="' + bintang + '" fill="#ffe680"/></g>' +
+         '<g transform="translate(86 50) scale(.8)"><path class="kl c" d="' + bintang + '" fill="#ffe680"/></g></g>';
+    o += '<g class="fx fx-sedih"><ellipse cx="160" cy="86" rx="64" ry="22" fill="#7f95c7"/><circle cx="130" cy="78" r="24" fill="#7f95c7"/><circle cx="172" cy="68" r="28" fill="#7f95c7"/>' +
+         '<path class="rg" d="M128 112v14" stroke="#5aa9ff" stroke-width="5" stroke-linecap="round"/>' +
+         '<path class="rg b" d="M160 112v14" stroke="#5aa9ff" stroke-width="5" stroke-linecap="round"/>' +
+         '<path class="rg c" d="M192 112v14" stroke="#5aa9ff" stroke-width="5" stroke-linecap="round"/></g>';
+    o += '<g class="fx fx-cinta">' +
+         '<g transform="translate(70 100)"><path class="hati" d="' + hati + '" fill="#ff5fa2"/></g>' +
+         '<g transform="translate(252 92) scale(1.2)"><path class="hati b" d="' + hati + '" fill="#ff5fa2"/></g>' +
+         '<g transform="translate(160 76) scale(.9)"><path class="hati c" d="' + hati + '" fill="#ff8fc2"/></g></g>';
+    o += '<g class="fx fx-pikir"><text class="tanya" x="236" y="88" font-size="56" font-weight="800" fill="#a78bfa" font-family="sans-serif">?</text>' +
+         '<circle class="tt" cx="62" cy="96" r="6" fill="#a78bfa"/><circle class="tt b" cx="82" cy="88" r="7" fill="#a78bfa"/><circle class="tt c" cx="104" cy="78" r="8" fill="#a78bfa"/></g>';
+    o += '<g class="fx fx-kaget"><g class="ledak"><path d="M160 100V60M108 108L88 74M212 108L232 74" fill="none" stroke="#22d3ee" stroke-width="9" stroke-linecap="round"/></g></g>';
+    // badan
+    o += '<rect class="pil" x="45" y="110" width="230" height="140" rx="70"/>';
+    o += '<path d="M76 142q14-16 40-18" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".85"/>';
+    // wajah
+    o += '<g class="wj wj-tenang">' + mata(120, 178, 10, 13) + mata(200, 178, 10, 13) + '<path class="mu" d="M146 206q14 11 28 0" ' + K + '/></g>';
+    o += '<g class="wj wj-ceria"><path class="mt" d="M106 186q14-22 28 0" ' + K + '/><path class="mt" d="M186 186q14-22 28 0" ' + K + '/>' +
+         '<path class="mu" d="M138 198q22 34 44 0z" fill="#161a2b" stroke="#161a2b" stroke-width="5" stroke-linejoin="round"/><ellipse class="mu" cx="160" cy="214" rx="10" ry="6" fill="#ff7a90"/>' + pipi + '</g>';
+    o += '<g class="wj wj-marah">' + mata(122, 186, 9, 10) + mata(198, 186, 9, 10) +
+         '<path d="M100 158L138 176M220 158L182 176" ' + K.replace('7"', '8"') + '/><path class="mu" d="M142 216q18-16 36 0" ' + K + '/></g>';
+    o += '<g class="wj wj-sedih">' + mata(120, 186, 9, 12) + mata(200, 186, 9, 12) +
+         '<path d="M102 172L134 158M218 172L186 158" ' + K.replace('7"', '6"') + '/><path class="mu" d="M146 216q14-12 28 0" ' + K + '/>' +
+         '<path class="tetes" d="M206 200q-8 14 0 20q8-6 0-20z" fill="#5aa9ff"/></g>';
+    o += '<g class="wj wj-cinta"><g transform="translate(120 178) scale(1.15)"><path d="' + hati + '" fill="#ff4d8d"/></g><g transform="translate(200 178) scale(1.15)"><path d="' + hati + '" fill="#ff4d8d"/></g>' +
+         '<path class="mu" d="M146 204q14 12 28 0" ' + K + '/>' + pipi + '</g>';
+    o += '<g class="wj wj-pikir">' + mata(128, 174, 9, 12) + mata(208, 174, 9, 12) +
+         '<path class="mu" d="M148 210q10-4 24-1" ' + K + '/><path d="M192 150q14-8 28-2" ' + K.replace('7"', '6"') + '/></g>';
+    o += '<g class="wj wj-takut"><circle class="mt" cx="120" cy="180" r="13" fill="#fff" stroke="#161a2b" stroke-width="5"/><circle cx="122" cy="182" r="5" fill="#161a2b"/>' +
+         '<circle class="mt" cx="200" cy="180" r="13" fill="#fff" stroke="#161a2b" stroke-width="5"/><circle cx="202" cy="182" r="5" fill="#161a2b"/>' +
+         '<path d="M104 160L132 152M216 160L188 152" ' + K.replace('7"', '6"') + '/><path class="mu" d="M140 212q7-9 14 0t14 0t14 0" ' + K.replace('7"', '6"') + '/>' +
+         '<path class="tetes" d="M244 150q-9 16 0 22q9-6 0-22z" fill="#8fd3ff"/></g>';
+    o += '<g class="wj wj-kaget">' + mata(120, 178, 11, 16) + mata(200, 178, 11, 16) + '<ellipse class="mu" cx="160" cy="214" rx="10" ry="13" fill="#161a2b"/></g>';
+    o += '<g class="mb"><ellipse cx="160" cy="208" rx="15" ry="11" fill="#161a2b"/></g>';
+    o += '</g>';
+    // batang suara
+    o += '<g class="bars" transform="translate(160 289)">';
+    for (var i = 0; i < 7; i++) o += '<rect class="br" x="' + (-39 + i * 12) + '" y="-6" width="6" height="12" rx="3" fill="var(--aura)"/>';
+    o += '</g></svg>';
+    return o;
+  }
+
   // ================= tombol di header =================
   var btn = document.createElement('button');
   btn.className = 'icon-btn';
@@ -83,6 +197,7 @@
     '<div class="t-atas">' +
       '<button class="icon-btn" id="tKembali" aria-label="Kembali"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>' +
       '<div class="t-judul"><b>Teman</b><small id="tMood">Tenang</small></div>' +
+      '<button class="icon-btn" id="tGanti" aria-label="Ganti karakter"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></button>' +
       '<button class="icon-btn" id="tSuara" aria-label="Bacakan jawaban" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>' +
     '</div>' +
     '<div class="t-panggung"><div class="t-robot">' +
@@ -102,7 +217,33 @@
   var inp = ov.querySelector('#tInput');
   var tKirim = ov.querySelector('#tKirim');
   var tSuara = ov.querySelector('#tSuara');
-  var frame = null, siap = false, terbuka = false;
+  var frame = null, siap = false, terbuka = false, mk = null;
+  var karakter = 'maskot';
+  try { if (localStorage.getItem('teman-karakter') === 'robot3d') karakter = 'robot3d'; } catch (e) {}
+
+  function lepasKarakter() {
+    siap = false;
+    if (frame) { frame.remove(); frame = null; }
+    kotak.innerHTML = '';
+    mk = null;
+  }
+  function pasangKarakter() {
+    lepasKarakter();
+    ov.setAttribute('data-k', karakter);
+    if (karakter === 'maskot') {
+      kotak.innerHTML = maskotSVG();
+      mk = kotak.querySelector('.mk');
+      siap = true;
+      terapkan(kini ? kini.e : 'smile_soft', true);
+    } else {
+      frame = document.createElement('iframe');
+      frame.title = 'Robot 3D';
+      frame.tabIndex = -1;
+      frame.addEventListener('load', function () { siap = true; terapkan(kini ? kini.e : 'smile_soft', true); });
+      frame.src = 'robot3d.html';
+      kotak.appendChild(frame);
+    }
+  }
 
   // ================= emosi -> aura =================
   // [nama, pola emosi, warna aura, detik per napas, pose, label]
@@ -132,6 +273,7 @@
     ov.style.setProperty('--aura', k[2]);
     ov.style.setProperty('--napas', k[3] + 's');
     mood.textContent = k[5];
+    if (mk) mk.setAttribute('data-e', k[0]);
     kirimKeRobot('setFace', k === TENANG ? null : e);
     if (!tanpaPose) kirimKeRobot('setPose', k[0] === 'ceria' ? HORE[Math.floor(Math.random() * HORE.length)] : k[4], 6);
   }
@@ -177,16 +319,10 @@
     ov.hidden = false;
     try { sheetTutup(); } catch (e) {}
     tSuara.setAttribute('aria-pressed', bacaSuara() ? 'true' : 'false');
-    frame = document.createElement('iframe');
-    frame.title = 'Robot 3D';
-    frame.tabIndex = -1;
-    frame.addEventListener('load', function () { siap = true; terapkan(kini ? kini.e : 'smile_soft', true); });
-    frame.src = 'robot3d.html';
-    kotak.appendChild(frame);
+    pasangKarakter();
     var t = jawabanTerakhir();
     if (t) isiGelembung(t, false);
     else isiGelembung('Hai! Aku siap ngobrol. Ketik atau tekan mikrofon ya.', true);
-    terapkan('smile_soft', true);
     pengamat.observe(chat, { childList: true, subtree: true, characterData: true });
     setTimeout(function () { try { inp.focus({ preventScroll: true }); } catch (e) {} }, 300);
   }
@@ -197,8 +333,7 @@
     ov.hidden = true;
     pengamat.disconnect();
     clearTimeout(tBalik); clearTimeout(tKetik);
-    siap = false;
-    if (frame) { frame.remove(); frame = null; }
+    lepasKarakter();
     inp.blur();
   }
 
@@ -206,6 +341,11 @@
   ov.querySelector('#tKembali').addEventListener('click', tutup);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && terbuka) tutup(); });
   tSuara.addEventListener('click', function () { aturSuara(!bacaSuara()); });
+  ov.querySelector('#tGanti').addEventListener('click', function () {
+    karakter = karakter === 'maskot' ? 'robot3d' : 'maskot';
+    try { localStorage.setItem('teman-karakter', karakter); } catch (e) {}
+    pasangKarakter();
+  });
 
   // ================= kirim pesan lewat mesin chat utama =================
   function aturTinggi() {
@@ -221,6 +361,7 @@
     box.dispatchEvent(new Event('input', { bubbles: true }));
     inp.value = '';
     aturTinggi();
+    if (mk) mk.classList.remove('dengar');
     try { send.click(); } catch (e) {}
   }
   inp.addEventListener('input', function () {
@@ -228,7 +369,8 @@
     if (bicaraAktif || (kini && kini.e === 'thinking')) return;
     clearTimeout(tKetik);
     terapkan('curious', true);
-    tKetik = setTimeout(function () { if (!bicaraAktif && kini && kini.e === 'curious') terapkan('smile_soft', true); }, 2500);
+    if (mk) mk.classList.add('dengar');
+    tKetik = setTimeout(function () { if (mk) mk.classList.remove('dengar'); if (!bicaraAktif && kini && kini.e === 'curious') terapkan('smile_soft', true); }, 2500);
   });
   inp.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); kirimPesan(); }
@@ -269,6 +411,7 @@
   bungkus('bicara', function (on) {
     bicaraAktif = !!on;
     ov.classList.toggle('bicara', !!on);
+    if (mk) mk.classList.toggle('bicara', !!on);
     kirimKeRobot('mulutSuara', !!on);
     if (!on) jadwalBalik(1500);
   });
