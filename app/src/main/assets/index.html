@@ -114,6 +114,11 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
 .tool{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0;border-radius:12px;font-size:10.5px;color:var(--mut)}
 .tool svg{width:22px;height:22px;color:var(--tx)}
 .tool:active{background:var(--panel)}
+.tlsIn{width:100%;min-height:96px;max-height:200px;resize:vertical;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--tx);padding:12px 14px;font:inherit;font-size:14.5px;box-sizing:border-box}
+.tlsInfo{font-size:12px;color:var(--mut);margin:6px 2px 0}
+.tlsChips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 2px}
+.tlsChip{padding:9px 14px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--tx);font:inherit;font-size:13.5px}
+.tlsChip:active{background:var(--line)}
 .tool.aktif{color:var(--ac,#7aa2ff);background:var(--panel)}
 .tool.aktif svg{color:var(--ac,#7aa2ff)}
 
@@ -235,6 +240,7 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
       <button class="tool" data-aksi="BuatVideo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg>Video</button>
       <button class="tool" data-aksi="PDF"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg>PDF</button>
       <button class="tool" data-aksi="ZIP"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v3M12 8v2M12 12v2"/><rect x="10" y="15" width="4" height="4" rx="1"/></svg>ZIP</button>
+      <button class="tool" id="btnTulis" type="button"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Tulis</button>
       <button class="tool" id="btnCari" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>Cari web</span></button>
       <button class="tool" id="btnPintasan" type="button"><svg viewBox="0 0 24 24"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg>Pintasan</button>
     </div>
@@ -1142,6 +1148,83 @@ function perintahIngatan(teks){
   return null;
 }
 muatIngatan();
+
+
+// ===== Tulis & ubah teks: ringkasan berjenjang, ubah format, draf surat/email, caption =====
+const TULIS=[
+  {g:'Ringkas',pakaiTeks:true,item:[
+    ['Singkat','Ringkas teks berikut menjadi 1-2 kalimat.'],
+    ['Sedang','Ringkas teks berikut menjadi satu paragraf (3-5 kalimat).'],
+    ['Panjang','Buat ringkasan rinci berupa beberapa paragraf yang mencakup semua poin penting dari teks berikut.'],
+    ['Poin-poin','Ringkas teks berikut menjadi poin-poin (maksimal 7 poin).'],
+    ['Paragraf','Ringkas teks berikut menjadi paragraf mengalir tanpa poin-poin.']]},
+  {g:'Ubah jadi',pakaiTeks:true,item:[
+    ['Poin rapi','Ubah teks berikut menjadi poin-poin yang rapi dan terstruktur.'],
+    ['Esai','Ubah teks berikut menjadi esai dengan pembuka, isi, dan penutup.'],
+    ['Pidato','Ubah teks berikut menjadi naskah pidato yang enak dibacakan.'],
+    ['Lebih formal','Tulis ulang teks berikut dengan bahasa yang lebih formal dan sopan.'],
+    ['Lebih santai','Tulis ulang teks berikut dengan bahasa yang lebih santai dan akrab.']],akhir:'Pertahankan isi dan fakta aslinya, jangan menambah informasi baru.'},
+  {g:'Buat draf',item:[
+    ['Surat resmi','Buatkan draf surat resmi dalam bahasa Indonesia berdasarkan keterangan berikut.'],
+    ['Email','Buatkan draf email profesional (lengkap dengan subjek) berdasarkan keterangan berikut.'],
+    ['Lamaran kerja','Buatkan draf surat lamaran kerja berdasarkan keterangan berikut.']],akhir:'Beri tanda [kurung siku] pada bagian yang datanya belum ada supaya mudah diisi dan diedit.',pengantar:'Keterangan:'},
+  {g:'Caption',item:[
+    ['Lucu','lucu dan menghibur'],['Santai','santai dan akrab'],['Formal','formal dan profesional'],['Inspiratif','inspiratif dan memotivasi']],
+    caption:true}
+];
+function jawabanTerakhir(){
+  const a=[...document.querySelectorAll('#chat .msg.ai')].pop();
+  return a?bersihJawaban(a.textContent).replace(/^…$/,''):'';
+}
+function jalankanTulis(grup,nama,instruksi,teks){
+  if(sedangMenjawab){const i=document.getElementById('tlsInfo');if(i)i.textContent='Tunggu jawaban sebelumnya selesai dulu.';return}
+  teks=String(teks||'').trim();
+  if(!teks){const i=document.getElementById('tlsInfo');if(i)i.textContent=grup.pakaiTeks?'Isi dulu teksnya, atau kirim satu jawaban AI lebih dulu.':'Isi dulu keterangan singkatnya.';return}
+  let p;
+  if(grup.caption)p='Buat 3 pilihan caption untuk Instagram atau TikTok dengan gaya '+instruksi+', masing-masing disertai 3-5 hashtag yang relevan. Bahasa Indonesia. Topik atau isi postingan:\n'+teks;
+  else p=instruksi+(grup.akhir?' '+grup.akhir:'')+'\n\n'+(grup.pengantar||'Teks:')+'\n'+teks;
+  const label='✍️ '+grup.g+' · '+nama+': '+teks.replace(/\s+/g,' ').slice(0,60)+(teks.length>60?'…':'');
+  const mode0=document.querySelector('.mode');
+  if(mode!=='AI Chat'&&mode0)mode0.click(); // mode lain (mis. Terjemahan) akan mengubah hasilnya
+  document.getElementById('tulisPanel').hidden=true;
+  box.value='';fit();
+  kirim(p,label,teks);
+}
+function panelTulis(){
+  let ov=document.getElementById('tulisPanel');
+  if(!ov){
+    ov=elBaru('div','panelCari');ov.id='tulisPanel';
+    const kotak=elBaru('div','pcBox');kotak.setAttribute('role','dialog');kotak.setAttribute('aria-label','Tulis dan ubah teks');
+    const kepala=elBaru('div','pcHead');
+    kepala.appendChild(elBaru('b','','Tulis & ubah teks'));kepala.firstChild.style.cssText='flex:1;align-self:center;font-size:16px';
+    const x=elBaru('button','icon-btn');x.setAttribute('aria-label','Tutup');x.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';x.onclick=()=>{ov.hidden=true};kepala.appendChild(x);
+    kotak.appendChild(kepala);
+    const ta=elBaru('textarea','tlsIn');ta.id='tlsIn';ta.maxLength=2500;ta.placeholder='Tempel teks atau tulis keterangan. Kosongkan untuk memakai isi kotak chat atau jawaban AI terakhir.';
+    kotak.appendChild(ta);
+    kotak.appendChild(elBaru('div','tlsInfo','Maksimal 2.500 huruf.')).id='tlsInfo';
+    TULIS.forEach(g=>{
+      kotak.appendChild(elBaru('h2','pcJudul',g.g));
+      const w=elBaru('div','tlsChips');
+      g.item.forEach(([nama,ins])=>{
+        const b=elBaru('button','tlsChip',nama);b.type='button';
+        b.onclick=()=>{
+          let t=ta.value.trim();
+          if(!t)t=box.value.trim();
+          if(!t&&g.pakaiTeks)t=jawabanTerakhir();
+          jalankanTulis(g,nama,ins,t.slice(0,2500));
+        };
+        w.appendChild(b);
+      });
+      kotak.appendChild(w);
+    });
+    ov.appendChild(kotak);document.body.appendChild(ov);
+    ov.onclick=e=>{if(e.target===ov)ov.hidden=true};
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')ov.hidden=true});
+  }
+  ov.hidden=false;
+  const ta=ov.querySelector('#tlsIn');ta.value='';ov.querySelector('#tlsInfo').textContent='Maksimal 2.500 huruf.';setTimeout(()=>ta.focus(),60);
+}
+$('#btnTulis').onclick=()=>panelTulis();
 
 // ===== Cari web =====
 let cariWeb=false;
