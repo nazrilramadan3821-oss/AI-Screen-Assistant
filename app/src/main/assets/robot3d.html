@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Robot NIKO</title>
-<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}</style></head><body>
+<meta name="color-scheme" content="dark"><style>html{color-scheme:dark}html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{position:fixed;inset:0;width:100%;height:100%}</style></head><body>
 <script src="three.min.js"></script>
 <script src="robot-expressions.js"></script>
 <script src="benda.js"></script>
@@ -130,9 +130,9 @@ window.poke=function(){jedaMain(4000);if(Date.now()>=selesai)pilih(['surprise','
 const ACT=[['stand','look','stretch','nod'],['hore','jump','tepuk','run'],['wave','hormat','bow'],['dance','goyang','robot','spin'],['look','pikir','geleng'],['stretch','jongkok','hormat'],['spin','dance','robot'],['tidur','sit'],['jump','hore','terbang'],['goyang','dance','robot'],['nod','thumbs','bow'],['run','walk','jongkok'],['bola','tendang'],['kupu','look','terbang']];
 window.setAksi=function(n,d){if(Date.now()<selesai){tAksi=0;return}jedaMain((d||4000)+1500);pilih(ACT[(n|0)%ACT.length],(d||4000)/1000+1.5);tAksi=Date.now()};
 addEventListener('message',e=>{const d=e.data;if(typeof d=='string'){if(POSES[d])setPose(d,8);else if(d=='speak'||d=='talk')speak=3;else if(d=='stop')speak=0}
-else if(d&&typeof d=='object'){if(d.pose)setPose(d.pose,8);if(d.speak)speak=+d.speak||3;if(d.color!=null)setColor(d.color)}});
+else if(d&&typeof d=='object'){if(d.pose)setPose(d.pose,8);if(d.speak)speak=+d.speak||3;if(d.color!=null)setColor(d.color);if(d.face!==undefined)fPaksa=d.face||null}});
 
-let GS=null,gi=0,gt=0,fOv=null;const DEG=Math.PI/180,lim=(v,a,b)=>Math.max(a,Math.min(b,+v||0)),FACE={senang:'happy',biasa:'open',kaget:'wow',kedip:'wink',tidur:'sleep'};
+let GS=null,gi=0,gt=0,fOv=null,fPaksa=null;window.setFace=function(f){jedaMain(f?9000:3000);fPaksa=f||null};const DEG=Math.PI/180,lim=(v,a,b)=>Math.max(a,Math.min(b,+v||0)),FACE={senang:'happy',biasa:'open',kaget:'wow',kedip:'wink',tidur:'sleep'};
 const SENDI=['kpl','ang','tka','tki','ska','ski','kk','kl','tek','mka','mki','gel','naik','putar','miring','bungkuk'],langkahLama={};let gSel=0;
 window.robotLangkah=function(a){if(!Array.isArray(a))return;const s=a.slice(0,8);if(!s.some(x=>x&&SENDI.some(k=>k in x)))return;
 const id=JSON.stringify(s.map(x=>SENDI.map(k=>x&&x[k]))),n=Date.now();if(n-(langkahLama[id]||0)<300000)return;langkahLama[id]=n;jedaMain(8000);GS=s;gi=0;gt=0;gSel=0};
@@ -214,7 +214,7 @@ sleep:'sleeping',tidur:'sleeping',zzz:'sleeping',sad:'sad',sedih:'sad',angry:'an
 think:'thinking',berpikir:'thinking',laugh:'laughing',tawa:'laughing',cry:'crying',nangis:'crying'};
 const clk=new THREE.Clock();let jauh=1;
 (function tick(){requestAnimationFrame(tick);const dt=Math.min(clk.getDelta(),.05);T+=dt;TT+=dt;sutradara();
-const pd=POSES[cur],o=Object.assign({},D);pd.fn(T,o);gestur(dt,o);const fm=gayaAdegan(o);const fs=fm||fOv||pd.f;let mo=o.mo||0;if(fs=='happy')mo=Math.max(mo,.35);if(speak>0){speak-=dt;mo=.15+.85*ab(sn(TT*13))}
+const pd=POSES[cur],o=Object.assign({},D);pd.fn(T,o);gestur(dt,o);const fm=gayaAdegan(o);const fs=fm||fPaksa||fOv||pd.f;let mo=o.mo||0;if(fs=='happy')mo=Math.max(mo,.35);if(speak>0){speak-=dt;mo=.15+.85*ab(sn(TT*13))}
 const k=1-Math.pow(.0005,dt);for(const key in D)P[key]+=(o[key]-P[key])*k;
 holder.rotation.y=.2;robot.position.y=P.y;robot.rotation.set(P.rx,P.ry,P.rz);head.rotation.set(P.hx,P.hy,P.hz);
 arms[0].sh.rotation.set(P.Lsx,0,-P.Lsz);arms[1].sh.rotation.set(P.Rsx,0,P.Rsz);arms[0].el.rotation.x=P.Lex;arms[1].el.rotation.x=P.Rex;
