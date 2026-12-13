@@ -141,6 +141,8 @@ public void bukaVideo() {
     @JavascriptInterface public String daftarSuara() { return SuaraBola.daftarSuara(); }
     @JavascriptInterface public void pilihSuara(String n) { SuaraBola.pilihSuara(n); }
     @JavascriptInterface public void tesSuara() { SuaraBola.bicara("Halo, aku NIKO. Suara ini sudah dipilih."); }
+    @JavascriptInterface public String ambilSetelanSuara() { return SuaraBola.ambilSetelan(); }
+    @JavascriptInterface public void aturSuara(String gaya, double kecepatan, double nada, boolean emosi) { SuaraBola.aturSetelan(gaya, kecepatan, nada, emosi); }
     @JavascriptInterface public void musikBola(boolean on) { SuaraBola.musik = on; if (!on) SuaraBola.musikBerhenti(); }
     @JavascriptInterface public void mintaJawaban(String teks, String id) {
         new Thread(() -> {
