@@ -304,13 +304,25 @@
   });
 
   // ================= buka / tutup =================
-  function bacaSuara() { try { return !!window.getCfg().suara; } catch (e) { return false; } }
+  // Suara layar Teman: bawaan NYALA (setelan umum "Bacakan jawaban" bawaannya mati, jadi dulu tidak ada suara).
+  // Pilihan ini hanya berlaku selama layar Teman terbuka; setelan umum dikembalikan saat ditutup.
+  var temanSuara = true, suaraAsal = false;
+  try { if (localStorage.getItem('teman-suara') === '0') temanSuara = false; } catch (e) {}
+  var IKON_SUARA = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  var IKON_BISU = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>';
+  function bacaSuara() { return temanSuara; }
+  function tampilSuara() {
+    tSuara.innerHTML = temanSuara ? IKON_SUARA : IKON_BISU;
+    tSuara.setAttribute('aria-pressed', temanSuara ? 'true' : 'false');
+    tSuara.setAttribute('aria-label', temanSuara ? 'Suara nyala, ketuk untuk mematikan' : 'Suara mati, ketuk untuk menyalakan');
+  }
   function aturSuara(on) {
-    try {
-      var c = window.getCfg(); c.suara = !!on;
-      localStorage.setItem('asisten-setelan', JSON.stringify(c));
-    } catch (e) {}
-    tSuara.setAttribute('aria-pressed', on ? 'true' : 'false');
+    temanSuara = !!on;
+    try { localStorage.setItem('teman-suara', on ? '1' : '0'); } catch (e) {}
+    try { window.getCfg().suara = temanSuara; } catch (e) {}
+    if (!on) { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} }
+    tampilSuara();
+    isiGelembung(on ? 'Suara dinyalakan. Jawabanku akan dibacakan.' : 'Suara dimatikan.', true);
   }
 
   function buka() {
@@ -318,7 +330,8 @@
     terbuka = true;
     ov.hidden = false;
     try { sheetTutup(); } catch (e) {}
-    tSuara.setAttribute('aria-pressed', bacaSuara() ? 'true' : 'false');
+    try { var c = window.getCfg(); suaraAsal = !!c.suara; c.suara = temanSuara; } catch (e) {}
+    tampilSuara();
     pasangKarakter();
     var t = jawabanTerakhir();
     if (t) isiGelembung(t, false);
@@ -333,6 +346,7 @@
     ov.hidden = true;
     pengamat.disconnect();
     clearTimeout(tBalik); clearTimeout(tKetik);
+    try { window.getCfg().suara = suaraAsal; window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
     lepasKarakter();
     inp.blur();
   }
