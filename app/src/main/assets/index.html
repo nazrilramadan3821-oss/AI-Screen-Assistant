@@ -1031,6 +1031,38 @@ function bukaPilihSuara(){
   ov.style.display='flex';
   const box=document.getElementById('suaraBox');box.textContent='';
   const h=document.createElement('h3');h.textContent='Pilih suara robot';h.style.margin='0 0 12px';box.appendChild(h);
+  try{
+    const st=JSON.parse(Android.ambilSetelanSuara());
+    const simpan=()=>{try{Android.aturSuara(st.gaya,st.kecepatan,st.nada,st.emosi)}catch(e){}};
+    const lbl=t=>{const d=document.createElement('div');d.textContent=t;d.style.cssText='margin:12px 0 6px;font-size:13px;color:#94a3b8';return d};
+    box.appendChild(lbl('Gaya suara (mengubah nada dan kecepatan suara yang terpasang)'));
+    const wrap=document.createElement('div');wrap.style.cssText='display:flex;flex-wrap:wrap;gap:6px';
+    const chips=[];
+    const warna=()=>chips.forEach(c=>{c.style.borderColor=c.dataset.g===st.gaya?'#3b82f6':'#334155'});
+    (st.daftarGaya||[]).forEach(g=>{
+      const c=document.createElement('button');c.type='button';c.textContent=g;c.dataset.g=g;
+      c.style.cssText='background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:99px;padding:8px 14px;font:14px system-ui';
+      c.onclick=()=>{st.gaya=g;warna();simpan();try{Android.tesSuara()}catch(e){}};
+      chips.push(c);wrap.appendChild(c);
+    });
+    box.appendChild(wrap);warna();
+    const slider=(nama,kunci)=>{
+      const baris=document.createElement('div');baris.style.cssText='display:flex;align-items:center;gap:10px;margin:6px 0';
+      const t=document.createElement('span');t.style.cssText='width:92px;font-size:14px';
+      const r=document.createElement('input');r.type='range';r.min='0.5';r.max='1.6';r.step='0.05';r.value=st[kunci];r.style.flex='1';
+      const tampil=()=>{t.textContent=nama+' '+Number(r.value).toFixed(2)+'x'};
+      r.oninput=()=>{st[kunci]=parseFloat(r.value);tampil()};
+      r.onchange=()=>{simpan();try{Android.tesSuara()}catch(e){}};
+      tampil();baris.appendChild(t);baris.appendChild(r);box.appendChild(baris);
+    };
+    slider('Kecepatan','kecepatan');slider('Nada','nada');
+    const em=document.createElement('label');em.style.cssText='display:flex;align-items:center;gap:10px;margin:10px 0 4px;font-size:14px';
+    const cb=document.createElement('input');cb.type='checkbox';cb.checked=!!st.emosi;
+    cb.onchange=()=>{st.emosi=cb.checked;simpan()};
+    em.appendChild(cb);em.appendChild(document.createTextNode('Suara ikut emosi (semangat, tenang, lembut)'));
+    box.appendChild(em);
+    box.appendChild(lbl('Suara pria atau wanita tergantung suara yang terpasang di HP:'));
+  }catch(e){}
   let daftar=[];try{daftar=JSON.parse(Android.daftarSuara())}catch(e){}
   if(!daftar.length){
     const p=document.createElement('p');

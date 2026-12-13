@@ -1,6 +1,7 @@
 package com.nazril.asisten;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.media.MediaPlayer;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,6 +11,7 @@ import android.speech.tts.Voice;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class SuaraBola {
     public static volatile boolean aktif = true;
@@ -75,6 +77,84 @@ public class SuaraBola {
         } catch (Exception e) {}
     }
 
+    // ---- Gaya suara, kecepatan, nada, dan emosi ----
+    // Android TTS tidak punya aksen daerah; gaya di bawah mengubah nada dan kecepatan suara yang terpasang.
+    private static final String[] GAYA = {"Normal", "Anak-anak", "Robot", "Pria dewasa", "Orang tua", "Ceria", "Lembut"};
+    // {nada, kecepatan} per gaya, searah dengan GAYA
+    private static final float[][] GAYA_NILAI = {
+        {1f, 1f}, {1.5f, 1.1f}, {0.6f, 0.9f}, {0.8f, 0.95f}, {0.7f, 0.8f}, {1.2f, 1.1f}, {1.05f, 0.85f}
+    };
+
+    private static SharedPreferences sp() {
+        return app.getSharedPreferences("p", Context.MODE_PRIVATE);
+    }
+
+    public static String ambilSetelan() {
+        JSONObject o = new JSONObject();
+        try {
+            JSONArray g = new JSONArray();
+            for (String n : GAYA) g.put(n);
+            o.put("daftarGaya", g);
+            o.put("gaya", app == null ? "Normal" : sp().getString("suara_gaya", "Normal"));
+            o.put("kecepatan", app == null ? 1.0 : (double) sp().getFloat("suara_rate", 1f));
+            o.put("nada", app == null ? 1.0 : (double) sp().getFloat("suara_pitch", 1f));
+            o.put("emosi", app == null || sp().getBoolean("suara_emosi", true));
+        } catch (Exception e) {}
+        return o.toString();
+    }
+
+    public static void aturSetelan(String gaya, double kecepatan, double nada, boolean emosi) {
+        if (app == null) return;
+        sp().edit()
+            .putString("suara_gaya", gaya == null ? "Normal" : gaya)
+            .putFloat("suara_rate", (float) kecepatan)
+            .putFloat("suara_pitch", (float) nada)
+            .putBoolean("suara_emosi", emosi)
+            .apply();
+    }
+
+    private static float batas(float v) {
+        return Math.max(0.4f, Math.min(2.0f, v));
+    }
+
+    /** Pengali {nada, kecepatan} dari aksi robot dan isi kalimat. */
+    private static float[] emosi(String aksi, String teks) {
+        float p = 1f, r = 1f;
+        String a = aksi == null ? "" : aksi.toLowerCase();
+        switch (a) {
+            case "lompat": case "menari": case "main": case "goyang": case "lari": case "bola": case "kupu":
+                p = 1.12f; r = 1.1f; break;   // semangat
+            case "santai": case "angguk": case "regang":
+                p = 0.97f; r = 0.92f; break;  // tenang
+            case "tidur":
+                p = 0.9f; r = 0.78f; break;
+            case "celingak":
+                p = 1.06f; break;             // penasaran
+            case "lambai":
+                p = 1.05f; r = 0.97f; break;
+            default: break;
+        }
+        String t = teks == null ? "" : teks.toLowerCase().trim();
+        if (t.contains("maaf") || t.contains("sedih") || t.contains("turut")) { p *= 0.95f; r *= 0.88f; }  // lembut
+        else if (t.endsWith("!")) { p *= 1.05f; r *= 1.05f; }
+        else if (t.endsWith("?")) { p *= 1.04f; }
+        return new float[]{p, r};
+    }
+
+    private static void terapkanGayaDanEmosi(String aksi, String teks) {
+        if (tts == null || app == null) return;
+        try {
+            SharedPreferences sp = sp();
+            String gaya = sp.getString("suara_gaya", "Normal");
+            float[] dasar = GAYA_NILAI[0];
+            for (int i = 0; i < GAYA.length; i++) if (GAYA[i].equals(gaya)) dasar = GAYA_NILAI[i];
+            float up = sp.getFloat("suara_pitch", 1f), ur = sp.getFloat("suara_rate", 1f);
+            float[] e = sp.getBoolean("suara_emosi", true) ? emosi(aksi, teks) : new float[]{1f, 1f};
+            tts.setPitch(batas(dasar[0] * up * e[0]));
+            tts.setSpeechRate(batas(dasar[1] * ur * e[1]));
+        } catch (Exception ex) {}
+    }
+
     public static boolean bisu() {
         try { return app != null && app.getSharedPreferences("p", 0).getBoolean("bisu_bola", false); }
         catch (Exception e) { return false; }
@@ -109,11 +189,14 @@ public class SuaraBola {
         h.post(() -> { h.removeCallbacks(kedip); RobotBodyView.mulutGlobal(false); musikBerhenti(); });
     }
 
-    public static void bicara(String teks) {
+    public static void bicara(String teks) { bicara(teks, null); }
+
+    public static void bicara(String teks, String aksi) {
         if (bisu() || !aktif || teks == null) return;
         String bersih = teks.replaceAll("[\\p{So}\\p{Cs}]", "").trim();
         if (bersih.isEmpty() || tts == null) return;
         if (!siap) { antrian = bersih; return; }
+        terapkanGayaDanEmosi(aksi, bersih);
         tts.speak(bersih, TextToSpeech.QUEUE_FLUSH, null, "bola" + System.nanoTime());
         if (ORKESTRA.matcher(bersih).find()) musikMulai();
         else musikBerhenti();
