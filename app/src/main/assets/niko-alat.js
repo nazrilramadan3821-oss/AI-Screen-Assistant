@@ -396,8 +396,65 @@ function tabNotif(h){
   });
 }
 
+// ---------- Konsep game ----------
+var K_GAME='niko-game-ide';
+var IDE_ACAK=[
+  'Kucing penjaga perpustakaan yang berpetualang di dunia buku',
+  'Robot kecil yang mengumpulkan sinar matahari supaya kota tidak gelap',
+  'Balapan perahu di sungai penuh ikan ajaib',
+  'Penyihir muda yang meracik ramuan untuk menolong desa',
+  'Detektif sekolah yang mencari barang-barang hilang',
+  'Petani di planet asing yang menanam sayur antargalaksi'
+];
+function tabGame(h){
+  h.appendChild(el('div','alatInfo','Ceritakan idemu singkat saja. AI akan membuatkan alur cerita, karakter, nama level, dan aturan permainan.'));
+  var ide=el('textarea','alatIn');
+  ide.rows=4;ide.maxLength=600;ide.style.height='auto';ide.style.padding='10px 12px';
+  ide.placeholder='Contoh: kucing penjaga perpustakaan yang berpetualang di dunia buku';
+  ide.setAttribute('aria-label','Ide game');
+  ide.value=ls.ambil(K_GAME,'');
+  h.appendChild(ide);
+  function pilih(label,opsi,awal){
+    var r=el('div','alatRow');
+    var l=el('span','alatInfo',label);l.style.cssText='width:78px;margin:0;flex:none';
+    var s=el('select','alatSel');
+    opsi.forEach(function(n){var o=el('option',null,n);o.value=n;s.appendChild(o)});
+    s.value=awal;
+    r.appendChild(l);r.appendChild(s);h.appendChild(r);
+    return s;
+  }
+  var genre=pilih('Genre',['Bebas','Petualangan','Aksi','Teka-teki','Balapan','Simulasi','Edukasi','Horor ringan'],'Bebas');
+  var alat=pilih('Platform',['HP','PC','Web'],'HP');
+  var umur=pilih('Pemain',['Semua umur','Anak-anak','Remaja','Dewasa'],'Semua umur');
+  var lv=pilih('Jumlah level',['3','5','8'],'5');
+  var info=el('div','alatInfo','');
+  var r=el('div','alatRow');
+  var acak=el('button','alatBtn lembut','🎲 Ide acak');acak.type='button';
+  acak.onclick=function(){ide.value=IDE_ACAK[Math.floor(Math.random()*IDE_ACAK.length)];info.textContent=''};
+  var buat=el('button','alatBtn','🎮 Buat konsep');buat.type='button';
+  buat.onclick=function(){
+    var t=ide.value.trim();
+    if(!t){info.textContent='Tulis idemu dulu, atau tekan Ide acak.';return}
+    ls.simpan(K_GAME,t);
+    var p='Kamu perancang game yang sabar dan suka mengajari pemula. Buatkan konsep game sederhana dari ideku.\n\n'
+      +'Ideku: '+t+'\n'
+      +'Genre: '+genre.value+'. Platform: '+alat.value+'. Pemain: '+umur.value+'. Jumlah level: '+lv.value+'.\n\n'
+      +'Tulis dalam bahasa Indonesia dengan bagian berikut, tiap bagian diawali judul biasa (tanpa tanda bintang atau pagar):\n'
+      +'1. Judul game dan satu kalimat pengantar.\n'
+      +'2. Alur cerita: awal, konflik, dan akhir, singkat saja.\n'
+      +'3. Karakter: pemeran utama dan 2 sampai 3 karakter lain, masing-masing dengan nama, sifat, dan kemampuan.\n'
+      +'4. Nama level: tepat '+lv.value+' level, tiap level dengan nama yang menarik, tujuannya, dan tingkat kesulitannya.\n'
+      +'5. Aturan permainan: kontrol, cara menang, cara kalah, skor atau nyawa.\n'
+      +'6. Tips pemula: alat pembuat game yang cocok untuk pemula dan langkah pertama membuat prototipe dalam satu minggu.\n'
+      +'Pakai bahasa sederhana dan jangan bertele-tele.';
+    if(!kirimAI(p,'🎮 Konsep game: '+t.slice(0,40)))info.textContent='AI masih menjawab, coba lagi sebentar lagi.';
+  };
+  r.appendChild(acak);r.appendChild(buat);h.appendChild(r);
+  h.appendChild(info);
+}
+
 // ---------- panel ----------
-var TAB=[['Tugas',tabTugas],['Ulangi',tabUlangi],['Hitung',tabHitung],['Satuan',tabSatuan],['Notifikasi',tabNotif]];
+var TAB=[['Tugas',tabTugas],['Ulangi',tabUlangi],['Hitung',tabHitung],['Satuan',tabSatuan],['Notifikasi',tabNotif],['Game',tabGame]];
 var tabAktif='Tugas',panel=null,isiEl=null;
 function tutup(){if(panel)panel.hidden=true}
 function render(){
