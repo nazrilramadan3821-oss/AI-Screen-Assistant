@@ -57,6 +57,33 @@ async function rute(req, env) {
     });
   }
 
+  // Chat utama dengan jawaban mengalir (SSE). Memakai kredit "sapaan" yang sama dengan /api/sapa.
+  if (url.pathname === "/api/chat-stream") {
+    const b = await bacaIsi(req, 12000);
+    const teks = b?.contents?.[0]?.parts?.[0]?.text;
+    if (typeof teks !== "string" || teks.length > 4000) return galat(400, "Permintaan tidak sah.", "SALAH");
+    const isiAlir = {
+      contents: [{ role: "user", parts: [{ text: teks }] }],
+      generationConfig: { temperature: 1.0, maxOutputTokens: 2048 },
+    };
+    const cari = b.cari === true;
+    if (cari) isiAlir.tools = [{ google_search: {} }];
+    return denganKredit(req, env, "sapaan", () => alirGemini(env, isiAlir, cari));
+  }
+
+  // Baca gambar / PDF / teks hasil ekstraksi ZIP. Jawaban berbentuk JSON Gemini biasa (bukan SSE).
+  if (url.pathname === "/api/baca-file") {
+    const b = await bacaIsi(req, 9000000);
+    const teks = b?.teks, mime = b?.mime || "", data = b?.data || "";
+    if (typeof teks !== "string" || !teks || teks.length > 30000) return galat(400, "Permintaan tidak sah.", "SALAH");
+    if (data && (typeof data !== "string" || !MIME_FILE.includes(mime) || data.length > 8500000)) return galat(400, "Jenis atau ukuran berkas tidak didukung.", "SALAH");
+    const bagian = [];
+    if (data) bagian.push({ inlineData: { mimeType: mime, data } });
+    bagian.push({ text: teks });
+    const isiFile = { contents: [{ role: "user", parts: bagian }], generationConfig: { temperature: 0.6, maxOutputTokens: 3072 } };
+    return denganKredit(req, env, "layar", () => bacaFile(env, isiFile));
+  }
+
   if (url.pathname !== "/") return galat(404, "Alamat tidak ada.", "SALAH");
   const model = url.searchParams.get("model");
   if (!MODEL_CHAT.includes(model)) return galat(400, "Model tidak diizinkan.", "SALAH");
@@ -181,4 +208,130 @@ async function cadangan(env, isi, gagal) {
   } catch (e) {
     return gagal;
   }
+}
+
+// ===== Jawaban mengalir (SSE) untuk chat utama =====
+// Format ke aplikasi: baris "data: {...}" berisi {t: potongan teks}; di akhir {final: teks yang sudah dirapikan}
+// lalu "data: [DONE]". Kalau Gemini penuh, jawaban dari cadangan dikirim sekaligus dengan {cadangan: nama}.
+const SSE = { ...CORS, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" };
+
+function sseSatu(teks, sumber) {
+  const e = JSON.stringify;
+  return new Response(
+    "data: " + e({ t: teks, cadangan: sumber }) + "\n\n" + "data: " + e({ final: teks }) + "\n\ndata: [DONE]\n\n",
+    { status: 200, headers: SSE }
+  );
+}
+
+const MIME_FILE = ["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif", "application/pdf"];
+
+// Panggilan sekali jalan (tanpa SSE) untuk berkas; batas waktu lebih longgar karena PDF bisa besar.
+async function bacaFile(env, isi) {
+  let r = null;
+  for (const m of MODEL_CEPAT) {
+    try {
+      r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + m + ":generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+        body: JSON.stringify(isi),
+        signal: AbortSignal.timeout(25000),
+      });
+    } catch (e) { r = null; continue; }
+    if (![404, 429, 500, 503, 504].includes(r.status)) break;
+  }
+  if (!r) return galat(502, "Gagal menghubungi AI. Coba lagi.", "GAGAL");
+  if (!r.ok) return galat(r.status === 400 ? 400 : 502, r.status === 400 ? "Berkas tidak bisa dibaca AI. Coba berkas lain." : "Gagal menghubungi AI. Coba lagi.", "GAGAL");
+  const j = await r.json().catch(() => null);
+  const t = (j?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+  if (!t) return galat(502, "AI tidak menemukan isi yang bisa dibaca.", "GAGAL");
+  return jawabanFile(t);
+}
+function jawabanFile(teks) {
+  return new Response(
+    JSON.stringify({ candidates: [{ content: { role: "model", parts: [{ text: rapikanMatematika(teks) }] }, finishReason: "STOP" }] }),
+    { status: 200, headers: { ...CORS, "Content-Type": "application/json" } }
+  );
+}
+
+// Daftar sumber dari pencarian Google (grounding), maksimal 4, tanpa duplikat.
+function daftarSumber(meta) {
+  const out = [], lihat = new Set();
+  for (const c of meta?.groundingChunks || []) {
+    const u = c?.web?.uri; if (!u || lihat.has(u)) continue;
+    lihat.add(u); out.push("• " + (c.web.title || u) + "\n  " + u);
+    if (out.length >= 4) break;
+  }
+  return out.length ? "\n\nSumber:\n" + out.join("\n") : "";
+}
+
+async function alirGemini(env, isi, cari) {
+  const model = "gemini-flash-lite-latest";
+  let r = null;
+  try {
+    r = await Promise.race([
+      fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":streamGenerateContent?alt=sse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_KEY },
+        body: JSON.stringify(isi),
+      }),
+      new Promise((_, tolak) => setTimeout(() => tolak(new Error("timeout")), cari ? 14000 : 8000)),
+    ]);
+  } catch (e) { r = null; }
+
+  if (cari && r && !r.ok && r.status === 400) {
+    // Pencarian web tidak tersedia untuk model/akun ini: ulangi tanpa pencarian.
+    const { tools, ...polos } = isi;
+    return alirGemini(env, polos, false);
+  }
+  if (!r || !r.ok || !r.body) {
+    const gagal = galat(502, "Gagal menghubungi AI. Coba lagi.", "GAGAL");
+    if (!r || [429, 500, 503, 504].includes(r.status)) {
+      const c = await cadangan(env, isi, gagal);
+      if (c.status === 200) {
+        try {
+          const j = await c.json();
+          const t = j?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (t) return sseSatu(t, j.cadangan || "cadangan");
+        } catch (e) {}
+      }
+    }
+    return gagal;
+  }
+
+  const { readable, writable } = new TransformStream();
+  const enc = new TextEncoder();
+  (async () => {
+    const w = writable.getWriter();
+    const dec = new TextDecoder();
+    const rd = r.body.getReader();
+    let buf = "", penuh = "", galatAliran = false, meta = null;
+    const kirim = (o) => w.write(enc.encode("data: " + JSON.stringify(o) + "\n\n"));
+    try {
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const baris = buf.slice(0, i).replace(/\r$/, "");
+          buf = buf.slice(i + 1);
+          if (!baris.startsWith("data:")) continue;
+          const d = baris.slice(5).trim();
+          if (!d || d === "[DONE]") continue;
+          try {
+            const j = JSON.parse(d);
+            const t = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+            if (t) { penuh += t; await kirim({ t }); }
+            if (j.candidates?.[0]?.groundingMetadata) meta = j.candidates[0].groundingMetadata;
+          } catch (e) {}
+        }
+      }
+    } catch (e) { galatAliran = true; }
+    try {
+      if (penuh && !galatAliran) await kirim({ final: rapikanMatematika(penuh) + (cari ? daftarSumber(meta) : "") });
+      await w.write(enc.encode("data: [DONE]\n\n"));
+      await w.close();
+    } catch (e) {}
+  })();
+  return new Response(readable, { status: 200, headers: SSE });
 }

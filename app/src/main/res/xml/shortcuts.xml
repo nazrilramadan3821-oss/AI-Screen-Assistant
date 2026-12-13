@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pintasan yang muncul saat ikon aplikasi ditekan lama. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="scan_layar"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_scan_pendek"
+        android:shortcutLongLabel="@string/sc_scan_panjang">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nazril.asisten"
+            android:targetClass="com.nazril.asisten.MainActivity">
+            <extra android:name="aksi_cepat" android:value="layar" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="tanya_cepat"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_tanya_pendek"
+        android:shortcutLongLabel="@string/sc_tanya_panjang">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nazril.asisten"
+            android:targetClass="com.nazril.asisten.MainActivity">
+            <extra android:name="aksi_cepat" android:value="tanya" />
+        </intent>
+    </shortcut>
+</shortcuts>

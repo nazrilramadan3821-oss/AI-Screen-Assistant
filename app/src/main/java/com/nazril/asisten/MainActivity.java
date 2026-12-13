@@ -128,6 +128,16 @@ public void bukaVideo() {
             } catch (Exception e) {}
         });
     }
+    // ===== Pintasan ikon aplikasi (tekan lama ikon): Scan layar, Tanya cepat =====
+    private String aksiCepat = null;
+    private void bacaAksiCepat(Intent i) { aksiCepat = (i == null) ? null : i.getStringExtra("aksi_cepat"); }
+    private void jalankanAksiCepat() {
+        final String a = aksiCepat;
+        if (a == null) return;
+        aksiCepat = null;
+        w.evaluateJavascript("window.__aksiCepat&&window.__aksiCepat(" + org.json.JSONObject.quote(a) + ")", null);
+    }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); bacaAksiCepat(i); jalankanAksiCepat(); }
     @JavascriptInterface public String daftarSuara() { return SuaraBola.daftarSuara(); }
     @JavascriptInterface public void pilihSuara(String n) { SuaraBola.pilihSuara(n); }
     @JavascriptInterface public void tesSuara() { SuaraBola.bicara("Halo, aku NIKO. Suara ini sudah dipilih."); }
@@ -173,6 +183,140 @@ public void bukaVideo() {
                 else if (em.contains("KREDIT_HABIS")) jawaban = "Kredit chat hari ini sudah habis. Reset pukul 00.00 WITA.";
                 else if (em.contains("GAGAL")) jawaban = "Layanan AI sedang bermasalah. Coba lagi sebentar lagi.";
                 else jawaban = "Maaf, aku belum bisa menjawab sekarang. Coba lagi.\n(" + em + ")";
+            }
+            final String hasil = org.json.JSONObject.quote(jawaban);
+            final String idq = org.json.JSONObject.quote(id);
+            runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + hasil + ")", null));
+        }).start();
+    }
+    // ===== Jawaban mengalir (streaming) =====
+    private final java.util.Set<String> batalAlir = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Halaman menekan Berhenti: hentikan membaca aliran dan jangan kirim apa pun lagi ke halaman. */
+    @JavascriptInterface public void hentikanAlir(String id) { if (id != null) batalAlir.add(id); }
+
+    private void alirJs(String js) { runOnUiThread(() -> w.evaluateJavascript(js, null)); }
+
+    /**
+     * Seperti mintaJawaban, tetapi jawaban dikirim ke halaman sepotong demi sepotong lewat SSE.
+     * Kalau server belum mendukung atau aliran gagal sebelum ada data, halaman otomatis memakai cara lama.
+     */
+    @JavascriptInterface public void mintaJawabanAlir(String teks, String id) { alirInti(teks, id, false); }
+    /** Sama seperti mintaJawabanAlir, tetapi server boleh mencari di web (Google Search) dan menyertakan sumber. */
+    @JavascriptInterface public void mintaJawabanCari(String teks, String id) { alirInti(teks, id, true); }
+
+    private void alirInti(String teks, String id, boolean cari) {
+        new Thread(() -> {
+            final String idq = org.json.JSONObject.quote(id);
+            java.net.HttpURLConnection c = null;
+            boolean adaData = false;
+            try {
+                c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/chat-stream").openConnection();
+                c.setRequestMethod("POST");
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setRequestProperty("Accept", "text/event-stream");
+                String tk = NikoLogin.token();
+                if (tk != null && !tk.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + tk);
+                c.setDoOutput(true);
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(cari ? 45000 : 30000);
+                org.json.JSONObject body = new org.json.JSONObject().put("contents", new org.json.JSONArray().put(new org.json.JSONObject()
+                    .put("role", "user")
+                    .put("parts", new org.json.JSONArray().put(new org.json.JSONObject().put("text", teks)))));
+                if (cari) body.put("cari", true);
+                c.getOutputStream().write(body.toString().getBytes("UTF-8"));
+                int kode = c.getResponseCode();
+                if (kode >= 400) {
+                    java.io.InputStream es = c.getErrorStream();
+                    String raw = "";
+                    if (es != null) {
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[4096];
+                        int n;
+                        while ((n = es.read(buf)) > 0) bo.write(buf, 0, n);
+                        raw = bo.toString("UTF-8");
+                    }
+                    String pesan = null, status = "";
+                    try {
+                        org.json.JSONObject e = new org.json.JSONObject(raw).optJSONObject("error");
+                        if (e != null) { pesan = e.optString("message", null); status = e.optString("status", ""); }
+                    } catch (Exception z) {}
+                    String tampil = null;
+                    if (status.equals("MENUNGGU") || status.equals("DIBLOKIR")) tampil = pesan != null ? pesan : "Akunmu sedang menunggu persetujuan admin.";
+                    else if (status.equals("BELUM_MASUK")) tampil = "Kamu belum masuk. Buka menu lalu Akun untuk masuk dengan Google.";
+                    else if (status.equals("KREDIT_HABIS")) tampil = "Kredit chat hari ini sudah habis. Reset pukul 00.00 WITA.";
+                    else if (status.equals("GAGAL")) tampil = "Layanan AI sedang bermasalah. Coba lagi sebentar lagi.";
+                    if (tampil != null) alirJs("window.__alirSelesai(" + idq + "," + org.json.JSONObject.quote(tampil) + ",false)");
+                    else alirJs("window.__alirGagal(" + idq + ")"); // mis. server belum diperbarui: pakai cara lama
+                    return;
+                }
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(c.getInputStream(), "UTF-8"));
+                String baris, akhir = null;
+                boolean cadangan = false;
+                while ((baris = r.readLine()) != null) {
+                    if (batalAlir.contains(id)) break;
+                    if (!baris.startsWith("data:")) continue;
+                    String d = baris.substring(5).trim();
+                    if (d.isEmpty()) continue;
+                    if (d.equals("[DONE]")) break;
+                    org.json.JSONObject j = new org.json.JSONObject(d);
+                    String t = j.optString("t", "");
+                    if (!t.isEmpty()) { adaData = true; alirJs("window.__alirD(" + idq + "," + org.json.JSONObject.quote(t) + ")"); }
+                    if (j.has("final")) akhir = j.optString("final", null);
+                    if (j.optString("cadangan", "").length() > 0) cadangan = true;
+                }
+                if (batalAlir.remove(id)) return; // dihentikan oleh pengguna
+                if (!adaData && akhir == null) alirJs("window.__alirGagal(" + idq + ")");
+                else alirJs("window.__alirSelesai(" + idq + "," + (akhir == null ? "null" : org.json.JSONObject.quote(akhir)) + "," + cadangan + ")");
+            } catch (Exception e) {
+                if (batalAlir.remove(id)) return;
+                alirJs("window.__alirGagal(" + idq + ")"); // sudah ada data: halaman tampilkan yang ada; belum: cara lama
+            } finally {
+                if (c != null) c.disconnect();
+                batalAlir.remove(id);
+            }
+        }).start();
+    }
+    // ===== Baca gambar / PDF / teks ZIP =====
+    /** mime dan b64 boleh kosong (untuk teks hasil ekstraksi ZIP). Hasil dikirim lewat window.__jawab(id, teks). */
+    @JavascriptInterface public void mintaJawabanFile(String teks, String mime, String b64, String id) {
+        new Thread(() -> {
+            String jawaban;
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/baca-file").openConnection();
+                c.setRequestMethod("POST");
+                c.setRequestProperty("Content-Type", "application/json");
+                String tk = NikoLogin.token();
+                if (tk != null && !tk.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + tk);
+                c.setDoOutput(true);
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(60000);
+                org.json.JSONObject body = new org.json.JSONObject().put("teks", teks);
+                if (b64 != null && !b64.isEmpty()) body.put("mime", mime).put("data", b64);
+                c.getOutputStream().write(body.toString().getBytes("UTF-8"));
+                int kode = c.getResponseCode();
+                java.io.InputStream in = kode < 400 ? c.getInputStream() : c.getErrorStream();
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while (in != null && (n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                String raw = bo.toString("UTF-8");
+                if (kode >= 400) {
+                    String pesan = raw, status = "";
+                    try {
+                        org.json.JSONObject e = new org.json.JSONObject(raw).optJSONObject("error");
+                        if (e != null) { pesan = e.optString("message", raw); status = e.optString("status", ""); }
+                    } catch (Exception z) {}
+                    if (status.equals("MENUNGGU") || status.equals("DIBLOKIR")) jawaban = pesan;
+                    else if (status.equals("BELUM_MASUK")) jawaban = "Kamu belum masuk. Buka menu lalu Akun untuk masuk dengan Google.";
+                    else if (status.equals("KREDIT_HABIS")) jawaban = "Batas scan hari ini habis. Reset pukul 00.00 WITA.";
+                    else jawaban = "Maaf, aku belum bisa membaca berkas itu. " + pesan;
+                } else {
+                    org.json.JSONObject rj = new org.json.JSONObject(raw);
+                    jawaban = rj.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");
+                }
+            } catch (Exception e) {
+                jawaban = "Maaf, aku belum bisa membaca berkas itu sekarang. Coba lagi.\n(" + e.getMessage() + ")";
             }
             final String hasil = org.json.JSONObject.quote(jawaban);
             final String idq = org.json.JSONObject.quote(id);
@@ -250,7 +394,9 @@ public void bukaVideo() {
 
                                                                                                                                                 w.setWebViewClient(new WebViewClient() {
                                                                                                                                                             @Override
-                                                                                                                                                                        public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                                                                                                                                                                        public void onPageFinished(WebView v, String url) { jalankanAksiCepat(); }
+  @Override
+  public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                                                                                                                                                                                         return loader.shouldInterceptRequest(r.getUrl());
                                                                                                                                                                                                     }
                                                                                                                                                                                                             });
@@ -331,6 +477,7 @@ public String simpanGambar(String data) {
                 }
             }
         });
+        bacaAksiCepat(getIntent());
         w.loadUrl("https://appassets.androidplatform.net/assets/index.html");
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      }
 
