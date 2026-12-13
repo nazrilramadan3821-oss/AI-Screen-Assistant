@@ -146,7 +146,7 @@ public void bukaVideo() {
         new Thread(() -> {
             String jawaban;
             try {
-                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/sapa").openConnection();
+                java.net.HttpURLConnection c = NikoNet.open("https://niko-gemini.nazril-niko.workers.dev/api/sapa");
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Content-Type", "application/json");
                 String tk = NikoLogin.token();
@@ -211,7 +211,7 @@ public void bukaVideo() {
             java.net.HttpURLConnection c = null;
             boolean adaData = false;
             try {
-                c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/chat-stream").openConnection();
+                c = NikoNet.open("https://niko-gemini.nazril-niko.workers.dev/api/chat-stream");
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Content-Type", "application/json");
                 c.setRequestProperty("Accept", "text/event-stream");
@@ -283,7 +283,7 @@ public void bukaVideo() {
         new Thread(() -> {
             String jawaban;
             try {
-                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/baca-file").openConnection();
+                java.net.HttpURLConnection c = NikoNet.open("https://niko-gemini.nazril-niko.workers.dev/api/baca-file");
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Content-Type", "application/json");
                 String tk = NikoLogin.token();
@@ -329,7 +329,7 @@ public void bukaVideo() {
         new Thread(() -> {
             String hasil;
             try {
-                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/kurs").openConnection();
+                java.net.HttpURLConnection c = NikoNet.open("https://niko-gemini.nazril-niko.workers.dev/api/kurs");
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(12000);
                 String tk = NikoLogin.token();
@@ -367,7 +367,7 @@ public void bukaVideo() {
         new Thread(() -> {
             String hasil;
             try {
-                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/kredit").openConnection();
+                java.net.HttpURLConnection c = NikoNet.open("https://niko-gemini.nazril-niko.workers.dev/api/kredit");
                 c.setRequestMethod("GET");
                 String tk = NikoLogin.token();
                 if (tk != null && !tk.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + tk);

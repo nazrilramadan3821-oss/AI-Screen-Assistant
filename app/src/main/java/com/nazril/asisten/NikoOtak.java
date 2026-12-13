@@ -143,8 +143,7 @@ public class NikoOtak {
       .put("contents", new JSONArray().put(new JSONObject().put("role", "user")
         .put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))))
       .put("generationConfig", new JSONObject().put("temperature", 1.1).put("responseMimeType", "application/json"));
-    HttpURLConnection c = (HttpURLConnection) new URL(
-      "https://niko-gemini.nazril-niko.workers.dev/api/sapa").openConnection();
+    HttpURLConnection c = NikoNet.open("https://niko-gemini.nazril-niko.workers.dev/api/sapa");
     try {
       c.setRequestMethod("POST"); c.setDoOutput(true);
       c.setConnectTimeout(10000); c.setReadTimeout(20000);

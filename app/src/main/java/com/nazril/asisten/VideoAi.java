@@ -408,7 +408,7 @@ public class VideoAi {
   /** Sisa kredit dari server: {chat, gambar}. null jika tidak terbaca (jangan blokir pengguna). */
   public static int[] kredit() {
     try {
-      HttpURLConnection c = (HttpURLConnection) new URL("https://niko-gemini.nazril-niko.workers.dev/api/kredit").openConnection();
+      HttpURLConnection c = NikoNet.open("https://niko-gemini.nazril-niko.workers.dev/api/kredit");
       try {
         c.setRequestMethod("GET");
         c.setConnectTimeout(10000);
@@ -790,7 +790,7 @@ public class VideoAi {
   }
 
   private static String postAuth(String url, String json, int timeoutMs, String tok) throws Exception {
-    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+    HttpURLConnection c = NikoNet.open(url);
     try {
       c.setRequestMethod("POST");
       c.setDoOutput(true);

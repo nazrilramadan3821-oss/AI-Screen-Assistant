@@ -77,9 +77,7 @@ public String analyzeScreenshot(Bitmap bmp) throws Exception {
     String last = "Terjadi kesalahan";
 
     for (int t = 0; t < 3; t++) {
-      HttpURLConnection c = (HttpURLConnection) new URL (
-        "https://niko-gemini.nazril-niko.workers.dev/?api=generativelanguage&model=" + MODEL)
-        .openConnection();
+      HttpURLConnection c = NikoNet.open("https://niko-gemini.nazril-niko.workers.dev/?api=generativelanguage&model=" + MODEL);
       int code;
       String txt;
       try {
