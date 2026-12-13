@@ -1,0 +1,444 @@
+/* Alat harian NIKO: tugas prioritas, ulangi hafalan (spaced repetition), kalkulator,
+ * konversi satuan dan mata uang, ringkas notifikasi + saran balasan.
+ * Semua data disimpan di HP (localStorage). Dibuka dari tombol "Alat" di menu +.
+ * Memakai fungsi dari index.html: kirim(), mode, box, tombolMsg tidak dipakai di sini.
+ */
+(function(){
+'use strict';
+var el=function(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+var ls={
+  ambil:function(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}},
+  simpan:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+var DAY=864e5;
+
+// ---------- gaya ----------
+var st=document.createElement('style');
+st.textContent=
+'.alatTabs{display:flex;gap:8px;overflow-x:auto;padding:0 0 10px;margin:0 -4px;scrollbar-width:none}'+
+'.alatTabs::-webkit-scrollbar{display:none}'+
+'.alatTab{flex:none;padding:8px 14px;border-radius:99px;background:var(--panel);border:1px solid var(--line);color:var(--mut);font:inherit;font-size:13.5px}'+
+'.alatTab[aria-pressed="true"]{color:var(--tx);border-color:var(--blue)}'+
+'.alatIn{width:100%;box-sizing:border-box;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--tx);padding:0 12px;font:inherit;font-size:14.5px;margin:4px 0}'+
+'.alatRow{display:flex;gap:8px;align-items:center;margin:6px 0}'+
+'.alatRow>*{min-width:0}'+
+'.alatRow>.alatIn{width:auto;flex:1}'+
+'.alatBtn{padding:10px 16px;border-radius:12px;background:linear-gradient(135deg,#3b82f6,#7c5cff);border:0;color:#fff;font:700 13.5px system-ui}'+
+'.alatBtn.lembut{background:var(--panel);border:1px solid var(--line);color:var(--tx);font-weight:600}'+
+'.alatKecil{padding:6px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);color:var(--tx);font-size:12.5px}'+
+'.alatHasil{font-size:22px;font-weight:700;margin:10px 2px;word-break:break-word}'+
+'.alatInfo{font-size:12.5px;color:var(--mut);margin:6px 2px}'+
+'.alatT{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin:6px 0;border-radius:14px;background:var(--panel);border:1px solid var(--line)}'+
+'.alatT.selesai b{text-decoration:line-through;opacity:.55}'+
+'.alatT>div{flex:1;min-width:0}'+
+'.alatT b{display:block;font-size:14.5px;font-weight:600;word-break:break-word}'+
+'.alatT small{color:var(--mut);font-size:12px}'+
+'.alatT.telat small.tg{color:#f87171}'+
+'.alatLencana{display:inline-block;min-width:16px;padding:0 5px;margin-left:4px;border-radius:99px;background:#ef4444;color:#fff;font-size:10px;line-height:16px;text-align:center}'+
+'.alatSel{flex:1;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--tx);padding:0 8px;font:inherit;font-size:14px}';
+document.head.appendChild(st);
+
+// ---------- kirim ke AI (selalu di mode AI Chat) ----------
+function kirimAI(prompt,label){
+  try{
+    if(typeof sedangMenjawab!=='undefined'&&sedangMenjawab){return false}
+    var m0=document.querySelector('.mode');
+    if(typeof mode!=='undefined'&&mode!=='AI Chat'&&m0)m0.click();
+    tutup();
+    var b=document.getElementById('box');if(b){b.value='';}
+    kirim(prompt.slice(0,3300),label,label);
+    return true;
+  }catch(e){return false}
+}
+
+// ---------- Tugas prioritas ----------
+var K_TUGAS='niko-tugas';
+var tugas=ls.ambil(K_TUGAS,[]);if(!Array.isArray(tugas))tugas=[];
+function simpanTugas(){ls.simpan(K_TUGAS,tugas);lencana()}
+function kelompok(t,now){
+  if(!t.due)return 3;
+  if(t.due<now)return 0;
+  var h=new Date(now);h.setHours(23,59,59,999);
+  if(t.due<=h.getTime())return 1;
+  return t.due-now<=3*DAY?2:3;
+}
+var NAMA_KEL=['Terlambat','Hari ini','Dalam 3 hari','Nanti'];
+var NAMA_P={3:'Tinggi',2:'Sedang',1:'Rendah'};
+function urutkan(a){
+  var now=Date.now();
+  return a.slice().sort(function(x,y){
+    return ((x.done?1:0)-(y.done?1:0))||(kelompok(x,now)-kelompok(y,now))||(y.p-x.p)||((x.due||Infinity)-(y.due||Infinity));
+  });
+}
+function fmtWaktu(ms){
+  try{return new Date(ms).toLocaleString('id-ID',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return new Date(ms).toString()}
+}
+function tabTugas(h){
+  var f=el('div','alatRow');
+  var i=el('input','alatIn');i.placeholder='Tugas baru…';i.maxLength=120;i.style.margin='0';
+  f.appendChild(i);h.appendChild(f);
+  var f2=el('div','alatRow');
+  var d=el('input','alatIn');d.type='datetime-local';d.style.margin='0';d.setAttribute('aria-label','Tenggat');
+  var p=el('select','alatSel');[[3,'Tinggi'],[2,'Sedang'],[1,'Rendah']].forEach(function(x){var o=el('option',null,x[1]);o.value=x[0];if(x[0]===2)o.selected=true;p.appendChild(o)});
+  p.style.flex='0 0 104px';f2.appendChild(d);f2.appendChild(p);h.appendChild(f2);
+  var tb=el('button','alatBtn','Tambah tugas');tb.type='button';
+  tb.onclick=function(){
+    var t=i.value.trim();if(!t){i.focus();return}
+    var due=d.value?new Date(d.value).getTime():null;if(due!==null&&isNaN(due))due=null;
+    tugas.push({id:Date.now()+Math.random().toString(36).slice(2,6),t:t,due:due,p:+p.value,done:false});
+    if(tugas.length>100)tugas=tugas.slice(-100);
+    simpanTugas();render();
+  };
+  h.appendChild(tb);
+  i.onkeydown=function(e){if(e.key==='Enter')tb.click()};
+  var aktif=urutkan(tugas);
+  if(!aktif.length){h.appendChild(el('div','alatInfo','Belum ada tugas. Tambahkan tugas dengan tenggat, aplikasi mengurutkan yang paling mendesak di atas.'));return}
+  var now=Date.now(),terakhir=-1;
+  aktif.forEach(function(x){
+    var k=x.done?4:kelompok(x,now);
+    if(k!==terakhir){terakhir=k;h.appendChild(el('h2','pcJudul',k===4?'Selesai':NAMA_KEL[k]))}
+    var r=el('div','alatT'+(x.done?' selesai':'')+(k===0?' telat':''));
+    var cb=el('button','alatKecil',x.done?'↺':'✓');cb.type='button';cb.setAttribute('aria-label',x.done?'Batalkan selesai':'Tandai selesai');
+    cb.onclick=function(){x.done=!x.done;simpanTugas();render()};
+    var isi=el('div');isi.appendChild(el('b',null,x.t));
+    isi.appendChild(el('small','tg',NAMA_P[x.p]+(x.due?' · '+fmtWaktu(x.due):' · tanpa tenggat')));
+    r.appendChild(cb);r.appendChild(isi);
+    if(x.due&&!x.done){
+      var ing=el('button','alatKecil','⏰');ing.type='button';ing.setAttribute('aria-label','Buat pengingat');
+      ing.onclick=function(){try{Android.buatPengingat(x.t,x.due)}catch(e){ing.textContent='✗'}};
+      r.appendChild(ing);
+    }
+    var hp=el('button','alatKecil','🗑');hp.type='button';hp.setAttribute('aria-label','Hapus');
+    hp.onclick=function(){tugas=tugas.filter(function(y){return y!==x});simpanTugas();render()};
+    r.appendChild(hp);h.appendChild(r);
+  });
+  var belum=aktif.filter(function(x){return !x.done});
+  if(belum.length>1){
+    var ai=el('button','alatBtn lembut','Minta AI atur prioritas & beri saran');ai.type='button';ai.style.marginTop='10px';
+    ai.onclick=function(){
+      var baris=belum.slice(0,25).map(function(x){return '- ['+NAMA_P[x.p]+'] '+x.t+(x.due?' (tenggat: '+fmtWaktu(x.due)+')':'')}).join('\n');
+      kirimAI('Sekarang '+fmtWaktu(Date.now())+'. Ini daftar tugasku. Urutkan dari yang paling mendesak, beri alasan singkat, dan sarankan rencana kerja hari ini.\n\n'+baris,'📋 Atur prioritas tugasku ('+belum.length+' tugas)');
+    };
+    h.appendChild(ai);
+  }
+}
+
+// ---------- Ulangi hafalan ----------
+var K_KARTU='niko-kartu';
+var kartu=ls.ambil(K_KARTU,[]);if(!Array.isArray(kartu))kartu=[];
+var JEDA=[1,3,7,14,30];
+function simpanKartu(){ls.simpan(K_KARTU,kartu);lencana()}
+window.tambahKartu=function(q,a){
+  q=String(q||'').replace(/\s+/g,' ').trim().slice(0,200);a=String(a||'').trim().slice(0,1200);
+  if(!a)return null;
+  if(kartu.some(function(k){return k.a===a}))return false;
+  kartu.push({id:Date.now()+Math.random().toString(36).slice(2,6),q:q||'(tanpa pertanyaan)',a:a,tahap:0,jatuh:Date.now()+JEDA[0]*DAY});
+  if(kartu.length>200)kartu=kartu.slice(-200);
+  simpanKartu();return true;
+};
+function jatuhTempo(){var n=Date.now();return kartu.filter(function(k){return k.jatuh<=n}).sort(function(a,b){return a.jatuh-b.jatuh})}
+var tampilJawab=false;
+function tabUlangi(h){
+  var due=jatuhTempo();
+  h.appendChild(el('div','alatInfo','Ketuk "Hafalkan" di bawah jawaban AI untuk menyimpan kartu. Kartu muncul lagi setelah 1, 3, 7, 14, lalu 30 hari.'));
+  if(!kartu.length){h.appendChild(el('div','pcKosong','Belum ada kartu.'));return}
+  if(!due.length){
+    var nxt=kartu.reduce(function(m,k){return Math.min(m,k.jatuh)},Infinity);
+    h.appendChild(el('div','alatHasil','Tidak ada yang perlu diulang 🎉'));
+    h.appendChild(el('div','alatInfo','Kartu berikutnya: '+fmtWaktu(nxt)));
+  }else{
+    var k=due[0];
+    h.appendChild(el('h2','pcJudul','Perlu diulang: '+due.length));
+    var kt=el('div','pcKartu');kt.appendChild(el('b',null,'Pertanyaan'));
+    var q=el('p',null,k.q);q.style.cssText='margin:6px 0;font-size:15px;white-space:pre-wrap';kt.appendChild(q);
+    if(tampilJawab){
+      kt.appendChild(el('b',null,'Jawaban'));
+      var a=el('p',null,k.a);a.style.cssText='margin:6px 0;font-size:14.5px;white-space:pre-wrap;max-height:240px;overflow:auto';kt.appendChild(a);
+    }
+    h.appendChild(kt);
+    var r=el('div','alatRow');
+    if(!tampilJawab){
+      var s=el('button','alatBtn','Tampilkan jawaban');s.type='button';s.onclick=function(){tampilJawab=true;render()};r.appendChild(s);
+    }else{
+      var lupa=el('button','alatBtn lembut','Lupa');lupa.type='button';
+      lupa.onclick=function(){k.tahap=0;k.jatuh=Date.now()+10*60*1000;tampilJawab=false;simpanKartu();render()};
+      var ingat=el('button','alatBtn','Ingat');ingat.type='button';
+      ingat.onclick=function(){
+        k.tahap=Math.min(k.tahap+1,JEDA.length);
+        k.jatuh=Date.now()+(k.tahap>=JEDA.length?60:JEDA[k.tahap])*DAY;
+        tampilJawab=false;simpanKartu();render();
+      };
+      r.appendChild(lupa);r.appendChild(ingat);
+    }
+    h.appendChild(r);
+  }
+  h.appendChild(el('h2','pcJudul','Semua kartu ('+kartu.length+')'));
+  kartu.slice().sort(function(a,b){return a.jatuh-b.jatuh}).forEach(function(k){
+    var r=el('div','alatT');var i=el('div');i.appendChild(el('b',null,k.q));
+    i.appendChild(el('small',null,k.jatuh<=Date.now()?'Sekarang waktunya mengulang':'Ulang: '+fmtWaktu(k.jatuh)));
+    var hp=el('button','alatKecil','🗑');hp.type='button';hp.setAttribute('aria-label','Hapus kartu');
+    hp.onclick=function(){kartu=kartu.filter(function(y){return y!==k});tampilJawab=false;simpanKartu();render()};
+    r.appendChild(i);r.appendChild(hp);h.appendChild(r);
+  });
+}
+
+// ---------- Kalkulator ----------
+function hitung(teks){
+  var s=String(teks).replace(/\s+/g,'').replace(/[×xX]/g,'*').replace(/÷/g,'/').replace(/[−–]/g,'-').replace(/,/g,'.').replace(/\*\*/g,'^').replace(/π/g,'pi').replace(/√/g,'sqrt');
+  var p=0;
+  function err(){throw new Error('x')}
+  function angka(){
+    var m=/^(\d+\.?\d*|\.\d+)(e[+-]?\d+)?/i.exec(s.slice(p));if(!m)err();
+    p+=m[0].length;return parseFloat(m[0]);
+  }
+  var FN={sqrt:Math.sqrt,sin:function(x){return Math.sin(x*Math.PI/180)},cos:function(x){return Math.cos(x*Math.PI/180)},tan:function(x){return Math.tan(x*Math.PI/180)},log:Math.log10,ln:Math.log,abs:Math.abs,round:Math.round,floor:Math.floor,ceil:Math.ceil};
+  function utama(){
+    var c=s[p];
+    if(c==='('){p++;var v=ekspr();if(s[p]!==')')err();p++;return v}
+    if(/[a-z]/i.test(c||'')){
+      var m=/^[a-z]+/i.exec(s.slice(p))[0].toLowerCase();p+=m.length;
+      if(m==='pi')return Math.PI;
+      if(m==='e')return Math.E;
+      if(!FN[m]||s[p]!=='(')err();
+      p++;var a=ekspr();if(s[p]!==')')err();p++;return FN[m](a);
+    }
+    return angka();
+  }
+  function pasca(){var v=utama();while(s[p]==='%'){p++;v=v/100}return v}
+  function unari(){
+    if(s[p]==='-'){p++;return -unari()}
+    if(s[p]==='+'){p++;return unari()}
+    var b=pasca();
+    if(s[p]==='^'){p++;return Math.pow(b,unari())}
+    return b;
+  }
+  function suku(){var v=unari();while(s[p]==='*'||s[p]==='/'){var o=s[p++];var r=unari();v=o==='*'?v*r:v/r}return v}
+  function ekspr(){var v=suku();while(s[p]==='+'||s[p]==='-'){var o=s[p++];var a=p;var r=suku();if(/^[\d.]+%+$/.test(s.slice(a,p)))r=v*r;v=o==='+'?v+r:v-r}return v}
+  if(!s)return null;
+  try{
+    var hasil=ekspr();if(p!==s.length)err();
+    if(!isFinite(hasil))return {galat:'Tidak terdefinisi (misalnya dibagi nol)'};
+    return {nilai:hasil};
+  }catch(e){return {galat:'Ekspresi belum lengkap atau tidak valid'}}
+}
+function fmtAngka(n){
+  if(n===0)return '0';
+  var a=Math.abs(n);
+  if(a>=1e15||a<1e-7)return n.toExponential(6).replace(/\.?0+e/,'e');
+  var r=+n.toPrecision(12);
+  try{return r.toLocaleString('id-ID',{maximumFractionDigits:8})}catch(e){return String(r)}
+}
+window.nikoHitung=hitung;
+function tabHitung(h){
+  var i=el('input','alatIn');i.placeholder='Contoh: (125000 + 45000) * 15%';i.inputMode='text';i.autocomplete='off';i.setAttribute('aria-label','Ekspresi hitung');
+  h.appendChild(i);
+  var tombol=el('div','tlsChips');
+  ['+','−','×','÷','(',')','%','^','√(','π'].forEach(function(t){
+    var b=el('button','tlsChip',t);b.type='button';b.onclick=function(){i.value+=t;i.focus();ubah()};tombol.appendChild(b);
+  });
+  h.appendChild(tombol);
+  var hasil=el('div','alatHasil','');h.appendChild(hasil);
+  var r=el('div','alatRow');
+  var sl=el('button','alatBtn','Jelaskan langkahnya');sl.type='button';
+  var sn=el('button','alatBtn lembut','Salin hasil');sn.type='button';
+  r.appendChild(sl);r.appendChild(sn);h.appendChild(r);
+  var cur=null;
+  function ubah(){
+    var o=hitung(i.value);cur=o;
+    if(!o){hasil.textContent='';hasil.style.color='';return}
+    if(o.galat){hasil.textContent=o.galat;hasil.style.cssText='font-size:14px;font-weight:400;color:var(--mut)'}
+    else{hasil.style.cssText='';hasil.textContent='= '+fmtAngka(o.nilai)}
+  }
+  i.oninput=ubah;i.onkeydown=function(e){if(e.key==='Enter')ubah()};
+  sl.onclick=function(){
+    ubah();if(!cur||cur.galat){i.focus();return}
+    var e=i.value.trim();
+    kirimAI('Jelaskan langkah demi langkah cara menghitung: '+e+'\nHasil dari kalkulatorku: '+fmtAngka(cur.nilai)+'. Periksa juga apakah hasil itu benar.','🧮 Jelaskan hitungan: '+e.slice(0,60));
+  };
+  sn.onclick=function(){
+    ubah();if(!cur||cur.galat)return;
+    var t=fmtAngka(cur.nilai),ok=false;
+    try{ok=!!(window.Android&&Android.salin&&Android.salin(t))}catch(e){}
+    if(!ok){try{navigator.clipboard.writeText(t);ok=true}catch(e){}}
+    sn.textContent=ok?'Tersalin ✓':'Gagal menyalin';setTimeout(function(){sn.textContent='Salin hasil'},1400);
+  };
+  setTimeout(function(){i.focus()},60);
+}
+
+// ---------- Satuan & mata uang ----------
+var KAT={
+  'Panjang':{mm:.001,cm:.01,m:1,km:1000,inci:.0254,kaki:.3048,yard:.9144,mil:1609.344},
+  'Berat':{mg:1e-6,g:.001,kg:1,ons:.1,ton:1000,pon:.45359237},
+  'Volume':{ml:.001,L:1,'m³':1000,sdt:.005,sdm:.015,cangkir:.24,galon:3.785411784},
+  'Luas':{'cm²':1e-4,'m²':1,are:100,ha:1e4,'km²':1e6,acre:4046.8564224},
+  'Kecepatan':{'m/s':1,'km/jam':1/3.6,mph:.44704,knot:.514444},
+  'Waktu':{detik:1,menit:60,jam:3600,hari:DAY/1000,minggu:7*DAY/1000},
+  'Data':{B:1,KB:1024,MB:1048576,GB:1073741824,TB:1099511627776},
+  'Suhu':{'°C':1,'°F':1,K:1},
+  'Mata uang':null
+};
+var NAMA_UANG={IDR:'Rupiah',USD:'Dolar AS',EUR:'Euro',SGD:'Dolar Singapura',MYR:'Ringgit',JPY:'Yen',GBP:'Pound',AUD:'Dolar Australia',SAR:'Riyal Saudi',CNY:'Yuan',KRW:'Won',THB:'Baht',INR:'Rupee'};
+function konversiSuhu(v,d,k){
+  var c=d==='°C'?v:d==='°F'?(v-32)*5/9:v-273.15;
+  return k==='°C'?c:k==='°F'?c*9/5+32:c+273.15;
+}
+window.nikoKonversi=function(kat,v,d,k,kurs){
+  if(kat==='Suhu')return konversiSuhu(v,d,k);
+  if(kat==='Mata uang'){if(!kurs||!kurs[d]||!kurs[k])return null;return v/kurs[d]*kurs[k]}
+  var u=KAT[kat];return v*u[d]/u[k];
+};
+var K_KURS='niko-kurs';
+function ambilKurs(sesudah){
+  var c=ls.ambil(K_KURS,null);
+  if(c&&c.rates&&Date.now()-c.t<3600e3){sesudah(c,false);return}
+  var id='kurs'+Date.now();
+  var selesai=false;
+  var t=setTimeout(function(){if(selesai)return;selesai=true;delete window.__cb[id];sesudah(c&&c.rates?c:null,true)},15000);
+  window.__cb[id]=function(raw){
+    if(selesai)return;selesai=true;clearTimeout(t);
+    try{
+      if(String(raw).indexOf('GALAT')===0)throw new Error(raw);
+      var j=JSON.parse(raw);
+      if(!j.rates)throw new Error('kosong');
+      var baru={t:Date.now(),rates:j.rates,diperbarui:j.diperbarui||''};
+      ls.simpan(K_KURS,baru);sesudah(baru,false);
+    }catch(e){sesudah(c&&c.rates?c:null,true)}
+  };
+  try{Android.mintaKurs(id)}catch(e){selesai=true;clearTimeout(t);delete window.__cb[id];sesudah(c&&c.rates?c:null,true)}
+}
+var katAktif='Panjang';
+function tabSatuan(h){
+  var cp=el('div','tlsChips');
+  Object.keys(KAT).forEach(function(n){
+    var b=el('button','tlsChip',n);b.type='button';
+    if(n===katAktif)b.style.borderColor='var(--blue)';
+    b.onclick=function(){katAktif=n;render()};cp.appendChild(b);
+  });
+  h.appendChild(cp);
+  var v=el('input','alatIn');v.value='1';v.inputMode='decimal';v.setAttribute('aria-label','Jumlah');h.appendChild(v);
+  var r=el('div','alatRow');
+  var d=el('select','alatSel'),k=el('select','alatSel');
+  var sw=el('button','alatKecil','⇄');sw.type='button';sw.setAttribute('aria-label','Tukar');
+  r.appendChild(d);r.appendChild(sw);r.appendChild(k);h.appendChild(r);
+  var out=el('div','alatHasil','');h.appendChild(out);
+  var info=el('div','alatInfo','');h.appendChild(info);
+  var kurs=null;
+  function isi(daftar,awalD,awalK){
+    [d,k].forEach(function(s,ix){
+      s.textContent='';
+      daftar.forEach(function(n){var o=el('option',null,katAktif==='Mata uang'?n+' · '+(NAMA_UANG[n]||''):n);o.value=n;s.appendChild(o)});
+      s.value=ix?awalK:awalD;
+    });
+  }
+  function hitungUlang(){
+    var x=parseFloat(String(v.value).replace(',','.'));
+    if(isNaN(x)){out.textContent='';return}
+    var y=window.nikoKonversi(katAktif,x,d.value,k.value,kurs);
+    out.textContent=y==null?'Kurs belum tersedia':fmtAngka(x)+' '+d.value+' = '+fmtAngka(y)+' '+k.value;
+  }
+  v.oninput=d.onchange=k.onchange=hitungUlang;
+  sw.onclick=function(){var a=d.value;d.value=k.value;k.value=a;hitungUlang()};
+  if(katAktif==='Mata uang'){
+    isi(Object.keys(NAMA_UANG),'USD','IDR');
+    out.textContent='Mengambil kurs…';
+    var tutupAwal=katAktif;
+    ambilKurs(function(c,gagal){
+      if(katAktif!==tutupAwal||!document.body.contains(out))return;
+      if(!c){out.textContent='';info.textContent='Kurs belum bisa diambil. Pastikan ada internet dan kamu sudah masuk (menu Akun).';return}
+      kurs=c.rates;
+      var ada=Object.keys(NAMA_UANG).filter(function(n){return kurs[n]});
+      var d0=d.value,k0=k.value;isi(ada,kurs[d0]?d0:'USD',kurs[k0]?k0:'IDR');
+      info.textContent=gagal?'Tidak ada internet: memakai kurs tersimpan ('+new Date(c.t).toLocaleString('id-ID')+'). Kurs bisa berbeda dari kurs bank.':'Kurs tengah, diperbarui '+(c.diperbarui||'baru saja')+'. Kurs bank/penukaran uang biasanya berbeda.';
+      hitungUlang();
+    });
+  }else{
+    var ks=Object.keys(katAktif==='Suhu'?{'°C':1,'°F':1,K:1}:KAT[katAktif]);
+    isi(ks,ks[0],ks[Math.min(2,ks.length-1)]);
+    hitungUlang();
+  }
+}
+
+// ---------- Notifikasi ----------
+function fmtJam(ms){try{return new Date(ms).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})}catch(e){return ''}}
+function tabNotif(h){
+  var A=window.Android;
+  if(!A||typeof A.notifAktif!=='function'){h.appendChild(el('div','pcKosong','Fitur ini hanya ada di aplikasi Android.'));return}
+  h.appendChild(el('div','alatInfo','Isi notifikasi hanya dibaca di HP ini dan hanya dikirim ke AI saat kamu menekan tombol Ringkas atau Balasan di bawah. Izin bisa dicabut kapan saja di Setelan Android.'));
+  var aktif=false;try{aktif=!!A.notifAktif()}catch(e){}
+  if(!aktif){
+    var b=el('button','alatBtn','Izinkan akses notifikasi');b.type='button';
+    b.onclick=function(){try{A.bukaIzinNotif()}catch(e){}};
+    var c=el('button','alatBtn lembut','Sudah diizinkan, cek lagi');c.type='button';c.style.marginLeft='8px';c.onclick=render;
+    var w=el('div','alatRow');w.appendChild(b);h.appendChild(w);var w2=el('div','alatRow');w2.appendChild(c);h.appendChild(w2);
+    h.appendChild(el('div','alatInfo','Di layar yang terbuka, pilih NIKO lalu aktifkan. Kalau Android menahan izin untuk aplikasi dari luar Play Store, buka Info Aplikasi NIKO lalu pilih "Izinkan setelan terbatas" dari menu titik tiga.'));
+    return;
+  }
+  var daftar=[];try{daftar=JSON.parse(A.notifDaftar()||'[]')}catch(e){}
+  if(!daftar.length){h.appendChild(el('div','pcKosong','Belum ada notifikasi baru dalam 6 jam terakhir (yang masuk sebelum izin diberikan tidak ikut terbaca).'));var rf=el('button','alatBtn lembut','Muat ulang');rf.type='button';rf.onclick=render;h.appendChild(rf);return}
+  var rs=el('button','alatBtn','Ringkas semua ('+daftar.length+')');rs.type='button';
+  rs.onclick=function(){
+    var baris=daftar.slice(0,20).map(function(n){return '['+n.app+'] '+(n.judul?n.judul+': ':'')+n.teks}).join('\n').slice(0,3000);
+    kirimAI('Ringkas notifikasi HP-ku berikut. Kelompokkan per aplikasi, tandai yang penting atau mendesak, dan abaikan promosi. Jawab singkat dalam bahasa Indonesia.\n\n'+baris,'🔔 Ringkas '+daftar.length+' notifikasi');
+  };
+  h.appendChild(rs);
+  daftar.slice(0,20).forEach(function(n){
+    var r=el('div','alatT');var i=el('div');
+    i.appendChild(el('b',null,(n.judul||n.app)));
+    var p=el('div',null,n.teks);p.style.cssText='font-size:13.5px;margin:2px 0;white-space:pre-wrap;word-break:break-word';i.appendChild(p);
+    i.appendChild(el('small',null,n.app+' · '+fmtJam(n.waktu)));
+    r.appendChild(i);
+    if(n.pesan){
+      var bl=el('button','alatKecil','Balasan');bl.type='button';
+      bl.onclick=function(){kirimAI('Buat 3 pilihan balasan singkat (satu santai, satu sopan, satu sangat singkat) untuk pesan dari '+(n.judul||'seseorang')+' lewat '+n.app+':\n"'+n.teks+'"','💬 Saran balasan untuk '+(n.judul||n.app))};
+      r.appendChild(bl);
+    }
+    h.appendChild(r);
+  });
+}
+
+// ---------- panel ----------
+var TAB=[['Tugas',tabTugas],['Ulangi',tabUlangi],['Hitung',tabHitung],['Satuan',tabSatuan],['Notifikasi',tabNotif]];
+var tabAktif='Tugas',panel=null,isiEl=null;
+function tutup(){if(panel)panel.hidden=true}
+function render(){
+  if(!panel)return;
+  var tabs=panel.querySelectorAll('.alatTab');
+  tabs.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.t===tabAktif))});
+  isiEl.textContent='';
+  var f=TAB.filter(function(t){return t[0]===tabAktif})[0];
+  try{f[1](isiEl)}catch(e){isiEl.appendChild(el('div','pcKosong','Gagal memuat: '+e.message))}
+}
+function buka(tab){
+  if(tab)tabAktif=tab;
+  if(!panel){
+    panel=el('div','panelCari');panel.id='alatPanel';
+    var kotak=el('div','pcBox');kotak.setAttribute('role','dialog');kotak.setAttribute('aria-label','Alat harian');
+    var kep=el('div','pcHead');var jd=el('b',null,'Alat harian');jd.style.cssText='flex:1;align-self:center;font-size:16px';kep.appendChild(jd);
+    var x=el('button','icon-btn');x.type='button';x.setAttribute('aria-label','Tutup');x.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';x.onclick=tutup;kep.appendChild(x);
+    kotak.appendChild(kep);
+    var tb=el('div','alatTabs');
+    TAB.forEach(function(t){var b=el('button','alatTab',t[0]);b.type='button';b.dataset.t=t[0];b.onclick=function(){tabAktif=t[0];tampilJawab=false;render()};tb.appendChild(b)});
+    kotak.appendChild(tb);
+    isiEl=el('div');kotak.appendChild(isiEl);
+    panel.appendChild(kotak);document.body.appendChild(panel);
+    panel.onclick=function(e){if(e.target===panel)tutup()};
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')tutup()});
+  }
+  panel.hidden=false;tampilJawab=false;render();
+}
+window.bukaAlat=buka;
+
+// lencana angka di tombol Alat: tugas terlambat/hari ini + kartu jatuh tempo
+function lencana(){
+  var b=document.getElementById('btnAlat');if(!b)return;
+  var now=Date.now(),n=tugas.filter(function(t){return !t.done&&t.due&&kelompok(t,now)<=1}).length+jatuhTempo().length;
+  var l=b.querySelector('.alatLencana');
+  if(!n){if(l)l.remove();return}
+  if(!l){l=el('span','alatLencana');b.appendChild(l)}
+  l.textContent=n>9?'9+':String(n);
+}
+var tombol=document.getElementById('btnAlat');
+if(tombol)tombol.onclick=function(){buka()};
+lencana();
+setInterval(lencana,60000);
+})();

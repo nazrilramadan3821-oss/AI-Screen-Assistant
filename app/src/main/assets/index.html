@@ -241,6 +241,7 @@ main{flex:1;overflow-y:auto;padding:0 20px 84px;position:relative;display:flex;f
       <button class="tool" data-aksi="PDF"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg>PDF</button>
       <button class="tool" data-aksi="ZIP"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v3M12 8v2M12 12v2"/><rect x="10" y="15" width="4" height="4" rx="1"/></svg>ZIP</button>
       <button class="tool" id="btnTulis" type="button"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>Tulis</button>
+      <button class="tool" id="btnAlat" type="button"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h3M13 12h3M8 16h3M13 16h3"/></svg>Alat</button>
       <button class="tool" id="btnCari" type="button" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span>Cari web</span></button>
       <button class="tool" id="btnPintasan" type="button"><svg viewBox="0 0 24 24"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg>Pintasan</button>
     </div>
@@ -369,6 +370,7 @@ async function kirim(teks,tampil,asal){
   let sekaliCari=false;
   const mc=!tampil&&/^\/cari\s+([\s\S]+)$/i.exec(teks);
   if(mc){teks=mc[1].trim();sekaliCari=true}
+  if(window.__cariBerikut){sekaliCari=true;window.__cariBerikut=false}
   $('#hero').hidden=true;
   const u=tambah('user',tampil||teks);
   if(!tampil)u.dataset.asal=teks; // hanya pertanyaan yang diketik sendiri yang bisa diubah
@@ -431,6 +433,7 @@ const IKON={
   salin:'<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
   suara:'<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>',
   bintang:'<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
+  kartu:'<svg viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="12" rx="2"/><path d="M7 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/></svg>',
   ulang:'<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"/></svg>',
   bagi:'<svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg>'
 };
@@ -458,6 +461,7 @@ function aksiPesan(el,pertanyaan,jawaban,modeAsal){
   tombolMsg(baris,IKON.salin,'Salin',(b,sp)=>kedipLabel(sp,salinTeks(isi)?'Tersalin ✓':'Gagal menyalin','Salin'));
   tombolMsg(baris,IKON.bagi,'Bagikan',(b,sp)=>{if(!bagikanTeks(isi,cfg.nama||'AI Asisten'))kedipLabel(sp,'Tidak bisa','Bagikan')});
   tombolMsg(baris,IKON.suara,'Dengar',(b,sp)=>bacaJawaban(isi,b,sp));
+  tombolMsg(baris,IKON.kartu,'Hafalkan',(b,sp)=>{let ok=null;try{ok=window.tambahKartu&&window.tambahKartu(pertanyaan,isi)}catch(z){}kedipLabel(sp,ok?'Disimpan ✓':(ok===false?'Sudah ada':'Tidak bisa'),'Hafalkan')});
   const sudah=sudahSemat(isi);
   const bs=tombolMsg(baris,IKON.bintang,sudah?'Tersemat':'Sematkan',(b,sp)=>{const on=toggleSemat(pertanyaan,isi);sp.textContent=on?'Tersemat':'Sematkan';b.classList.toggle('semat',on)});
   bs.classList.toggle('semat',sudah);
@@ -1164,6 +1168,8 @@ const TULIS=[
     ['Pidato','Ubah teks berikut menjadi naskah pidato yang enak dibacakan.'],
     ['Lebih formal','Tulis ulang teks berikut dengan bahasa yang lebih formal dan sopan.'],
     ['Lebih santai','Tulis ulang teks berikut dengan bahasa yang lebih santai dan akrab.']],akhir:'Pertahankan isi dan fakta aslinya, jangan menambah informasi baru.'},
+  {g:'Periksa',pakaiTeks:true,webCari:true,item:[
+    ['Kemiripan web','Periksa apakah teks berikut tampak disalin dari sumber di internet. Cari kalimat-kalimat khasnya di web, sebutkan sumber yang mirip (kalau ada) beserta perkiraan tingkat kemiripannya dalam persen, dan tandai bagian yang paling mirip. Ingat: ini perkiraan berdasarkan pencarian web, bukan pengecekan resmi seperti Turnitin. Katakan terus terang kalau tidak menemukan apa-apa.']]},
   {g:'Buat draf',item:[
     ['Surat resmi','Buatkan draf surat resmi dalam bahasa Indonesia berdasarkan keterangan berikut.'],
     ['Email','Buatkan draf email profesional (lengkap dengan subjek) berdasarkan keterangan berikut.'],
@@ -1188,6 +1194,7 @@ function jalankanTulis(grup,nama,instruksi,teks){
   if(mode!=='AI Chat'&&mode0)mode0.click(); // mode lain (mis. Terjemahan) akan mengubah hasilnya
   document.getElementById('tulisPanel').hidden=true;
   box.value='';fit();
+  if(grup.webCari)window.__cariBerikut=true;
   kirim(p,label,teks);
 }
 function panelTulis(){
@@ -1502,5 +1509,6 @@ function tombolTutupPanel(box){
 </script>
 <div id="menuAtur" hidden></div>
 <script src="Kuis.js"></script>
+<script src="niko-alat.js"></script>
 </body>
 </html>

@@ -40,6 +40,12 @@ async function rute(req, env) {
     return uid ? reply(await dompet(env, uid).sisa()) : belumMasuk();
   }
   if (url.pathname === "/api/solve") return solve(req, env);
+
+  // Kurs mata uang (gratis, tanpa kunci). Hanya untuk pengguna yang sudah masuk; di-cache 1 jam.
+  if (url.pathname === "/api/kurs") {
+    if (!(await akun(tokenDari(req)))) return belumMasuk();
+    return kurs();
+  }
   if (req.method !== "POST") return new Response("NIKO Gemini OK");
 
   // Celetukan robot: tidak memakai kredit chat, tapi dibatasi dan hanya teks pendek.
@@ -221,6 +227,18 @@ function sseSatu(teks, sumber) {
     "data: " + e({ t: teks, cadangan: sumber }) + "\n\n" + "data: " + e({ final: teks }) + "\n\ndata: [DONE]\n\n",
     { status: 200, headers: SSE }
   );
+}
+
+const MATA_UANG = ["IDR", "USD", "EUR", "SGD", "MYR", "JPY", "GBP", "AUD", "SAR", "CNY", "KRW", "THB", "INR"];
+async function kurs() {
+  try {
+    const r = await fetch("https://open.er-api.com/v6/latest/USD", { cf: { cacheTtl: 3600, cacheEverything: true }, signal: AbortSignal.timeout(8000) });
+    const j = r.ok ? await r.json() : null;
+    if (!j || j.result !== "success" || !j.rates) return galat(502, "Kurs sedang tidak tersedia.", "GAGAL");
+    const rates = {};
+    for (const k of MATA_UANG) if (typeof j.rates[k] === "number") rates[k] = j.rates[k];
+    return reply({ basis: "USD", rates, diperbarui: j.time_last_update_utc || "" });
+  } catch (e) { return galat(502, "Kurs sedang tidak tersedia.", "GAGAL"); }
 }
 
 const MIME_FILE = ["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif", "application/pdf"];

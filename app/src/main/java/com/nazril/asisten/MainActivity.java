@@ -323,6 +323,46 @@ public void bukaVideo() {
             runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + hasil + ")", null));
         }).start();
     }
+    // ===== Kurs mata uang dan notifikasi =====
+    /** Hasil JSON dari /api/kurs dikirim lewat window.__jawab(id, json). Kalau gagal: teks yang diawali "GALAT". */
+    @JavascriptInterface public void mintaKurs(String id) {
+        new Thread(() -> {
+            String hasil;
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/kurs").openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(12000);
+                String tk = NikoLogin.token();
+                if (tk != null && !tk.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + tk);
+                int kode = c.getResponseCode();
+                java.io.InputStream in = kode < 400 ? c.getInputStream() : c.getErrorStream();
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while (in != null && (n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                hasil = kode < 400 ? bo.toString("UTF-8") : "GALAT " + kode;
+            } catch (Exception e) {
+                hasil = "GALAT " + e.getMessage();
+            }
+            final String h = org.json.JSONObject.quote(hasil);
+            final String idq = org.json.JSONObject.quote(id);
+            runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + h + ")", null));
+        }).start();
+    }
+    @JavascriptInterface public boolean notifAktif() {
+        try {
+            String s = android.provider.Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+            return s != null && s.contains(getPackageName());
+        } catch (Exception e) { return false; }
+    }
+    @JavascriptInterface public String notifDaftar() { return NotifListener.json(); }
+    @JavascriptInterface public void bukaIzinNotif() {
+        try {
+            startActivity(new android.content.Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) {
+            android.widget.Toast.makeText(MainActivity.this, "Tidak bisa membuka pengaturan notifikasi", android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
     @JavascriptInterface public void mintaKredit(String id) {
         new Thread(() -> {
             String hasil;
