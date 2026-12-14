@@ -25,12 +25,13 @@
 
   // ================= level kedekatan =================
   var LEVEL = [['Kenalan', 0], ['Teman Baru', 25], ['Teman', 80], ['Akrab', 180], ['Sahabat', 350]];
-  var BUKA = {
-    aks: { topi: 1, pita: 2, kacamata: 3, headphone: 4, mahkota: 5 },
-    warna: { '#f6f7fb': 1, '#fff1d6': 1, '#d9f7ea': 2, '#dcecff': 3, '#ffe0ec': 4, '#ece4ff': 5 }
-  };
-  var NAMA_BUKA = { topi: 'Topi', pita: 'Pita', kacamata: 'Kacamata', headphone: 'Headphone', mahkota: 'Mahkota',
-    '#fff1d6': 'warna Krem', '#d9f7ea': 'warna Mint', '#dcecff': 'warna Biru', '#ffe0ec': 'warna Pink', '#ece4ff': 'warna Ungu' };
+  var BUKA = { warna: { '#f6f7fb': 1, '#fff1d6': 1, '#d9f7ea': 2, '#dcecff': 3, '#ffe0ec': 4, '#ece4ff': 5 } };
+  var NAMA_BUKA = { '#fff1d6': 'warna Krem', '#d9f7ea': 'warna Mint', '#dcecff': 'warna Biru', '#ffe0ec': 'warna Pink', '#ece4ff': 'warna Ungu' };
+  // Daftar kostum dan level bukanya diambil dari katalog di niko-teman.js (satu sumber).
+  (T.katalog ? T.katalog() : []).forEach(function (sl) {
+    BUKA[sl.id] = {};
+    sl.item.forEach(function (i) { if (i[0]) { BUKA[sl.id][i[0]] = i[2]; NAMA_BUKA[i[0]] = i[1]; } });
+  });
   var GAYA = [
     'bicaralah sopan dan ramah',
     'bicaralah ramah dan hangat',
@@ -52,7 +53,7 @@
   }
   function bukaDi(lv) {
     var o = [];
-    ['aks', 'warna'].forEach(function (j) { Object.keys(BUKA[j]).forEach(function (k) { if (BUKA[j][k] === lv && NAMA_BUKA[k]) o.push(NAMA_BUKA[k]); }); });
+    Object.keys(BUKA).forEach(function (j) { Object.keys(BUKA[j]).forEach(function (k) { if (BUKA[j][k] === lv && NAMA_BUKA[k]) o.push(NAMA_BUKA[k]); }); });
     return o;
   }
 
