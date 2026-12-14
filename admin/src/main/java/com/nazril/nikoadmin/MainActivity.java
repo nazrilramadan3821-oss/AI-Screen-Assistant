@@ -1,0 +1,250 @@
+package com.nazril.nikoadmin;
+
+import android.app.Activity;
+import android.app.KeyguardManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import android.view.View;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import androidx.webkit.WebViewAssetLoader;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.KeyStore;
+
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+public class MainActivity extends Activity {
+    static final String SERVER = "https://niko-gemini.nazril-niko.workers.dev";
+    static final String ALIAS = "niko_admin_kunci";
+    static final int MINTA_KUNCI = 7;
+    static final long JEDA_KUNCI_MS = 30000;
+
+    WebView w;
+    boolean terbuka = false;
+    boolean dimuat = false;
+    long henti = 0;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        w = new WebView(this);
+        w.setBackgroundColor(0xFF050A1A);
+        setContentView(w);
+        w.setVisibility(View.INVISIBLE);
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+        w.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                return loader.shouldInterceptRequest(r.getUrl());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return !"appassets.androidplatform.net".equals(r.getUrl().getHost());
+            }
+        });
+        w.addJavascriptInterface(new Api(), "Api");
+        minta();
+    }
+
+    // Kunci layar HP (sidik jari, PIN, pola) sebelum panel dibuka.
+    void minta() {
+        KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (km != null && km.isDeviceSecure()) {
+            Intent i = km.createConfirmDeviceCredentialIntent("Admin Niko", "Buka kunci untuk masuk");
+            if (i != null) {
+                startActivityForResult(i, MINTA_KUNCI);
+                return;
+            }
+        }
+        buka();
+    }
+
+    void buka() {
+        terbuka = true;
+        w.setVisibility(View.VISIBLE);
+        if (!dimuat) {
+            dimuat = true;
+            w.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+        } else {
+            w.evaluateJavascript("window.dibuka&&window.dibuka()", null);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int hasil, Intent data) {
+        super.onActivityResult(req, hasil, data);
+        if (req == MINTA_KUNCI) {
+            if (hasil == RESULT_OK) buka();
+            else finish();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        henti = SystemClock.elapsedRealtime();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (terbuka && SystemClock.elapsedRealtime() - henti > JEDA_KUNCI_MS) {
+            terbuka = false;
+            w.setVisibility(View.INVISIBLE);
+            minta();
+        }
+    }
+
+    // ===== Penyimpanan kunci admin terenkripsi (Android Keystore) =====
+    SharedPreferences pref() {
+        return getSharedPreferences("admin", MODE_PRIVATE);
+    }
+
+    static SecretKey kunciAes() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if (!ks.containsAlias(ALIAS)) {
+            KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+            g.init(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .build());
+            g.generateKey();
+        }
+        return (SecretKey) ks.getKey(ALIAS, null);
+    }
+
+    static String kunci(String teks) throws Exception {
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.ENCRYPT_MODE, kunciAes());
+        byte[] ct = c.doFinal(teks.getBytes("UTF-8"));
+        return Base64.encodeToString(c.getIV(), Base64.NO_WRAP) + ":" + Base64.encodeToString(ct, Base64.NO_WRAP);
+    }
+
+    static String buka(String simpan) throws Exception {
+        String[] p = simpan.split(":");
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.DECRYPT_MODE, kunciAes(), new GCMParameterSpec(128, Base64.decode(p[0], Base64.NO_WRAP)));
+        return new String(c.doFinal(Base64.decode(p[1], Base64.NO_WRAP)), "UTF-8");
+    }
+
+    String kunciAdmin() {
+        try {
+            String s = pref().getString("k", "");
+            return s.isEmpty() ? "" : buka(s);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    // Hasil dikirim balik ke halaman: window.__balas(id, status, teks)
+    void balas(final String id, final int status, final String teks) {
+        final String js = "window.__balas(" + JSONObject.quote(id) + "," + status + "," + JSONObject.quote(teks) + ")";
+        runOnUiThread(new Runnable() {
+            public void run() {
+                w.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    String http(String metode, String jalur, String badan, String kunci) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(SERVER + jalur).openConnection();
+        c.setRequestMethod(metode);
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(25000);
+        c.setRequestProperty("X-Admin-Key", kunci);
+        c.setRequestProperty("Accept", "application/json");
+        if (badan != null && !badan.isEmpty()) {
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+            OutputStream o = c.getOutputStream();
+            o.write(badan.getBytes("UTF-8"));
+            o.close();
+        }
+        int st = c.getResponseCode();
+        InputStream in = st < 400 ? c.getInputStream() : c.getErrorStream();
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        if (in != null) {
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        }
+        return st + "\n" + bo.toString("UTF-8");
+    }
+
+    void kerjakan(final String id, final String metode, final String jalur, final String badan, final String kunci, final boolean simpanBila200) {
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    String h = http(metode, jalur, badan, kunci);
+                    int i = h.indexOf('\n');
+                    int st = Integer.parseInt(h.substring(0, i));
+                    if (simpanBila200 && st == 200) pref().edit().putString("k", kunci(kunci)).apply();
+                    balas(id, st, h.substring(i + 1));
+                } catch (Exception e) {
+                    balas(id, 0, String.valueOf(e.getMessage()));
+                }
+            }
+        }).start();
+    }
+
+    class Api {
+        @JavascriptInterface
+        public boolean adaKunci() {
+            return !kunciAdmin().isEmpty();
+        }
+
+        @JavascriptInterface
+        public void masuk(String id, String kunci) {
+            kerjakan(id, "GET", "/api/admin/users?limit=1", null, kunci == null ? "" : kunci.trim(), true);
+        }
+
+        @JavascriptInterface
+        public void keluar() {
+            pref().edit().remove("k").apply();
+        }
+
+        @JavascriptInterface
+        public void panggil(String id, String metode, String jalur, String badan) {
+            if (!jalur.startsWith("/api/admin/")) {
+                balas(id, 400, "{\"error\":\"Alamat tidak diizinkan\"}");
+                return;
+            }
+            kerjakan(id, metode, jalur, badan, kunciAdmin(), false);
+        }
+
+        @JavascriptInterface
+        public String server() {
+            return SERVER;
+        }
+    }
+}
