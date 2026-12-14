@@ -235,7 +235,7 @@ public void bukaVideo() {
             } catch (Exception e) {
                 String em = String.valueOf(e.getMessage());
                 if (em.contains("diblokir")) { int ix = em.indexOf(": "); jawaban = ix >= 0 ? em.substring(ix + 2) : "Akunmu diblokir. Hubungi admin."; }
-                else if (em.contains("MENUNGGU")) jawaban = "Akunmu sedang menunggu persetujuan admin. Kamu bisa chat setelah disetujui, silakan hubungi admin.";
+                else if (em.contains("MENUNGGU")) jawaban = "Akunmu sedang menunggu persetujuan admin. Kamu bisa chat setelah disetujui, silakan hubungi admin. Punya kode undangan? Ketuk ikon ⚡ di pojok atas lalu masukkan kodenya.";
                 else if (em.contains("BELUM_MASUK")) jawaban = "Kamu belum masuk. Buka menu lalu Akun untuk masuk dengan Google.";
                 else if (em.contains("KREDIT_HABIS")) jawaban = "Kredit chat hari ini sudah habis. Reset pukul 00.00 WITA.";
                 else if (em.contains("GAGAL")) jawaban = "Layanan AI sedang bermasalah. Coba lagi sebentar lagi.";
@@ -457,6 +457,36 @@ public void bukaVideo() {
                 byte[] buf = new byte[4096];
                 int n;
                 while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                hasil = bo.toString("UTF-8");
+            } catch (Exception e) {
+                hasil = "{\"galat\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}";
+            }
+            final String h = org.json.JSONObject.quote(hasil);
+            final String idq = org.json.JSONObject.quote(id);
+            runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + h + ")", null));
+        }).start();
+    }
+    // Pengguna memasukkan kode undangan; server memberi pangkat VIP dan/atau menyetujui akun.
+    @JavascriptInterface public void pakaiKode(String id, String kode) {
+        new Thread(() -> {
+            String hasil;
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/undangan/pakai").openConnection();
+                c.setRequestMethod("POST");
+                String tk = NikoLogin.token();
+                if (tk != null && !tk.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + tk);
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(15000);
+                c.setDoOutput(true);
+                java.io.OutputStream o = c.getOutputStream();
+                o.write(new org.json.JSONObject().put("kode", kode == null ? "" : kode).toString().getBytes("UTF-8"));
+                o.close();
+                java.io.InputStream in = c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream();
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while (in != null && (n = in.read(buf)) > 0) bo.write(buf, 0, n);
                 hasil = bo.toString("UTF-8");
             } catch (Exception e) {
                 hasil = "{\"galat\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}";

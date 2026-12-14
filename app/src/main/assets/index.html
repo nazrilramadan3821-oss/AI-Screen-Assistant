@@ -1557,6 +1557,29 @@ function bukaKredit(){
       const isi=document.createElement('div');isi.style.cssText='height:100%;background:linear-gradient(135deg,#3b82f6,#7c5cff);width:'+(v.batas?Math.round(v.sisa/v.batas*100):0)+'%';
       bar.appendChild(isi);r.appendChild(a);r.appendChild(bar);box.appendChild(r);
     });
+    const kd=document.createElement('div');kd.style.cssText='margin:16px 0 4px;padding-top:14px;border-top:1px solid #334155';
+    const kj=document.createElement('div');kj.textContent='Punya kode undangan?';kj.style.cssText='font-weight:700;margin-bottom:8px';
+    const ki=document.createElement('input');ki.placeholder='NIKO-XXXXX-XXXXX';ki.autocapitalize='characters';ki.autocomplete='off';ki.spellcheck=false;ki.maxLength=20;
+    ki.style.cssText='width:100%;box-sizing:border-box;background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:12px;padding:12px;font:15px monospace;letter-spacing:1px';
+    const kb=document.createElement('button');kb.textContent='Pakai kode';kb.style.cssText=gaya;kb.style.textAlign='center';kb.style.background='linear-gradient(135deg,#3b82f6,#7c5cff)';
+    const km=document.createElement('div');km.style.cssText='min-height:20px;font-size:13px;color:#94a3b8';
+    kb.onclick=function(){
+      const v=ki.value.trim();if(!v){km.textContent='Ketik kodenya dulu.';return}
+      kb.disabled=true;km.style.color='#94a3b8';km.textContent='Memeriksa kode...';
+      const id2=String(Date.now())+Math.random().toString(36).slice(2);
+      let selesai=false;
+      const akhir=function(pesan,ok){if(selesai)return;selesai=true;kb.disabled=false;km.style.color=ok?'#4ade80':'#f87171';km.textContent=pesan;if(ok){ki.value='';setTimeout(function(){segarKredit();if(ov.style.display!=='none')bukaKredit()},1400)}};
+      window.__cb[id2]=function(t){
+        let o=t;for(let n=0;n<2&&typeof o==='string';n++){try{o=JSON.parse(o)}catch(e){o=null}}
+        if(o&&o.ok){const NT={emas:'Emas',perak:'Perak',perunggu:'Perunggu'};akhir('Berhasil! '+(o.tingkat?'Pangkat '+(NT[o.tingkat]||o.tingkat)+' aktif. ':'')+(o.disetujui?'Akunmu sudah disetujui.':''),true)}
+        else if(o&&o.error&&o.error.message)akhir(o.error.message,false);
+        else if(o&&typeof o.galat==='string')akhir('Tidak bisa tersambung ke server. Periksa internet lalu coba lagi.',false);
+        else akhir('Kode gagal dipakai. Coba lagi.',false);
+      };
+      try{Android.pakaiKode(id2,v)}catch(e){delete window.__cb[id2];akhir('Fitur kode belum tersambung ke aplikasi.',false);return}
+      setTimeout(function(){if(window.__cb[id2]){delete window.__cb[id2];akhir('Server tidak menjawab. Coba lagi.',false)}},15000);
+    };
+    kd.appendChild(kj);kd.appendChild(ki);kd.appendChild(kb);kd.appendChild(km);box.appendChild(kd);
     const cat=document.createElement('div');cat.textContent='Kredit direset tiap hari pukul 00.00 WITA.';cat.style.cssText='color:#94a3b8;font-size:13px;margin:10px 0';box.appendChild(cat);
     tutup();
   };

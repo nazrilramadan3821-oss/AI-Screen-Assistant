@@ -141,11 +141,11 @@ function waktu(iso){const d=Date.parse(iso);if(!d)return '';const m=Math.floor((
 const STAT={disetujui:'Disetujui',diblokir:'Diblokir',menunggu:'Menunggu'};
 
 // ===== Navigasi =====
-const MENU=[['dash','🏠','Dashboard'],['akun','👤','Manajemen Akun'],['vip','👑','Akun VIP'],['log','📋','Log Aktivitas'],['ai','🧠','Pengaturan AI'],['umum','📢','Pengumuman'],['notif','🔔','Notifikasi'],['aman','🛡️','Keamanan'],['tentang','ℹ️','Tentang Aplikasi']];
+const MENU=[['dash','🏠','Dashboard'],['akun','👤','Manajemen Akun'],['vip','👑','Akun VIP'],['undangan','🎟️','Kode Undangan'],['log','📋','Log Aktivitas'],['ai','🧠','Pengaturan AI'],['umum','📢','Pengumuman'],['notif','🔔','Notifikasi'],['aman','🛡️','Keamanan'],['tentang','ℹ️','Tentang Aplikasi']];
 let layar='dash',filterAkun='',cariAkun='',pending=0,terlihatLog=0;
 function menuGambar(){$('menuIsi').replaceChildren(...MENU.map(([id,i,n])=>h('button',{class:id===layar?'on':'',on:{click:()=>{$('menu').classList.remove('on');pergi(id)}}},i,n)))}
 function pergi(id,opsi){layar=id;if(opsi&&opsi.filter!==undefined)filterAkun=opsi.filter;menuGambar();scrollTo(0,0);
-  const f={dash:vDash,akun:vAkun,vip:vVip,log:vLog,ai:vAi,umum:vUmum,notif:vNotif,aman:vAman,tentang:vTentang}[id];
+  const f={dash:vDash,akun:vAkun,vip:vVip,undangan:vUndangan,log:vLog,ai:vAi,umum:vUmum,notif:vNotif,aman:vAman,tentang:vTentang}[id];
   $('isi').replaceChildren(h('p',{class:'mut'},'Memuat…'));f()}
 $('btnMenu').onclick=()=>{menuGambar();$('menu').classList.add('on')};
 $('menuTutup').onclick=()=>$('menu').classList.remove('on');
@@ -180,6 +180,7 @@ function ketLog(e){
   if(e.jenis==='status')return[e.ke==='diblokir'?'⛔':e.ke==='disetujui'?'✅':'⏳','Akun '+(STAT[e.ke]||e.ke).toLowerCase()+(e.oleh==='otomatis'?' (otomatis)':''),e.email+(e.alasan?' · '+e.alasan:'')];
   if(e.jenis==='kuota')return['🎚️','Jatah khusus diubah',e.email];
   if(e.jenis==='vip')return[IKON[e.ke]||'👑','Pangkat VIP: '+(e.dari||'-')+' → '+(e.ke||'-'),e.email];
+  if(e.jenis==='undangan')return['🎟️','Kode undangan: '+e.ke,e.email||''];
   if(e.jenis==='pengaturan')return['⚙️','Pengaturan diubah',e.ke];
   if(e.jenis==='pengumuman')return['📢',e.ke==='dihapus'?'Pengumuman dihapus':'Pengumuman dikirim',e.ke==='dihapus'?'':e.ke];
   return['•',e.jenis,e.email||''];}
@@ -200,7 +201,7 @@ async function vAkun(muatLagi){
   const hit=r.j.hitung;
   const cp=(v,n)=>h('button',{class:filterAkun===v?'on':'',on:{click:()=>{filterAkun=v;vAkun()}}},n);
   let ti;
-  $('isi').replaceChildren(h('h2',{},'Manajemen Akun'),
+  $('isi').replaceChildren(h('div',{class:'row'},h('h2',{class:'sp'},'Manajemen Akun'),h('button',{on:{click:unduhCsv}},'⬇️ CSV')),
     h('input',{id:'cariAkun',type:'search',placeholder:'Cari email',value:cariAkun,on:{input:e=>{cariAkun=e.target.value.trim().toLowerCase();clearTimeout(ti);ti=setTimeout(()=>{vAkun().then(()=>{const i=$('cariAkun');i.focus();i.setSelectionRange(i.value.length,i.value.length)})},350)}}}),
     h('div',{class:'chips'},cp('','Semua '+hit.semua),cp('menunggu','Menunggu '+hit.menunggu),cp('disetujui','Disetujui '+hit.disetujui),cp('diblokir','Diblokir '+hit.diblokir)),
     ...halamanAkun.map(kartuAkun),
@@ -254,6 +255,55 @@ async function vVip(){
       a.length?a.map(x=>h('div',{class:'row acc',style:'padding:10px 0;border-top:1px solid var(--g);margin-top:8px',on:{click:()=>detailAkun(x.uid)}},ava(x.email),h('div',{class:'sp cut'},x.email),h('span',{class:'mut'},'›'))):h('p',{class:'mut'},'Belum ada.'))};
   $('isi').replaceChildren(h('h2',{},'Akun VIP'),h('p',{class:'mut'},'Pangkat memberi jatah harian lebih besar. Untuk menambah VIP, buka akunnya di Manajemen Akun lalu pilih pangkat. Jatah tiap pangkat diatur di Pengaturan AI.'),
     grup('emas'),grup('perak'),grup('perunggu'),h('button',{class:'p',style:'width:100%',on:{click:()=>pergi('akun',{filter:'disetujui'})}},'Pilih akun untuk dijadikan VIP'))}
+
+// ===== Kode Undangan =====
+const STKODE={aktif:'Aktif',habis:'Habis',kedaluwarsa:'Kedaluwarsa',mati:'Dimatikan'};
+const PILKODE={aktif:'disetujui',mati:'diblokir',habis:'menunggu',kedaluwarsa:'menunggu'};
+function salinTeks(t){try{Api.salin(t);toast('Disalin');return}catch(e){}
+  try{navigator.clipboard.writeText(t).then(()=>toast('Disalin'),()=>toast('Tidak bisa menyalin',true))}catch(e){toast('Tidak bisa menyalin',true)}}
+window.hasilCsv=(ok,t)=>toast(t,!ok);
+async function unduhCsv(){
+  toast('Menyiapkan CSV…');
+  const r=await lewat(id=>Api.unduhCsv(id));
+  if(r.st===202)toast('Pilih tempat menyimpan file CSV');
+  else toast(galatTeks(r),true)}
+async function vUndangan(){
+  const r=await api('GET','/api/admin/undangan');if(layar!=='undangan')return;
+  if(!r.j||!r.j.undangan){$('isi').replaceChildren(h('h2',{},'Kode Undangan'),h('p',{class:'mut'},galatTeks(r)));return}
+  const kartu=k=>h('div',{class:'k'},
+    h('div',{class:'row'},h('b',{class:'sp',style:'font-family:monospace;letter-spacing:.5px'},k.kode),h('span',{class:'pill '+PILKODE[k.status]},STKODE[k.status])),
+    h('div',{class:'mut'},(k.tingkat?IKON[k.tingkat]+' '+NAMA[k.tingkat]:'Tanpa pangkat')+(k.setuju?' · setuju otomatis':'')),
+    h('div',{class:'mut'},'Dipakai '+k.dipakai+' dari '+k.maks+(k.berakhir?' · sampai '+k.berakhir.slice(0,10):' · tanpa batas waktu')),
+    k.catatan?h('div',{class:'mut'},'📝 '+k.catatan):null,
+    k.pengguna.length?h('div',{class:'mut'},'Dipakai oleh: '+k.pengguna.join(', ')):null,
+    h('div',{class:'row',style:'gap:8px;margin-top:10px'},h('button',{on:{click:()=>salinTeks(k.kode)}},'Salin'),
+      (k.status==='aktif'||k.status==='mati')?h('button',{class:k.status==='aktif'?'b':'',on:{click:async()=>{
+        if(k.status==='aktif'&&!await tanya('Matikan kode?',k.kode+' tidak bisa dipakai lagi (bisa diaktifkan kembali).','Matikan',true))return;
+        const x=await api('POST','/api/admin/undangan/aktif',{kode:k.kode,aktif:k.status!=='aktif'});
+        if(x.st===200){toast(k.status==='aktif'?'Kode dimatikan':'Kode diaktifkan');vUndangan()}else toast(galatTeks(x),true)}}},k.status==='aktif'?'Matikan':'Aktifkan'):null));
+  $('isi').replaceChildren(h('h2',{},'Kode Undangan'),
+    h('p',{class:'mut'},'Pengguna memasukkan kode di menu ⚡ kredit. Kode bisa memberi pangkat VIP, persetujuan otomatis, atau keduanya. Jatah tiap pangkat diatur di Pengaturan AI.'),
+    h('button',{class:'p',style:'width:100%;margin-bottom:12px',on:{click:()=>formKode()}},'➕ Buat kode baru'),
+    ...(r.j.undangan.length?r.j.undangan.map(kartu):[h('p',{class:'mut'},'Belum ada kode.')]))}
+function formKode(f){
+  f=f||{tingkat:'',setuju:true};
+  const ulang=()=>{f.maks=$('kMaks').value;f.hari=$('kHari').value;f.catatan=$('kCatatan').value;formKode(f)};
+  const pil=['','perunggu','perak','emas'].map(t=>h('button',{class:f.tingkat===t?'p':'',on:{click:()=>{f.tingkat=t;ulang()}}},t?IKON[t]+' '+NAMA[t]:'Tanpa pangkat'));
+  sheet(h('h3',{},'Buat kode undangan'),
+    h('label',{},'Pangkat VIP'),h('div',{class:'chips',style:'flex-wrap:wrap;overflow:visible'},pil),
+    h('label',{style:'display:flex;gap:8px;align-items:center;margin:12px 0'},h('input',{type:'checkbox',id:'kSetuju',style:'width:auto',checked:f.setuju,on:{change:e=>{f.setuju=e.target.checked}}}),'Setujui akun otomatis'),
+    h('label',{},'Boleh dipakai berapa orang'),h('input',{id:'kMaks',type:'number',min:'1',max:'1000',inputmode:'numeric',value:f.maks||'1'}),
+    h('label',{},'Berlaku berapa hari (0 = tanpa batas)'),h('input',{id:'kHari',type:'number',min:'0',max:'365',inputmode:'numeric',value:f.hari||'30'}),
+    h('label',{},'Catatan (boleh kosong)'),h('input',{id:'kCatatan',maxlength:'80',placeholder:'mis. untuk kelas A',value:f.catatan||''}),
+    h('div',{class:'row',style:'gap:8px;margin-top:14px'},h('button',{on:{click:tutupSheet}},'Batal'),h('button',{class:'p',on:{click:async()=>{
+      const maks=parseInt($('kMaks').value,10),hari=parseInt($('kHari').value,10);
+      if(!f.tingkat&&!$('kSetuju').checked){toast('Pilih pangkat atau setujui otomatis',true);return}
+      const x=await api('POST','/api/admin/undangan',{tingkat:f.tingkat||null,setuju:$('kSetuju').checked,maks:maks,hari:hari,catatan:$('kCatatan').value.trim()});
+      if(x.st!==200||!x.j||!x.j.kode){toast(galatTeks(x),true);return}
+      sheet(h('h3',{},'Kode siap dibagikan'),h('div',{style:'font:700 22px monospace;letter-spacing:1px;text-align:center;margin:14px 0;user-select:all'},x.j.kode),
+        h('p',{class:'mut'},'Kirim kode ini ke pengguna. Kode lengkap juga tersimpan di daftar.'),
+        h('div',{class:'row',style:'gap:8px'},h('button',{on:{click:()=>salinTeks(x.j.kode)}},'Salin'),h('button',{class:'p',on:{click:tutupSheet}},'Selesai')));
+      if(layar==='undangan')vUndangan()}}},'Buat kode')))}
 
 // ===== Pengaturan AI =====
 async function vAi(){

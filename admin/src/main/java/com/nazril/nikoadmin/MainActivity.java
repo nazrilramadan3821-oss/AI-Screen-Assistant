@@ -38,12 +38,14 @@ public class MainActivity extends Activity {
     static final String SERVER = "https://niko-gemini.nazril-niko.workers.dev";
     static final String ALIAS = "niko_admin_kunci";
     static final int MINTA_KUNCI = 7;
+    static final int MINTA_CSV = 8;
     static final long JEDA_KUNCI_MS = 30000;
 
     WebView w;
     boolean terbuka = false;
     boolean dimuat = false;
     long henti = 0;
+    byte[] csvIsi;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -105,6 +107,21 @@ public class MainActivity extends Activity {
         if (req == MINTA_KUNCI) {
             if (hasil == RESULT_OK) buka();
             else finish();
+        } else if (req == MINTA_CSV) {
+            final byte[] isi = csvIsi;
+            csvIsi = null;
+            if (hasil != RESULT_OK || data == null || data.getData() == null || isi == null) {
+                hasilCsv(false, "Unduhan CSV dibatalkan");
+                return;
+            }
+            try {
+                OutputStream o = getContentResolver().openOutputStream(data.getData(), "wt");
+                o.write(isi);
+                o.close();
+                hasilCsv(true, "CSV tersimpan");
+            } catch (Exception e) {
+                hasilCsv(false, "Gagal menyimpan CSV");
+            }
         }
     }
 
@@ -176,6 +193,15 @@ public class MainActivity extends Activity {
         });
     }
 
+    void hasilCsv(boolean ok, String teks) {
+        final String js = "window.hasilCsv&&window.hasilCsv(" + ok + "," + JSONObject.quote(teks) + ")";
+        runOnUiThread(new Runnable() {
+            public void run() {
+                w.evaluateJavascript(js, null);
+            }
+        });
+    }
+
     String http(String metode, String jalur, String badan, String kunci) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(SERVER + jalur).openConnection();
         c.setRequestMethod(metode);
@@ -240,6 +266,64 @@ public class MainActivity extends Activity {
                 return;
             }
             kerjakan(id, metode, jalur, badan, kunciAdmin(), false);
+        }
+
+        // Ambil CSV pengguna dari server, lalu minta HP membuka pemilih lokasi simpan (tanpa izin tambahan).
+        @JavascriptInterface
+        public void unduhCsv(final String id) {
+            final String kunci = kunciAdmin();
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        HttpURLConnection c = (HttpURLConnection) new URL(SERVER + "/api/admin/export.csv").openConnection();
+                        c.setConnectTimeout(10000);
+                        c.setReadTimeout(25000);
+                        c.setRequestProperty("X-Admin-Key", kunci);
+                        int st = c.getResponseCode();
+                        InputStream in = st < 400 ? c.getInputStream() : c.getErrorStream();
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        if (in != null) {
+                            byte[] buf = new byte[4096];
+                            int n;
+                            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                        }
+                        if (st != 200) {
+                            balas(id, st, bo.toString("UTF-8"));
+                            return;
+                        }
+                        String nama = "pengguna-niko.csv";
+                        String cd = c.getHeaderField("Content-Disposition");
+                        if (cd != null) {
+                            java.util.regex.Matcher m = java.util.regex.Pattern.compile("filename=\"([A-Za-z0-9._-]{1,80})\"").matcher(cd);
+                            if (m.find()) nama = m.group(1);
+                        }
+                        csvIsi = bo.toByteArray();
+                        final String namaFile = nama;
+                        runOnUiThread(new Runnable() {
+                            public void run() {
+                                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                                i.addCategory(Intent.CATEGORY_OPENABLE);
+                                i.setType("text/csv");
+                                i.putExtra(Intent.EXTRA_TITLE, namaFile);
+                                startActivityForResult(i, MINTA_CSV);
+                            }
+                        });
+                        balas(id, 202, namaFile);
+                    } catch (Exception e) {
+                        balas(id, 0, String.valueOf(e.getMessage()));
+                    }
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void salin(final String teks) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("kode", teks));
+                }
+            });
         }
 
         @JavascriptInterface
