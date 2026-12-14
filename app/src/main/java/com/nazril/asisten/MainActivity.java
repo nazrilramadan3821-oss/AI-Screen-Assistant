@@ -153,9 +153,11 @@ public void bukaVideo() {
     @JavascriptInterface public boolean bacaPiper(String teks, double kecepatan, double nada) {
         if (!PiperSuara.dipakai(this)) return false;
         PiperSuara.bicara(this, teks, (float) kecepatan, (float) nada,
-            () -> runOnUiThread(() -> w.evaluateJavascript("try{NikoAvatar.bicara(false)}catch(e){}", null)), false);
+            () -> runOnUiThread(() -> w.evaluateJavascript("try{NikoAvatar.bicara(false)}catch(e){}", null)), false,
+            () -> runOnUiThread(() -> w.evaluateJavascript("try{window.NikoTemanMulai&&NikoTemanMulai()}catch(e){}", null)));
         return true;
     }
+    @JavascriptInterface public void panaskanPiper() { PiperSuara.panaskan(getApplicationContext()); }
     @JavascriptInterface public void berhentiPiper() { PiperSuara.berhenti(); }
     @JavascriptInterface public void musikBola(boolean on) { SuaraBola.musik = on; if (!on) SuaraBola.musikBerhenti(); }
     @JavascriptInterface public void mintaJawaban(String teks, String id) {

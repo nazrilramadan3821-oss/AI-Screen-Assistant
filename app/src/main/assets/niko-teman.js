@@ -385,6 +385,7 @@
     tampilSuara();
     pasangKarakter();
     tTerakhir = Date.now();
+    try { window.Android && window.Android.panaskanPiper && window.Android.panaskanPiper(); } catch (e) {}
     clearInterval(tCek); tCek = setInterval(cekIdle, 1000);
     var t = jawabanTerakhir();
     if (t) isiGelembung(t, false);
@@ -481,12 +482,37 @@
   bungkus('reda', function () { menjawab = false; terapkan('smile_soft'); if (micOn) micJadwal(1000); });
   bungkus('bicara', function (on, teks) {
     bicaraAktif = !!on;
-    ov.classList.toggle('bicara', !!on);
-    if (mk) mk.classList.toggle('bicara', !!on);
-    kirimKeRobot('mulutSuara', !!on);
-    if (on) { aktivitas(); clearTimeout(tMic); karaokeMulai(teks); }
-    else { karaokeBerhenti(); jadwalBalik(1500); if (micOn) micJadwal(600); }
+    if (on) {
+      aktivitas(); clearTimeout(tMic);
+      if (piperDipakai()) {                    // Piper butuh beberapa detik sebelum bunyi pertama: tunggu sinyalnya
+        mood.textContent = 'Menyiapkan suara…';
+        clearTimeout(tTunggu);
+        tTunggu = setTimeout(function () { suaraMulai(); }, 20000);
+        tunggu = teks;
+      } else suaraMulai(teks);
+    } else {
+      clearTimeout(tTunggu); tunggu = null;
+      ov.classList.remove('bicara'); if (mk) mk.classList.remove('bicara');
+      kirimKeRobot('mulutSuara', false);
+      karaokeBerhenti(); jadwalBalik(1500); if (micOn) micJadwal(600);
+    }
   });
+  var tTunggu = 0, tunggu = null;
+  function piperDipakai() {
+    try { var st4 = JSON.parse(window.Android.statusPiper()); return !!(st4.siap && st4.mesin === 'piper'); } catch (e) { return false; }
+  }
+  // bunyi pertama benar-benar keluar: mulut, aura, dan subtitle baru mulai di sini
+  function suaraMulai(teks) {
+    if (!bicaraAktif) return;
+    clearTimeout(tTunggu);
+    if (teks === undefined) teks = tunggu;
+    tunggu = null;
+    if (kini) mood.textContent = kini.k[5];
+    ov.classList.add('bicara'); if (mk) mk.classList.add('bicara');
+    kirimKeRobot('mulutSuara', true);
+    karaokeMulai(teks);
+  }
+  window.NikoTemanMulai = function () { if (terbuka && tunggu !== null) suaraMulai(); };
 
   // ================= (2) maskot hidup: mata mengikuti jari, colek, ngantuk lalu tidur =================
   function aktivitas() { tTerakhir = Date.now(); if (tidurAktif) bangun(); }

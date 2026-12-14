@@ -168,7 +168,7 @@ public final class PiperSuara {
             vits.setDataDir(new File(f, "espeak-ng-data").getAbsolutePath());
             OfflineTtsModelConfig mc = new OfflineTtsModelConfig();
             mc.setVits(vits);
-            mc.setNumThreads(2);
+            mc.setNumThreads(Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)));
             mc.setProvider("cpu");
             OfflineTtsConfig cfg = new OfflineTtsConfig();
             cfg.setModel(mc);
@@ -179,12 +179,33 @@ public final class PiperSuara {
 
     private static final Pattern KALIMAT = Pattern.compile("[^.!?\\n]+[.!?]*");
 
+    /** Kalimat panjang dipotong di koma atau spasi (potongan 30-100 huruf) supaya suara pertama cepat keluar. */
+    private static List<String> potong(String s) {
+        List<String> r = new ArrayList<>();
+        while (s.length() > 100) {
+            int i = -1;
+            for (int k = Math.min(100, s.length() - 1); k >= 30; k--) {
+                char ch = s.charAt(k);
+                if (ch == ',' || ch == ';' || ch == ':') { i = k + 1; break; }
+            }
+            if (i < 0) {
+                for (int k = Math.min(100, s.length() - 1); k >= 30; k--) if (s.charAt(k) == ' ') { i = k; break; }
+            }
+            if (i < 0) i = 100;
+            String a = s.substring(0, i).trim();
+            if (a.length() > 1) r.add(a);
+            s = s.substring(i).trim();
+        }
+        if (s.length() > 1) r.add(s);
+        return r;
+    }
+
     private static List<String> pecah(String teks) {
         List<String> out = new ArrayList<>();
         Matcher m = KALIMAT.matcher(teks);
         while (m.find()) {
             String s = m.group().trim();
-            if (s.length() > 1) out.add(s.length() > 260 ? s.substring(0, 260) : s);
+            if (s.length() > 1) for (String b : potong(s)) out.add(b);
         }
         if (out.size() > 12) return new ArrayList<>(out.subList(0, 12)); // jawaban sangat panjang: cukup awalnya
         return out;
@@ -196,6 +217,11 @@ public final class PiperSuara {
      * @param mulut     true: gerakkan mulut robot (untuk robot mengambang).
      */
     public static void bicara(final Context ctx, final String teks, float kecepatan, float nada, final Runnable selesai, final boolean mulut) {
+        bicara(ctx, teks, kecepatan, nada, selesai, mulut, null);
+    }
+
+    /** @param mulai dipanggil di thread latar tepat saat bunyi pertama keluar; boleh null. */
+    public static void bicara(final Context ctx, final String teks, float kecepatan, float nada, final Runnable selesai, final boolean mulut, final Runnable mulai) {
         final Context c = ctx.getApplicationContext();
         berhenti();
         final int saya = ++token;
@@ -227,6 +253,7 @@ public final class PiperSuara {
                             .setTransferMode(AudioTrack.MODE_STREAM).build();
                         trek = t;
                         t.play();
+                        if (mulai != null) { try { mulai.run(); } catch (Throwable e) {} }
                     }
                     if (saya != token) break;
                     t.write(s, 0, s.length, AudioTrack.WRITE_BLOCKING);
@@ -248,6 +275,22 @@ public final class PiperSuara {
                 if (selesai != null) selesai.run();
             }
         }, "bicara-piper").start();
+    }
+
+    private static volatile boolean memanaskan = false;
+
+    /** Memuat model di latar belakang supaya jawaban pertama langsung bersuara (dipanggil saat layar Teman dibuka). */
+    public static void panaskan(final Context ctx) {
+        if (ctx == null || memanaskan || !dipakai(ctx)) return;
+        memanaskan = true;
+        final Context c = ctx.getApplicationContext();
+        new Thread(() -> {
+            try {
+                OfflineTts m = muatTts(c);
+                m.generate("Halo.", 0, 1.0f);      // pemanasan: inisialisasi runtime ONNX
+            } catch (Throwable e) {
+            } finally { memanaskan = false; }
+        }, "piper-panas").start();
     }
 
     public static void berhenti() {
