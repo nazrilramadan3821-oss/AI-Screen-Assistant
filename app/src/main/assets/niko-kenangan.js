@@ -27,6 +27,8 @@
   var LEVEL = [['Kenalan', 0], ['Teman Baru', 25], ['Teman', 80], ['Akrab', 180], ['Sahabat', 350]];
   var BUKA = { warna: { '#f6f7fb': 1, '#fff1d6': 1, '#d9f7ea': 2, '#dcecff': 3, '#ffe0ec': 4, '#ece4ff': 5 } };
   var NAMA_BUKA = { '#fff1d6': 'warna Krem', '#d9f7ea': 'warna Mint', '#dcecff': 'warna Biru', '#ffe0ec': 'warna Pink', '#ece4ff': 'warna Ungu' };
+  BUKA.fitur = { warnasendiri: 2 };
+  NAMA_BUKA.warnasendiri = 'Warna sendiri';
   // Daftar kostum dan level bukanya diambil dari katalog di niko-teman.js (satu sumber).
   (T.katalog ? T.katalog() : []).forEach(function (sl) {
     BUKA[sl.id] = {};

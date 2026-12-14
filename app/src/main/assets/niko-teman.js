@@ -139,6 +139,16 @@
     '.mk .wj{transform:translate(var(--lx,0px),var(--ly,0px));transition:opacity .25s,transform .18s ease-out}' +
     '.mk .aks{display:none}' +
     KATCSS +
+    '.mk .ang{display:none}' +
+    '.mk[data-anggota="ya"] .ang,.mk[data-anggota="tangan"] .ang-t,.mk[data-anggota="kaki"] .ang-k{display:block}' +
+    '.mk[data-anggota="ya"] .ang-t,.mk[data-anggota="ya"] .ang-k{display:block}' +
+    '.mk[data-e="ceria"] .lg-k,.mk[data-e="cinta"] .lg-k,.mk[data-e="kaget"] .lg-k{transform-origin:54px 178px;animation:tLambaiK .7s ease-in-out infinite}' +
+    '.mk[data-e="ceria"] .lg-n,.mk[data-e="cinta"] .lg-n,.mk[data-e="kaget"] .lg-n{transform-origin:266px 178px;animation:tLambaiN .7s ease-in-out infinite .35s}' +
+    '@keyframes tLambaiK{0%,100%{transform:rotate(0)}50%{transform:rotate(32deg)}}' +
+    '@keyframes tLambaiN{0%,100%{transform:rotate(0)}50%{transform:rotate(-32deg)}}' +
+    '.t-warna{display:flex;align-items:center;gap:10px;margin-top:12px;width:100%;color:var(--tx);font-size:13.5px}' +
+    '.t-warna input{width:46px;height:34px;padding:0;border:2px solid var(--line);border-radius:10px;background:none}' +
+    '.t-warna small{color:var(--mut);font-size:11.5px}' +
     '.t-tabs{display:flex;gap:6px;overflow-x:auto;margin:6px 0 10px;padding-bottom:4px;scrollbar-width:none}' +
     '.t-tab{flex:none;padding:7px 13px;border-radius:99px;font-size:13px;color:var(--mut);border:1px solid var(--line)}' +
     '.t-tab[aria-pressed="true"]{color:var(--tx);border-color:var(--aura);background:var(--raise);font-weight:700}' +
@@ -204,6 +214,9 @@
     o += '<g class="aks a-baju-jubah"><path d="M60 130Q20 190 14 268Q160 288 306 268Q300 190 260 130Z" fill="#dc2626"/><path d="M60 130Q20 190 14 268M260 130Q300 190 306 268" fill="none" stroke="#991b1b" stroke-width="5"/></g>';
     o += '<g class="aks a-tas-ransel"><rect x="236" y="138" width="66" height="102" rx="26" fill="#7c3aed"/><rect x="254" y="168" width="36" height="40" rx="12" fill="#6d28d9"/><path d="M262 188h20" stroke="#c4b5fd" stroke-width="4" stroke-linecap="round"/><path d="M252 138q16-14 32 0" fill="none" stroke="#5b21b6" stroke-width="6" stroke-linecap="round"/></g>';
     o += '<g class="aks a-tas-jetpack"><rect x="16" y="150" width="34" height="86" rx="16" fill="#64748b"/><rect x="270" y="150" width="34" height="86" rx="16" fill="#64748b"/><rect x="22" y="172" width="22" height="8" rx="4" fill="var(--aura)"/><rect x="276" y="172" width="22" height="8" rx="4" fill="var(--aura)"/><path d="M20 238L33 272L46 238Z" fill="#ff7a1a"/><path d="M26 238L33 258L40 238Z" fill="#ffd60a"/><path d="M274 238L287 272L300 238Z" fill="#ff7a1a"/><path d="M280 238L287 258L294 238Z" fill="#ffd60a"/></g>';
+    // tangan dan kaki (di belakang badan; baju menutupi pangkalnya)
+    o += '<g class="ang ang-k"><rect x="104" y="236" width="32" height="36" rx="14" fill="var(--badan)" stroke="var(--aura)" stroke-width="4"/><rect x="184" y="236" width="32" height="36" rx="14" fill="var(--badan)" stroke="var(--aura)" stroke-width="4"/><ellipse cx="118" cy="272" rx="27" ry="11" fill="var(--badan)" stroke="var(--aura)" stroke-width="4"/><ellipse cx="202" cy="272" rx="27" ry="11" fill="var(--badan)" stroke="var(--aura)" stroke-width="4"/></g>';
+    o += '<g class="ang ang-t"><g class="lg lg-k"><path d="M56 176Q24 196 30 232" fill="none" stroke="var(--aura)" stroke-width="26" stroke-linecap="round"/><path d="M56 176Q24 196 30 232" fill="none" stroke="var(--badan)" stroke-width="16" stroke-linecap="round"/></g><g class="lg lg-n"><path d="M264 176Q296 196 290 232" fill="none" stroke="var(--aura)" stroke-width="26" stroke-linecap="round"/><path d="M264 176Q296 196 290 232" fill="none" stroke="var(--badan)" stroke-width="16" stroke-linecap="round"/></g></g>';
     // badan
     o += '<rect class="pil" x="45" y="110" width="230" height="140" rx="70"/>';
     o += '<path d="M76 142q14-16 40-18" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".85"/>';
@@ -344,12 +357,13 @@
   var menjawab = false, micOn = false, micGalat = 0, tMic = 0, hLama = null;
   var tBangun = 0, tidurAktif = false, tTerakhir = Date.now(), tCek = 0, tMata = 0, ketukan = [], panelBuka = false;
   var kar = null, cermin = null;
-  var kostum = { badan: '#f6f7fb' };
+  var kostum = { badan: '#f6f7fb', anggota: '' };
   KAT.forEach(function (sl) { kostum[sl.id] = ''; });
   try {
     var kk = JSON.parse(localStorage.getItem('teman-kostum') || 'null');
     if (kk) {
-      kostum.badan = kk.badan || kostum.badan;
+      if (/^#[0-9a-f]{6}$/i.test(kk.badan || '')) kostum.badan = kk.badan;
+      if (['tangan', 'kaki', 'ya'].indexOf(kk.anggota) >= 0) kostum.anggota = kk.anggota;
       KAT.forEach(function (sl) {
         if (typeof kk[sl.id] === 'string' && sl.item.some(function (i) { return i[0] === kk[sl.id]; })) kostum[sl.id] = kk[sl.id];
         if (kk.aks && sl.item.some(function (i) { return i[0] === kk.aks; })) kostum[sl.id] = kk.aks;   // format lama: satu aksesori
@@ -792,7 +806,21 @@
     } else if (!diam || panelAktif) panelTampil('', diam);
   }
 
-  var TAB = [['set', 'Set'], ['kepala', 'Kepala'], ['wajah', 'Wajah'], ['audio', 'Telinga'], ['baju', 'Baju'], ['tas', 'Tas'], ['leher', 'Leher'], ['warna', 'Warna'], ['kar', 'Karakter']];
+  // Warna sendiri: terangkan sedikit supaya mata dan mulut gelap tetap terbaca.
+  function terangkan(hex) {
+    var m = /^#([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return null;
+    var n = parseInt(m[1], 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, h = 0, sa = 0;
+    if (mx !== mn) {
+      var d = mx - mn; sa = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+      h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6;
+    }
+    if (l < .55) l = .55;
+    function f(p, q, t) { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; }
+    var q = l < .5 ? l * (1 + sa) : l + sa - l * sa, p = 2 * l - q;
+    return '#' + [f(p, q, h + 1 / 3), f(p, q, h), f(p, q, h - 1 / 3)].map(function (v) { return ('0' + Math.round(v * 255).toString(16)).slice(-2); }).join('');
+  }
+  var TAB = [['set', 'Set'], ['kepala', 'Kepala'], ['wajah', 'Wajah'], ['audio', 'Telinga'], ['baju', 'Baju'], ['tas', 'Tas'], ['leher', 'Leher'], ['badan', 'Badan'], ['warna', 'Warna'], ['kar', 'Karakter']];
   var SET = [
     ['gamer', '🎮 Gamer', { kepala: 'topi', wajah: 'kacamata', audio: 'headphone', baju: 'hoodie' }],
     ['pelajar', '🎒 Pelajar', { wajah: 'kacamatabulat', baju: 'kaos', tas: 'ransel', leher: 'dasi' }],
@@ -840,6 +868,10 @@
           simpanKostum(); terapKostum(); aktivitas();
         }));
       });
+    } else if (tabAktif === 'badan') {
+      [['', 'Tanpa tangan & kaki'], ['tangan', 'Tangan saja'], ['kaki', 'Kaki saja'], ['ya', 'Tangan & kaki']].forEach(function (a) {
+        cIsi.appendChild(chip(a[1], kostum.anggota === a[0], 0, function () { kostum.anggota = a[0]; simpanKostum(); terapKostum(); aktivitas(); }));
+      });
     } else if (tabAktif === 'warna') {
       WARNA.forEach(function (w) {
         var lv = kunci('warna', w[0]);
@@ -849,6 +881,21 @@
         b.addEventListener('click', function () { if (terkunci('warna', w[0])) return; kostum.badan = w[0]; simpanKostum(); terapKostum(); aktivitas(); });
         cIsi.appendChild(b);
       });
+      var lvW = kunci('fitur', 'warnasendiri');
+      var baris = document.createElement('label'); baris.className = 't-warna';
+      var inp = document.createElement('input'); inp.type = 'color'; inp.value = /^#[0-9a-f]{6}$/i.test(kostum.badan) ? kostum.badan : '#f6f7fb';
+      var tk = document.createElement('span');
+      tk.textContent = lvW ? '🎨 Warna sendiri 🔒 Lv ' + lvW : '🎨 Warna sendiri';
+      var kc = document.createElement('small'); kc.textContent = 'Dibuat agak terang supaya wajah tetap terbaca.';
+      baris.appendChild(inp); baris.appendChild(tk); baris.appendChild(kc);
+      if (lvW) inp.disabled = true;
+      baris.addEventListener('click', function () { if (lvW) terkunci('fitur', 'warnasendiri'); });
+      inp.addEventListener('input', function () {
+        var c = terangkan(inp.value); if (!c) return;
+        kostum.badan = c; if (mk) mk.style.setProperty('--badan', c);
+      });
+      inp.addEventListener('change', function () { simpanKostum(); aktivitas(); });
+      cIsi.appendChild(baris);
     } else if (tabAktif === 'kar') {
       KAR.forEach(function (k) {
         cIsi.appendChild(chip(k[1], k[0] === karakter, 0, function () {
@@ -871,6 +918,7 @@
     if (mk) {
       KAT.forEach(function (sl) { mk.setAttribute('data-' + sl.id, kostum[sl.id] || ''); });
       mk.style.setProperty('--badan', kostum.badan);
+      mk.setAttribute('data-anggota', kostum.anggota || '');
     }
     gambarPanel();
   }
