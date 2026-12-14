@@ -1,6 +1,7 @@
 import { dompet, BATAS } from "./kredit.js";
 import { akun, tokenDari, emailDari } from "./auth.js";
 import { CORS } from "./balas.js";
+import { kodeBaru, tampilKode, bakukanKode, periksaBuat, buatCsv } from "./undangan.js";
 import { ambil, segarkan, dasarAkun, gabung, terapkan, TINGKAT, BAWAAN, MODEL_SAH } from "./pengaturan.js";
 const enc = new TextEncoder();
 async function samaKunci(a, b) {
@@ -209,6 +210,46 @@ export async function adminHandler(request, env) {
     segarkan();
     if (dari !== b.tingkat) await bk.tambahLog({ jenis: "vip", uid: b.uid, email: peta[b.uid].email, dari: dari || "-", ke: b.tingkat || "-", oleh: "admin" });
     return json({ ok: true, tingkat: b.tingkat });
+  }
+
+  // Kode undangan: daftar, buat, matikan/aktifkan.
+  if (p === "/api/admin/undangan" && !post) {
+    const u = await buku(env).kodeDaftar();
+    const kini = Date.now();
+    const daftar = Object.entries(u).map(([kode, v]) => ({
+      kode: tampilKode(kode), tingkat: v.tingkat, setuju: v.setuju, maks: v.maks, dipakai: v.dipakai.length,
+      pengguna: v.dipakai.map((x) => x.email || x.uid), dibuat: v.dibuat, berakhir: v.berakhir || "", catatan: v.catatan || "",
+      status: !v.aktif ? "mati" : (v.berakhir && Date.parse(v.berakhir) < kini) ? "kedaluwarsa" : v.dipakai.length >= v.maks ? "habis" : "aktif",
+    }));
+    daftar.sort((x, y) => String(y.dibuat).localeCompare(String(x.dibuat)));
+    return json({ undangan: daftar, tingkat: TINGKAT });
+  }
+  if (p === "/api/admin/undangan" && post) {
+    const h = periksaBuat(await bacaJson(request));
+    if (h.galat) return json({ error: h.galat }, 400);
+    const { tingkat, setuju, maks, hari, catatan } = h.data;
+    const berakhir = hari ? new Date(Date.now() + hari * 86400000).toISOString() : "";
+    for (let i = 0; i < 5; i++) {
+      const kode = kodeBaru();
+      if (await buku(env).kodeBuat(kode, { tingkat, setuju, maks, berakhir, catatan })) return json({ ok: true, kode: tampilKode(kode), berakhir });
+    }
+    return json({ error: "Gagal membuat kode, coba lagi" }, 500);
+  }
+  if (p === "/api/admin/undangan/aktif" && post) {
+    const b = await bacaJson(request);
+    const kode = b && bakukanKode(b.kode);
+    if (!kode || typeof b.aktif !== "boolean") return tidakSah();
+    return (await buku(env).kodeAktif(kode, b.aktif)) ? json({ ok: true }) : json({ error: "Kode tidak ditemukan" }, 404);
+  }
+
+  // Ekspor semua pengguna ke CSV (butuh header X-Admin-Key, jadi diunduh lewat aplikasi/halaman admin).
+  if (p === "/api/admin/export.csv" && !post) {
+    const [semua, set] = await Promise.all([semuaAkun(env), ambil(env)]);
+    semua.sort((x, y) => String(x.email).localeCompare(String(y.email)));
+    const baris = [["email", "uid", "status", "pangkat_vip", "akun_bebas", "pertama_masuk", "terakhir_aktif"]];
+    for (const a of semua) baris.push([a.email, a.uid, a.status, a.bebas ? "bebas" : (set.vip[a.uid] ? set.vip[a.uid].tingkat : ""), a.bebas ? "ya" : "tidak", String(a.pertama).slice(0, 10), String(a.terakhir).slice(0, 10)]);
+    const nama = "pengguna-niko-" + new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) + ".csv";
+    return new Response(buatCsv(baris), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="' + nama + '"', "Cache-Control": "no-store" } });
   }
 
   if (p === "/api/admin/pengumuman") {

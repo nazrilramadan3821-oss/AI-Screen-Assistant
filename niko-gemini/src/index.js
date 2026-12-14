@@ -6,6 +6,7 @@ import { ambil, dasarAkun, denganKepribadian } from "./pengaturan.js";
 import { CORS, reply, galat } from "./balas.js";
 import { denganKredit, belumMasuk } from "./potong.js";
 import { solve } from "./solve.js";
+import { tebusKode } from "./undangan.js";
 import { keFormatPesan, cadanganLuar } from "./cadangan2.js";
 export { Kredit } from "./kredit.js";
 
@@ -44,6 +45,7 @@ async function rute(req, env) {
     return reply({ ...(await dompet(env, uid).sisa(dasar.batas)), tingkat: bebas(env, uid) ? "bebas" : dasar.tingkat, perawatan: set.perawatan.aktif });
   }
   if (url.pathname === "/api/solve") return solve(req, env);
+  if (url.pathname === "/api/undangan/pakai" && req.method === "POST") return tebusKode(req, env);
 
   // Kurs mata uang (gratis, tanpa kunci). Hanya untuk pengguna yang sudah masuk; di-cache 1 jam.
   if (url.pathname === "/api/kurs") {

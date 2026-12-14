@@ -119,6 +119,61 @@ export class Kredit extends DurableObject {
       });
     } catch (e) {}
   }
+  // ---- Kode undangan (disimpan di objek "__daftar__") ----
+  async kodeBuat(kode, isi) {
+    const u = (await this.ctx.storage.get("undangan")) || {};
+    if (u[kode]) return false;
+    u[kode] = { ...isi, dibuat: new Date().toISOString(), aktif: true, dipakai: [] };
+    await this.ctx.storage.put("undangan", u);
+    await this.tambahLog({ jenis: "undangan", ke: "buat " + kode.slice(0, 3) + "…", oleh: "admin" });
+    return true;
+  }
+  async kodeDaftar() {
+    return (await this.ctx.storage.get("undangan")) || {};
+  }
+  async kodeAktif(kode, aktif) {
+    const u = (await this.ctx.storage.get("undangan")) || {};
+    if (!u[kode]) return false;
+    u[kode].aktif = aktif === true;
+    await this.ctx.storage.put("undangan", u);
+    await this.tambahLog({ jenis: "undangan", ke: (aktif ? "aktifkan " : "matikan ") + kode.slice(0, 3) + "…", oleh: "admin" });
+    return true;
+  }
+  // Seluruh penebusan dikerjakan di sini sekaligus, jadi dua orang yang memakai kode terakhir bersamaan
+  // tidak bisa melewati batas pemakaian. Maksimal 5 percobaan gagal per akun per 10 menit.
+  async kodeTebus(uid, email, kode, urutanTingkat) {
+    const kini = Date.now();
+    const salah = (await this.ctx.storage.get("undanganSalah")) || {};
+    const lama = (salah[uid] || []).filter((t) => kini - t < 600000);
+    if (lama.length >= 5) return { galat: "terlalu_sering" };
+    const gagal = async () => {
+      lama.push(kini);
+      salah[uid] = lama;
+      for (const [k, v] of Object.entries(salah)) if (!v.some((t) => kini - t < 600000)) delete salah[k];
+      await this.ctx.storage.put("undanganSalah", salah);
+      return { galat: "tidak_berlaku" };
+    };
+    const u = (await this.ctx.storage.get("undangan")) || {};
+    const k = kode ? u[kode] : null;
+    if (!k || !k.aktif || (k.berakhir && Date.parse(k.berakhir) < kini)) return gagal();
+    if (k.dipakai.some((x) => x.uid === uid)) return { galat: "sudah_dipakai" };
+    if (k.dipakai.length >= k.maks) return gagal();
+    k.dipakai.push({ uid, email, t: new Date(kini).toISOString() });
+    await this.ctx.storage.put("undangan", u);
+    // Pangkat hanya naik: kode perak tidak menurunkan akun yang sudah emas.
+    const set = (await this.ctx.storage.get("pengaturan")) || {};
+    set.vip = set.vip || {};
+    const sekarang = set.vip[uid] ? set.vip[uid].tingkat : null;
+    let tingkatAkhir = sekarang;
+    if (k.tingkat && urutanTingkat.indexOf(k.tingkat) > urutanTingkat.indexOf(sekarang)) {
+      set.vip[uid] = { tingkat: k.tingkat, email, sejak: (set.vip[uid] && set.vip[uid].sejak) || new Date(kini).toISOString() };
+      await this.ctx.storage.put("pengaturan", set);
+      tingkatAkhir = k.tingkat;
+      await this.tambahLog({ jenis: "vip", uid, email, dari: sekarang || "-", ke: k.tingkat, oleh: "kode undangan" });
+    }
+    await this.tambahLog({ jenis: "undangan", uid, email, ke: "pakai " + kode.slice(0, 3) + "…", oleh: "pengguna" });
+    return { ok: true, setuju: k.setuju === true, tingkatAkhir };
+  }
   async semua() {
     return (await this.ctx.storage.get("daftar")) || {};
   }
