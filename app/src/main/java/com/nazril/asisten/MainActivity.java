@@ -420,6 +420,28 @@ public void bukaVideo() {
             android.widget.Toast.makeText(MainActivity.this, "Tidak bisa membuka pengaturan notifikasi", android.widget.Toast.LENGTH_SHORT).show();
         }
     }
+    @JavascriptInterface public void mintaPengumuman(String id) {
+        new Thread(() -> {
+            String hasil;
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/pengumuman").openConnection();
+                c.setRequestMethod("GET");
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(10000);
+                java.io.InputStream in = c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream();
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                hasil = bo.toString("UTF-8");
+            } catch (Exception e) {
+                hasil = "{}";
+            }
+            final String h = org.json.JSONObject.quote(hasil);
+            final String idq = org.json.JSONObject.quote(id);
+            runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + h + ")", null));
+        }).start();
+    }
     @JavascriptInterface public void mintaKredit(String id) {
         new Thread(() -> {
             String hasil;

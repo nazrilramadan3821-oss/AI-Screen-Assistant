@@ -9,14 +9,45 @@ export const hariWITA = (t = Date.now()) => new Date(t + 8 * 3600000).toISOStrin
 
 // Satu objek untuk satu akun. Hitungannya tidak bisa diubah dari HP.
 export class Kredit extends DurableObject {
+  // Jatah akun ini: nilai bawaan BATAS, kecuali admin menetapkan angka khusus.
+  async batas() {
+    return { ...BATAS, ...((await this.ctx.storage.get("kuota")) || {}) };
+  }
   async data() {
     const hari = hariWITA();
     const d = await this.ctx.storage.get("data");
+    if (d && d.hari !== hari) await this.arsip(d); // simpan hari lama ke riwayat (sekali per hari)
     return d && d.hari === hari ? d : { hari, chat: 0, gambar: 0, layar: 0, sapaan: 0 };
+  }
+  async arsip(d) {
+    const r = (await this.ctx.storage.get("riwayat")) || {};
+    if (r[d.hari]) return;
+    r[d.hari] = { chat: d.chat || 0, gambar: d.gambar || 0, layar: d.layar || 0, sapaan: d.sapaan || 0 };
+    const kunci = Object.keys(r).sort();
+    while (kunci.length > 30) delete r[kunci.shift()];
+    await this.ctx.storage.put("riwayat", r);
+  }
+  async riwayat() {
+    const d = await this.data();
+    const r = { ...((await this.ctx.storage.get("riwayat")) || {}) };
+    r[d.hari] = { chat: d.chat, gambar: d.gambar, layar: d.layar, sapaan: d.sapaan };
+    return r;
+  }
+  async aturKuota(k) {
+    const sekarang = (await this.ctx.storage.get("kuota")) || {};
+    for (const j of Object.keys(BATAS)) {
+      if (!(j in k)) continue;
+      if (k[j] === null) delete sekarang[j];
+      else if (Number.isInteger(k[j]) && k[j] >= 0 && k[j] <= 100000) sekarang[j] = k[j];
+    }
+    if (Object.keys(sekarang).length) await this.ctx.storage.put("kuota", sekarang);
+    else await this.ctx.storage.delete("kuota");
+    return this.batas();
   }
   async pakai(jenis) {
     const d = await this.data();
-    if (d[jenis] >= BATAS[jenis]) return { ok: false, hari: d.hari };
+    const b = await this.batas();
+    if (d[jenis] >= b[jenis]) return { ok: false, hari: d.hari };
     d[jenis]++;
     await this.ctx.storage.put("data", d);
     return { ok: true, hari: d.hari };
@@ -31,13 +62,61 @@ export class Kredit extends DurableObject {
     const l = (await this.ctx.storage.get("daftar")) || {};
     const lama = l[uid];
     if (lama && lama.email === email && Date.now() - Date.parse(lama.terakhir) < 600000) return;
-    l[uid] = { email, terakhir: new Date().toISOString() };
+    const kini = new Date().toISOString();
+    l[uid] = { ...(lama || {}), email, terakhir: kini, pertama: (lama && lama.pertama) || kini };
     await this.ctx.storage.put("daftar", l);
+    if (!lama) {
+      await this.tambahLog({ jenis: "daftar", uid, email, ke: "menunggu", oleh: "pengguna" });
+      await this.kabari("🆕 Pendaftar baru di Niko: " + (email || uid) + "\nStatus: menunggu persetujuan.");
+    }
+  }
+  // Salinan status akun di daftar, supaya hitungan dan filter tidak perlu menanyai tiap akun.
+  async isiStatus(uid, status) {
+    const l = (await this.ctx.storage.get("daftar")) || {};
+    if (!l[uid] || l[uid].status === status) return;
+    l[uid].status = status;
+    await this.ctx.storage.put("daftar", l);
+  }
+  async isiStatusBanyak(peta) {
+    const l = (await this.ctx.storage.get("daftar")) || {};
+    for (const [uid, st] of Object.entries(peta)) if (l[uid]) l[uid].status = st;
+    await this.ctx.storage.put("daftar", l);
+  }
+  // Log aktivitas admin (200 terbaru). Disimpan di objek "__daftar__".
+  async tambahLog(e) {
+    const g = (await this.ctx.storage.get("log")) || [];
+    g.push({ t: new Date().toISOString(), ...e });
+    await this.ctx.storage.put("log", g.slice(-200));
+  }
+  async log(sejak) {
+    const g = (await this.ctx.storage.get("log")) || [];
+    return sejak ? g.filter((x) => x.t > sejak) : g;
+  }
+  async aturPengumuman(p) {
+    if (!p) await this.ctx.storage.delete("pengumuman");
+    else await this.ctx.storage.put("pengumuman", p);
+  }
+  async pengumuman() {
+    const p = await this.ctx.storage.get("pengumuman");
+    if (!p) return null;
+    if (p.berakhir && Date.parse(p.berakhir) < Date.now()) return null;
+    return p;
+  }
+  // Kabar ke Telegram admin (opsional: aktif kalau TELEGRAM_TOKEN dan TELEGRAM_CHAT diisi).
+  async kabari(teks) {
+    const { TELEGRAM_TOKEN: t, TELEGRAM_CHAT: c } = this.env;
+    if (!t || !c) return;
+    try {
+      await fetch("https://api.telegram.org/bot" + t + "/sendMessage", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: c, text: teks }),
+      });
+    } catch (e) {}
   }
   async semua() {
     return (await this.ctx.storage.get("daftar")) || {};
   }
-  async lonjakan() {
+  async lonjakan(uid) {
     const BATAS_LONJAKAN = 40; // permintaan per menit yang masih wajar
     const sekarang = Date.now();
     let w = (await this.ctx.storage.get("waktu")) || [];
@@ -47,6 +126,14 @@ export class Kredit extends DurableObject {
     if (w.length > BATAS_LONJAKAN && (await this.cekStatus()) === "disetujui") {
       await this.ctx.storage.put("status", "diblokir");
       await this.ctx.storage.put("alasanBlokir", "otomatis: " + w.length + " permintaan dalam 1 menit");
+      if (uid) {
+        try {
+          const buku = this.env.KREDIT.get(this.env.KREDIT.idFromName("__daftar__"));
+          await buku.isiStatus(uid, "diblokir");
+          await buku.tambahLog({ jenis: "status", uid, ke: "diblokir", oleh: "otomatis", alasan: w.length + " permintaan/menit" });
+          await buku.kabari("⛔ Akun diblokir otomatis (aktivitas tidak wajar): " + uid);
+        } catch (e) {}
+      }
       return true;
     }
     return false;
@@ -55,11 +142,17 @@ export class Kredit extends DurableObject {
     return (await this.ctx.storage.get("status")) || "menunggu";
   }
   async aturStatus(s) {
-    if (["menunggu", "disetujui", "diblokir"].includes(s)) await this.ctx.storage.put("status", s);
+    if (!["menunggu", "disetujui", "diblokir"].includes(s)) return;
+    await this.ctx.storage.put("status", s);
+    if (s !== "diblokir") await this.ctx.storage.delete("alasanBlokir");
+  }
+  async alasan() {
+    return (await this.ctx.storage.get("alasanBlokir")) || "";
   }
   async sisa() {
     const d = await this.data();
-    const satu = j => ({ sisa: Math.max(0, BATAS[j] - (d[j] || 0)), batas: BATAS[j] });
+    const B = await this.batas();
+    const satu = j => ({ sisa: Math.max(0, B[j] - (d[j] || 0)), batas: B[j] });
     return { chat: satu("chat"), gambar: satu("gambar"), layar: satu("layar"), sapaan: satu("sapaan") };
   }
 }

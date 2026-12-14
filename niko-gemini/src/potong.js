@@ -12,7 +12,7 @@ export async function denganKredit(req, env, jenis, kerja) {
   const d = dompet(env, uid);
   const st = await d.cekStatus();
   if (st !== "disetujui") return galat(403, st === "diblokir" ? "Akunmu diblokir. Hubungi admin lewat TikTok: nazz38210 atau Discord: https://discord.gg/BHGxGFGph" : "Akun kamu menunggu persetujuan admin.", "MENUNGGU");
-  if (await d.lonjakan()) return galat(403, "Akunmu diblokir otomatis karena aktivitas tidak wajar. Kalau ini salah, hubungi admin lewat TikTok: nazz38210 atau Discord: https://discord.gg/BHGxGFGph", "DIBLOKIR");
+  if (await d.lonjakan(uid)) return galat(403, "Akunmu diblokir otomatis karena aktivitas tidak wajar. Kalau ini salah, hubungi admin lewat TikTok: nazz38210 atau Discord: https://discord.gg/BHGxGFGph", "DIBLOKIR");
   const p = await d.pakai(jenis);
   if (!p.ok) {
     const nama = jenis === "layar" ? "Batas scan layar" : "Kredit " + jenis;

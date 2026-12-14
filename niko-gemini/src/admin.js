@@ -1,5 +1,6 @@
-import { dompet } from "./kredit.js";
+import { dompet, BATAS } from "./kredit.js";
 import { akun, tokenDari, emailDari } from "./auth.js";
+import { CORS } from "./balas.js";
 const enc = new TextEncoder();
 async function samaKunci(a, b) {
   const [p, q] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(a)), crypto.subtle.digest("SHA-256", enc.encode(b))]);
@@ -9,42 +10,180 @@ async function samaKunci(a, b) {
   return d === 0;
 }
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
-async function daftarPengguna(env) {
-  const buku = await env.KREDIT.get(env.KREDIT.idFromName("__daftar__")).semua();
-  const urut = Object.entries(buku).sort((x, y) => String(y[1].terakhir).localeCompare(String(x[1].terakhir))).slice(0, 40);
-  const bebasList = String(env.AKUN_BEBAS || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
-  const hasil = await Promise.all(urut.map(async ([uid, v]) => {
-    const d = dompet(env, uid);
-    const [s, st] = await Promise.all([d.sisa(), d.cekStatus()]);
-    const gratis = bebasList.includes(String(uid).toLowerCase()) || bebasList.includes(String(v.email || "").toLowerCase());
-    return { uid, status: gratis ? "disetujui" : st, email: v.email || uid, chat: s.chat.batas - s.chat.sisa, gambar: s.gambar.batas - s.gambar.sisa, sapaan: s.sapaan.batas - s.sapaan.sisa, layar: s.layar.batas - s.layar.sisa, terakhir: String(v.terakhir).slice(0, 10) };
-  }));
-  const rank = { menunggu: 0, disetujui: 1, diblokir: 2 };
-  return hasil.sort((a, b) => rank[a.status] - rank[b.status]);
+const buku = (env) => env.KREDIT.get(env.KREDIT.idFromName("__daftar__"));
+const STATUS = ["menunggu", "disetujui", "diblokir"];
+const RANK = { menunggu: 0, disetujui: 1, diblokir: 2 };
+const SUBREQUEST_MAKS = 150; // batas aman jumlah akun yang dibaca per permintaan
+
+function bebasDaftar(env) {
+  return String(env.AKUN_BEBAS || "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
 }
+const akunBebas = (list, uid, email) => list.includes(String(uid).toLowerCase()) || list.includes(String(email || "").toLowerCase());
+
+// Daftar semua akun dengan status terkini. Akun lama yang belum punya salinan status dilengkapi sekali.
+async function semuaAkun(env) {
+  const b = buku(env);
+  const peta = await b.semua();
+  const bebas = bebasDaftar(env);
+  const kosong = Object.keys(peta).filter((u) => !peta[u].status).slice(0, SUBREQUEST_MAKS);
+  if (kosong.length) {
+    const isi = {};
+    await Promise.all(kosong.map(async (u) => { isi[u] = await dompet(env, u).cekStatus(); }));
+    await b.isiStatusBanyak(isi);
+    for (const u of kosong) peta[u].status = isi[u];
+  }
+  return Object.entries(peta).map(([uid, v]) => ({
+    uid, email: v.email || uid, pertama: v.pertama || "", terakhir: v.terakhir || "",
+    status: akunBebas(bebas, uid, v.email) ? "disetujui" : (v.status || "menunggu"),
+    bebas: akunBebas(bebas, uid, v.email),
+  }));
+}
+
+const pakaiAngka = (s, d) => ({ chat: s.chat.batas - s.chat.sisa, gambar: s.gambar.batas - s.gambar.sisa, sapaan: s.sapaan.batas - s.sapaan.sisa, layar: s.layar.batas - s.layar.sisa });
+
+async function daftarPengguna(env, url) {
+  const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+  const st = url.searchParams.get("status") || "";
+  const mulai = Math.max(0, parseInt(url.searchParams.get("offset") || "0", 10) || 0);
+  const batas = Math.min(100, Math.max(1, parseInt(url.searchParams.get("limit") || "40", 10) || 40));
+  const semua = await semuaAkun(env);
+  const hitung = { semua: semua.length, menunggu: 0, disetujui: 0, diblokir: 0 };
+  for (const a of semua) hitung[a.status]++;
+  let t = semua.filter((a) => (!q || String(a.email).toLowerCase().includes(q)) && (!STATUS.includes(st) || a.status === st));
+  t.sort((x, y) => RANK[x.status] - RANK[y.status] || String(y.terakhir).localeCompare(String(x.terakhir)));
+  const halaman = t.slice(mulai, mulai + batas);
+  const users = await Promise.all(halaman.map(async (a) => {
+    const s = await dompet(env, a.uid).sisa();
+    return { uid: a.uid, status: a.status, email: a.email, ...pakaiAngka(s), terakhir: String(a.terakhir).slice(0, 10), pertama: String(a.pertama).slice(0, 10) };
+  }));
+  const berikut = mulai + batas < t.length ? mulai + batas : null;
+  return { users, total: t.length, hitung, offset: mulai, next: berikut };
+}
+
+async function detailPengguna(env, uid) {
+  const semua = await semuaAkun(env);
+  const a = semua.find((x) => x.uid === uid);
+  if (!a) return null;
+  const d = dompet(env, uid);
+  const [s, r, alasan] = await Promise.all([d.sisa(), d.riwayat(), d.alasan()]);
+  const khusus = {};
+  for (const j of Object.keys(BATAS)) if (s[j].batas !== BATAS[j]) khusus[j] = s[j].batas;
+  const batas = {};
+  for (const j of Object.keys(BATAS)) batas[j] = s[j].batas;
+  const riwayat = Object.entries(r).sort((x, y) => y[0].localeCompare(x[0])).map(([hari, v]) => ({ hari, ...v }));
+  return { uid, email: a.email, status: a.status, bebas: a.bebas, alasan: a.status === "diblokir" ? alasan : "", pertama: a.pertama, terakhir: a.terakhir, hariIni: pakaiAngka(s), batas, bawaan: BATAS, khusus, riwayat };
+}
+
+// Pemakaian semua pengguna per hari (dijumlahkan dari riwayat tiap akun).
+async function statistik(env, hari) {
+  const semua = (await semuaAkun(env)).sort((x, y) => String(y.terakhir).localeCompare(String(x.terakhir))).slice(0, SUBREQUEST_MAKS);
+  const jumlah = {};
+  await Promise.all(semua.map(async (a) => {
+    const r = await dompet(env, a.uid).riwayat();
+    for (const [h, v] of Object.entries(r)) {
+      const j = (jumlah[h] ||= { hari: h, chat: 0, gambar: 0, layar: 0, sapaan: 0, aktif: 0 });
+      j.chat += v.chat; j.gambar += v.gambar; j.layar += v.layar; j.sapaan += v.sapaan;
+      if (v.chat + v.gambar + v.layar + v.sapaan > 0) j.aktif++;
+    }
+  }));
+  const harian = Object.values(jumlah).sort((x, y) => y.hari.localeCompare(x.hari)).slice(0, hari).reverse();
+  const total = harian.reduce((n, h) => ({ chat: n.chat + h.chat, gambar: n.gambar + h.gambar, layar: n.layar + h.layar, sapaan: n.sapaan + h.sapaan }), { chat: 0, gambar: 0, layar: 0, sapaan: 0 });
+  return { harian, total, akunDibaca: semua.length };
+}
+
 export async function catatPengguna(request, env) {
   const token = tokenDari(request);
   if (!token) return;
   const uid = await akun(token);
   if (!uid) return;
-  await env.KREDIT.get(env.KREDIT.idFromName("__daftar__")).catat(uid, emailDari(uid));
+  await buku(env).catat(uid, emailDari(uid));
 }
+
+async function bacaJson(request) {
+  try { return await request.json(); } catch (e) { return null; }
+}
+const tidakSah = () => json({ error: "Data tidak sah" }, 400);
+
 export async function adminHandler(request, env) {
-  const p = new URL(request.url).pathname;
-  if (p === "/admin") return new Response(HALAMAN, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex" } });
-  if (p === "/api/admin/users") {
-    const k = request.headers.get("X-Admin-Key") || "";
-    if (!env.ADMIN_KEY || !(await samaKunci(k, env.ADMIN_KEY))) return json({ error: "Kunci salah" }, 403);
-    return json({ users: await daftarPengguna(env) });
+  const url = new URL(request.url);
+  const p = url.pathname;
+  // Pengumuman untuk semua pengguna aplikasi (tanpa kunci; isinya memang publik).
+  if (p === "/api/pengumuman") {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+    const a = await buku(env).pengumuman();
+    return new Response(JSON.stringify({ pengumuman: a ? { id: a.id, judul: a.judul, teks: a.teks } : null }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } });
   }
-  if (p === "/api/admin/status" && request.method === "POST") {
-    const k = request.headers.get("X-Admin-Key") || "";
-    if (!env.ADMIN_KEY || !(await samaKunci(k, env.ADMIN_KEY))) return json({ error: "Kunci salah" }, 403);
-    let b;
-    try { b = await request.json(); } catch (e) { return json({ error: "Data tidak sah" }, 400); }
-    if (!b || typeof b.uid !== "string" || !["menunggu", "disetujui", "diblokir"].includes(b.status)) return json({ error: "Data tidak sah" }, 400);
+  if (p === "/admin") return new Response(HALAMAN, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex" } });
+  if (!p.startsWith("/api/admin/")) return null;
+  const k = request.headers.get("X-Admin-Key") || "";
+  if (!env.ADMIN_KEY || !(await samaKunci(k, env.ADMIN_KEY))) return json({ error: "Kunci salah" }, 403);
+  const post = request.method === "POST";
+
+  if (p === "/api/admin/users") return json(await daftarPengguna(env, url));
+
+  if (p === "/api/admin/user") {
+    const d = await detailPengguna(env, url.searchParams.get("uid") || "");
+    return d ? json(d) : json({ error: "Akun tidak ditemukan" }, 404);
+  }
+
+  if (p === "/api/admin/status" && post) {
+    const b = await bacaJson(request);
+    if (!b || typeof b.uid !== "string" || !STATUS.includes(b.status)) return tidakSah();
+    const bk = buku(env);
+    const peta = await bk.semua();
+    if (!peta[b.uid]) return json({ error: "Akun tidak ditemukan" }, 404);
+    const dari = await dompet(env, b.uid).cekStatus();
     await dompet(env, b.uid).aturStatus(b.status);
+    await bk.isiStatus(b.uid, b.status);
+    if (dari !== b.status) await bk.tambahLog({ jenis: "status", uid: b.uid, email: peta[b.uid].email, dari, ke: b.status, oleh: "admin" });
     return json({ ok: true });
+  }
+
+  if (p === "/api/admin/kuota" && post) {
+    const b = await bacaJson(request);
+    if (!b || typeof b.uid !== "string") return tidakSah();
+    const bk = buku(env);
+    const peta = await bk.semua();
+    if (!peta[b.uid]) return json({ error: "Akun tidak ditemukan" }, 404);
+    const k = {};
+    for (const j of Object.keys(BATAS)) {
+      if (!(j in b)) continue;
+      if (b[j] !== null && !(Number.isInteger(b[j]) && b[j] >= 0 && b[j] <= 100000)) return tidakSah();
+      k[j] = b[j];
+    }
+    if (!Object.keys(k).length) return tidakSah();
+    const baru = await dompet(env, b.uid).aturKuota(k);
+    await bk.tambahLog({ jenis: "kuota", uid: b.uid, email: peta[b.uid].email, ke: JSON.stringify(k), oleh: "admin" });
+    return json({ ok: true, batas: baru });
+  }
+
+  if (p === "/api/admin/stats") {
+    const h = Math.min(30, Math.max(1, parseInt(url.searchParams.get("hari") || "14", 10) || 14));
+    return json(await statistik(env, h));
+  }
+
+  if (p === "/api/admin/log") {
+    const sejak = url.searchParams.get("sejak") || "";
+    const maks = Math.min(200, Math.max(1, parseInt(url.searchParams.get("limit") || "50", 10) || 50));
+    const [g, peta] = await Promise.all([buku(env).log(sejak), buku(env).semua()]);
+    const log = g.slice(-maks).reverse().map((e) => ({ ...e, email: e.email || (peta[e.uid] && peta[e.uid].email) || e.uid }));
+    return json({ log });
+  }
+
+  if (p === "/api/admin/pengumuman") {
+    const bk = buku(env);
+    if (!post) return json({ pengumuman: await bk.pengumuman() });
+    const b = await bacaJson(request);
+    if (!b || typeof b !== "object") return tidakSah();
+    const teks = String(b.teks || "").trim();
+    if (!teks) { await bk.aturPengumuman(null); await bk.tambahLog({ jenis: "pengumuman", ke: "dihapus", oleh: "admin" }); return json({ ok: true, pengumuman: null }); }
+    if (teks.length > 500) return json({ error: "Pesan terlalu panjang (maks 500 huruf)" }, 400);
+    const hari = b.hari == null ? 0 : b.hari;
+    if (!Number.isInteger(hari) || hari < 0 || hari > 365) return tidakSah();
+    const a = { id: Date.now().toString(36), judul: String(b.judul || "").trim().slice(0, 80), teks, dibuat: new Date().toISOString(), berakhir: hari ? new Date(Date.now() + hari * 86400000).toISOString() : "" };
+    await bk.aturPengumuman(a);
+    await bk.tambahLog({ jenis: "pengumuman", ke: teks.slice(0, 60), oleh: "admin" });
+    return json({ ok: true, pengumuman: a });
   }
   return null;
 }
