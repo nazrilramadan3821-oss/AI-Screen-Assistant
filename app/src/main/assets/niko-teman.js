@@ -66,7 +66,7 @@
   document.head.appendChild(st);
 
   // ================= maskot 2D (gaya kartun, efek berbeda tiap emosi) =================
-  var NAMA = ['tenang', 'ceria', 'marah', 'sedih', 'cinta', 'pikir', 'takut', 'kaget'];
+  var NAMA = ['tenang', 'ceria', 'marah', 'sedih', 'cinta', 'pikir', 'takut', 'kaget', 'tidur'];
   var css2 =
     '#temanLayar .t-melayang{display:grid;place-items:center}' +
     '#temanLayar[data-k="maskot"] .t-bayang,#temanLayar[data-k="maskot"] .t-cincin{display:none}' +
@@ -118,6 +118,37 @@
   var st2 = document.createElement('style');
   st2.textContent = css2;
   document.head.appendChild(st2);
+
+  var css3 =
+    '.mk .pil{fill:var(--badan,#f6f7fb)}' +
+    '.mk .wj{transform:translate(var(--lx,0px),var(--ly,0px));transition:opacity .25s,transform .18s ease-out}' +
+    '.mk .aks{display:none}' +
+    '.mk[data-aks="topi"] .aks-topi,.mk[data-aks="mahkota"] .aks-mahkota,.mk[data-aks="kacamata"] .aks-kacamata,.mk[data-aks="pita"] .aks-pita,.mk[data-aks="headphone"] .aks-headphone{display:block}' +
+    '.mk .zz{animation:tZ 2.4s ease-in-out infinite}.mk .zz.b{animation-delay:.8s}.mk .zz.c{animation-delay:1.6s}' +
+    '.mk[data-e="tidur"] .gerak{animation:tLunglai 5s ease-in-out infinite}' +
+    '.mk.colek .gerak{animation:tColek .45s ease-out!important}' +
+    '.mk.mic .bars{opacity:1}' +
+    '.mk.mic .br{animation:none;transform:scaleY(calc(.3 + var(--lvl,0)*var(--f,1)*1.8));transition:transform .09s}' +
+    '@keyframes tZ{0%{transform:translate(0,8px);opacity:0}30%{opacity:1}100%{transform:translate(10px,-18px);opacity:0}}' +
+    '@keyframes tColek{0%{transform:scale(1,1)}30%{transform:scale(1.12,.84)}60%{transform:scale(.94,1.1)}100%{transform:scale(1,1)}}' +
+    '#temanLayar .t-gelembung{position:relative}' +
+    '.t-gelembung .k{opacity:.55;transition:opacity .3s,color .3s}.t-gelembung .k.lalu{opacity:.85}' +
+    '.t-gelembung .k.now{opacity:1;color:var(--aura);font-weight:600}' +
+    '#temanLayar #tMik[aria-pressed="true"]{background:var(--aura);color:#060a14;border-color:transparent}' +
+    '#temanLayar .t-panel{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:14px 16px calc(18px + env(safe-area-inset-bottom));' +
+      'background:var(--panel);border-top:1px solid var(--line);border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.5)}' +
+    '#temanLayar .t-panel[hidden]{display:none}' +
+    '.t-ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}' +
+    '.t-pl{color:var(--mut);font-size:12.5px;margin:10px 0 6px}' +
+    '.t-chips{display:flex;flex-wrap:wrap;gap:8px}' +
+    '.t-chip{padding:8px 14px;border-radius:99px;background:var(--raise);border:1px solid var(--line);font-size:13.5px}' +
+    '.t-chip[aria-pressed="true"]{background:var(--aura);border-color:transparent;color:#060a14;font-weight:700}' +
+    '.t-dot{width:34px;height:34px;border-radius:50%;border:2px solid var(--line)}' +
+    '.t-dot[aria-pressed="true"]{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--aura)}' +
+    '@media (prefers-reduced-motion:reduce){.mk *{animation:none!important}}';
+  var st3 = document.createElement('style');
+  st3.textContent = css3;
+  document.head.appendChild(st3);
 
   function maskotSVG() {
     var K = 'fill="none" stroke="#161a2b" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"';
@@ -171,10 +202,21 @@
          '<path class="tetes" d="M244 150q-9 16 0 22q9-6 0-22z" fill="#8fd3ff"/></g>';
     o += '<g class="wj wj-kaget">' + mata(120, 178, 11, 16) + mata(200, 178, 11, 16) + '<ellipse class="mu" cx="160" cy="214" rx="10" ry="13" fill="#161a2b"/></g>';
     o += '<g class="mb"><ellipse cx="160" cy="208" rx="15" ry="11" fill="#161a2b"/></g>';
+    o += '<g class="wj wj-tidur"><path d="M104 184q16 12 32 0M184 184q16 12 32 0" ' + K + '/><ellipse class="mu" cx="160" cy="212" rx="6" ry="5" fill="#161a2b"/></g>';
+    o += '<g class="fx fx-tidur"><text class="zz" x="236" y="104" font-size="34" font-weight="800" fill="#94a3b8" font-family="sans-serif">Z</text>' +
+         '<text class="zz b" x="262" y="74" font-size="26" font-weight="800" fill="#94a3b8" font-family="sans-serif">z</text>' +
+         '<text class="zz c" x="280" y="48" font-size="20" font-weight="800" fill="#94a3b8" font-family="sans-serif">z</text></g>';
+    // aksesori (kostum)
+    o += '<g class="aks aks-topi"><polygon points="126,114 194,114 160,48" fill="#ff6b9d" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M139 92h42M133 104h54" stroke="#fff" stroke-width="5" opacity=".7"/><circle cx="160" cy="46" r="9" fill="#ffd60a"/></g>';
+    o += '<g class="aks aks-mahkota"><path d="M112 118L118 76L140 98L160 66L180 98L202 76L208 118Z" fill="#ffd60a" stroke="#e0a800" stroke-width="5" stroke-linejoin="round"/><circle cx="160" cy="92" r="6" fill="#ff4d8d"/><circle cx="126" cy="104" r="4.5" fill="#22d3ee"/><circle cx="194" cy="104" r="4.5" fill="#22d3ee"/></g>';
+    o += '<g class="aks aks-kacamata"><circle cx="120" cy="180" r="27" fill="rgba(120,200,255,.16)" stroke="#161a2b" stroke-width="6"/><circle cx="200" cy="180" r="27" fill="rgba(120,200,255,.16)" stroke="#161a2b" stroke-width="6"/><path d="M147 178q13-8 26 0" fill="none" stroke="#161a2b" stroke-width="6"/></g>';
+    o += '<g class="aks aks-pita"><path d="M236 124L276 104V144Z" fill="#ff5fa2"/><path d="M236 124L196 104V144Z" fill="#ff5fa2"/><circle cx="236" cy="124" r="10" fill="#ff8fc2"/></g>';
+    o += '<g class="aks aks-headphone"><path d="M58 178C58 70 262 70 262 178" fill="none" stroke="#334155" stroke-width="12" stroke-linecap="round"/><rect x="40" y="152" width="26" height="52" rx="12" fill="var(--aura)"/><rect x="254" y="152" width="26" height="52" rx="12" fill="var(--aura)"/></g>';
     o += '</g>';
     // batang suara
     o += '<g class="bars" transform="translate(160 289)">';
-    for (var i = 0; i < 7; i++) o += '<rect class="br" x="' + (-39 + i * 12) + '" y="-6" width="6" height="12" rx="3" fill="var(--aura)"/>';
+    var FB = [.6, 1, .8, 1.2, .9, 1.1, .7];
+    for (var i = 0; i < 7; i++) o += '<rect class="br" style="--f:' + FB[i] + '" x="' + (-39 + i * 12) + '" y="-6" width="6" height="12" rx="3" fill="var(--aura)"/>';
     o += '</g></svg>';
     return o;
   }
@@ -197,6 +239,7 @@
     '<div class="t-atas">' +
       '<button class="icon-btn" id="tKembali" aria-label="Kembali"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>' +
       '<div class="t-judul"><b>Teman</b><small id="tMood">Tenang</small></div>' +
+      '<button class="icon-btn" id="tKostum" aria-label="Kostum"><svg viewBox="0 0 24 24"><path d="M8 4 4 7l2 3 2-1v11h8V9l2 1 2-3-4-3c-.5 1.5-2 2.5-4 2.5S8.5 5.5 8 4z"/></svg></button>' +
       '<button class="icon-btn" id="tGanti" aria-label="Ganti karakter"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></button>' +
       '<button class="icon-btn" id="tSuara" aria-label="Bacakan jawaban" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>' +
     '</div>' +
@@ -234,6 +277,7 @@
       kotak.innerHTML = maskotSVG();
       mk = kotak.querySelector('.mk');
       siap = true;
+      terapKostum();
       terapkan(kini ? kini.e : 'smile_soft', true);
     } else {
       frame = document.createElement('iframe');
@@ -259,6 +303,11 @@
   var TENANG = ['tenang', null, '#2dd4bf', 3.4, 'stand', 'Tenang'];
   var HORE = ['hore', 'goyang', 'thumbs', 'nod', 'dance'];
   var kini = null, tBalik = 0, bicaraAktif = false, tKetik = 0;
+  var menjawab = false, micOn = false, micGalat = 0, tMic = 0, hLama = null;
+  var tBangun = 0, tidurAktif = false, tTerakhir = Date.now(), tCek = 0, tMata = 0, ketukan = [], panelBuka = false;
+  var kar = null;
+  var kostum = { aks: '', badan: '#f6f7fb' };
+  try { var kk = JSON.parse(localStorage.getItem('teman-kostum') || 'null'); if (kk) { kostum.aks = kk.aks || ''; kostum.badan = kk.badan || kostum.badan; } } catch (e) {}
 
   function kelompok(e) {
     for (var i = 0; i < KEL.length; i++) if (KEL[i][1].test(e)) return KEL[i];
@@ -268,6 +317,7 @@
     try { if (frame && siap && frame.contentWindow && frame.contentWindow[fn]) frame.contentWindow[fn](a, b); } catch (e) {}
   }
   function terapkan(e, tanpaPose) {
+    tidurAktif = false;
     var k = kelompok(e);
     kini = { e: e, k: k };
     ov.style.setProperty('--aura', k[2]);
@@ -288,6 +338,7 @@
   // ================= teks gelembung =================
   function bersih(t) { return String(t || '').replace(/```[\s\S]*?```/g, ' [kode] ').replace(/[#*`_>|]/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); }
   function isiGelembung(t, diam) {
+    if (kar) { kar.t.forEach(clearTimeout); kar = null; }
     gel.textContent = t;
     gel.classList.toggle('diam', !!diam);
     gel.scrollTop = 0;
@@ -298,7 +349,7 @@
   }
   // jawaban yang sedang mengalir di layar utama ikut tampil di gelembung
   var pengamat = new MutationObserver(function () {
-    if (!terbuka) return;
+    if (!terbuka || kar) return;
     var t = jawabanTerakhir();
     if (t) isiGelembung(t, false);
   });
@@ -333,6 +384,8 @@
     try { var c = window.getCfg(); suaraAsal = !!c.suara; c.suara = temanSuara; } catch (e) {}
     tampilSuara();
     pasangKarakter();
+    tTerakhir = Date.now();
+    clearInterval(tCek); tCek = setInterval(cekIdle, 1000);
     var t = jawabanTerakhir();
     if (t) isiGelembung(t, false);
     else isiGelembung('Hai! Aku siap ngobrol. Ketik atau tekan mikrofon ya.', true);
@@ -345,7 +398,8 @@
     terbuka = false;
     ov.hidden = true;
     pengamat.disconnect();
-    clearTimeout(tBalik); clearTimeout(tKetik);
+    clearTimeout(tBalik); clearTimeout(tKetik); clearInterval(tCek);
+    micOff(); karaokeBerhenti(); panelToggle(false, true); tidurAktif = false;
     try { window.getCfg().suara = suaraAsal; window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
     lepasKarakter();
     inp.blur();
@@ -370,6 +424,7 @@
   function kirimPesan() {
     var t = inp.value.trim();
     if (!t) return;
+    if (menjawab) return;                            // tunggu jawaban sekarang selesai
     if (box.value.trim()) return;                    // pesan lain masih menunggu di layar utama
     box.value = t;
     box.dispatchEvent(new Event('input', { bubbles: true }));
@@ -390,10 +445,7 @@
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); kirimPesan(); }
   });
   tKirim.addEventListener('click', kirimPesan);
-  ov.querySelector('#tMik').addEventListener('click', function () {
-    var mik = document.querySelector('.tool[data-aksi="Bicara"]');
-    if (mik) mik.click();
-  });
+  ov.querySelector('#tMik').addEventListener('click', function () { aktivitas(); if (micOn) micOff('Mikrofon dimatikan.'); else micNyala(); });
 
   // ================= ikut emosi dari NikoAvatar =================
   function bungkus(nama, sesudah) {
@@ -405,28 +457,220 @@
     };
   }
   bungkus('mikir', function () {
+    menjawab = true; clearTimeout(tMic); aktivitas();
     clearTimeout(tBalik);
     terapkan('thinking');
-    if (!jawabanTerakhir()) isiGelembung('Hmm, aku pikir dulu ya…', true);
+    isiGelembung('Hmm, aku pikir dulu ya…', true);
   });
   bungkus('jawab', function () {
+    menjawab = false; aktivitas();
     terapkan(A.emosi());
     var t = jawabanTerakhir();
     if (t) isiGelembung(t, false);
     jadwalBalik(7000);
+    if (micOn) micJadwal(3200);          // kalau suara tidak mulai, dengarkan lagi
   });
   bungkus('galat', function () {
+    menjawab = false; aktivitas();
     terapkan('worried');
     var t = jawabanTerakhir();
     if (t) isiGelembung(t, false);
     jadwalBalik(5000);
+    if (micOn) micJadwal(1800);
   });
-  bungkus('reda', function () { terapkan('smile_soft'); });
-  bungkus('bicara', function (on) {
+  bungkus('reda', function () { menjawab = false; terapkan('smile_soft'); if (micOn) micJadwal(1000); });
+  bungkus('bicara', function (on, teks) {
     bicaraAktif = !!on;
     ov.classList.toggle('bicara', !!on);
     if (mk) mk.classList.toggle('bicara', !!on);
     kirimKeRobot('mulutSuara', !!on);
-    if (!on) jadwalBalik(1500);
+    if (on) { aktivitas(); clearTimeout(tMic); karaokeMulai(teks); }
+    else { karaokeBerhenti(); jadwalBalik(1500); if (micOn) micJadwal(600); }
   });
+
+  // ================= (2) maskot hidup: mata mengikuti jari, colek, ngantuk lalu tidur =================
+  function aktivitas() { tTerakhir = Date.now(); if (tidurAktif) bangun(); }
+  function tidur() {
+    if (tidurAktif || !terbuka) return;
+    tidurAktif = true;
+    ov.style.setProperty('--aura', '#64748b');
+    ov.style.setProperty('--napas', '6s');
+    mood.textContent = 'Tidur';
+    if (mk) mk.setAttribute('data-e', 'tidur');
+    kirimKeRobot('setFace', 'sleeping'); kirimKeRobot('setPose', 'tidur', 60);
+    isiGelembung('Zzz… ketuk aku kalau mau ngobrol.', true);
+  }
+  function bangun() {
+    if (!tidurAktif) return;
+    tBangun = Date.now();
+    terapkan('surprised');
+    isiGelembung('Eh, aku ketiduran ya? Ada apa?', true);
+    jadwalBalik(1800);
+  }
+  function cekIdle() {
+    if (!terbuka || tidurAktif || micOn || bicaraAktif || menjawab || panelBuka) return;
+    if (Date.now() - tTerakhir > 40000) tidur();
+  }
+  ov.addEventListener('pointerdown', aktivitas);
+  ov.addEventListener('pointermove', function (e) {
+    if (!tidurAktif) tTerakhir = Date.now();
+    if (!mk) return;
+    var r = kotak.getBoundingClientRect();
+    var dx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+    var dy = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+    mk.style.setProperty('--lx', (dx * 7).toFixed(1) + 'px');
+    mk.style.setProperty('--ly', (dy * 5).toFixed(1) + 'px');
+    clearTimeout(tMata);
+    tMata = setTimeout(function () { if (mk) { mk.style.setProperty('--lx', '0px'); mk.style.setProperty('--ly', '0px'); } }, 1500);
+  });
+  var KATA_COLEK = ['Hihi, geli!', 'Eh, kaget aku!', 'Ada apa? 😄', 'Hehe, iya?'];
+  kotak.addEventListener('click', function () {
+    if (!mk) return;
+    if (tidurAktif) { aktivitas(); return; }
+    if (Date.now() - tBangun < 500) return;        // ketukan yang baru saja membangunkan, bukan colek
+    tTerakhir = Date.now();
+    var n = Date.now();
+    ketukan = ketukan.filter(function (t) { return n - t < 3000; }); ketukan.push(n);
+    mk.classList.remove('colek'); void mk.getBoundingClientRect(); mk.classList.add('colek');
+    setTimeout(function () { if (mk) mk.classList.remove('colek'); }, 480);
+    var bebas = !bicaraAktif && !menjawab && !micOn;
+    if (ketukan.length >= 5) {
+      terapkan('angry', true);
+      if (bebas) isiGelembung('Hei, geli tahu! Berhenti dong 😤', true);
+    } else {
+      terapkan(['surprised', 'giggle', 'laughing', 'wink'][Math.floor(Math.random() * 4)], true);
+      if (bebas) isiGelembung(KATA_COLEK[Math.floor(Math.random() * KATA_COLEK.length)], true);
+    }
+    jadwalBalik(2200);
+  });
+
+  // ================= (1) ngobrol suara tanpa tangan: dengar -> jawab -> dengar lagi =================
+  function natif() { return !!(window.NikoNative && typeof window.NikoNative.listen === 'function'); }
+  function micUI() {
+    var b = ov.querySelector('#tMik');
+    b.setAttribute('aria-pressed', micOn ? 'true' : 'false');
+    b.setAttribute('aria-label', micOn ? 'Matikan mikrofon' : 'Ngobrol dengan suara');
+    inp.placeholder = micOn ? 'Mendengarkan… ketuk mikrofon untuk berhenti' : 'Ngobrol sama aku…';
+    if (!micOn && mk) mk.classList.remove('mic');
+  }
+  function micJadwal(ms) { clearTimeout(tMic); tMic = setTimeout(micMulai, ms); }
+  function micPasang() {
+    if (!hLama) hLama = { r: window.onNikoResult, e: window.onNikoError, s: window.onNikoState, m: window.onNikoRms };
+    window.onNikoState = function (st2) { if (st2 === 'listen' && micOn) { if (mk) mk.classList.add('mic'); mood.textContent = 'Mendengarkan…'; } };
+    window.onNikoRms = function (v) { if (mk) mk.style.setProperty('--lvl', Math.max(0, Math.min(1, (v + 2) / 12)).toFixed(2)); };
+    window.onNikoResult = function (t) {
+      if (mk) mk.classList.remove('mic');
+      micGalat = 0;
+      t = String(t || '').trim();
+      if (!micOn) return;
+      if (!t) { micJadwal(400); return; }
+      isiGelembung('“' + t + '”', true);
+      if (box.value.trim()) box.value = '';
+      box.value = t;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      try { send.click(); } catch (e) {}
+    };
+    window.onNikoError = function (e) {
+      if (mk) mk.classList.remove('mic');
+      if (!micOn) return;
+      if (e === '9') { micOff('Izin mikrofon belum diberikan. Aktifkan lewat pengaturan HP.'); return; }
+      if (e === 'tidak tersedia') { micOff('Mesin suara Google tidak ditemukan di HP ini.'); return; }
+      if (e === '8') { micJadwal(1500); return; }
+      micGalat++;
+      if (micGalat >= 3) { micOff('Aku tidak mendengar apa-apa, jadi mikrofon kumatikan. Ketuk lagi kalau mau lanjut.'); return; }
+      micJadwal(400);
+    };
+  }
+  function micMulai() {
+    if (!micOn || !terbuka) return;
+    if (menjawab || bicaraAktif) { micJadwal(800); return; }
+    micPasang();
+    try { window.NikoNative.listen('id-ID'); } catch (e) { micOff('Mikrofon tidak bisa dibuka.'); }
+  }
+  function micNyala() {
+    if (!natif()) { var m = document.querySelector('.tool[data-aksi="Bicara"]'); if (m) m.click(); return; }
+    micOn = true; micGalat = 0;
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
+    try { window.Android && window.Android.berhentiPiper && window.Android.berhentiPiper(); } catch (e) {}
+    micUI();
+    isiGelembung('Aku dengarkan… silakan bicara.', true);
+    micMulai();
+  }
+  function micOff(pesan) {
+    var tadi = micOn;
+    micOn = false; clearTimeout(tMic);
+    if (tadi) { try { window.NikoNative.stop(); } catch (e) {} }
+    if (hLama) { window.onNikoResult = hLama.r; window.onNikoError = hLama.e; window.onNikoState = hLama.s; window.onNikoRms = hLama.m; hLama = null; }
+    micUI();
+    if (pesan) isiGelembung(pesan, true);
+  }
+
+  // ================= (4) subtitle sinkron suara (perkiraan waktu per kalimat) =================
+  function karaokeBerhenti() {
+    if (!kar) return;
+    kar.t.forEach(clearTimeout);
+    var teks = kar.teks; kar = null;
+    gel.textContent = teks; gel.scrollTop = 0;
+  }
+  function sorot(i) {
+    if (!kar) return;
+    kar.sp.forEach(function (s2, j) { s2.className = 'k' + (j < i ? ' lalu' : j === i ? ' now' : ''); });
+    gel.scrollTop = Math.max(0, kar.sp[i].offsetTop - gel.clientHeight * 0.3);
+  }
+  function karaokeMulai(teksSuara) {
+    karaokeBerhenti();
+    var t = jawabanTerakhir();
+    if (!t) return;
+    var bag = t.match(/[^.!?\n]+[.!?]*\s*/g) || [t];
+    if (bag.length < 2) return;
+    gel.textContent = ''; gel.classList.remove('diam');
+    var sp = bag.map(function (b) { var e = document.createElement('span'); e.className = 'k'; e.textContent = b; gel.appendChild(e); return e; });
+    var rate = 1;
+    try { rate = (window.getCfg().kecepatan || 1) * (A.suara(teksSuara || t).r || 1); } catch (e) {}
+    var cps = Math.max(5, 14 * rate), acc = 700, tm = [];
+    bag.forEach(function (b, i) { tm.push(setTimeout(function () { sorot(i); }, acc)); acc += b.length / cps * 1000; });
+    kar = { t: tm, sp: sp, teks: t };
+    gel.scrollTop = 0;
+  }
+
+  // ================= (6) kostum: aksesori dan warna badan =================
+  var AKS = [['', 'Tanpa'], ['topi', 'Topi'], ['mahkota', 'Mahkota'], ['kacamata', 'Kacamata'], ['pita', 'Pita'], ['headphone', 'Headphone']];
+  var WARNA = [['#f6f7fb', 'Putih'], ['#fff1d6', 'Krem'], ['#d9f7ea', 'Mint'], ['#dcecff', 'Biru'], ['#ffe0ec', 'Pink'], ['#ece4ff', 'Ungu']];
+  var panel = document.createElement('div');
+  panel.className = 't-panel'; panel.hidden = true;
+  panel.innerHTML = '<div class="t-ph"><b>Kostum</b><button class="icon-btn" id="tKostumX" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+    '<div class="t-pl">Aksesori</div><div class="t-chips" id="tAks"></div>' +
+    '<div class="t-pl">Warna badan</div><div class="t-chips" id="tWarna"></div>';
+  ov.appendChild(panel);
+  var cAks = panel.querySelector('#tAks'), cWarna = panel.querySelector('#tWarna');
+  function terapKostum() {
+    if (mk) { mk.setAttribute('data-aks', kostum.aks); mk.style.setProperty('--badan', kostum.badan); }
+    cAks.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === kostum.aks ? 'true' : 'false'); });
+    cWarna.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === kostum.badan ? 'true' : 'false'); });
+  }
+  function simpanKostum() { try { localStorage.setItem('teman-kostum', JSON.stringify(kostum)); } catch (e) {} }
+  AKS.forEach(function (a) {
+    var b = document.createElement('button'); b.className = 't-chip'; b.textContent = a[1]; b.dataset.v = a[0];
+    b.addEventListener('click', function () { kostum.aks = a[0]; simpanKostum(); terapKostum(); aktivitas(); });
+    cAks.appendChild(b);
+  });
+  WARNA.forEach(function (w) {
+    var b = document.createElement('button'); b.className = 't-dot'; b.style.background = w[0]; b.dataset.v = w[0]; b.setAttribute('aria-label', w[1]);
+    b.addEventListener('click', function () { kostum.badan = w[0]; simpanKostum(); terapKostum(); aktivitas(); });
+    cWarna.appendChild(b);
+  });
+  function panelToggle(on, diam) {
+    panelBuka = !!on;
+    panel.hidden = !on;
+    if (on && karakter !== 'maskot') {          // kostum hanya untuk maskot
+      karakter = 'maskot';
+      try { localStorage.setItem('teman-karakter', karakter); } catch (e) {}
+      pasangKarakter();
+    }
+    terapKostum();
+    if (!diam) aktivitas();
+  }
+  ov.querySelector('#tKostum').addEventListener('click', function () { panelToggle(!panelBuka); });
+  ov.querySelector('#tKostumX').addEventListener('click', function () { panelToggle(false); });
+  terapKostum();
 })();

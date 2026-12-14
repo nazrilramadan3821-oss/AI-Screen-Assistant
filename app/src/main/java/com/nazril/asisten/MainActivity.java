@@ -571,7 +571,7 @@ android.speech.SpeechRecognizer sr;
                     sr.setRecognitionListener(new android.speech.RecognitionListener() {
                         public void onReadyForSpeech(android.os.Bundle b) { js("onNikoState('listen')"); }
                         public void onBeginningOfSpeech() {}
-                        public void onRmsChanged(float v) {}
+                        public void onRmsChanged(float v) { js("onNikoRms(" + v + ")"); }
                         public void onBufferReceived(byte[] b) {}
                         public void onEndOfSpeech() {}
                         public void onError(int e) { js("onNikoError('" + e + "')"); }
