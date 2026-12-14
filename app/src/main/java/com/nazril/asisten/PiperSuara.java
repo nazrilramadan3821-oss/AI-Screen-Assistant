@@ -277,6 +277,83 @@ public final class PiperSuara {
         }, "bicara-piper").start();
     }
 
+    /** Mengubah nada dengan resampling linear (p > 1 lebih tinggi dan lebih singkat). */
+    private static float[] ubahNada(float[] s, float p) {
+        if (Math.abs(p - 1f) < 0.01f || s.length < 2) return s;
+        int n = Math.max(1, (int) (s.length / p));
+        float[] o = new float[n];
+        for (int i = 0; i < n; i++) {
+            float x = i * p;
+            int j = (int) x;
+            float f = x - j;
+            float a = s[Math.min(j, s.length - 1)], b = s[Math.min(j + 1, s.length - 1)];
+            o[i] = a + (b - a) * f;
+        }
+        return o;
+    }
+
+    /**
+     * Seperti bicara(), tetapi setiap kalimat punya kecepatan dan nada sendiri (suara mengikuti emosi tiap kalimat).
+     * @param mulai dipanggil saat bunyi pertama keluar; boleh null.
+     */
+    public static void bicaraSegmen(final Context ctx, final List<String> kalimat, final List<Float> rr, final List<Float> pp,
+                                    final Runnable selesai, final Runnable mulai) {
+        final Context c = ctx.getApplicationContext();
+        berhenti();
+        final int saya = ++token;
+        new Thread(() -> {
+            AudioTrack t = null;
+            try {
+                OfflineTts m = muatTts(c);
+                long frame = 0;
+                int dipakai = 0;
+                for (int i = 0; i < kalimat.size() && dipakai < 14; i++) {
+                    float r = Math.max(0.5f, Math.min(2.0f, rr.get(i)));
+                    float p = Math.max(0.8f, Math.min(1.3f, pp.get(i)));
+                    for (String kal : potong(kalimat.get(i).trim())) {
+                        if (saya != token || dipakai >= 14) break;
+                        dipakai++;
+                        GeneratedAudio a = m.generate(kal, 0, r / p);
+                        float[] s = a.getSamples();
+                        if (s == null || s.length == 0) continue;
+                        s = ubahNada(s, p);
+                        if (t == null) {
+                            int sr = a.getSampleRate();
+                            int min = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT);
+                            t = new AudioTrack.Builder()
+                                .setAudioAttributes(new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                                .setAudioFormat(new AudioFormat.Builder()
+                                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+                                    .setSampleRate(sr)
+                                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                                .setBufferSizeInBytes(Math.max(min, 32768))
+                                .setTransferMode(AudioTrack.MODE_STREAM).build();
+                            trek = t;
+                            t.play();
+                            if (mulai != null) { try { mulai.run(); } catch (Throwable e) {} }
+                        }
+                        if (saya != token) break;
+                        t.write(s, 0, s.length, AudioTrack.WRITE_BLOCKING);
+                        frame += s.length;
+                    }
+                }
+                if (t != null && saya == token) {
+                    t.stop();
+                    long batas = System.currentTimeMillis() + 60000;
+                    while (saya == token && t.getPlaybackHeadPosition() < frame && System.currentTimeMillis() < batas) Thread.sleep(40);
+                }
+            } catch (Throwable e) {
+                galat = "Suara Piper gagal: " + e.getMessage();
+                c.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putString("mesin_suara", "hp").apply();
+            } finally {
+                if (t != null) { try { t.release(); } catch (Throwable e) {} if (trek == t) trek = null; }
+                if (selesai != null) selesai.run();
+            }
+        }, "bicara-piper-emosi").start();
+    }
+
     private static volatile boolean memanaskan = false;
 
     /** Memuat model di latar belakang supaya jawaban pertama langsung bersuara (dipanggil saat layar Teman dibuka). */

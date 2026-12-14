@@ -158,6 +158,45 @@ public void bukaVideo() {
         return true;
     }
     @JavascriptInterface public void panaskanPiper() { PiperSuara.panaskan(getApplicationContext()); }
+    /** Membacakan jawaban dengan Piper; setiap kalimat punya kecepatan dan nada sendiri. json = [{"t":"...","r":1.0,"p":1.0}, ...] */
+    @JavascriptInterface public boolean bacaPiperEmosi(String json) {
+        if (!PiperSuara.dipakai(this)) return false;
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(json);
+            java.util.List<String> t = new java.util.ArrayList<>();
+            java.util.List<Float> r = new java.util.ArrayList<>(), p = new java.util.ArrayList<>();
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                String s = o.optString("t", "").trim();
+                if (s.length() < 2) continue;
+                t.add(s); r.add((float) o.optDouble("r", 1.0)); p.add((float) o.optDouble("p", 1.0));
+            }
+            if (t.isEmpty()) return false;
+            PiperSuara.bicaraSegmen(this, t, r, p,
+                () -> runOnUiThread(() -> w.evaluateJavascript("try{NikoAvatar.bicara(false)}catch(e){}", null)),
+                () -> runOnUiThread(() -> w.evaluateJavascript("try{window.NikoTemanMulai&&NikoTemanMulai()}catch(e){}", null)));
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
+    // ---- Kamera (layar Teman: maskot meniru ekspresi wajah). Gambar hanya diproses di HP dan tidak disimpan.
+    /** Meminta izin kamera Android; hasilnya dikirim ke window.NikoKameraIzin(true/false). */
+    @JavascriptInterface public void mintaIzinKamera() {
+        runOnUiThread(() -> {
+            if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                w.evaluateJavascript("try{window.NikoKameraIzin&&NikoKameraIzin(true)}catch(e){}", null);
+            } else {
+                requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 21);
+            }
+        });
+    }
+    @Override public void onRequestPermissionsResult(int kode, String[] izin, int[] hasil) {
+        super.onRequestPermissionsResult(kode, izin, hasil);
+        if (kode == 21) {
+            final boolean ok = hasil != null && hasil.length > 0 && hasil[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            w.evaluateJavascript("try{window.NikoKameraIzin&&NikoKameraIzin(" + ok + ")}catch(e){}", null);
+        }
+    }
     @JavascriptInterface public void berhentiPiper() { PiperSuara.berhenti(); }
     @JavascriptInterface public void musikBola(boolean on) { SuaraBola.musik = on; if (!on) SuaraBola.musikBerhenti(); }
     @JavascriptInterface public void mintaJawaban(String teks, String id) {
@@ -450,7 +489,18 @@ public void bukaVideo() {
                                                                                                                                         w.addJavascriptInterface(new ZipBridge(MainActivity.this), "Zip");
                                                                                                                                         w.addJavascriptInterface(new BerkasBridge(MainActivity.this, w), "Berkas");
 
-                                                                                                                                                w.setWebViewClient(new WebViewClient() {
+                                                                                                                                                w.setWebChromeClient(new WebChromeClient() {
+    @Override public void onPermissionRequest(final android.webkit.PermissionRequest req) {
+        runOnUiThread(() -> {
+            boolean kamera = false, dalam = "appassets.androidplatform.net".equals(req.getOrigin().getHost());
+            for (String r : req.getResources()) if (android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) kamera = true;
+            if (kamera && dalam && checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                req.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            } else req.deny();
+        });
+    }
+});
+w.setWebViewClient(new WebViewClient() {
                                                                                                                                                             @Override
                                                                                                                                                                         public void onPageFinished(WebView v, String url) { jalankanAksiCepat(); }
   @Override

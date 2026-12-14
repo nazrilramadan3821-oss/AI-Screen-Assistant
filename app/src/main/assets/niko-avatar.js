@@ -111,6 +111,26 @@
     tKetik = setTimeout(function () { if (!sibuk) F.set('smile_soft', { duration: .6 }); }, 2500);
   });
 
+  // ---- suara menurut emosi: [pola emosi, nada, kecepatan]
+  //   marah = rendah dan tegas, ceria = tinggi dan cepat, sedih = rendah dan lambat,
+  //   malu/cinta = lembut dan pelan, khawatir = tinggi dan terburu-buru, tenang = datar dan pelan.
+  var PROSODI = [
+    [/^(angry|furious|grumpy|annoyed|pouting|disgusted)$/, 0.90, 1.10],
+    [/^(excited|victory|idea|amazed|starstruck|laughing|joyful|tearjoy)$/, 1.12, 1.10],
+    [/^(happy|grin|giggle|grateful|proud|wink|playful|hopeful|silly|mischievous|smug)$/, 1.06, 1.04],
+    [/^(sad|crying|sob|disappointed|lonely|apologetic|exhausted|tired|ko)$/, 0.92, 0.86],
+    [/^(love|shy|kiss|embarrassed|dreamy)$/, 1.03, 0.90],
+    [/^(worried|scared|terrified|nervous)$/, 1.08, 1.12],
+    [/^(surprised|shocked|dizzy)$/, 1.10, 1.08],
+    [/^(thinking|processing|curious|confused|suspicious|skeptical)$/, 1.02, 0.94],
+    [/^(focused|determined|alert)$/, 1.00, 0.97],
+    [/^(calm|peaceful|relieved)$/, 0.98, 0.92]
+  ];
+  function prosodi(e) {
+    for (var i = 0; i < PROSODI.length; i++) if (PROSODI[i][0].test(e)) return { p: PROSODI[i][1], r: PROSODI[i][2] };
+    return { p: 1, r: 1 };
+  }
+
   window.NikoAvatar = {
     /** Pertanyaan terkirim, AI sedang berpikir. */
     mikir: function () {
@@ -148,17 +168,10 @@
       if (on) F.say(bersih(teks).slice(0, 600), { emotion: true });
       else { F.stop(); F.set('smile_soft', { duration: .5 }); }
     },
-    /** Pengali nada dan kecepatan suara menurut emosi teks. */
-    suara: function (teks, tanya) {
-      var e = pilihEmosi(teks, tanya);
-      if (/^(excited|victory|idea|amazed|starstruck)$/.test(e)) return { p: 1.1, r: 1.08 };
-      if (POS.test(e)) return { p: 1.06, r: 1.04 };
-      if (/^(sad|crying|sob|apologetic|disappointed|lonely|worried)$/.test(e)) return { p: 0.94, r: 0.88 };
-      if (/^(calm|peaceful)$/.test(e)) return { p: 0.98, r: 0.92 };
-      if (e === 'focused') return { p: 1, r: 0.97 };
-      if (e === 'curious') return { p: 1.04, r: 1 };
-      return { p: 1, r: 1 };
-    },
+    /** Pengali nada (p) dan kecepatan (r) suara menurut emosi teks. */
+    suara: function (teks, tanya) { return prosodi(pilihEmosi(teks, tanya)); },
+    /** Nama emosi dari sebuah teks (dipakai layar Teman untuk suara dan ekspresi per kalimat). */
+    analisis: function (teks) { return pilihEmosi(teks, ''); },
     emosi: function () { return emosiAkhir; }
   };
 

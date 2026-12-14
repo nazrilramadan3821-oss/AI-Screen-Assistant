@@ -135,7 +135,9 @@
     '.t-gelembung .k{opacity:.55;transition:opacity .3s,color .3s}.t-gelembung .k.lalu{opacity:.85}' +
     '.t-gelembung .k.now{opacity:1;color:var(--aura);font-weight:600}' +
     '#temanLayar #tMik[aria-pressed="true"]{background:var(--aura);color:#060a14;border-color:transparent}' +
-    '#temanLayar .t-panel{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:14px 16px calc(18px + env(safe-area-inset-bottom));' +
+    '#temanLayar .t-judul{cursor:pointer}#temanLayar .t-lv{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:800;vertical-align:2px;background:var(--aura);color:#060a14;transition:background .8s}' +
+    '.t-chip.kunci,.t-dot.kunci{opacity:.45}' +
+    '#temanLayar .t-panel{max-height:64vh;overflow-y:auto;position:absolute;left:0;right:0;bottom:0;z-index:4;padding:14px 16px calc(18px + env(safe-area-inset-bottom));' +
       'background:var(--panel);border-top:1px solid var(--line);border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.5)}' +
     '#temanLayar .t-panel[hidden]{display:none}' +
     '.t-ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}' +
@@ -240,7 +242,6 @@
       '<button class="icon-btn" id="tKembali" aria-label="Kembali"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>' +
       '<div class="t-judul"><b>Teman</b><small id="tMood">Tenang</small></div>' +
       '<button class="icon-btn" id="tKostum" aria-label="Kostum"><svg viewBox="0 0 24 24"><path d="M8 4 4 7l2 3 2-1v11h8V9l2 1 2-3-4-3c-.5 1.5-2 2.5-4 2.5S8.5 5.5 8 4z"/></svg></button>' +
-      '<button class="icon-btn" id="tGanti" aria-label="Ganti karakter"><svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></button>' +
       '<button class="icon-btn" id="tSuara" aria-label="Bacakan jawaban" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>' +
     '</div>' +
     '<div class="t-panggung"><div class="t-robot">' +
@@ -305,7 +306,7 @@
   var kini = null, tBalik = 0, bicaraAktif = false, tKetik = 0;
   var menjawab = false, micOn = false, micGalat = 0, tMic = 0, hLama = null;
   var tBangun = 0, tidurAktif = false, tTerakhir = Date.now(), tCek = 0, tMata = 0, ketukan = [], panelBuka = false;
-  var kar = null;
+  var kar = null, cermin = null;
   var kostum = { aks: '', badan: '#f6f7fb' };
   try { var kk = JSON.parse(localStorage.getItem('teman-kostum') || 'null'); if (kk) { kostum.aks = kk.aks || ''; kostum.badan = kk.badan || kostum.badan; } } catch (e) {}
 
@@ -331,7 +332,7 @@
     clearTimeout(tBalik);
     tBalik = setTimeout(function () {
       if (bicaraAktif) { jadwalBalik(2000); return; }
-      terapkan('smile_soft');
+      terapkan(cermin || 'smile_soft');              // kalau kamera sedang meniru wajah pengguna, kembali ke ekspresi itu
     }, ms);
   }
 
@@ -391,6 +392,7 @@
     if (t) isiGelembung(t, false);
     else isiGelembung('Hai! Aku siap ngobrol. Ketik atau tekan mikrofon ya.', true);
     pengamat.observe(chat, { childList: true, subtree: true, characterData: true });
+    picu('buka');
     setTimeout(function () { try { inp.focus({ preventScroll: true }); } catch (e) {} }, 300);
   }
   function sheetTutup() { var s = document.getElementById('sheet'); if (s) s.hidden = true; }
@@ -400,7 +402,11 @@
     ov.hidden = true;
     pengamat.disconnect();
     clearTimeout(tBalik); clearTimeout(tKetik); clearInterval(tCek);
+    picu('tutup');
     micOff(); karaokeBerhenti(); panelToggle(false, true); tidurAktif = false;
+    bicaraAktif = false; menjawab = false; tunggu = null; clearTimeout(tTunggu);   // jangan tersangkut saat ditutup di tengah jawaban
+    ov.classList.remove('bicara');
+    try { window.Android && window.Android.berhentiPiper && window.Android.berhentiPiper(); } catch (e) {}
     try { window.getCfg().suara = suaraAsal; window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
     lepasKarakter();
     inp.blur();
@@ -410,11 +416,6 @@
   ov.querySelector('#tKembali').addEventListener('click', tutup);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && terbuka) tutup(); });
   tSuara.addEventListener('click', function () { aturSuara(!bacaSuara()); });
-  ov.querySelector('#tGanti').addEventListener('click', function () {
-    karakter = karakter === 'maskot' ? 'robot3d' : 'maskot';
-    try { localStorage.setItem('teman-karakter', karakter); } catch (e) {}
-    pasangKarakter();
-  });
 
   // ================= kirim pesan lewat mesin chat utama =================
   function aturTinggi() {
@@ -457,14 +458,27 @@
       return r;
     };
   }
+  // Penanda status dijaga SELALU (juga saat layar Teman tertutup), supaya tidak tersangkut kalau jawaban datang setelah ditutup.
+  function lacak(nama, fn) {
+    var asli = A[nama];
+    A[nama] = function () { var r = asli.apply(A, arguments); try { fn.apply(null, arguments); } catch (e) {} return r; };
+  }
+  lacak('mikir', function () { menjawab = true; });
+  lacak('jawab', function () { menjawab = false; });
+  lacak('galat', function () { menjawab = false; });
+  lacak('reda', function () { menjawab = false; });
+  lacak('bicara', function (on) { bicaraAktif = !!on; });
+
   bungkus('mikir', function () {
+    picu('kirim');
     menjawab = true; clearTimeout(tMic); aktivitas();
     clearTimeout(tBalik);
     terapkan('thinking');
     isiGelembung('Hmm, aku pikir dulu ya…', true);
   });
-  bungkus('jawab', function () {
+  bungkus('jawab', function (suara, tanya) {
     menjawab = false; aktivitas();
+    picu('jawab', suara, tanya);
     terapkan(A.emosi());
     var t = jawabanTerakhir();
     if (t) isiGelembung(t, false);
@@ -642,6 +656,7 @@
     if (!kar) return;
     kar.sp.forEach(function (s2, j) { s2.className = 'k' + (j < i ? ' lalu' : j === i ? ' now' : ''); });
     gel.scrollTop = Math.max(0, kar.sp[i].offsetTop - gel.clientHeight * 0.3);
+    if (!tidurAktif && kar.emo && kar.emo[i]) terapkan(kar.emo[i], true);   // wajah maskot mengikuti emosi kalimat yang sedang diucapkan
   }
   function karaokeMulai(teksSuara) {
     karaokeBerhenti();
@@ -651,52 +666,163 @@
     if (bag.length < 2) return;
     gel.textContent = ''; gel.classList.remove('diam');
     var sp = bag.map(function (b) { var e = document.createElement('span'); e.className = 'k'; e.textContent = b; gel.appendChild(e); return e; });
-    var rate = 1;
-    try { rate = (window.getCfg().kecepatan || 1) * (A.suara(teksSuara || t).r || 1); } catch (e) {}
-    var cps = Math.max(5, 14 * rate), acc = 700, tm = [];
-    bag.forEach(function (b, i) { tm.push(setTimeout(function () { sorot(i); }, acc)); acc += b.length / cps * 1000; });
-    kar = { t: tm, sp: sp, teks: t };
+    var kec = 1;
+    try { kec = window.getCfg().kecepatan || 1; } catch (e) {}
+    var emo = bag.map(function (b) { try { return A.analisis(b); } catch (e) { return 'smile_soft'; } });
+    var acc = 700, tm = [];
+    bag.forEach(function (b, i) {
+      var r = 1;
+      try { r = A.suara(b).r || 1; } catch (e) {}
+      var cps = Math.max(5, 14 * kec * r);
+      tm.push(setTimeout(function () { sorot(i); }, acc));
+      acc += b.length / cps * 1000;
+    });
+    kar = { t: tm, sp: sp, teks: t, emo: emo };
     gel.scrollTop = 0;
   }
 
-  // ================= (6) kostum: aksesori dan warna badan =================
+  // ================= (9) suara per emosi: tiap kalimat punya nada dan kecepatan sendiri =================
+  var bicaraAsli = typeof window.bicara === 'function' ? window.bicara : null;
+  var tokenBicara = 0;
+  function jepit(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  window.bicara = function (t) {
+    if (!terbuka || !bicaraAsli) return bicaraAsli ? bicaraAsli.apply(this, arguments) : undefined;
+    var selesai = false;
+    try { selesai = bicaraEmosi(t); } catch (e) {}
+    if (!selesai) return bicaraAsli.apply(this, arguments);
+  };
+  function bicaraEmosi(t) {
+    var cfg;
+    try { cfg = window.getCfg(); } catch (e) { return false; }
+    if (!cfg) return false;
+    if (!cfg.suara) return true;                       // suara mati: tidak ada yang dibacakan
+    var bag = (String(t || '').match(/[^.!?\n]+[.!?]*/g) || []).map(function (b) { return b.trim(); }).filter(function (b) { return b.length > 1; });
+    if (bag.length < 2) return false;                  // satu kalimat: cara bawaan sudah cukup
+    var kec = cfg.kecepatan || 1, nada = cfg.nada || 1;
+    var segs = bag.map(function (b) {
+      var m = A.suara(b);
+      return { t: b, r: jepit(kec * m.r, 0.5, 2), p: jepit(nada * m.p, 0.8, 1.3) };
+    });
+    var saya = ++tokenBicara;
+    try {
+      if (window.Android && typeof window.Android.bacaPiperEmosi === 'function' &&
+          window.Android.bacaPiperEmosi(JSON.stringify(segs))) { A.bicara(true, t); return true; }
+    } catch (e) {}
+    if (!window.speechSynthesis) return true;
+    try {
+      speechSynthesis.cancel();
+      var n = segs.length, bhs = cfg.bahasa === 'English' ? 'en-US' : 'id-ID';
+      segs.forEach(function (sg, i) {
+        var u = new SpeechSynthesisUtterance(sg.t);
+        u.rate = sg.r; u.pitch = jepit(sg.p, 0.5, 2); u.lang = bhs;
+        if (i === 0) u.onstart = function () { if (saya === tokenBicara) { try { A.bicara(true, t); } catch (e) {} } };
+        if (i === n - 1) u.onend = u.onerror = function () { if (saya === tokenBicara) { try { A.bicara(false); } catch (e) {} } };
+        speechSynthesis.speak(u);
+      });
+    } catch (e) {}
+    return true;
+  }
+
+  // ================= (6) kostum: aksesori, warna badan, karakter =================
   var AKS = [['', 'Tanpa'], ['topi', 'Topi'], ['mahkota', 'Mahkota'], ['kacamata', 'Kacamata'], ['pita', 'Pita'], ['headphone', 'Headphone']];
   var WARNA = [['#f6f7fb', 'Putih'], ['#fff1d6', 'Krem'], ['#d9f7ea', 'Mint'], ['#dcecff', 'Biru'], ['#ffe0ec', 'Pink'], ['#ece4ff', 'Ungu']];
+  var KAR = [['maskot', 'Maskot'], ['robot3d', 'Robot 3D']];
+  var kunci = function () { return 0; };               // diganti niko-kenangan.js: mengembalikan level yang dibutuhkan, 0 = terbuka
+
+  // ---- pengelola panel (satu panel terbuka pada satu waktu)
+  var paneli = {}, panelAktif = '';
+  function panelDaftar(id, el) { el.hidden = true; el.classList.add('t-panel'); ov.appendChild(el); paneli[id] = el; return el; }
+  function panelTampil(id, diam) {
+    panelAktif = id || '';
+    Object.keys(paneli).forEach(function (k) { paneli[k].hidden = (k !== panelAktif); });
+    panelBuka = !!panelAktif;
+    if (!diam) aktivitas();
+    picu('panel', panelAktif);
+  }
+  function panelToggle(on, diam) {                     // kompatibel: tombol Kostum
+    if (on) {
+      if (karakter !== 'maskot') { karakter = 'maskot'; try { localStorage.setItem('teman-karakter', karakter); } catch (e) {} pasangKarakter(); }
+      panelTampil('kostum', diam);
+    } else if (!diam || panelAktif) panelTampil('', diam);
+  }
+
   var panel = document.createElement('div');
-  panel.className = 't-panel'; panel.hidden = true;
-  panel.innerHTML = '<div class="t-ph"><b>Kostum</b><button class="icon-btn" id="tKostumX" aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+  panel.innerHTML = '<div class="t-ph"><b>Kostum</b><button class="icon-btn" data-tutup aria-label="Tutup"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
     '<div class="t-pl">Aksesori</div><div class="t-chips" id="tAks"></div>' +
-    '<div class="t-pl">Warna badan</div><div class="t-chips" id="tWarna"></div>';
-  ov.appendChild(panel);
-  var cAks = panel.querySelector('#tAks'), cWarna = panel.querySelector('#tWarna');
+    '<div class="t-pl">Warna badan</div><div class="t-chips" id="tWarna"></div>' +
+    '<div class="t-pl">Karakter</div><div class="t-chips" id="tKar"></div>';
+  panelDaftar('kostum', panel);
+  var cAks = panel.querySelector('#tAks'), cWarna = panel.querySelector('#tWarna'), cKar = panel.querySelector('#tKar');
   function terapKostum() {
     if (mk) { mk.setAttribute('data-aks', kostum.aks); mk.style.setProperty('--badan', kostum.badan); }
-    cAks.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === kostum.aks ? 'true' : 'false'); });
-    cWarna.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === kostum.badan ? 'true' : 'false'); });
+    cAks.querySelectorAll('button').forEach(function (b) {
+      var lv = kunci('aks', b.dataset.v);
+      b.classList.toggle('kunci', !!lv);
+      b.textContent = b.dataset.n + (lv ? ' 🔒 Lv ' + lv : '');
+      b.setAttribute('aria-pressed', b.dataset.v === kostum.aks ? 'true' : 'false');
+    });
+    cWarna.querySelectorAll('button').forEach(function (b) {
+      var lv = kunci('warna', b.dataset.v);
+      b.classList.toggle('kunci', !!lv);
+      b.setAttribute('aria-label', b.dataset.n + (lv ? ' (terbuka di Lv ' + lv + ')' : ''));
+      b.setAttribute('aria-pressed', b.dataset.v === kostum.badan ? 'true' : 'false');
+    });
+    cKar.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === karakter ? 'true' : 'false'); });
   }
   function simpanKostum() { try { localStorage.setItem('teman-kostum', JSON.stringify(kostum)); } catch (e) {} }
+  function terkunci(jenis, nilai) {
+    var lv = kunci(jenis, nilai);
+    if (lv) isiGelembung('🔒 Ini terbuka di Lv ' + lv + '. Ngobrol lebih sering supaya kita makin dekat ya!', true);
+    return !!lv;
+  }
   AKS.forEach(function (a) {
-    var b = document.createElement('button'); b.className = 't-chip'; b.textContent = a[1]; b.dataset.v = a[0];
-    b.addEventListener('click', function () { kostum.aks = a[0]; simpanKostum(); terapKostum(); aktivitas(); });
+    var b = document.createElement('button'); b.className = 't-chip'; b.dataset.v = a[0]; b.dataset.n = a[1];
+    b.addEventListener('click', function () { if (terkunci('aks', a[0])) return; kostum.aks = a[0]; simpanKostum(); terapKostum(); aktivitas(); });
     cAks.appendChild(b);
   });
   WARNA.forEach(function (w) {
-    var b = document.createElement('button'); b.className = 't-dot'; b.style.background = w[0]; b.dataset.v = w[0]; b.setAttribute('aria-label', w[1]);
-    b.addEventListener('click', function () { kostum.badan = w[0]; simpanKostum(); terapKostum(); aktivitas(); });
+    var b = document.createElement('button'); b.className = 't-dot'; b.style.background = w[0]; b.dataset.v = w[0]; b.dataset.n = w[1];
+    b.addEventListener('click', function () { if (terkunci('warna', w[0])) return; kostum.badan = w[0]; simpanKostum(); terapKostum(); aktivitas(); });
     cWarna.appendChild(b);
   });
-  function panelToggle(on, diam) {
-    panelBuka = !!on;
-    panel.hidden = !on;
-    if (on && karakter !== 'maskot') {          // kostum hanya untuk maskot
-      karakter = 'maskot';
+  KAR.forEach(function (k) {
+    var b = document.createElement('button'); b.className = 't-chip'; b.textContent = k[1]; b.dataset.v = k[0];
+    b.addEventListener('click', function () {
+      karakter = k[0];
       try { localStorage.setItem('teman-karakter', karakter); } catch (e) {}
-      pasangKarakter();
-    }
-    terapKostum();
-    if (!diam) aktivitas();
-  }
-  ov.querySelector('#tKostum').addEventListener('click', function () { panelToggle(!panelBuka); });
-  ov.querySelector('#tKostumX').addEventListener('click', function () { panelToggle(false); });
+      pasangKarakter(); terapKostum(); aktivitas();
+    });
+    cKar.appendChild(b);
+  });
+  panel.querySelector('[data-tutup]').addEventListener('click', function () { panelTampil(''); });
+  ov.querySelector('#tKostum').addEventListener('click', function () { if (panelAktif === 'kostum') panelTampil(''); else panelToggle(true); });
   terapKostum();
+
+  // ================= API untuk modul lain (niko-kenangan.js, niko-kamera.js) =================
+  var kait = {};
+  function picu(n) { var a = [].slice.call(arguments, 1); (kait[n] || []).forEach(function (f) { try { f.apply(null, a); } catch (e) {} }); }
+  window.NikoTeman = {
+    ov: ov,
+    judul: ov.querySelector('.t-judul'),
+    pada: function (n, f) { (kait[n] = kait[n] || []).push(f); },
+    tombol: function (id, label, svg, fn) {
+      var b = document.createElement('button');
+      b.className = 'icon-btn'; b.id = id; b.setAttribute('aria-label', label); b.innerHTML = svg;
+      ov.querySelector('.t-atas').insertBefore(b, ov.querySelector('#tKostum'));
+      b.addEventListener('click', fn);
+      return b;
+    },
+    panelDaftar: panelDaftar,
+    panelToggle: function (id) { panelTampil(panelAktif === id ? '' : id); },
+    panelTutup: function () { panelTampil('', true); },
+    terapkan: terapkan, isiGelembung: isiGelembung, jadwalBalik: jadwalBalik,
+    kirimKeRobot: kirimKeRobot, aktivitas: aktivitas,
+    mk: function () { return mk; },
+    status: function () { return { terbuka: terbuka, menjawab: menjawab, bicaraAktif: bicaraAktif, micOn: micOn, tidur: tidurAktif, panel: panelAktif }; },
+    setMood: function (t) { mood.textContent = t; },
+    setCermin: function (e) { cermin = e || null; },
+    moodAsli: function () { return kini ? kini.k[5] : 'Tenang'; },
+    atur: function (o) { if (o && o.kunci) kunci = o.kunci; terapKostum(); },
+    kostum: function () { return kostum; }
+  };
 })();
