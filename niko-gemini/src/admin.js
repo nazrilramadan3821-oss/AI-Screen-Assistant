@@ -1,6 +1,7 @@
 import { dompet, BATAS } from "./kredit.js";
 import { akun, tokenDari, emailDari } from "./auth.js";
 import { CORS } from "./balas.js";
+import { ambil, segarkan, dasarAkun, gabung, terapkan, TINGKAT, BAWAAN, MODEL_SAH } from "./pengaturan.js";
 const enc = new TextEncoder();
 async function samaKunci(a, b) {
   const [p, q] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(a)), crypto.subtle.digest("SHA-256", enc.encode(b))]);
@@ -52,9 +53,11 @@ async function daftarPengguna(env, url) {
   let t = semua.filter((a) => (!q || String(a.email).toLowerCase().includes(q)) && (!STATUS.includes(st) || a.status === st));
   t.sort((x, y) => RANK[x.status] - RANK[y.status] || String(y.terakhir).localeCompare(String(x.terakhir)));
   const halaman = t.slice(mulai, mulai + batas);
+  const set = await ambil(env);
   const users = await Promise.all(halaman.map(async (a) => {
-    const s = await dompet(env, a.uid).sisa();
-    return { uid: a.uid, status: a.status, email: a.email, ...pakaiAngka(s), terakhir: String(a.terakhir).slice(0, 10), pertama: String(a.pertama).slice(0, 10) };
+    const dasar = dasarAkun(set, a.uid);
+    const s = await dompet(env, a.uid).sisa(dasar.batas);
+    return { uid: a.uid, status: a.status, email: a.email, tingkat: a.bebas ? "bebas" : dasar.tingkat, ...pakaiAngka(s), terakhir: String(a.terakhir).slice(0, 10), pertama: String(a.pertama).slice(0, 10) };
   }));
   const berikut = mulai + batas < t.length ? mulai + batas : null;
   return { users, total: t.length, hitung, offset: mulai, next: berikut };
@@ -65,13 +68,15 @@ async function detailPengguna(env, uid) {
   const a = semua.find((x) => x.uid === uid);
   if (!a) return null;
   const d = dompet(env, uid);
-  const [s, r, alasan] = await Promise.all([d.sisa(), d.riwayat(), d.alasan()]);
+  const set = await ambil(env);
+  const dasar = dasarAkun(set, uid);
+  const [s, r, alasan] = await Promise.all([d.sisa(dasar.batas), d.riwayat(), d.alasan()]);
   const khusus = {};
-  for (const j of Object.keys(BATAS)) if (s[j].batas !== BATAS[j]) khusus[j] = s[j].batas;
+  for (const j of Object.keys(BATAS)) if (s[j].batas !== dasar.batas[j]) khusus[j] = s[j].batas;
   const batas = {};
   for (const j of Object.keys(BATAS)) batas[j] = s[j].batas;
   const riwayat = Object.entries(r).sort((x, y) => y[0].localeCompare(x[0])).map(([hari, v]) => ({ hari, ...v }));
-  return { uid, email: a.email, status: a.status, bebas: a.bebas, alasan: a.status === "diblokir" ? alasan : "", pertama: a.pertama, terakhir: a.terakhir, hariIni: pakaiAngka(s), batas, bawaan: BATAS, khusus, riwayat };
+  return { uid, email: a.email, status: a.status, bebas: a.bebas, tingkat: a.bebas ? "bebas" : dasar.tingkat, alasan: a.status === "diblokir" ? alasan : "", pertama: a.pertama, terakhir: a.terakhir, hariIni: pakaiAngka(s), batas, bawaan: dasar.batas, khusus, riwayat };
 }
 
 // Pemakaian semua pengguna per hari (dijumlahkan dari riwayat tiap akun).
@@ -168,6 +173,42 @@ export async function adminHandler(request, env) {
     const [g, peta] = await Promise.all([buku(env).log(sejak), buku(env).semua()]);
     const log = g.slice(-maks).reverse().map((e) => ({ ...e, email: e.email || (peta[e.uid] && peta[e.uid].email) || e.uid }));
     return json({ log });
+  }
+
+  if (p === "/api/admin/pengaturan") {
+    const bk = buku(env);
+    const simpan = await bk.pengaturan();
+    if (!post) return json({ pengaturan: { ...gabung(simpan), vip: undefined }, bawaan: { ...BAWAAN, vip: undefined }, modelSah: MODEL_SAH, tingkatDaftar: TINGKAT });
+    const b = await bacaJson(request);
+    const h = terapkan(simpan, b);
+    if (h.galat) return json({ error: h.galat }, 400);
+    await bk.simpanPengaturan(h.simpan);
+    segarkan();
+    await bk.tambahLog({ jenis: "pengaturan", ke: Object.keys(b).join(", "), oleh: "admin" });
+    return json({ ok: true, pengaturan: { ...gabung(h.simpan), vip: undefined } });
+  }
+
+  if (p === "/api/admin/vip") {
+    const bk = buku(env);
+    const simpan = (await bk.pengaturan()) || {};
+    if (!post) {
+      const peta = await bk.semua();
+      const daftar = Object.entries(gabung(simpan).vip).map(([uid, v]) => ({ uid, email: (peta[uid] && peta[uid].email) || v.email || uid, tingkat: v.tingkat, sejak: v.sejak || "" }));
+      daftar.sort((x, y) => TINGKAT.indexOf(y.tingkat) - TINGKAT.indexOf(x.tingkat) || x.email.localeCompare(y.email));
+      return json({ vip: daftar, tingkat: TINGKAT, jatah: gabung(simpan).tingkat });
+    }
+    const b = await bacaJson(request);
+    if (!b || typeof b.uid !== "string" || !(b.tingkat === null || TINGKAT.includes(b.tingkat))) return tidakSah();
+    const peta = await bk.semua();
+    if (!peta[b.uid]) return json({ error: "Akun tidak ditemukan" }, 404);
+    simpan.vip = simpan.vip || {};
+    const dari = simpan.vip[b.uid] ? simpan.vip[b.uid].tingkat : null;
+    if (b.tingkat === null) delete simpan.vip[b.uid];
+    else simpan.vip[b.uid] = { tingkat: b.tingkat, email: peta[b.uid].email, sejak: (simpan.vip[b.uid] && simpan.vip[b.uid].sejak) || new Date().toISOString() };
+    await bk.simpanPengaturan(simpan);
+    segarkan();
+    if (dari !== b.tingkat) await bk.tambahLog({ jenis: "vip", uid: b.uid, email: peta[b.uid].email, dari: dari || "-", ke: b.tingkat || "-", oleh: "admin" });
+    return json({ ok: true, tingkat: b.tingkat });
   }
 
   if (p === "/api/admin/pengumuman") {

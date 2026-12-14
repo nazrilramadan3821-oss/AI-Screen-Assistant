@@ -2,6 +2,7 @@ import { adminHandler, catatPengguna } from "./admin.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { akun, tokenDari, bebas } from "./auth.js";
 import { dompet } from "./kredit.js";
+import { ambil, dasarAkun, denganKepribadian } from "./pengaturan.js";
 import { CORS, reply, galat } from "./balas.js";
 import { denganKredit, belumMasuk } from "./potong.js";
 import { solve } from "./solve.js";
@@ -37,7 +38,10 @@ async function rute(req, env) {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (url.pathname === "/api/kredit") {
     const uid = await akun(tokenDari(req));
-    return uid ? reply(await dompet(env, uid).sisa()) : belumMasuk();
+    if (!uid) return belumMasuk();
+    const set = await ambil(env);
+    const dasar = dasarAkun(set, uid);
+    return reply({ ...(await dompet(env, uid).sisa(dasar.batas)), tingkat: bebas(env, uid) ? "bebas" : dasar.tingkat, perawatan: set.perawatan.aktif });
   }
   if (url.pathname === "/api/solve") return solve(req, env);
 
@@ -57,6 +61,7 @@ async function rute(req, env) {
       contents: [{ role: "user", parts: [{ text: teks }] }],
       generationConfig: { temperature: 1.1, responseMimeType: "application/json", maxOutputTokens: 2048 },
     };
+    denganKepribadian(isiSapa, await ambil(env));
     return denganKredit(req, env, "sapaan", async () => {
       const r = await gemini(env, "gemini-flash-lite-latest", isiSapa);
       return [429, 500, 503, 504].includes(r.status) ? await cadangan(env, isiSapa, r) : r;
@@ -73,6 +78,7 @@ async function rute(req, env) {
       generationConfig: { temperature: 1.0, maxOutputTokens: 2048 },
     };
     const cari = b.cari === true;
+    denganKepribadian(isiAlir, await ambil(env));
     if (cari) isiAlir.tools = [{ google_search: {} }];
     return denganKredit(req, env, "sapaan", () => alirGemini(env, isiAlir, cari));
   }
@@ -97,10 +103,12 @@ async function rute(req, env) {
   if (!b || !Array.isArray(b.contents)) return galat(400, "Permintaan tidak sah atau terlalu besar.", "SALAH");
   const isi = { contents: b.contents, systemInstruction: b.systemInstruction, generationConfig: b.generationConfig };
   if (isi.generationConfig) delete isi.generationConfig.candidateCount;
+  const set = await ambil(env);
+  denganKepribadian(isi, set);
   // Aplikasi memakai Flash Lite untuk scan layar: tidak memotong kredit chat.
   // Jenis ditentukan server dari model, jadi tidak bisa diakali untuk chat 3.6 Flash.
   const jenis = model === "gemini-flash-lite-latest" ? "layar" : "chat";
-  return denganKredit(req, env, jenis, async () => { let utama; const t0 = Date.now(); for (const m of (jenis === "chat" ? MODEL_CEPAT : [...new Set([model, "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"])])) { if (utama && Date.now() - t0 > 10000) break; const r = await gemini(env, m, isi); if (![404, 429, 500, 503, 504].includes(r.status)) return r; utama ||= r; } return (jenis === "chat" && utama && [429, 500, 503, 504].includes(utama.status)) ? await cadangan(env, isi, utama) : utama; });
+  return denganKredit(req, env, jenis, async () => { let utama; const t0 = Date.now(); for (const m of (jenis === "chat" ? set.model.urutan : [...new Set([model, "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"])])) { if (utama && Date.now() - t0 > 10000) break; const r = await gemini(env, m, isi); if (![404, 429, 500, 503, 504].includes(r.status)) return r; utama ||= r; } return (jenis === "chat" && utama && [429, 500, 503, 504].includes(utama.status)) ? await cadangan(env, isi, utama) : utama; });
 }
 
 export default {
@@ -118,9 +126,12 @@ export class KreditInternal extends WorkerEntrypoint {
   async pakaiGambar(token) {
     const uid = await akun(token);
     if (!uid) return { status: 401 };
-    if (bebas(this.env, uid)) return { status: 200, uid, hari: "bebas" };
+    const set = await ambil(this.env);
+    const pemilik = bebas(this.env, uid);
+    if (set.perawatan.aktif && !pemilik) return { status: 503, uid, pesan: set.perawatan.pesan };
+    if (pemilik) return { status: 200, uid, hari: "bebas" };
     if ((await dompet(this.env, uid).cekStatus()) !== "disetujui") return { status: 403, uid };
-    const p = await dompet(this.env, uid).pakai("gambar");
+    const p = await dompet(this.env, uid).pakai("gambar", dasarAkun(set, uid).batas);
     return p.ok ? { status: 200, uid, hari: p.hari } : { status: 429 };
   }
   async kembalikanGambar(uid, hari) {

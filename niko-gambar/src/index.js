@@ -16,7 +16,7 @@ export default {
       const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
       const k = await env.AUTH.pakaiGambar(token);
       if (k.status !== 200) {
-        const pesan = k.status === 429 ? "Kredit gambar hari ini habis. Reset pukul 00.00 WITA." : "Silakan masuk dengan Google dulu.";
+        const pesan = k.pesan ? k.pesan : k.status === 429 ? "Kredit gambar hari ini habis. Reset pukul 00.00 WITA." : "Silakan masuk dengan Google dulu.";
         return Response.json({ error: pesan }, { status: k.status, headers: cors });
       }
       potongan = k;

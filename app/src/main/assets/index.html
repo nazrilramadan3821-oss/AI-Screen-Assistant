@@ -533,7 +533,7 @@ function segarKredit(){
       const cari=x=>x&&typeof x==='object'?(x.sapaan&&typeof x.sapaan.sisa==='number'?x.sapaan:(x.chat&&typeof x.chat.sisa==='number'?x.chat:null)):null;
       const v=cari(o)||cari(o&&(o.data||o.kredit||o.credits||o.result));
       if(!v){chip.hidden=true;return}
-      chip.hidden=false;chip.textContent='⚡ '+v.sisa;
+      window.__kreditInfo=(o&&typeof o==='object')?o:null;chip.hidden=false;var _t=(window.__kreditInfo&&window.__kreditInfo.tingkat)||'';var _m={emas:'🥇',perak:'🥈',perunggu:'🥉',bebas:'👑'}[_t]||'';chip.textContent=(_m?_m+' ':'')+'⚡ '+v.sisa;
       chip.title='Sisa kredit chat hari ini: '+v.sisa+(typeof v.batas==='number'?' dari '+v.batas:'');
       chip.classList.toggle('habis',v.sisa<=0);
       chip.classList.toggle('rendah',v.sisa>0&&v.sisa<=3);

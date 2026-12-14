@@ -10,8 +10,8 @@ export const hariWITA = (t = Date.now()) => new Date(t + 8 * 3600000).toISOStrin
 // Satu objek untuk satu akun. Hitungannya tidak bisa diubah dari HP.
 export class Kredit extends DurableObject {
   // Jatah akun ini: nilai bawaan BATAS, kecuali admin menetapkan angka khusus.
-  async batas() {
-    return { ...BATAS, ...((await this.ctx.storage.get("kuota")) || {}) };
+  async batas(dasar) {
+    return { ...BATAS, ...(dasar || {}), ...((await this.ctx.storage.get("kuota")) || {}) };
   }
   async data() {
     const hari = hariWITA();
@@ -44,9 +44,9 @@ export class Kredit extends DurableObject {
     else await this.ctx.storage.delete("kuota");
     return this.batas();
   }
-  async pakai(jenis) {
+  async pakai(jenis, dasar) {
     const d = await this.data();
-    const b = await this.batas();
+    const b = await this.batas(dasar);
     if (d[jenis] >= b[jenis]) return { ok: false, hari: d.hari };
     d[jenis]++;
     await this.ctx.storage.put("data", d);
@@ -92,6 +92,12 @@ export class Kredit extends DurableObject {
     const g = (await this.ctx.storage.get("log")) || [];
     return sejak ? g.filter((x) => x.t > sejak) : g;
   }
+  async pengaturan() {
+    return (await this.ctx.storage.get("pengaturan")) || null;
+  }
+  async simpanPengaturan(p) {
+    await this.ctx.storage.put("pengaturan", p);
+  }
   async aturPengumuman(p) {
     if (!p) await this.ctx.storage.delete("pengumuman");
     else await this.ctx.storage.put("pengumuman", p);
@@ -116,8 +122,9 @@ export class Kredit extends DurableObject {
   async semua() {
     return (await this.ctx.storage.get("daftar")) || {};
   }
-  async lonjakan(uid) {
-    const BATAS_LONJAKAN = 40; // permintaan per menit yang masih wajar
+  async lonjakan(uid, maks) {
+    const BATAS_LONJAKAN = Number.isInteger(maks) ? maks : 40; // permintaan per menit yang masih wajar
+    if (BATAS_LONJAKAN === 0) return false; // dimatikan admin
     const sekarang = Date.now();
     let w = (await this.ctx.storage.get("waktu")) || [];
     w = w.filter((t) => sekarang - t < 60000);
@@ -149,9 +156,9 @@ export class Kredit extends DurableObject {
   async alasan() {
     return (await this.ctx.storage.get("alasanBlokir")) || "";
   }
-  async sisa() {
+  async sisa(dasar) {
     const d = await this.data();
-    const B = await this.batas();
+    const B = await this.batas(dasar);
     const satu = j => ({ sisa: Math.max(0, B[j] - (d[j] || 0)), batas: B[j] });
     return { chat: satu("chat"), gambar: satu("gambar"), layar: satu("layar"), sapaan: satu("sapaan") };
   }
