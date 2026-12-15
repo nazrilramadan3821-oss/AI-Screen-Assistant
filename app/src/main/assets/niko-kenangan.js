@@ -43,7 +43,7 @@
   ];
   var d = baca(K_LV, null) || {};
   d = { xp: +d.xp || 0, hari: d.hari || '', streak: +d.streak || 0, xpHari: +d.xpHari || 0, tglXp: d.tglXp || '', terakhir: +d.terakhir || 0,
-    koin: +d.koin || 0, koinHari: +d.koinHari || 0, tglKoin: d.tglKoin || '', beli: (d.beli && typeof d.beli === 'object') ? d.beli : {} };
+    koin: +d.koin || 0, koinHari: +d.koinHari || 0, tglKoin: d.tglKoin || '', beli: (d.beli && typeof d.beli === 'object') ? d.beli : {}, misi: (d.misi && typeof d.misi === 'object') ? d.misi : {} };
   function simpanLv() { tulis(K_LV, d); }
   function levelDari(xp) { var l = 1; for (var i = 0; i < LEVEL.length; i++) if (xp >= LEVEL[i][1]) l = i + 1; return l; }
   function level() { return levelDari(d.xp); }
@@ -67,6 +67,31 @@
     }
     d.koin += n; simpanLv(); segarUI();
     return n;
+  }
+  // ---- misi harian: tiga tugas kecil, hadiahnya koin (otomatis diberikan saat selesai)
+  var MISI = [
+    ['chat', 'Ngobrol 5 kali', 5, 10],
+    ['kostum', 'Ganti kostum sekali', 1, 5],
+    ['ingat', 'Ceritakan sesuatu tentangmu (aku catat)', 1, 8]
+  ];
+  function misiHariIni() {
+    if (d.misi.tgl !== hari()) d.misi = { tgl: hari(), n: {}, ok: {} };
+    return d.misi;
+  }
+  function misiMaju(id, n) {
+    var m = misiHariIni();
+    for (var i = 0; i < MISI.length; i++) {
+      var x = MISI[i];
+      if (x[0] !== id || m.ok[id]) continue;
+      m.n[id] = (m.n[id] || 0) + (n || 1);
+      if (m.n[id] >= x[2]) {
+        m.ok[id] = 1; m.n[id] = x[2];
+        tambahKoin(x[3]);
+        tampilToast('✅ Misi selesai: ' + x[1], '+' + x[3] + ' koin');
+        if (MISI.every(function (z) { return m.ok[z[0]]; }) && !m.semua) { m.semua = 1; tambahKoin(15); setTimeout(function () { tampilToast('🏆 Semua misi hari ini beres!', '+15 koin bonus'); }, 2600); }
+      }
+      simpanLv(); segarUI();
+    }
   }
   function bukaDi(lv) {
     var o = [];
@@ -213,7 +238,7 @@
         if (ing.length >= MAKS_OTOMATIS) return;
         ing.push(teks); tambah.push(teks);
       });
-      if (tambah.length) { tulis(K_ING, ing.slice(0, MAKS_ING)); sinkronIndex(); }
+      if (tambah.length) { tulis(K_ING, ing.slice(0, MAKS_ING)); sinkronIndex(); misiMaju('ingat'); }
     }
     var acaraBaru = [];
     if (acara.length) {
@@ -340,6 +365,13 @@
       var b = bukaDi(lv + 1);
       panel.appendChild(el('div', 't-pl', 'Lv ' + (lv + 1) + ' (' + LEVEL[lv][0] + ') membuka: ' + (b.length ? b.join(', ') : 'gaya bicara yang lebih akrab')));
     }
+    panel.appendChild(el('div', 't-pl', '🎯 Misi hari ini'));
+    var mi = misiHariIni(), ulm = el('ul', 't-ing');
+    MISI.forEach(function (x) {
+      var li = el('li'); li.appendChild(el('span', '', (mi.ok[x[0]] ? '✅ ' : '⬜ ') + x[1] + (x[2] > 1 ? ' (' + (mi.n[x[0]] || 0) + '/' + x[2] + ')' : '') + ' · 🪙 ' + x[3]));
+      ulm.appendChild(li);
+    });
+    panel.appendChild(ulm);
     panel.appendChild(el('div', 't-pl', 'Poin didapat dari ngobrol (maks. 60 per hari) dan dari datang tiap hari.'));
 
     panel.appendChild(el('div', 't-pl', 'Yang aku ingat tentangmu'));
@@ -392,7 +424,9 @@
     if (tanya) pelajari(tanya);
     tambahXp(3);
     tambahKoin(2, 30);
+    misiMaju('chat');
   });
+  T.pada('kostum', function () { misiMaju('kostum'); });
 
   // ================= Toko =================
   var yakin = '';

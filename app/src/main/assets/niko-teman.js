@@ -167,7 +167,7 @@
     '#temanLayar .t-judul{cursor:pointer}#temanLayar .t-lv{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:800;vertical-align:2px;background:var(--aura);color:#060a14;transition:background .8s}' +
     '.t-chip.kunci,.t-dot.kunci{opacity:.45}' +
     '#temanLayar .t-panel{max-height:64vh;overflow-y:auto;position:absolute;left:0;right:0;bottom:0;z-index:4;padding:14px 16px calc(18px + env(safe-area-inset-bottom));' +
-      'background:var(--panel);border-top:1px solid var(--line);border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.5)}' +
+      'background:linear-gradient(var(--panel),var(--panel)),#0b1020;border-top:1px solid var(--line);border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.5)}' +
     '#temanLayar .t-panel[hidden]{display:none}' +
     '.t-ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}' +
     '.t-pl{color:var(--mut);font-size:12.5px;margin:10px 0 6px}' +
@@ -869,7 +869,7 @@
     '<div class="t-tabs" id="tTabs" role="tablist"></div><div class="t-chips" id="tIsi"></div>';
   panelDaftar('kostum', panel);
   var cTabs = panel.querySelector('#tTabs'), cIsi = panel.querySelector('#tIsi');
-  function simpanKostum() { try { localStorage.setItem('teman-kostum', JSON.stringify(kostum)); } catch (e) {} }
+  function simpanKostum() { try { localStorage.setItem('teman-kostum', JSON.stringify(kostum)); } catch (e) {} picu('kostum'); }
   function terkunci(jenis, nilai) {
     var lv = kunci(jenis, nilai);
     if (lv) isiGelembung('🔒 Ini terbuka di Lv ' + lv + ', atau beli di tab Toko 🪙.', true);

@@ -71,6 +71,11 @@ final class NikoProxy {
             int port = titik2 > 0 ? Integer.parseInt(tujuan.substring(titik2 + 1)) : 443;
             if (host.startsWith("[") && host.endsWith("]")) host = host.substring(1, host.length() - 1);
 
+            // hanya untuk host milik sendiri (workers.dev, pages.dev) di port 443; selain itu ditolak
+            if (port != 443 || !NikoDns.milikSendiri(host)) {
+                kirim(klien, "HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+                return;
+            }
             jauh = sambung(host, port);
             if (jauh == null) {
                 kirim(klien, "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n");
