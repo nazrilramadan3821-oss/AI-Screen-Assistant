@@ -446,6 +446,9 @@ public class VideoAi {
     if ("promosi".equals(g)) return "Genre PROMOSI PRODUK: nada persuasif dan positif, tonjolkan manfaat nyata, tutup dengan ajakan bertindak yang jelas. Jangan mengarang klaim palsu.";
     if ("berita".equals(g)) return "Genre BERITA SINGKAT: nada netral dan lugas ala pembaca berita, urutan 5W1H, tanpa opini.";
     if ("motivasi".equals(g)) return "Genre MOTIVASI: nada hangat dan membangkitkan semangat, kalimat pendek yang kuat, tutup dengan pesan yang mengena.";
+    if ("fakta".equals(g)) return "Genre FAKTA UNIK: tiap adegan satu fakta yang mengejutkan dan benar, buka dengan kalimat pemancing rasa penasaran, nada antusias. Jangan mengarang angka atau klaim yang tidak pasti; kalau ragu, pakai ungkapan umum.";
+    if ("tips".equals(g)) return "Genre TIPS CEPAT: tiap adegan satu tips praktis yang bisa langsung dicoba, kalimat sangat singkat dan jelas, pembuka langsung ke manfaat, tutup dengan ajakan menyimpan atau mencoba.";
+    if ("sejarah".equals(g)) return "Genre KISAH SEJARAH: urutkan kejadian secara kronologis, sebut tokoh dan tempat seperlunya, nada bercerita yang tenang dan berwibawa. Jangan mengarang tanggal atau peristiwa; kalau tidak yakin, gunakan penjelasan umum.";
     return "";
   }
 
