@@ -17,6 +17,9 @@ export async function denganKredit(req, env, jenis, kerja) {
   const st = await d.cekStatus();
   if (st !== "disetujui") return galat(403, st === "diblokir" ? "Akunmu diblokir. Hubungi admin lewat TikTok: nazz38210 atau Discord: https://discord.gg/BHGxGFGph" : "Akun kamu menunggu persetujuan admin.", "MENUNGGU");
   if (await d.lonjakan(uid, set.lonjakan)) return galat(403, "Akunmu diblokir otomatis karena aktivitas tidak wajar. Kalau ini salah, hubungi admin lewat TikTok: nazz38210 atau Discord: https://discord.gg/BHGxGFGph", "DIBLOKIR");
+  // Batas kecepatan per akun: maksimal 20 permintaan per menit (di bawah ambang blokir otomatis).
+  const lj = await dompet(env, "laju:" + uid).laju(20, 60000);
+  if (!lj.ok) return galat(429, "Terlalu cepat. Tunggu " + lj.tunggu + " detik lalu coba lagi.", "TERLALU_CEPAT");
   const p = await d.pakai(jenis, dasarAkun(set, uid).batas);
   if (!p.ok) {
     const nama = jenis === "layar" ? "Batas scan layar" : "Kredit " + jenis;

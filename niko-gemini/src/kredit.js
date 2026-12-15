@@ -108,6 +108,59 @@ export class Kredit extends DurableObject {
     if (p.berakhir && Date.parse(p.berakhir) < Date.now()) return null;
     return p;
   }
+  // ---- Keamanan admin: batas percobaan kunci per IP, perangkat baru, dan log terpisah (agar tidak menimpa log aktivitas)
+  async tambahAman(e) {
+    const g = (await this.ctx.storage.get("logAman")) || [];
+    g.push({ t: new Date().toISOString(), ...e });
+    await this.ctx.storage.put("logAman", g.slice(-200));
+  }
+  async logAman(sejak) {
+    const g = (await this.ctx.storage.get("logAman")) || [];
+    return sejak ? g.filter((x) => x.t > sejak) : g;
+  }
+  // Sebelum kunci diperiksa: apakah IP ini sedang dikunci?
+  async adminCek(ip) {
+    const m = (await this.ctx.storage.get("adminGagal")) || {};
+    const e = m[ip];
+    if (e && e.kunci && e.kunci > Date.now()) return { terkunci: true, detik: Math.ceil((e.kunci - Date.now()) / 1000) };
+    return { terkunci: false };
+  }
+  // Sesudah kunci diperiksa. 5 salah dalam 10 menit = kunci 15 menit.
+  async adminHasil(ip, tampil, ok) {
+    const kini = Date.now();
+    const m = (await this.ctx.storage.get("adminGagal")) || {};
+    for (const [k, v] of Object.entries(m)) if ((!v.kunci || v.kunci < kini) && !(v.n || []).some((t) => kini - t < 600000)) delete m[k];
+    if (ok) {
+      delete m[ip];
+      await this.ctx.storage.put("adminGagal", m);
+      const dikenal = (await this.ctx.storage.get("adminIp")) || [];
+      if (!dikenal.includes(ip)) {
+        dikenal.push(ip);
+        await this.ctx.storage.put("adminIp", dikenal.slice(-20));
+        await this.tambahAman({ jenis: "admin_masuk", ke: tampil });
+        if (dikenal.length > 1) await this.kabari("🔑 Login admin dari jaringan baru: " + tampil);
+      }
+      return;
+    }
+    const e = m[ip] || { n: [] };
+    e.n = (e.n || []).filter((t) => kini - t < 600000);
+    e.n.push(kini);
+    let kunci = false;
+    if (e.n.length >= 5) { e.kunci = kini + 900000; e.n = []; kunci = true; }
+    m[ip] = e;
+    await this.ctx.storage.put("adminGagal", m);
+    await this.tambahAman({ jenis: kunci ? "admin_kunci" : "admin_gagal", ke: tampil });
+    if (kunci) await this.kabari("🚨 Kunci admin ditebak berulang kali dari " + tampil + ". IP dikunci 15 menit.");
+  }
+  // Batas kecepatan: maksimal `maks` permintaan per jendela `ms` (jendela tetap).
+  async laju(maks, ms) {
+    const kini = Date.now();
+    const d = (await this.ctx.storage.get("laju")) || { mulai: kini, n: 0 };
+    if (kini - d.mulai >= ms) { d.mulai = kini; d.n = 0; }
+    d.n++;
+    await this.ctx.storage.put("laju", d);
+    return { ok: d.n <= maks, tunggu: Math.max(1, Math.ceil((d.mulai + ms - kini) / 1000)) };
+  }
   // Kabar ke Telegram admin (opsional: aktif kalau TELEGRAM_TOKEN dan TELEGRAM_CHAT diisi).
   async kabari(teks) {
     const { TELEGRAM_TOKEN: t, TELEGRAM_CHAT: c } = this.env;

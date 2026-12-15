@@ -44,6 +44,12 @@ async function rute(req, env) {
     const dasar = dasarAkun(set, uid);
     return reply({ ...(await dompet(env, uid).sisa(dasar.batas)), tingkat: bebas(env, uid) ? "bebas" : dasar.tingkat, perawatan: set.perawatan.aktif });
   }
+  // Batas kecepatan per IP untuk jalur yang memanggil AI atau menebak kode: 60 permintaan per menit.
+  if (["/api/solve", "/api/sapa", "/api/chat-stream", "/api/baca-file", "/api/undangan/pakai", "/"].includes(url.pathname) && req.method !== "GET") {
+    const ip = req.headers.get("CF-Connecting-IP") || "?";
+    const lj = await env.KREDIT.get(env.KREDIT.idFromName("ip:" + ip)).laju(60, 60000);
+    if (!lj.ok) return galat(429, "Terlalu banyak permintaan dari jaringanmu. Tunggu " + lj.tunggu + " detik.", "TERLALU_CEPAT");
+  }
   if (url.pathname === "/api/solve") return solve(req, env);
   if (url.pathname === "/api/undangan/pakai" && req.method === "POST") return tebusKode(req, env);
 

@@ -12,6 +12,12 @@ async function samaKunci(a, b) {
   return d === 0;
 }
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+// IP disamarkan di log: dua bagian depan IPv4 / empat hextet pertama IPv6.
+function ipTampil(ip) {
+  if (ip.includes(".")) return ip.split(".").slice(0, 2).join(".") + ".x.x";
+  if (ip.includes(":")) return ip.split(":").slice(0, 3).join(":") + ":…";
+  return "?";
+}
 const buku = (env) => env.KREDIT.get(env.KREDIT.idFromName("__daftar__"));
 const STATUS = ["menunggu", "disetujui", "diblokir"];
 const RANK = { menunggu: 0, disetujui: 1, diblokir: 2 };
@@ -122,7 +128,14 @@ export async function adminHandler(request, env) {
   if (p === "/admin") return new Response(HALAMAN, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex" } });
   if (!p.startsWith("/api/admin/")) return null;
   const k = request.headers.get("X-Admin-Key") || "";
-  if (!env.ADMIN_KEY || !(await samaKunci(k, env.ADMIN_KEY))) return json({ error: "Kunci salah" }, 403);
+  const ip = request.headers.get("CF-Connecting-IP") || "?";
+  const tampil = ipTampil(ip);
+  const bkAman = buku(env);
+  const kunciIp = await bkAman.adminCek(ip);
+  if (kunciIp.terkunci) return json({ error: "Terlalu banyak percobaan. Coba lagi " + Math.ceil(kunciIp.detik / 60) + " menit lagi." }, 429);
+  const sah = !!env.ADMIN_KEY && (await samaKunci(k, env.ADMIN_KEY));
+  await bkAman.adminHasil(ip, tampil, sah);
+  if (!sah) return json({ error: "Kunci salah" }, 403);
   const post = request.method === "POST";
 
   if (p === "/api/admin/users") return json(await daftarPengguna(env, url));
@@ -171,7 +184,8 @@ export async function adminHandler(request, env) {
   if (p === "/api/admin/log") {
     const sejak = url.searchParams.get("sejak") || "";
     const maks = Math.min(200, Math.max(1, parseInt(url.searchParams.get("limit") || "50", 10) || 50));
-    const [g, peta] = await Promise.all([buku(env).log(sejak), buku(env).semua()]);
+    const [g0, aman, peta] = await Promise.all([buku(env).log(sejak), buku(env).logAman(sejak), buku(env).semua()]);
+    const g = g0.concat(aman).sort((x, y) => (x.t < y.t ? -1 : x.t > y.t ? 1 : 0));
     const log = g.slice(-maks).reverse().map((e) => ({ ...e, email: e.email || (peta[e.uid] && peta[e.uid].email) || e.uid }));
     return json({ log });
   }
@@ -248,6 +262,7 @@ export async function adminHandler(request, env) {
     semua.sort((x, y) => String(x.email).localeCompare(String(y.email)));
     const baris = [["email", "uid", "status", "pangkat_vip", "akun_bebas", "pertama_masuk", "terakhir_aktif"]];
     for (const a of semua) baris.push([a.email, a.uid, a.status, a.bebas ? "bebas" : (set.vip[a.uid] ? set.vip[a.uid].tingkat : ""), a.bebas ? "ya" : "tidak", String(a.pertama).slice(0, 10), String(a.terakhir).slice(0, 10)]);
+    await buku(env).tambahAman({ jenis: "ekspor", ke: semua.length + " akun", oleh: "admin" });
     const nama = "pengguna-niko-" + new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) + ".csv";
     return new Response(buatCsv(baris), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="' + nama + '"', "Cache-Control": "no-store" } });
   }

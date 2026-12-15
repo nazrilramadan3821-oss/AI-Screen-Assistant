@@ -181,6 +181,10 @@ function ketLog(e){
   if(e.jenis==='kuota')return['🎚️','Jatah khusus diubah',e.email];
   if(e.jenis==='vip')return[IKON[e.ke]||'👑','Pangkat VIP: '+(e.dari||'-')+' → '+(e.ke||'-'),e.email];
   if(e.jenis==='undangan')return['🎟️','Kode undangan: '+e.ke,e.email||''];
+  if(e.jenis==='admin_gagal')return['🚫','Kunci admin salah',e.ke];
+  if(e.jenis==='admin_kunci')return['🔒','IP dikunci 15 menit (kunci ditebak)',e.ke];
+  if(e.jenis==='admin_masuk')return['🔑','Login admin dari jaringan baru',e.ke];
+  if(e.jenis==='ekspor')return['📤','Ekspor CSV pengguna',e.ke];
   if(e.jenis==='pengaturan')return['⚙️','Pengaturan diubah',e.ke];
   if(e.jenis==='pengumuman')return['📢',e.ke==='dihapus'?'Pengumuman dihapus':'Pengumuman dikirim',e.ke==='dihapus'?'':e.ke];
   return['•',e.jenis,e.email||''];}

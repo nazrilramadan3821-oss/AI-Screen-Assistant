@@ -457,7 +457,7 @@ function tombolMsg(baris,ikon,label,fn,kelas){
   b.onclick=()=>fn(b,b.querySelector('span'));baris.appendChild(b);return b;
 }
 function kedipLabel(sp,teks,asli){sp.textContent=teks;setTimeout(()=>{sp.textContent=asli},1400)}
-const GAGAL_RE=/^(Maaf|Gagal|Kamu belum masuk|Akunmu|Kredit chat|Layanan AI|Tidak ada koneksi|Internet terlalu)/;
+const GAGAL_RE=/^(Terlalu cepat|Terlalu banyak permintaan|Maaf|Gagal|Kamu belum masuk|Akunmu|Kredit chat|Layanan AI|Tidak ada koneksi|Internet terlalu)/;
 function aksiPesan(el,pertanyaan,jawaban,modeAsal){
   const isi=bersihJawaban(jawaban);
   if(!isi||GAGAL_RE.test(isi)||el.classList.contains('err'))return;
@@ -493,7 +493,7 @@ function modeCadangan(on){
 }
 
 // ===== Coba lagi, Berhenti, Kredit, Sematan, Cari, Pintasan =====
-const RETRY_RE=/^(Maaf, aku belum bisa|Gagal|Layanan AI|Tidak ada koneksi|Internet terlalu|Kuota Gemini|Server Gemini)/;
+const RETRY_RE=/^(Terlalu cepat|Terlalu banyak permintaan|Maaf, aku belum bisa|Gagal|Layanan AI|Tidak ada koneksi|Internet terlalu|Kuota Gemini|Server Gemini)/;
 const IKON_KIRIM=send.innerHTML;
 const IKON_STOP='<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>';
 function modeKirim(sibuk){
