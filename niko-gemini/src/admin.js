@@ -2,8 +2,12 @@ import { dompet, BATAS } from "./kredit.js";
 import { akun, tokenDari, emailDari } from "./auth.js";
 import { CORS } from "./balas.js";
 import { kodeBaru, tampilKode, bakukanKode, periksaBuat, buatCsv } from "./undangan.js";
+import { lupakanSiaga } from "./siaga.js";
 import { ambil, segarkan, dasarAkun, gabung, terapkan, TINGKAT, BAWAAN, MODEL_SAH } from "./pengaturan.js";
 const enc = new TextEncoder();
+async function sha(t) {
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 async function samaKunci(a, b) {
   const [p, q] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(a)), crypto.subtle.digest("SHA-256", enc.encode(b))]);
   const x = new Uint8Array(p), y = new Uint8Array(q);
@@ -133,10 +137,52 @@ export async function adminHandler(request, env) {
   const bkAman = buku(env);
   const kunciIp = await bkAman.adminCek(ip);
   if (kunciIp.terkunci) return json({ error: "Terlalu banyak percobaan. Coba lagi " + Math.ceil(kunciIp.detik / 60) + " menit lagi." }, 429);
-  const sah = !!env.ADMIN_KEY && (await samaKunci(k, env.ADMIN_KEY));
+  // Dua jenis kunci: kunci utama (rahasia di Cloudflare) atau token perangkat "adm_..." yang bisa dicabut.
+  let idPerangkat = null;
+  const utama = !k.startsWith("adm_") && !!env.ADMIN_KEY && (await samaKunci(k, env.ADMIN_KEY));
+  if (!utama && k.startsWith("adm_") && k.length <= 80) idPerangkat = await bkAman.perangkatCari(await sha(k));
+  const sah = utama || !!idPerangkat;
   await bkAman.adminHasil(ip, tampil, sah);
   if (!sah) return json({ error: "Kunci salah" }, 403);
   const post = request.method === "POST";
+
+  // Perangkat admin: HP menukar kunci utama dengan token sendiri; token bisa dicabut satu per satu atau semuanya.
+  if (p === "/api/admin/masuk" && post) {
+    if (!utama) return json({ error: "Hanya dengan kunci utama" }, 403);
+    const b = await bacaJson(request);
+    const token = "adm_" + [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    const id = await bkAman.perangkatBuat(await sha(token), b && b.nama, tampil);
+    if (!id) return json({ error: "Terlalu banyak perangkat (maks. 10). Cabut yang lama dulu." }, 409);
+    return json({ ok: true, token, id });
+  }
+  if (p === "/api/admin/perangkat" && !post) return json({ perangkat: (await bkAman.perangkatDaftar()).map((x) => ({ ...x, ini: x.id === idPerangkat })), utama });
+  if (p === "/api/admin/perangkat/cabut" && post) {
+    const b = await bacaJson(request);
+    if (!b || !(b.semua === true || typeof b.id === "string")) return tidakSah();
+    const n = await bkAman.perangkatCabut(b.semua === true ? "*" : b.id);
+    return json({ ok: true, dicabut: n });
+  }
+
+  // Mode siaga dan pantauan kuota Gemini.
+  if (p === "/api/admin/siaga" && !post) return json(await bkAman.siaga());
+  if (p === "/api/admin/siaga" && post) {
+    const b = await bacaJson(request);
+    if (!b || typeof b.aktif !== "boolean") return tidakSah();
+    await bkAman.siagaAtur(b.aktif, b.menit);
+    lupakanSiaga();
+    return json({ ok: true, ...(await bkAman.siaga()) });
+  }
+
+  // Kode jebakan: tidak memberi apa pun, pemakainya langsung diblokir. Taruh di tempat yang seharusnya tidak dijangkau pengguna biasa.
+  if (p === "/api/admin/jebakan" && post) {
+    const b = await bacaJson(request);
+    const catatan = b && typeof b.catatan === "string" ? b.catatan.trim().slice(0, 80) : "";
+    for (let i = 0; i < 5; i++) {
+      const kode = kodeBaru();
+      if (await bkAman.kodeBuat(kode, { tingkat: null, setuju: false, maks: 1000, berakhir: "", catatan, jebakan: true })) return json({ ok: true, kode: tampilKode(kode) });
+    }
+    return json({ error: "Gagal membuat kode, coba lagi" }, 500);
+  }
 
   if (p === "/api/admin/users") return json(await daftarPengguna(env, url));
 
@@ -233,7 +279,7 @@ export async function adminHandler(request, env) {
     const daftar = Object.entries(u).map(([kode, v]) => ({
       kode: tampilKode(kode), tingkat: v.tingkat, setuju: v.setuju, maks: v.maks, dipakai: v.dipakai.length,
       pengguna: v.dipakai.map((x) => x.email || x.uid), dibuat: v.dibuat, berakhir: v.berakhir || "", catatan: v.catatan || "",
-      status: !v.aktif ? "mati" : (v.berakhir && Date.parse(v.berakhir) < kini) ? "kedaluwarsa" : v.dipakai.length >= v.maks ? "habis" : "aktif",
+      jebakan: v.jebakan === true, status: !v.aktif ? "mati" : (v.berakhir && Date.parse(v.berakhir) < kini) ? "kedaluwarsa" : v.dipakai.length >= v.maks ? "habis" : "aktif",
     }));
     daftar.sort((x, y) => String(y.dibuat).localeCompare(String(x.dibuat)));
     return json({ undangan: daftar, tingkat: TINGKAT });

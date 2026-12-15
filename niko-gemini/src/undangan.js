@@ -71,6 +71,12 @@ export async function tebusKode(req, env) {
   if (status === "diblokir") return galat(403, "Akun ini diblokir.", "DIBLOKIR");
   // Kode salah format tetap dihitung sebagai percobaan gagal supaya tidak bisa ditebak-tebak.
   const h = await bk.kodeTebus(uid, email, kode, TINGKAT);
+  if (h.galat === "jebakan") {
+    await d.blokirKarena("kode jebakan");
+    await bk.isiStatus(uid, "diblokir");
+    await bk.tambahLog({ jenis: "status", uid, email, dari: status, ke: "diblokir", oleh: "otomatis", alasan: "memakai kode jebakan" });
+    return galat(400, "Kode tidak berlaku.", "KODE_TIDAK_BERLAKU");
+  }
   if (h.galat === "terlalu_sering") return galat(429, "Terlalu banyak percobaan. Coba lagi 10 menit lagi.", "TERLALU_SERING");
   if (h.galat === "sudah_dipakai") return galat(409, "Kamu sudah pernah memakai kode ini.", "SUDAH_DIPAKAI");
   if (h.galat) return galat(400, "Kode tidak berlaku.", "KODE_TIDAK_BERLAKU");

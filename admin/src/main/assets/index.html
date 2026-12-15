@@ -184,6 +184,12 @@ function ketLog(e){
   if(e.jenis==='admin_gagal')return['🚫','Kunci admin salah',e.ke];
   if(e.jenis==='admin_kunci')return['🔒','IP dikunci 15 menit (kunci ditebak)',e.ke];
   if(e.jenis==='admin_masuk')return['🔑','Login admin dari jaringan baru',e.ke];
+  if(e.jenis==='siaga_on')return['🛡️','Mode siaga menyala',e.ke];
+  if(e.jenis==='siaga_off')return['🟢','Mode siaga dimatikan',e.ke];
+  if(e.jenis==='kuota_gemini')return['⚠️','Kuota Gemini bermasalah',e.ke];
+  if(e.jenis==='jebakan')return['🪤','Kode jebakan dipakai',e.ke];
+  if(e.jenis==='perangkat_baru')return['📱','Perangkat admin baru',e.ke];
+  if(e.jenis==='perangkat_cabut')return['🚪','Perangkat admin dicabut',e.ke];
   if(e.jenis==='ekspor')return['📤','Ekspor CSV pengguna',e.ke];
   if(e.jenis==='pengaturan')return['⚙️','Pengaturan diubah',e.ke];
   if(e.jenis==='pengumuman')return['📢',e.ke==='dihapus'?'Pengumuman dihapus':'Pengumuman dikirim',e.ke==='dihapus'?'':e.ke];
@@ -275,7 +281,7 @@ async function vUndangan(){
   const r=await api('GET','/api/admin/undangan');if(layar!=='undangan')return;
   if(!r.j||!r.j.undangan){$('isi').replaceChildren(h('h2',{},'Kode Undangan'),h('p',{class:'mut'},galatTeks(r)));return}
   const kartu=k=>h('div',{class:'k'},
-    h('div',{class:'row'},h('b',{class:'sp',style:'font-family:monospace;letter-spacing:.5px'},k.kode),h('span',{class:'pill '+PILKODE[k.status]},STKODE[k.status])),
+    h('div',{class:'row'},h('b',{class:'sp',style:'font-family:monospace;letter-spacing:.5px'},k.kode),h('span',{class:'pill '+PILKODE[k.status]},(k.jebakan?'🪤 ':'')+STKODE[k.status])),
     h('div',{class:'mut'},(k.tingkat?IKON[k.tingkat]+' '+NAMA[k.tingkat]:'Tanpa pangkat')+(k.setuju?' · setuju otomatis':'')),
     h('div',{class:'mut'},'Dipakai '+k.dipakai+' dari '+k.maks+(k.berakhir?' · sampai '+k.berakhir.slice(0,10):' · tanpa batas waktu')),
     k.catatan?h('div',{class:'mut'},'📝 '+k.catatan):null,
@@ -287,8 +293,17 @@ async function vUndangan(){
         if(x.st===200){toast(k.status==='aktif'?'Kode dimatikan':'Kode diaktifkan');vUndangan()}else toast(galatTeks(x),true)}}},k.status==='aktif'?'Matikan':'Aktifkan'):null));
   $('isi').replaceChildren(h('h2',{},'Kode Undangan'),
     h('p',{class:'mut'},'Pengguna memasukkan kode di menu ⚡ kredit. Kode bisa memberi pangkat VIP, persetujuan otomatis, atau keduanya. Jatah tiap pangkat diatur di Pengaturan AI.'),
-    h('button',{class:'p',style:'width:100%;margin-bottom:12px',on:{click:()=>formKode()}},'➕ Buat kode baru'),
+    h('button',{class:'p',style:'width:100%;margin-bottom:8px',on:{click:()=>formKode()}},'➕ Buat kode baru'),
+    h('button',{style:'width:100%;margin-bottom:12px',on:{click:buatJebakan}},'🪤 Buat kode jebakan'),
     ...(r.j.undangan.length?r.j.undangan.map(kartu):[h('p',{class:'mut'},'Belum ada kode.')]))}
+async function buatJebakan(){
+  if(!await tanya('Buat kode jebakan?','Kode ini tidak memberi apa pun. Siapa pun yang memakainya akan langsung diblokir dan kamu dikabari. Taruh di tempat yang seharusnya tidak dijangkau pengguna biasa.','Buat'))return;
+  const x=await api('POST','/api/admin/jebakan',{catatan:'jebakan'});
+  if(x.st!==200||!x.j||!x.j.kode){toast(galatTeks(x),true);return}
+  sheet(h('h3',{},'Kode jebakan siap'),h('div',{style:'font:700 22px monospace;letter-spacing:1px;text-align:center;margin:14px 0;user-select:all'},x.j.kode),
+    h('p',{class:'mut'},'Jangan dibagikan ke pengguna sungguhan. Pemakainya diblokir otomatis (tampil sebagai ⛔ di Log).'),
+    h('div',{class:'row',style:'gap:8px'},h('button',{on:{click:()=>salinTeks(x.j.kode)}},'Salin'),h('button',{class:'p',on:{click:tutupSheet}},'Selesai')));
+  if(layar==='undangan')vUndangan()}
 function formKode(f){
   f=f||{tingkat:'',setuju:true};
   const ulang=()=>{f.maks=$('kMaks').value;f.hari=$('kHari').value;f.catatan=$('kCatatan').value;formKode(f)};
@@ -378,11 +393,23 @@ let cekT=null,lihatDaftar=null;
 function jadwalCek(){clearInterval(cekT);if(!suka('cekBaru',true)||$('app').hidden)return;
   cekT=setInterval(async()=>{if(document.hidden)return;const r=await api('GET','/api/admin/users?limit=1');if(!r.j||!r.j.hitung)return;
     const n=r.j.hitung.menunggu;if(lihatDaftar!==null&&n>lihatDaftar)toast('🆕 Ada pendaftar baru menunggu persetujuan');lihatDaftar=n;setPending(n)},60000)}
-function vAman(){
+async function vAman(){
+  const [pr,sg]=await Promise.all([api('GET','/api/admin/perangkat'),api('GET','/api/admin/siaga')]);if(layar!=='aman')return;
+  const kartuSiaga=sg.j&&sg.st===200?h('div',{class:'k'},h('h3',{},(sg.j.aktif?'🛡️ Mode siaga: MENYALA':'🟢 Mode siaga: mati')),
+    h('p',{class:'mut'},'Menyala otomatis kalau ada 30 kejadian mencurigakan dalam 5 menit (percobaan kunci salah, pelanggaran batas kecepatan, blokir otomatis). Saat menyala, batas kecepatan diperketat selama 30 menit.'),
+    h('p',{class:'mut'},'Kejadian 5 menit terakhir: '+sg.j.kejadian5menit+' · Penolakan kuota Gemini (1 jam): '+sg.j.gemini429Jam+(sg.j.aktif&&sg.j.sampai?' · sampai '+new Date(sg.j.sampai).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'')),
+    h('button',{class:sg.j.aktif?'':'b',style:'width:100%',on:{click:async()=>{const x=await api('POST','/api/admin/siaga',{aktif:!sg.j.aktif,menit:30});if(x.st===200){toast(sg.j.aktif?'Siaga dimatikan':'Siaga dinyalakan 30 menit');vAman()}else toast(galatTeks(x),true)}}},sg.j.aktif?'Matikan siaga':'Nyalakan siaga 30 menit')):null;
+  const daftar=pr.j&&pr.st===200?pr.j.perangkat:null;
+  const kartuPerangkat=h('div',{class:'k'},h('h3',{},'📱 Perangkat admin'),
+    daftar?h('p',{class:'mut'},'Tiap HP memegang token sendiri, bukan kunci utama. HP hilang? Cabut di sini.'):h('p',{class:'mut'},pr.st===404?'Server belum diperbarui. Jalankan Deploy Server dulu.':galatTeks(pr)),
+    ...(daftar?daftar.map(p=>h('div',{class:'row',style:'gap:8px;margin:8px 0'},h('div',{class:'sp',style:'min-width:0;flex:1'},h('b',{},p.nama+(p.ini?' (HP ini)':'')),h('div',{class:'mut'},p.ip+' · aktif '+waktu(p.terakhir))),
+      h('button',{class:'b',on:{click:async()=>{if(!await tanya('Cabut perangkat?',p.nama+' tidak bisa masuk lagi.','Cabut',true))return;const x=await api('POST','/api/admin/perangkat/cabut',{id:p.id});if(x.st===200){toast('Dicabut');vAman()}else toast(galatTeks(x),true)}}},'Cabut'))):[]),
+    daftar&&daftar.length?h('button',{class:'b',style:'width:100%;margin-top:8px',on:{click:async()=>{if(!await tanya('Keluarkan semua perangkat?','Semua HP admin (termasuk ini) dikeluarkan dan harus memasukkan kunci utama lagi.','Keluarkan semua',true))return;const x=await api('POST','/api/admin/perangkat/cabut',{semua:true});if(x.st===200){toast('Semua perangkat dikeluarkan')}else toast(galatTeks(x),true)}}},'Keluarkan semua perangkat'):null);
   $('isi').replaceChildren(h('h2',{},'Keamanan'),
+    kartuSiaga,kartuPerangkat,
     h('div',{class:'k'},h('h3',{},'🔒 Kunci layar HP'),h('p',{class:'mut'},'Aplikasi meminta sidik jari/PIN/pola HP saat dibuka dan setelah ditinggal lebih dari 30 detik. Kalau HP tidak punya kunci layar, pasang dulu di Pengaturan HP.')),
-    h('div',{class:'k'},h('h3',{},'🔑 Kunci admin'),h('p',{class:'mut'},'Disimpan terenkripsi (Android Keystore) dan tidak pernah dikirim ke halaman ini.'),
-      h('button',{class:'b',style:'width:100%',on:{click:async()=>{if(!await tanya('Keluar dan hapus kunci?','Kunci admin dihapus dari HP ini. Kamu perlu mengetiknya lagi untuk masuk.','Keluar',true))return;Api.keluar();tampilMasuk('')}}},'Keluar dan hapus kunci admin')))}
+    h('div',{class:'k'},h('h3',{},'🔑 Kunci di HP ini'),h('p',{class:'mut'},'Disimpan terenkripsi (Android Keystore) dan tidak pernah dikirim ke halaman ini.'),
+      h('button',{class:'b',style:'width:100%',on:{click:async()=>{if(!await tanya('Keluar dan hapus kunci?','Kunci dihapus dari HP ini. Kamu perlu memasukkan kunci utama lagi untuk masuk.','Keluar',true))return;Api.keluar();tampilMasuk('')}}},'Keluar dan hapus kunci')))}
 function vTentang(){
   $('isi').replaceChildren(h('h2',{},'Tentang Aplikasi'),h('div',{class:'k'},h('h3',{},'Admin Niko 1.0'),h('p',{class:'mut'},'Panel untuk mengelola akun, pangkat VIP, jatah, pengumuman, dan pengaturan AI Niko.'),h('p',{class:'mut'},'Server: '+(window.Api&&Api.server?Api.server():''))))}
 
@@ -395,5 +422,5 @@ $('btnMasuk').onclick=async()=>{const k=$('kunci').value.trim();if(!k){$('galatM
   if(r.st===200){mulai()}else $('galatMasuk').textContent=r.st===403?'Kunci salah.':r.st===0?'Tidak bisa terhubung ke server.':'Server error ('+r.st+').'};
 $('kunci').addEventListener('keydown',e=>{if(e.key==='Enter')$('btnMasuk').click()});
 window.dibuka=()=>{if(!$('app').hidden){jadwalCek();if(layar==='dash'||layar==='akun')pergi(layar)}};
-(function(){try{if(Api.adaKunci())mulai();else tampilMasuk('')}catch(e){tampilMasuk('')}})();
+(function(){try{if(Api.adaKunci()){mulai();try{Api.tukarKunci()}catch(e){}}else tampilMasuk('')}catch(e){tampilMasuk('')}})();
 </script></body></html>

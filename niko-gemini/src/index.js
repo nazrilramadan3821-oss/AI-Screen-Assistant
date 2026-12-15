@@ -7,6 +7,7 @@ import { CORS, reply, galat } from "./balas.js";
 import { denganKredit, belumMasuk } from "./potong.js";
 import { solve } from "./solve.js";
 import { tebusKode } from "./undangan.js";
+import { siagaAktif, catatSiaga, catatHulu } from "./siaga.js";
 import { keFormatPesan, cadanganLuar } from "./cadangan2.js";
 export { Kredit } from "./kredit.js";
 
@@ -47,8 +48,8 @@ async function rute(req, env) {
   // Batas kecepatan per IP untuk jalur yang memanggil AI atau menebak kode: 60 permintaan per menit.
   if (["/api/solve", "/api/sapa", "/api/chat-stream", "/api/baca-file", "/api/undangan/pakai", "/"].includes(url.pathname) && req.method !== "GET") {
     const ip = req.headers.get("CF-Connecting-IP") || "?";
-    const lj = await env.KREDIT.get(env.KREDIT.idFromName("ip:" + ip)).laju(60, 60000);
-    if (!lj.ok) return galat(429, "Terlalu banyak permintaan dari jaringanmu. Tunggu " + lj.tunggu + " detik.", "TERLALU_CEPAT");
+    const lj = await env.KREDIT.get(env.KREDIT.idFromName("ip:" + ip)).laju((await siagaAktif(env)) ? 20 : 60, 60000);
+    if (!lj.ok) { await catatSiaga(env, "laju_ip"); return galat(429, "Terlalu banyak permintaan dari jaringanmu. Tunggu " + lj.tunggu + " detik.", "TERLALU_CEPAT"); }
   }
   if (url.pathname === "/api/solve") return solve(req, env);
   if (url.pathname === "/api/undangan/pakai" && req.method === "POST") return tebusKode(req, env);
@@ -150,7 +151,7 @@ export class KreditInternal extends WorkerEntrypoint {
 // Batas waktu tiap panggilan Gemini, supaya tidak menggantung sampai 524.
 function gemini(env, model, isi) {
   const mulai = Date.now();
-  return gemini2(env, model, isi).then((r) => { console.log("MODEL", model, "status", r.status, "ms", Date.now() - mulai); return r; });
+  return gemini2(env, model, isi).then(async (r) => { await catatHulu(env, r.status); console.log("MODEL", model, "status", r.status, "ms", Date.now() - mulai); return r; });
 }
 function gemini2(env, model, isi) {
   return Promise.race([
@@ -274,6 +275,7 @@ async function bacaFile(env, isi) {
         signal: AbortSignal.timeout(25000),
       });
     } catch (e) { r = null; continue; }
+    await catatHulu(env, r.status);
     if (![404, 429, 500, 503, 504].includes(r.status)) break;
   }
   if (!r) return galat(502, "Gagal menghubungi AI. Coba lagi.", "GAGAL");
@@ -320,6 +322,7 @@ async function alirGemini(env, isi, cari) {
     const { tools, ...polos } = isi;
     return alirGemini(env, polos, false);
   }
+  if (r) await catatHulu(env, r.status);
   if (!r || !r.ok || !r.body) {
     const gagal = galat(502, "Gagal menghubungi AI. Coba lagi.", "GAGAL");
     if (!r || [429, 500, 503, 504].includes(r.status)) {

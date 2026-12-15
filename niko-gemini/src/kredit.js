@@ -147,6 +147,7 @@ export class Kredit extends DurableObject {
     e.n.push(kini);
     let kunci = false;
     if (e.n.length >= 5) { e.kunci = kini + 900000; e.n = []; kunci = true; }
+    await this.siagaCatat("admin_gagal");
     m[ip] = e;
     await this.ctx.storage.put("adminGagal", m);
     await this.tambahAman({ jenis: kunci ? "admin_kunci" : "admin_gagal", ke: tampil });
@@ -160,6 +161,79 @@ export class Kredit extends DurableObject {
     d.n++;
     await this.ctx.storage.put("laju", d);
     return { ok: d.n <= maks, tunggu: Math.max(1, Math.ceil((d.mulai + ms - kini) / 1000)) };
+  }
+  // ---- Mode siaga: 30 kejadian mencurigakan dalam 5 menit mengetatkan batas kecepatan selama 30 menit
+  async siagaCatat(jenis) {
+    const kini = Date.now();
+    const s = (await this.ctx.storage.get("siagaPeristiwa")) || [];
+    const baru = s.filter((x) => kini - x < 300000);
+    baru.push(kini);
+    await this.ctx.storage.put("siagaPeristiwa", baru);
+    const a = (await this.ctx.storage.get("siaga")) || null;
+    if (baru.length >= 30 && !(a && a.sampai > kini)) {
+      await this.ctx.storage.put("siaga", { sampai: kini + 1800000, otomatis: true, sebab: jenis });
+      await this.tambahAman({ jenis: "siaga_on", ke: "otomatis (" + jenis + ")" });
+      await this.kabari("🛡️ Mode siaga menyala otomatis (" + baru.length + " kejadian mencurigakan dalam 5 menit). Batas kecepatan diperketat 30 menit.");
+    }
+  }
+  async siaga() {
+    const a = (await this.ctx.storage.get("siaga")) || null;
+    const kini = Date.now();
+    const s = ((await this.ctx.storage.get("siagaPeristiwa")) || []).filter((x) => kini - x < 300000);
+    const h = ((await this.ctx.storage.get("hulu429")) || []).filter((x) => kini - x < 3600000);
+    return { aktif: !!(a && a.sampai > kini), sampai: a && a.sampai > kini ? new Date(a.sampai).toISOString() : "", otomatis: !!(a && a.otomatis), kejadian5menit: s.length, gemini429Jam: h.length };
+  }
+  async siagaAtur(aktif, menit) {
+    if (aktif) await this.ctx.storage.put("siaga", { sampai: Date.now() + Math.min(1440, Math.max(5, menit || 30)) * 60000, otomatis: false, sebab: "admin" });
+    else { await this.ctx.storage.delete("siaga"); await this.ctx.storage.delete("siagaPeristiwa"); }
+    await this.tambahAman({ jenis: aktif ? "siaga_on" : "siaga_off", ke: "oleh admin" });
+  }
+  // ---- Kuota Gemini: tanda bahaya kalau 429 dari Gemini sering muncul
+  async hulu429() {
+    const kini = Date.now();
+    const h = ((await this.ctx.storage.get("hulu429")) || []).filter((x) => kini - x < 3600000);
+    h.push(kini);
+    await this.ctx.storage.put("hulu429", h);
+    const baru = h.filter((x) => kini - x < 600000).length;
+    const terakhir = (await this.ctx.storage.get("huluKabar")) || 0;
+    if (baru >= 5 && kini - terakhir > 3600000) {
+      await this.ctx.storage.put("huluKabar", kini);
+      await this.tambahAman({ jenis: "kuota_gemini", ke: baru + " penolakan kuota dalam 10 menit" });
+      await this.kabari("⚠️ Kuota Gemini kemungkinan hampir/sudah habis: " + baru + " penolakan (429) dalam 10 menit. Cek kuota API di Google AI Studio.");
+    }
+  }
+  // ---- Perangkat admin: tiap HP memegang token sendiri yang bisa dicabut; kunci utama tidak perlu disimpan di HP
+  async perangkatBuat(hash, nama, ip) {
+    const p = (await this.ctx.storage.get("perangkat")) || {};
+    if (Object.keys(p).length >= 10) return null;
+    const id = crypto.randomUUID().slice(0, 8);
+    const kini = new Date().toISOString();
+    p[id] = { hash, nama: String(nama || "Perangkat").slice(0, 40), ip, dibuat: kini, terakhir: kini };
+    await this.ctx.storage.put("perangkat", p);
+    await this.tambahAman({ jenis: "perangkat_baru", ke: p[id].nama + " · " + ip });
+    return id;
+  }
+  async perangkatCari(hash) {
+    const p = (await this.ctx.storage.get("perangkat")) || {};
+    for (const [id, v] of Object.entries(p)) {
+      if (v.hash === hash) {
+        if (Date.now() - Date.parse(v.terakhir) > 60000) { v.terakhir = new Date().toISOString(); await this.ctx.storage.put("perangkat", p); }
+        return id;
+      }
+    }
+    return null;
+  }
+  async perangkatDaftar() {
+    const p = (await this.ctx.storage.get("perangkat")) || {};
+    return Object.entries(p).map(([id, v]) => ({ id, nama: v.nama, ip: v.ip, dibuat: v.dibuat, terakhir: v.terakhir }));
+  }
+  async perangkatCabut(id) {
+    const p = (await this.ctx.storage.get("perangkat")) || {};
+    let n = 0;
+    if (id === "*") { n = Object.keys(p).length; await this.ctx.storage.delete("perangkat"); }
+    else if (p[id]) { n = 1; delete p[id]; await this.ctx.storage.put("perangkat", p); }
+    if (n) await this.tambahAman({ jenis: "perangkat_cabut", ke: id === "*" ? "semua (" + n + ")" : id });
+    return n;
   }
   // Kabar ke Telegram admin (opsional: aktif kalau TELEGRAM_TOKEN dan TELEGRAM_CHAT diisi).
   async kabari(teks) {
@@ -208,6 +282,13 @@ export class Kredit extends DurableObject {
     };
     const u = (await this.ctx.storage.get("undangan")) || {};
     const k = kode ? u[kode] : null;
+    if (k && k.jebakan && k.aktif) {                  // kode jebakan: pemakainya dicatat dan akunnya akan diblokir pemanggil
+      k.dipakai.push({ uid, email, t: new Date(kini).toISOString() });
+      await this.ctx.storage.put("undangan", u);
+      await this.tambahAman({ jenis: "jebakan", uid, ke: (email || uid) + " memakai " + kode.slice(0, 3) + "…" });
+      await this.kabari("🪤 Kode jebakan dipakai oleh " + (email || uid) + ". Akunnya diblokir otomatis.");
+      return { galat: "jebakan" };
+    }
     if (!k || !k.aktif || (k.berakhir && Date.parse(k.berakhir) < kini)) return gagal();
     if (k.dipakai.some((x) => x.uid === uid)) return { galat: "sudah_dipakai" };
     if (k.dipakai.length >= k.maks) return gagal();
@@ -247,6 +328,7 @@ export class Kredit extends DurableObject {
           await buku.isiStatus(uid, "diblokir");
           await buku.tambahLog({ jenis: "status", uid, ke: "diblokir", oleh: "otomatis", alasan: w.length + " permintaan/menit" });
           await buku.kabari("⛔ Akun diblokir otomatis (aktivitas tidak wajar): " + uid);
+          await buku.siagaCatat("blokir_otomatis");
         } catch (e) {}
       }
       return true;
@@ -255,6 +337,10 @@ export class Kredit extends DurableObject {
   }
   async cekStatus() {
     return (await this.ctx.storage.get("status")) || "menunggu";
+  }
+  async blokirKarena(alasan) {
+    await this.ctx.storage.put("status", "diblokir");
+    await this.ctx.storage.put("alasanBlokir", alasan);
   }
   async aturStatus(s) {
     if (!["menunggu", "disetujui", "diblokir"].includes(s)) return;

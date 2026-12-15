@@ -227,6 +227,20 @@ public class MainActivity extends Activity {
         return st + "\n" + bo.toString("UTF-8");
     }
 
+    // Tukar kunci utama dengan token perangkat. Gagal apa pun = kembalikan kunci utama (cara lama).
+    String tukar(String utama) {
+        try {
+            String nama = android.os.Build.MODEL == null ? "Perangkat" : android.os.Build.MODEL;
+            String h = http("POST", "/api/admin/masuk", new JSONObject().put("nama", nama).toString(), utama);
+            int i = h.indexOf('\n');
+            if (Integer.parseInt(h.substring(0, i)) != 200) return utama;
+            String t = new JSONObject(h.substring(i + 1)).optString("token", "");
+            return t.startsWith("adm_") ? t : utama;
+        } catch (Exception e) {
+            return utama;
+        }
+    }
+
     void kerjakan(final String id, final String metode, final String jalur, final String badan, final String kunci, final boolean simpanBila200) {
         new Thread(new Runnable() {
             public void run() {
@@ -249,9 +263,40 @@ public class MainActivity extends Activity {
             return !kunciAdmin().isEmpty();
         }
 
+        // Kunci utama hanya dipakai sekali: ditukar dengan token perangkat yang bisa dicabut dari server.
+        // Kalau server belum mendukung, kunci utama tetap disimpan (cara lama).
         @JavascriptInterface
-        public void masuk(String id, String kunci) {
-            kerjakan(id, "GET", "/api/admin/users?limit=1", null, kunci == null ? "" : kunci.trim(), true);
+        public void masuk(final String id, final String kunciUtama) {
+            final String k = kunciUtama == null ? "" : kunciUtama.trim();
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        String h = http("GET", "/api/admin/users?limit=1", null, k);
+                        int i = h.indexOf('\n');
+                        int st = Integer.parseInt(h.substring(0, i));
+                        if (st == 200) pref().edit().putString("k", kunci(tukar(k))).apply();
+                        balas(id, st, h.substring(i + 1));
+                    } catch (Exception e) {
+                        balas(id, 0, String.valueOf(e.getMessage()));
+                    }
+                }
+            }).start();
+        }
+
+        // Dipanggil saat aplikasi dibuka: pemasangan lama yang masih memegang kunci utama ditukar ke token.
+        @JavascriptInterface
+        public void tukarKunci() {
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        String k = kunciAdmin();
+                        if (k.isEmpty() || k.startsWith("adm_")) return;
+                        String t = tukar(k);
+                        if (!t.equals(k)) pref().edit().putString("k", kunci(t)).apply();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }).start();
         }
 
         @JavascriptInterface

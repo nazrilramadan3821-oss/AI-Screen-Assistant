@@ -2,6 +2,7 @@ import { akun, tokenDari, bebas } from "./auth.js";
 import { dompet } from "./kredit.js";
 import { galat } from "./balas.js";
 import { ambil, dasarAkun } from "./pengaturan.js";
+import { siagaAktif, catatSiaga } from "./siaga.js";
 
 export const belumMasuk = () => galat(401, "Silakan masuk dengan Google dulu.", "BELUM_MASUK");
 
@@ -18,8 +19,8 @@ export async function denganKredit(req, env, jenis, kerja) {
   if (st !== "disetujui") return galat(403, st === "diblokir" ? "Akunmu diblokir. Hubungi admin lewat TikTok: nazz38210 atau Discord: https://discord.gg/BHGxGFGph" : "Akun kamu menunggu persetujuan admin.", "MENUNGGU");
   if (await d.lonjakan(uid, set.lonjakan)) return galat(403, "Akunmu diblokir otomatis karena aktivitas tidak wajar. Kalau ini salah, hubungi admin lewat TikTok: nazz38210 atau Discord: https://discord.gg/BHGxGFGph", "DIBLOKIR");
   // Batas kecepatan per akun: maksimal 20 permintaan per menit (di bawah ambang blokir otomatis).
-  const lj = await dompet(env, "laju:" + uid).laju(20, 60000);
-  if (!lj.ok) return galat(429, "Terlalu cepat. Tunggu " + lj.tunggu + " detik lalu coba lagi.", "TERLALU_CEPAT");
+  const lj = await dompet(env, "laju:" + uid).laju((await siagaAktif(env)) ? 8 : 20, 60000);
+  if (!lj.ok) { await catatSiaga(env, "laju_akun"); return galat(429, "Terlalu cepat. Tunggu " + lj.tunggu + " detik lalu coba lagi.", "TERLALU_CEPAT"); }
   const p = await d.pakai(jenis, dasarAkun(set, uid).batas);
   if (!p.ok) {
     const nama = jenis === "layar" ? "Batas scan layar" : "Kredit " + jenis;
