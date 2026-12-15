@@ -84,6 +84,7 @@ public class VideoAi {
     public boolean subtitle = true;
     public boolean kartuJudul = true;    // kartu judul di awal dan kartu penutup di akhir
     public boolean musik = true;
+    public int seed = 0;                 // seed pembuat gambar untuk satu proyek (0 = acak); menjaga tampilan antar adegan mirip
     public boolean debu = true;          // debu cahaya melayang di atas gambar
     public boolean ambien = true;        // suara suasana (hujan, ombak, pasar, dst.) per adegan
     public boolean rapikanAi = true;     // false: tiap baris pengguna dipakai persis sebagai narasi
@@ -109,7 +110,7 @@ public class VideoAi {
       return new JSONObject().put("shortSide", shortSide).put("aspect", aspect).put("quality", quality).put("fps", fps)
           .put("durSec", durSec).put("gaya", gaya).put("genre", genre).put("voice", voice).put("narasi", narasi)
           .put("suaraAi", suaraAi).put("subtitle", subtitle).put("kartuJudul", kartuJudul).put("musik", musik)
-          .put("ambien", ambien).put("rapikanAi", rapikanAi);
+          .put("ambien", ambien).put("rapikanAi", rapikanAi).put("seed", seed);
     }
     void dariJson(JSONObject o) {
       if (o == null) return;
@@ -119,7 +120,7 @@ public class VideoAi {
       narasi = o.optBoolean("narasi", narasi); suaraAi = o.optBoolean("suaraAi", suaraAi);
       subtitle = o.optBoolean("subtitle", subtitle); kartuJudul = o.optBoolean("kartuJudul", kartuJudul);
       musik = o.optBoolean("musik", musik); ambien = o.optBoolean("ambien", ambien);
-      rapikanAi = o.optBoolean("rapikanAi", rapikanAi);
+      rapikanAi = o.optBoolean("rapikanAi", rapikanAi); seed = o.optInt("seed", seed);
     }
   }
 
@@ -192,16 +193,17 @@ public class VideoAi {
     StringBuilder sys = new StringBuilder();
     sys.append("Kamu penulis skenario animasi 3D pendek bergaya TikTok: tokoh-tokoh berbicara, kamera berpindah cepat, ceritanya lucu atau seru. ");
     sys.append("Balas HANYA JSON valid tanpa markdown: {\"judul\":\"...\",\"gaya\":\"...\",\"tokoh\":[{\"nama\":\"...\",\"rupa\":\"...\",\"suara\":\"...\"}],");
-    sys.append("\"scenes\":[{\"tokoh\":\"...\",\"narasi\":\"...\",\"shot\":\"...\",\"emosi\":\"...\",\"tempo\":\"...\",\"suasana\":\"...\",\"prompt\":\"...\"}]}. ");
+    sys.append("\"scenes\":[{\"tokoh\":\"...\",\"narasi\":\"...\",\"shot\":\"...\",\"bingkai\":[\"...\"],\"aksi\":\"...\",\"emosi\":\"...\",\"tempo\":\"...\",\"suasana\":\"...\"}]}. ");
     sys.append("ATURAN judul: pendek, bahasa Indonesia, maksimal 6 kata. ");
-    sys.append("ATURAN gaya: satu kalimat bahasa Inggris tentang tampilan yang SAMA di semua adegan: palet warna, cahaya, lokasi utama, suasana. ");
+    sys.append("ATURAN gaya: satu atau dua kalimat bahasa Inggris tentang LATAR yang SAMA di semua adegan: lokasi utama beserta benda-benda pentingnya (gerobak, papan harga, kursi, panci, gedung) dan cahaya. ");
     sys.append("ATURAN tokoh: 2 sampai 4 tokoh bernama pendek Indonesia. rupa = deskripsi bahasa Inggris yang TETAP (bentuk rambut kotak, warna kulit, pakaian, ciri khas). suara = pria, wanita, ceria, atau berat; tiap tokoh suara berbeda. ");
     sys.append("ATURAN scenes: satu scene = satu baris ucapan satu tokoh (isi tokoh = nama persis dari daftar) atau narator (tokoh kosong) untuk keterangan singkat seperti waktu dan tempat. ");
     sys.append("narasi = ucapan persis, bahasa Indonesia santai sehari-hari, maksimal 60 karakter, tanpa emoji dan tanda kurung. ");
     sys.append("Cerita harus punya pembuka yang menarik perhatian di 2 adegan pertama, konflik atau kejutan di tengah, dan akhir yang lucu atau menyentuh. ");
-    sys.append("ATURAN shot, pilih satu: close_up (emosi), medium, wide (suasana tempat), over_shoulder, low_angle (tokoh tampak besar atau mengancam), insert (detail benda). Variasikan, jangan sama terus. ");
-    sys.append("ATURAN gambar: baris berurutan di lokasi dan sudut yang sama BOLEH memakai gambar yang sama; untuk itu salin field prompt PERSIS sama persis. Ganti prompt hanya saat sudut, lokasi, atau tokoh di bingkai berubah, minimal tiap 2 sampai 3 baris. ");
-    sys.append("ATURAN prompt: bahasa Inggris, sebut jenis shot, siapa yang ada di bingkai (ulangi rupa tokoh PERSIS dari daftar), aksi, lokasi, cahaya. Tanpa teks, huruf, atau logo di gambar. ");
+    sys.append("ATURAN shot, pilih satu: wide (seluruh tubuh semua tokoh dan seluruh latar terlihat, lengkap dengan benda-benda penting), medium (setengah badan), close_up (wajah, hanya untuk emosi kuat), over_shoulder, low_angle, insert (detail benda seperti panci, papan harga, jam). WAJIB: minimal 40 persen scene memakai wide atau medium, dan close_up maksimal 25 persen. Adegan pertama dan setiap perpindahan tempat memakai wide. ");
+    sys.append("ATURAN bingkai: daftar nama tokoh yang terlihat di gambar scene itu (boleh kosong untuk insert atau pemandangan). Nama persis dari daftar tokoh. Tokoh yang berbicara harus ada di bingkai. ");
+    sys.append("ATURAN aksi: satu kalimat bahasa Inggris tentang apa yang terjadi, di mana, dan benda apa yang terlihat. JANGAN menjelaskan wajah, rambut, atau baju tokoh (itu otomatis dari daftar tokoh). ");
+    sys.append("ATURAN pemakaian ulang gambar: baris berurutan di lokasi dan sudut yang sama BOLEH berbagi gambar; untuk itu salin shot, bingkai, dan aksi PERSIS sama. Ganti hanya saat sudut, lokasi, atau tokoh di bingkai berubah, minimal tiap 2 sampai 3 baris. ");
     sys.append("ATURAN emosi: 3-8 kata bahasa Inggris tentang cara mengucapkan baris itu. tempo: tenang, sedang, atau cepat. ");
     sys.append("ATURAN suasana (suara latar tipis): hujan, ombak, angin, hutan, malam, kota, keramaian, atau hening; jika ragu pilih hening. ");
     String user = "Ide dari pengguna:\n" + input + "\n\n"
@@ -224,13 +226,16 @@ public class VideoAi {
     pr.judul = j.optString("judul", "").trim();
     String visual = j.optString("gaya", "").trim();
     java.util.Map<String, String> suaraTokoh = new java.util.HashMap<>();
+    java.util.Map<String, String> rupaTokoh = new java.util.HashMap<>();
     JSONArray cast = j.optJSONArray("tokoh");
     List<String> suaraOk = Arrays.asList("pria", "wanita", "ceria", "berat");
     if (cast != null) for (int i = 0; i < cast.length(); i++) {
       JSONObject c = cast.optJSONObject(i);
       if (c == null) continue;
       String sv = c.optString("suara", "").trim().toLowerCase(Locale.ROOT);
-      suaraTokoh.put(c.optString("nama", "").trim().toLowerCase(Locale.ROOT), suaraOk.contains(sv) ? sv : "");
+      String nm = c.optString("nama", "").trim().toLowerCase(Locale.ROOT);
+      suaraTokoh.put(nm, suaraOk.contains(sv) ? sv : "");
+      rupaTokoh.put(nm, c.optString("rupa", "").trim());
     }
     JSONArray arr = j.getJSONArray("scenes");
     List<String> suasanaOk = Arrays.asList(SUASANA);
@@ -238,15 +243,32 @@ public class VideoAi {
       JSONObject o = arr.getJSONObject(i);
       Adegan a = new Adegan();
       a.narasi = o.optString("narasi", "").trim();
-      String p = o.optString("prompt", "").trim();
-      if (a.narasi.isEmpty() || p.isEmpty()) continue;
+      String aksi = o.optString("aksi", "").trim();
+      if (a.narasi.isEmpty()) continue;
       a.tokoh = o.optString("tokoh", "").trim();
       String sv = suaraTokoh.get(a.tokoh.toLowerCase(Locale.ROOT));
       a.suara = sv == null ? "" : sv;
       a.emosi = o.optString("emosi", "").trim();
-      if (!visual.isEmpty() && !p.contains(visual)) p = p + ". Consistent look across all shots: " + visual;
-      a.prompt = p;
       String shot = o.optString("shot", "").trim().toLowerCase(Locale.ROOT);
+      // Prompt disusun di sini, bukan oleh AI: rupa tokoh disalin PERSIS dari daftar supaya wajah dan baju konsisten.
+      StringBuilder pp = new StringBuilder();
+      switch (shot) {
+        case "wide": pp.append("wide establishing shot, full bodies of all characters visible together with the whole set, shop signage and props"); break;
+        case "medium": pp.append("medium shot, characters from the waist up"); break;
+        case "over_shoulder": pp.append("over-the-shoulder shot"); break;
+        case "low_angle": pp.append("low angle shot looking up at the character"); break;
+        case "insert": pp.append("close-up insert shot of the object"); break;
+        default: pp.append("close-up shot of the face");
+      }
+      JSONArray bk = o.optJSONArray("bingkai");
+      if (bk != null) for (int k = 0; k < bk.length(); k++) {
+        String nm = bk.optString(k, "").trim();
+        String rp = rupaTokoh.get(nm.toLowerCase(Locale.ROOT));
+        if (!nm.isEmpty() && rp != null && !rp.isEmpty()) pp.append(". ").append(nm).append(": ").append(rp);
+      }
+      if (!aksi.isEmpty()) pp.append(". ").append(aksi);
+      if (!visual.isEmpty()) pp.append(". Set: ").append(visual);
+      a.prompt = pp.toString();
       switch (shot) {
         case "close_up": case "insert": a.gerak = "zoom_in"; break;
         case "low_angle": a.gerak = "naik"; break;
@@ -635,7 +657,7 @@ public class VideoAi {
   }
 
   private static String gayaPrompt(String g) {
-    if ("cerita3d".equals(g)) return "stylized 3D animated short film still, toy-like blocky characters with oversized square hair and simple expressive faces, smooth clay-like shading, soft cinematic lighting, muted warm color palette, detailed everyday Indonesian environment, dynamic camera angle, high detail";
+    if ("cerita3d".equals(g)) return "stylized low-poly 3D animation frame, simple blocky toy-like characters with big rectangular hair and plain expressive faces, matte flat shading, soft overcast daylight, muted earthy color palette, richly detailed set with props and shop signage, everyday Indonesian setting, game cinematic camera";
     if ("dokumenter".equals(g)) return "documentary photography, candid, natural colors, realistic, sharp focus, 35mm";
     if ("lukisan".equals(g)) return "detailed digital painting, realistic proportions, painterly brush strokes, soft cinematic lighting, rich color";
     if ("render3d".equals(g)) return "photorealistic 3D render, physically based materials, global illumination, soft studio lighting, depth of field, high detail";
@@ -663,13 +685,14 @@ public class VideoAi {
    */
   private static File buatSatuGambar(String tok, Adegan a, Settings st, File dir, boolean paksa) throws Exception {
     String pa = promptAkhir(st, a);
-    String kunci = sha1(pa);
+    String kunci = sha1(pa + (st.seed > 0 ? "|" + st.seed : ""));
     File cache = new File(dir, kunci + ".jpg");
     if (!paksa && cache.exists() && cache.length() > 2000) { cache.setLastModified(System.currentTimeMillis()); return cache; }
     String err = "tidak diketahui";
     for (int percobaan = 0; percobaan < 3 && !batal; percobaan++) {
       try {
-        JSONObject body = new JSONObject().put("prompt", pa);
+        JSONObject body = new JSONObject().put("prompt", pa).put("bahasa", "en").put("steps", 6);
+        if (st.seed > 0 && !paksa) body.put("seed", st.seed);
         JSONObject r = new JSONObject(postAuth(URL_GAMBAR, body.toString(), 120000, tok));
         if (r.has("error")) throw new Exception(pesanError(r));
         byte[] jpg = Base64.decode(r.getString("image"), Base64.DEFAULT);
@@ -694,7 +717,7 @@ public class VideoAi {
     Set<String> sudah = new HashSet<>();
     for (Adegan a : sc) {
       if (a.gambar != null && a.gambar.exists()) continue;
-      String k = sha1(promptAkhir(st, a));
+      String k = sha1(promptAkhir(st, a) + (st.seed > 0 ? "|" + st.seed : ""));
       File c = new File(dir, k + ".jpg");
       if (c.exists() && c.length() > 2000) continue;
       if (sudah.add(k)) n++;
@@ -709,7 +732,7 @@ public class VideoAi {
     final List<Integer> kembar = new ArrayList<>();        // adegan dengan prompt sama: memakai gambar adegan pertama, tanpa kredit
     for (int i = 0; i < sc.size(); i++) {
       if (sc.get(i).gambar != null && sc.get(i).gambar.exists()) continue;
-      String k = sha1(promptAkhir(st, sc.get(i)));
+      String k = sha1(promptAkhir(st, sc.get(i)) + (st.seed > 0 ? "|" + st.seed : ""));
       if (pertama.containsKey(k)) kembar.add(i); else { pertama.put(k, i); tugas.add(i); }
     }
     if (tugas.isEmpty() && kembar.isEmpty()) return;
@@ -741,7 +764,7 @@ public class VideoAi {
       ex.shutdownNow();
     }
     cek();
-    for (int i : kembar) sc.get(i).gambar = sc.get(pertama.get(sha1(promptAkhir(st, sc.get(i))))).gambar;
+    for (int i : kembar) sc.get(i).gambar = sc.get(pertama.get(sha1(promptAkhir(st, sc.get(i)) + (st.seed > 0 ? "|" + st.seed : "")))).gambar;
     if (gagal.get() == tugas.size() && !tugas.isEmpty()) {
       throw new Exception("Semua gambar gagal dibuat: " + (galatPertama[0] == null ? "tidak diketahui" : galatPertama[0]));
     }

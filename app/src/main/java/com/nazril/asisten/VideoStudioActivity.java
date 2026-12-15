@@ -85,6 +85,7 @@ public class VideoStudioActivity extends Activity {
   private int resolusi = 720;
   private String suara = "auto";
   private boolean narasi = true, musik = true, subtitel = true;
+  private int seedProyek = new Random().nextInt(2000000000) + 1;   // menjaga tampilan antar gambar dalam satu proyek mirip
 
   private VideoAi.Proyek proyek;
   private List<VideoScriptAi.Scene> adegan;
@@ -330,7 +331,7 @@ public class VideoStudioActivity extends Activity {
 
   private VideoAi.Settings stAi() {
     VideoAi.Settings st = new VideoAi.Settings();
-    st.aspect = rasio; st.durSec = durasi; st.shortSide = resolusi; st.gaya = templ; st.voice = suara;
+    st.aspect = rasio; st.durSec = durasi; st.shortSide = resolusi; st.gaya = templ; st.voice = suara; st.seed = seedProyek;
     st.narasi = narasi; st.musik = musik; st.subtitle = subtitel; st.kartuJudul = true;
     if ("cerita3d".equals(templ)) { st.subtitle = true; st.kartuJudul = false; st.narasi = true; }
     return st;
@@ -371,6 +372,7 @@ public class VideoStudioActivity extends Activity {
   private void jalankanNaskah(final String teks) {
     if (haveNaskah()) { kumpulkan(); simpanProyek(); }
     final boolean pakaiAi = ai();
+    seedProyek = new Random().nextInt(2000000000) + 1;
     final VideoAi.Settings sa = stAi();
     final Context app = getApplicationContext();
     VideoAi.batal = false;
@@ -680,6 +682,7 @@ public class VideoStudioActivity extends Activity {
       adeganAktif = null;
       templ = st.gaya;
       rasio = st.aspect;
+      if (st.seed > 0) seedProyek = st.seed;
       input.setText(proyek.input);
       segarTemplate();
       tampilkanDaftar();

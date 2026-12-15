@@ -9,8 +9,8 @@ export default {
     if (req.method !== "POST") return new Response("NIKO gambar", { headers: cors });
     let potongan = null;
     try {
-      const { prompt } = await req.json();
-      if (!prompt || !prompt.trim() || prompt.length > 1000) {
+      const { prompt, bahasa, seed, steps } = await req.json();
+      if (!prompt || !prompt.trim() || prompt.length > 1900) {
         return Response.json({ error: "Prompt kosong atau terlalu panjang" }, { status: 400, headers: cors });
       }
       const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -21,14 +21,24 @@ export default {
       }
       potongan = k;
       let inggris = prompt.trim();
+      // Prompt dari aplikasi sudah bahasa Inggris (bahasa = "en"): jangan diterjemahkan lagi, nanti isinya rusak.
+      if (bahasa !== "en") {
+        try {
+          const h = await env.AI.run("@cf/meta/m2m100-1.2b", { text: inggris, source_lang: "id", target_lang: "en" });
+          if (h.translated_text) inggris = h.translated_text;
+        } catch (e) {}
+      }
+      const langkah = Number.isInteger(steps) ? Math.min(8, Math.max(4, steps)) : 4;
+      const masukan = { prompt: inggris, steps: langkah };
+      if (Number.isInteger(seed) && seed > 0 && seed < 2147483647) masukan.seed = seed;   // seed sama = tampilan antar gambar lebih mirip
+      let out;
       try {
-        const h = await env.AI.run("@cf/meta/m2m100-1.2b", { text: inggris, source_lang: "id", target_lang: "en" });
-        if (h.translated_text) inggris = h.translated_text;
-      } catch (e) {}
-      const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
-        prompt: inggris,
-        steps: 4,
-      });
+        out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", masukan);
+      } catch (e) {
+        if (!masukan.seed) throw e;
+        delete masukan.seed;                                   // model menolak seed: ulangi tanpa seed
+        out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", masukan);
+      }
       if (!out || !out.image) throw new Error("Gambar tidak dihasilkan");
       return Response.json({ image: out.image }, { headers: cors });
     } catch (e) {
