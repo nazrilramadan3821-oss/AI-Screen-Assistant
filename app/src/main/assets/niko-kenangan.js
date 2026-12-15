@@ -42,7 +42,8 @@
     'bicaralah seperti sahabat sejati: sangat akrab, jujur, hangat, dan ingat cerita lama'
   ];
   var d = baca(K_LV, null) || {};
-  d = { xp: +d.xp || 0, hari: d.hari || '', streak: +d.streak || 0, xpHari: +d.xpHari || 0, tglXp: d.tglXp || '', terakhir: +d.terakhir || 0 };
+  d = { xp: +d.xp || 0, hari: d.hari || '', streak: +d.streak || 0, xpHari: +d.xpHari || 0, tglXp: d.tglXp || '', terakhir: +d.terakhir || 0,
+    koin: +d.koin || 0, koinHari: +d.koinHari || 0, tglKoin: d.tglKoin || '', beli: (d.beli && typeof d.beli === 'object') ? d.beli : {} };
   function simpanLv() { tulis(K_LV, d); }
   function levelDari(xp) { var l = 1; for (var i = 0; i < LEVEL.length; i++) if (xp >= LEVEL[i][1]) l = i + 1; return l; }
   function level() { return levelDari(d.xp); }
@@ -51,7 +52,21 @@
     var tabel = BUKA[jenis];
     if (!tabel || !nilai) return 0;
     var perlu = tabel[nilai] || 1;
+    if (d.beli[jenis + ':' + nilai]) return 0;       // sudah dibeli di toko
     return perlu > level() ? perlu : 0;
+  }
+  // ---- koin & toko
+  var HARGA = { 2: 40, 3: 90, 4: 160, 5: 300 };
+  function harga(lv) { return HARGA[lv] || 40 * lv; }
+  function tambahKoin(n, batasHarian) {
+    if (batasHarian) {
+      if (d.tglKoin !== hari()) { d.tglKoin = hari(); d.koinHari = 0; }
+      n = Math.min(n, batasHarian - d.koinHari);
+      if (n <= 0) return 0;
+      d.koinHari += n;
+    }
+    d.koin += n; simpanLv(); segarUI();
+    return n;
   }
   function bukaDi(lv) {
     var o = [];
@@ -95,6 +110,8 @@
   // ---- lencana level di judul
   var lencana = el('span', 't-lv', 'Lv 1');
   T.judul.querySelector('b').appendChild(lencana);
+  var koinLencana = el('span', 't-lv t-koin', '🪙 0');
+  T.judul.querySelector('b').appendChild(koinLencana);
 
   function naikLevel(lv) {
     var buka = bukaDi(lv);
@@ -111,7 +128,7 @@
     simpanLv();
     segarUI();
     var sesudah = level();
-    if (sesudah > sebelum) naikLevel(sesudah);
+    if (sesudah > sebelum) { tambahKoin(25); naikLevel(sesudah); }
   }
   function cekHarian() {
     var sekarang = hari();
@@ -121,6 +138,9 @@
     d.hari = sekarang;
     simpanLv();
     tambahXp(10 + Math.min(d.streak, 5));
+    var bonus = 15 + Math.min(d.streak, 5) * 2;
+    tambahKoin(bonus);
+    setTimeout(function () { tampilToast('🪙 +' + bonus + ' koin (hadiah datang hari ini)', 'Tukar di tab Toko pada menu Kostum'); }, 1200);
   }
 
   // ================= ingatan otomatis =================
@@ -297,6 +317,7 @@
   function segarUI() {
     var lv = level();
     lencana.textContent = 'Lv ' + lv;
+    koinLencana.textContent = '🪙 ' + d.koin;
     segarPanel();
   }
   function segarPanel() {
@@ -370,6 +391,42 @@
   T.pada('jawab', function (suara, tanya) {
     if (tanya) pelajari(tanya);
     tambahXp(3);
+    tambahKoin(2, 30);
+  });
+
+  // ================= Toko =================
+  var yakin = '';
+  function daftarBarang() {
+    var o = [];
+    (T.katalog() || []).forEach(function (sl) {
+      sl.item.forEach(function (i) {
+        if (!i[0]) return;
+        var lv = kunci(sl.id, i[0]);
+        if (lv) o.push({ k: sl.id + ':' + i[0], nama: i[1], lv: lv, h: harga(i[2]) });
+      });
+    });
+    var lw = kunci('fitur', 'warnasendiri');
+    if (lw) o.push({ k: 'fitur:warnasendiri', nama: '🎨 Warna sendiri', lv: lw, h: harga(BUKA.fitur.warnasendiri) });
+    o.sort(function (a, b) { return a.h - b.h; });
+    return o;
+  }
+  function belanja(b) {
+    if (d.koin < b.h) { tampilToast('Koinmu belum cukup', 'Kurang ' + (b.h - d.koin) + ' koin. Ngobrol & datang tiap hari untuk menambah.'); return; }
+    if (yakin !== b.k) { yakin = b.k; T.gambar(); return; }
+    d.koin -= b.h; d.beli[b.k] = 1; yakin = '';
+    simpanLv(); T.atur({ kunci: kunci }); segarUI();
+    tampilToast('🛍️ Dibeli: ' + b.nama, 'Sisa ' + d.koin + ' koin');
+  }
+  if (T.tab) T.tab('toko', '🪙 Toko', function (isi) {
+    isi.appendChild(el('div', 't-pl', 'Koinmu: 🪙 ' + d.koin + ' · dapat dari ngobrol, hadiah harian, dan naik level.'));
+    var brg = daftarBarang();
+    if (!brg.length) { isi.appendChild(el('div', 't-kosong', 'Semua sudah terbuka. Keren!')); return; }
+    brg.forEach(function (b) {
+      var c = el('button', 't-chip' + (d.koin < b.h ? ' kunci' : ''));
+      c.textContent = yakin === b.k ? 'Beli ' + b.nama + '? Ketuk lagi · 🪙 ' + b.h : b.nama + ' · 🪙 ' + b.h;
+      c.onclick = function () { belanja(b); };
+      isi.appendChild(c);
+    });
   });
   segarUI();
 })();

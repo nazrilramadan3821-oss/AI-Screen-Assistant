@@ -466,6 +466,38 @@ public void bukaVideo() {
             runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + h + ")", null));
         }).start();
     }
+    // Cek koneksi ke server: hasilnya JSON {jenis, ms, status}. jenis: ok, lambat, putus, dns, tls, diblok, server, galat.
+    @JavascriptInterface public void cekKoneksi(String id) {
+        new Thread(() -> {
+            String jenis = "ok"; int status = 0; long ms = 0;
+            long t0 = System.currentTimeMillis();
+            try {
+                android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+                android.net.NetworkInfo ni = cm == null ? null : cm.getActiveNetworkInfo();
+                if (ni == null || !ni.isConnected()) {
+                    jenis = "putus";
+                } else {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://niko-gemini.nazril-niko.workers.dev/api/pengumuman").openConnection();
+                    c.setRequestMethod("GET");
+                    c.setConnectTimeout(5000);
+                    c.setReadTimeout(5000);
+                    status = c.getResponseCode();
+                    ms = System.currentTimeMillis() - t0;
+                    if (status >= 500) jenis = "server";
+                    else if (ms > 2500) jenis = "lambat";
+                    c.disconnect();
+                }
+            } catch (java.net.UnknownHostException e) { jenis = "dns";
+            } catch (javax.net.ssl.SSLException e) { jenis = "tls";
+            } catch (java.net.SocketTimeoutException e) { jenis = "lambat"; ms = 5000;
+            } catch (java.net.ConnectException e) { jenis = "diblok";
+            } catch (Exception e) { jenis = "galat"; }
+            if (ms == 0) ms = System.currentTimeMillis() - t0;
+            final String h = org.json.JSONObject.quote("{\"jenis\":\"" + jenis + "\",\"ms\":" + ms + ",\"status\":" + status + "}");
+            final String idq = org.json.JSONObject.quote(id);
+            runOnUiThread(() -> w.evaluateJavascript("window.__jawab(" + idq + "," + h + ")", null));
+        }).start();
+    }
     // Pengguna memasukkan kode undangan; server memberi pangkat VIP dan/atau menyetujui akun.
     @JavascriptInterface public void pakaiKode(String id, String kode) {
         new Thread(() -> {

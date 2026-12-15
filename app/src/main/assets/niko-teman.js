@@ -78,6 +78,7 @@
     '.mk.bicara .mu{opacity:0}.mk.bicara .mb{opacity:1}' +
     '.mk .mb{transform-box:fill-box;transform-origin:center}' +
     '.mk.bicara .mb{animation:tMulut .26s ease-in-out infinite alternate}' +
+    '.mk.bicara.lip .mb{animation:none;transform:scale(var(--mx,1),var(--my,.3));transition:transform .07s linear}' +
     '.mk .bars{opacity:0;transition:opacity .3s}.mk.bicara .bars,.mk.dengar .bars{opacity:1}' +
     '.mk .br{transform-box:fill-box;transform-origin:center;animation:tBar .5s ease-in-out infinite alternate}' +
     '.mk .br:nth-child(2){animation-delay:.1s}.mk .br:nth-child(3){animation-delay:.2s}.mk .br:nth-child(4){animation-delay:.05s}' +
@@ -464,7 +465,7 @@
     pengamat.disconnect();
     clearTimeout(tBalik); clearTimeout(tKetik); clearInterval(tCek);
     picu('tutup');
-    micOff(); karaokeBerhenti(); panelToggle(false, true); tidurAktif = false;
+    micOff(); karaokeBerhenti(); lipBerhenti(); panelToggle(false, true); tidurAktif = false;
     bicaraAktif = false; menjawab = false; tunggu = null; clearTimeout(tTunggu);   // jangan tersangkut saat ditutup di tengah jawaban
     ov.classList.remove('bicara');
     try { window.Android && window.Android.berhentiPiper && window.Android.berhentiPiper(); } catch (e) {}
@@ -569,7 +570,7 @@
       clearTimeout(tTunggu); tunggu = null;
       ov.classList.remove('bicara'); if (mk) mk.classList.remove('bicara');
       kirimKeRobot('mulutSuara', false);
-      karaokeBerhenti(); jadwalBalik(1500); if (micOn) micJadwal(600);
+      karaokeBerhenti(); lipBerhenti(); jadwalBalik(1500); if (micOn) micJadwal(600);
     }
   });
   var tTunggu = 0, tunggu = null;
@@ -586,6 +587,41 @@
     ov.classList.add('bicara'); if (mk) mk.classList.add('bicara');
     kirimKeRobot('mulutSuara', true);
     karaokeMulai(teks);
+    lipMulai(teks);
+  }
+  // ---- gerak mulut mengikuti huruf: a lebar, o/u bulat, e/i pipih, b/m/p tertutup, spasi/koma jeda
+  var lip = null;
+  function bentukMulut(c) {
+    c = c.toLowerCase();
+    if ('a'.indexOf(c) >= 0 && c) return [1.05, 1.15];
+    if ('ou'.indexOf(c) >= 0 && c) return [.6, 1.0];
+    if ('ei'.indexOf(c) >= 0 && c) return [1.2, .65];
+    if ('bmp'.indexOf(c) >= 0 && c) return [.9, .12];
+    if (/[a-z]/.test(c)) return [.95, .38];
+    if (',;:'.indexOf(c) >= 0 && c) return [.9, .1];
+    return [.9, .1];
+  }
+  function lipBerhenti() {
+    if (!lip) return;
+    clearInterval(lip.iv); lip = null;
+    if (mk) { mk.classList.remove('lip'); mk.style.removeProperty('--mx'); mk.style.removeProperty('--my'); }
+  }
+  function lipMulai(teks) {
+    lipBerhenti();
+    var t = String(teks || jawabanTerakhir() || '').replace(/\s+/g, ' ').trim();
+    if (!t || !mk) return;
+    var kec = 1; try { kec = window.getCfg().kecepatan || 1; } catch (e) {}
+    var cps = Math.max(5, 14 * kec);
+    var mulai = Date.now();
+    mk.classList.add('lip');
+    lip = { iv: setInterval(function () {
+      if (!mk) return;
+      var i = Math.floor((Date.now() - mulai) / 1000 * cps);
+      var bt;
+      if (i < t.length) bt = bentukMulut(t.charAt(i));
+      else { var f = (Date.now() - mulai) / 130; bt = f % 3 < 1 ? [1.05, 1] : f % 3 < 2 ? [.7, .9] : [.95, .35]; }   // suara lebih lama dari perkiraan: tetap bergerak
+      mk.style.setProperty('--mx', bt[0]); mk.style.setProperty('--my', bt[1]);
+    }, 70) };
   }
   window.NikoTemanMulai = function () { if (terbuka && tunggu !== null) suaraMulai(); };
 
@@ -836,7 +872,7 @@
   function simpanKostum() { try { localStorage.setItem('teman-kostum', JSON.stringify(kostum)); } catch (e) {} }
   function terkunci(jenis, nilai) {
     var lv = kunci(jenis, nilai);
-    if (lv) isiGelembung('🔒 Ini terbuka di Lv ' + lv + '. Ngobrol lebih sering supaya kita makin dekat ya!', true);
+    if (lv) isiGelembung('🔒 Ini terbuka di Lv ' + lv + ', atau beli di tab Toko 🪙.', true);
     return !!lv;
   }
   function chip(teks, ditekan, lv, fn) {
@@ -846,6 +882,7 @@
     b.addEventListener('click', fn);
     return b;
   }
+  var TAB_LUAR = {};
   function gambarPanel() {
     cTabs.textContent = ''; cIsi.textContent = '';
     TAB.forEach(function (t) {
@@ -854,7 +891,9 @@
       b.addEventListener('click', function () { tabAktif = t[0]; gambarPanel(); });
       cTabs.appendChild(b);
     });
-    if (tabAktif === 'set') {
+    if (TAB_LUAR[tabAktif]) {
+      TAB_LUAR[tabAktif](cIsi);
+    } else if (tabAktif === 'set') {
       SET.forEach(function (st) {
         var lv = 0, sama = true;
         KAT.forEach(function (sl) {
@@ -952,6 +991,8 @@
     moodAsli: function () { return kini ? kini.k[5] : 'Tenang'; },
     atur: function (o) { if (o && o.kunci) kunci = o.kunci; terapKostum(); },
     kostum: function () { return kostum; },
-    katalog: function () { return KAT; }
+    katalog: function () { return KAT; },
+    gambar: function () { gambarPanel(); },
+    tab: function (id, nama, fn) { TAB_LUAR[id] = fn; TAB.push([id, nama]); gambarPanel(); }
   };
 })();
