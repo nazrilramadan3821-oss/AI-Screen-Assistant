@@ -60,6 +60,7 @@ public class VideoStudioActivity extends Activity {
       {"diorama3d", "🏝️ Diorama", "Miniatur 3D isometrik yang rapi.", "1"},
       {"lukisan", "🎨 Lukisan", "Lukisan digital dengan sapuan kuas.", "1"},
       {"tanahliat", "🧸 Tanah liat", "Gaya stop-motion tanah liat.", "1"},
+      {"cerita3d", "🧱 Cerita 3D", "Cerita ber-tokoh seperti animasi 3D TikTok: dialog, label nama, potongan kamera cepat, suara beda tiap tokoh.", "1"},
       {"kartun2d", "🖍️ Kartun 2D", "Tokoh dan latar kartun datar. Tanpa kredit gambar.", "0"},
       {"lidi3d", "🕴️ Orang lidi 3D", "Aksi duel orang lidi 3D. Tanpa kredit gambar.", "0"}};
 
@@ -331,6 +332,7 @@ public class VideoStudioActivity extends Activity {
     VideoAi.Settings st = new VideoAi.Settings();
     st.aspect = rasio; st.durSec = durasi; st.shortSide = resolusi; st.gaya = templ; st.voice = suara;
     st.narasi = narasi; st.musik = musik; st.subtitle = subtitel; st.kartuJudul = true;
+    if ("cerita3d".equals(templ)) { st.subtitle = true; st.kartuJudul = false; st.narasi = true; }
     return st;
   }
 
@@ -426,7 +428,8 @@ public class VideoStudioActivity extends Activity {
       atas.setOrientation(LinearLayout.HORIZONTAL);
       atas.setGravity(Gravity.CENTER_VERTICAL);
       kt.addView(atas);
-      TextView no = text("Adegan " + (i + 1), 13, true, SUB);
+      String tk = proyek != null ? proyek.adegan.get(i).tokoh : "";
+      TextView no = text("Adegan " + (i + 1) + (tk == null || tk.isEmpty() ? "" : "  ·  " + tk.toUpperCase()), 13, true, SUB);
       atas.addView(no, new LinearLayout.LayoutParams(0, -2, 1f));
       if (proyek != null) {
         Button ulang = tombol("🔄 Gambar", false);
