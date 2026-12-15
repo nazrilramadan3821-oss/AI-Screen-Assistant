@@ -72,6 +72,7 @@
         <activity android:name="com.nazril.asisten.Video2DMakerActivity" android:exported="false" />
             <activity android:name=".VideoMenuActivity"/>
         <activity android:name=".VideoAiActivity"/>
+        <activity android:name=".VideoStudioActivity"/>
         <activity android:name=".Video3DActivity"/>
         <service android:name=".VideoAiService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service

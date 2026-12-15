@@ -84,6 +84,7 @@ public class VideoAi {
     public boolean subtitle = true;
     public boolean kartuJudul = true;    // kartu judul di awal dan kartu penutup di akhir
     public boolean musik = true;
+    public boolean debu = true;          // debu cahaya melayang di atas gambar
     public boolean ambien = true;        // suara suasana (hujan, ombak, pasar, dst.) per adegan
     public boolean rapikanAi = true;     // false: tiap baris pengguna dipakai persis sebagai narasi
     public float musikVol = 0.05f;
@@ -455,6 +456,7 @@ public class VideoAi {
     sys.append("Kamu sutradara video pendek bergaya generator video AI: tiap adegan = satu gambar sinematik + satu narasi suara. ");
     sys.append("Balas HANYA JSON valid tanpa markdown dengan bentuk: ");
     sys.append("{\"judul\":\"...\",\"penutup\":\"...\",\"tokoh\":\"deskripsi singkat tokoh utama dalam bahasa Inggris (usia, rambut, pakaian, ciri), kosong jika tidak ada tokoh\",");
+    sys.append("\"visual\":\"satu kalimat arahan visual yang SAMA untuk semua adegan, bahasa Inggris: palet warna, jenis cahaya, lensa, suasana, era dan tempat\",");
     sys.append("\"scenes\":[{\"narasi\":\"...\",\"emosi\":\"...\",\"gerak\":\"...\",\"tempo\":\"...\",\"suasana\":\"...\",\"prompt\":\"...\"}]}. ");
     sys.append("ATURAN judul: judul pendek yang menarik, bahasa Indonesia, maksimal 6 kata. ");
     sys.append("ATURAN penutup: kalimat penutup atau ajakan pendek, bahasa Indonesia, maksimal 8 kata. ");
@@ -497,6 +499,7 @@ public class VideoAi {
     pr.judul = j.optString("judul", "").trim();
     pr.penutup = j.optString("penutup", "").trim();
     String tokoh = j.optString("tokoh", "").trim();
+    String visual = j.optString("visual", "").trim();
     JSONArray arr = j.getJSONArray("scenes");
     List<String> gerakOk = Arrays.asList(GERAK), suasanaOk = Arrays.asList(SUASANA);
     for (int i = 0; i < arr.length() && i < 30; i++) {
@@ -507,6 +510,7 @@ public class VideoAi {
       String p = o.optString("prompt", "").trim();
       if (a.narasi.isEmpty() || p.isEmpty()) continue;
       if (!tokoh.isEmpty() && !p.toLowerCase(Locale.ROOT).contains(tokoh.toLowerCase(Locale.ROOT).substring(0, Math.min(12, tokoh.length())))) p = tokoh + ". " + p;
+      if (!visual.isEmpty() && !p.contains(visual)) p = p + ". Consistent look across all shots: " + visual;
       a.prompt = p;
       String g = o.optString("gerak", "").trim().toLowerCase(Locale.ROOT);
       a.gerak = gerakOk.contains(g) ? g : "auto";
@@ -1205,6 +1209,7 @@ public class VideoAi {
     pt.judul = judul == null ? "" : judul;
     pt.penutup = penutup == null ? "" : penutup;
     pt.kartu = q.kartuJudul;
+    pt.debu = q.debu;
     try {
       try {
         enc.configure(vf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
@@ -1308,6 +1313,8 @@ public class VideoAi {
     final TextPaint tpJudul = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     final TextPaint tpPenutup = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     final Matrix m = new Matrix();
+    final Paint pDot = new Paint(Paint.ANTI_ALIAS_FLAG);
+    boolean debu = true;
     final Paint pGrad = new Paint();
     final Paint pVig = new Paint();
     // cache bitmap: hanya 2 gambar sekaligus di memori
@@ -1382,12 +1389,28 @@ public class VideoAi {
       float iw = b.getWidth(), ih = b.getHeight();
       float s = Math.max(W / iw, H / ih) * zoom;
       float ox = (iw * s - W) / 2f, oy = (ih * s - H) / 2f;
-      float tx = -ox + panX * ox * 0.9f, ty = -oy + panY * oy * 0.9f;
+      float sw = (float) Math.sin(prog * 9.4f + k), sv = (float) Math.cos(prog * 7.1f + k * 2f);   // goyang tangan sangat halus
+      float tx = -ox + panX * ox * 0.9f + sw * W * 0.003f, ty = -oy + panY * oy * 0.9f + sv * H * 0.0025f;
       m.reset();
       m.postScale(s, s);
       m.postTranslate(tx, ty);
       pImg.setAlpha(alpha);
       c.drawBitmap(b, m, pImg);
+    }
+
+    /** Butiran debu bercahaya yang melayang pelan supaya gambar diam terasa hidup. */
+    void debuCahaya(Canvas c, float t) {
+      float s = Math.min(W, H);
+      for (int i = 0; i < 22; i++) {
+        float seed = i * 37.1f;
+        float x = (seed * 0.137f + t * (0.012f + 0.004f * (i % 5))) % 1f;
+        float y = (seed * 0.291f - t * (0.02f + 0.006f * (i % 4))) % 1f;
+        if (y < 0) y += 1f;
+        float tw = 0.5f + 0.5f * (float) Math.sin(t * 1.3f + seed);
+        pDot.setColor(0xFFFFF4D6);
+        pDot.setAlpha((int) (26 + 60 * tw));
+        c.drawCircle(x * W + (float) Math.sin(t * 0.7f + seed) * s * 0.01f, y * H, s * (0.004f + 0.0035f * (i % 4)), pDot);
+      }
     }
 
     void frame(Canvas c, List<Adegan> sc, int idx, float t, float total) {
@@ -1403,6 +1426,7 @@ public class VideoAi {
           gambarAdegan(c, sc.get(idx + 1), idx + 1, 0f, (int) (255 * ease(al)));
         }
       }
+      if (debu) debuCahaya(c, t);
       // vinyet + gradasi bawah untuk subtitel
       c.drawRect(0, 0, W, H, pVig);
       if (subtitle) c.drawRect(0, 0, W, H, pGrad);
