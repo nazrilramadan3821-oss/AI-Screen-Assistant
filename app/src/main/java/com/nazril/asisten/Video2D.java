@@ -806,7 +806,7 @@ public class Video2D {
         float[] pro = prosodi(scenes.get(i), i, scenes.size());
         tts.setPitch(dasar[0] * pro[0]);
         tts.setSpeechRate(dasar[1] * pro[1]);
-        int r = tts.synthesizeToFile(scenes.get(i).text, new Bundle(), f, "s" + i);
+        int r = tts.synthesizeToFile(scenes.get(i).text, NovaSuara.param(ctx), f, "s" + i);
         if (r == TextToSpeech.SUCCESS) {
           done[0].await(NovaSuara.dipilih(ctx) ? 180 : 30, TimeUnit.SECONDS);
           try { pcm[i] = wavTo44k(f); } catch (Exception e) { pcm[i] = null; }

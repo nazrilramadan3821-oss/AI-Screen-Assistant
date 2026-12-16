@@ -565,6 +565,18 @@ public void bukaVideo() {
             startActivity(i);
         } catch (Exception e) {}
     }
+    @JavascriptInterface public int suaraNova() { return NovaSuara.sid(this); }
+    /** Memilih suara NovaVoice, memutar contoh, dan melaporkan berapa lama sampai bunyi pertama keluar. */
+    @JavascriptInterface public void pilihSuaraNova(int sid) {
+        if (sid < 0 || sid > 9) return;
+        getSharedPreferences("p", MODE_PRIVATE).edit().putInt("nova_sid", sid).apply();
+        PiperSuara.berhenti();
+        final long t0 = android.os.SystemClock.elapsedRealtime();
+        NovaSuara.bicara(this, "Halo, aku NIKO.", 1f, 1f, null, () -> {
+            final long ms = android.os.SystemClock.elapsedRealtime() - t0;
+            runOnUiThread(() -> w.evaluateJavascript("window.__novaMulai&&__novaMulai(" + ms + ")", null));
+        });
+    }
     @JavascriptInterface public void bukaGithub() {
         startActivity(new android.content.Intent(this, GitHubActivity.class));
     }

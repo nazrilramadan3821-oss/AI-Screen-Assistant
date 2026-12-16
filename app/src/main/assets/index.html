@@ -1077,7 +1077,7 @@ function bukaPilihSuara(){
         aksi.hidden=false;aksi.disabled=false;
         if(s.mesin==='nova'){
           aksi.hidden=true;
-          info.textContent=s.nova?'Suara NovaVoice aktif. Pilih karakter suaranya di aplikasi NOVAVOICE Offline.':'Aplikasi NOVAVOICE Offline belum terpasang. Pasang dulu, lalu pilih lagi.';
+          info.textContent=s.nova?'Suara NovaVoice aktif.':'Aplikasi NOVAVOICE Offline belum terpasang. Pasang dulu, lalu pilih lagi.';
         }else if(s.unduh){
           info.textContent=s.tahap==='ekstrak'?'Menyiapkan model...':'Mengunduh model... '+Math.max(0,s.persen)+'%';
           aksi.hidden=true;
@@ -1090,6 +1090,22 @@ function bukaPilihSuara(){
           if(s.mesin==='piper'){info.textContent='Pilih Piper dipakai setelah model diunduh. '+info.textContent}
         }
       }
+      const nv=document.createElement('div');box.appendChild(nv);
+      const nt=document.createElement('div');nt.style.cssText='margin:10px 0 6px;font-size:13px;color:#94a3b8';nt.textContent='Suara NovaVoice (ketuk untuk memilih dan mendengar contohnya)';nv.appendChild(nt);
+      const ng=document.createElement('div');ng.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px';nv.appendChild(ng);
+      const nh=document.createElement('div');nh.style.cssText='margin:8px 0;font-size:13px;color:#94a3b8';nv.appendChild(nh);
+      const nb=[];
+      const tandai=()=>{let a=0;try{a=Android.suaraNova()}catch(e){}nb.forEach((b,i)=>{b.textContent=(i===a?'✓ ':'')+b.dataset.n;b.style.borderColor=i===a?'#3b82f6':'#334155';b.style.background=i===a?'#1d4ed8':'#1e293b'})};
+      for(let i=0;i<10;i++){
+        const b=document.createElement('button');b.type='button';
+        b.dataset.n=i<5?'Perempuan '+(i+1):'Laki-laki '+(i-4);
+        b.style.cssText='color:#e2e8f0;border:1px solid #334155;border-radius:10px;padding:12px;font:15px system-ui;text-align:left';
+        b.onclick=()=>{nh.textContent='Menyiapkan suara...';window.__novaMulai=ms=>{nh.textContent='Suara mulai setelah '+(ms/1000).toFixed(1)+' detik'};try{Android.pilihSuaraNova(i)}catch(e){}tandai()};
+        nb.push(b);ng.appendChild(b);
+      }
+      tandai();
+      const segarLama=segar;
+      segar=function(){segarLama();let s={};try{s=JSON.parse(Android.statusPiper())}catch(e){}nv.hidden=!(s.mesin==='nova'&&s.nova)};
       segar();
       const timer=setInterval(()=>{if(!document.body.contains(box)||ov.style.display==='none'){clearInterval(timer);return}segar()},900);
     }

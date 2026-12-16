@@ -15,6 +15,19 @@ public final class NovaSuara {
 
     static final String PAKET = "com.novavoice.offline";
 
+    private static Context app;
+
+    static int sid(Context c) {
+        return c.getSharedPreferences("p", Context.MODE_PRIVATE).getInt("nova_sid", 0);
+    }
+
+    /** Parameter untuk speak/synthesizeToFile: membawa suara NovaVoice yang dipilih di NIKO. */
+    static android.os.Bundle param(Context c) {
+        android.os.Bundle b = new android.os.Bundle();
+        if (c != null && dipilih(c)) b.putInt(PAKET + ".sid", sid(c));
+        return b;
+    }
+
     private static TextToSpeech tts;
     private static boolean siap = false;
     private static Runnable tunda;
@@ -38,6 +51,7 @@ public final class NovaSuara {
 
     /** Menyambung lebih awal supaya model sudah siap saat jawaban pertama datang. */
     public static synchronized void sambung(Context c) {
+        app = c.getApplicationContext();
         if (tts != null) return;
         tts = new TextToSpeech(c.getApplicationContext(), status -> {
             synchronized (NovaSuara.class) {
@@ -82,7 +96,7 @@ public final class NovaSuara {
                 String s = teks.get(i);
                 int batas = TextToSpeech.getMaxSpeechInputLength();
                 if (s.length() > batas) s = s.substring(0, batas);
-                tts.speak(s, i == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, saya + "-" + i);
+                tts.speak(s, i == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, param(app), saya + "-" + i);
             }
         };
         if (siap) {
