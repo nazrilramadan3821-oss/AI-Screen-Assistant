@@ -73,6 +73,28 @@ final class GitHubKode {
         return hasil;
     }
 
+    private static final Pattern TEKS = Pattern.compile(
+        ".*\\.(java|kt|kts|js|mjs|ts|jsx|tsx|html|htm|css|scss|py|md|txt|xml|json|gradle|toml|yml|yaml|dart|php|c|h|cpp|go|rs|sh)$");
+    private static final Pattern RAHASIA = Pattern.compile(
+        "(^|/)(\\.|node_modules/|build/|dist/|vendor/)|secret|credential|password|token|keystore|google-services|service-?account|package-lock|\\.min\\.");
+
+    /** File yang boleh dipilih mode otomatis: teks/kode biasa, bukan file rahasia, hasil build, atau file tersembunyi (.env, .github). */
+    static boolean bolehOtomatis(String p) {
+        if (!jalurAman(p)) return false;
+        String t = p.toLowerCase(java.util.Locale.ROOT);
+        return TEKS.matcher(t).matches() && !RAHASIA.matcher(t).find();
+    }
+
+    /** Jalur pilihan AI, hanya yang benar-benar ada di daftar, tanpa duplikat, paling banyak maks. */
+    static List<String> pilihan(String jawaban, java.util.Collection<String> ada, int maks) {
+        List<String> o = new ArrayList<>();
+        for (String baris : jawaban.split("\n")) {
+            String p = baris.trim().replaceAll("^(?:[-*]|\\d+[.)])\\s*", "").replace("`", "").trim();
+            if (ada.contains(p) && !o.contains(p) && o.size() < maks) o.add(p);
+        }
+        return o;
+    }
+
     static boolean jalurAman(String p) {
         if (p == null || p.isEmpty() || p.startsWith("/") || p.endsWith("/") || p.contains("\\")) return false;
         for (String s : p.split("/", -1)) if (s.isEmpty() || s.equals(".") || s.equals("..")) return false;
