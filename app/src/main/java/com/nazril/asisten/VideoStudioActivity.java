@@ -88,6 +88,8 @@ public class VideoStudioActivity extends Activity {
   private String suara = "auto";
   private boolean narasi = true, musik = true, subtitel = true;
   private String latar = "";
+  private float volDialog = 1f, volMusik = 0.05f, volEfek = 0.07f;
+  private boolean pakaiDekor = true;
   private boolean kartuWaktu = false, pakaiTokoh = false;
   private LinearLayout kCerita;
   private Button btnSimpanTokoh;
@@ -176,11 +178,18 @@ public class VideoStudioActivity extends Activity {
     LinearLayout k3 = kartu(root, "3. Pengaturan");
     pilihan(k3, "Rasio", new String[]{"9:16 Vertikal", "16:9 Lebar", "1:1 Kotak"}, new String[]{"9:16", "16:9", "1:1"}, 0, v -> rasio = v);
     pilihan(k3, "Durasi", new String[]{"Otomatis", "± 30 dtk", "± 60 dtk"}, new String[]{"0", "30", "60"}, 0, v -> durasi = Integer.parseInt(v));
-    pilihan(k3, "Kualitas", new String[]{"480p", "720p", "1080p"}, new String[]{"480", "720", "1080"}, 1, v -> resolusi = Integer.parseInt(v));
+    pilihan(k3, "Kualitas", new String[]{"480p", "720p", "1080p", "4K"}, new String[]{"480", "720", "1080", "2160"}, 1, v -> resolusi = Integer.parseInt(v));
     pilihan(k3, "Suara", new String[]{"Otomatis", "Pria", "Wanita", "Ceria", "Berat"}, new String[]{"auto", "pria", "wanita", "ceria", "berat"}, 0, v -> suara = v);
     saklar(k3, "Narasi suara", true, v -> narasi = v);
     saklar(k3, "Musik latar", true, v -> musik = v);
     saklar(k3, "Subtitel", true, v -> subtitel = v);
+    pilihan(k3, "Volume suara tokoh", new String[]{"70%", "100%", "130%"}, new String[]{"0.7", "1", "1.3"}, 1, v -> volDialog = Float.parseFloat(v));
+    pilihan(k3, "Volume musik", new String[]{"Pelan", "Sedang", "Keras"}, new String[]{"0.025", "0.05", "0.10"}, 1, v -> volMusik = Float.parseFloat(v));
+    pilihan(k3, "Volume efek suasana", new String[]{"Mati", "Pelan", "Sedang", "Keras"}, new String[]{"0", "0.035", "0.07", "0.14"}, 2, v -> volEfek = Float.parseFloat(v));
+    saklar(k3, "Pakai objek dari 3D Props Studio (Animasi 3D)", true, v -> pakaiDekor = v);
+    Button studioProps = tombol("🪑  3D Props Studio", false);
+    studioProps.setOnClickListener(v -> startActivity(new Intent(this, PropsStudioActivity.class)));
+    k3.addView(studioProps, lp(-1, -2, 6, 6));
 
     kCerita = new LinearLayout(this);
     kCerita.setOrientation(LinearLayout.VERTICAL);
@@ -360,6 +369,8 @@ public class VideoStudioActivity extends Activity {
     VideoAi.Settings st = new VideoAi.Settings();
     st.aspect = rasio; st.durSec = durasi; st.shortSide = resolusi; st.gaya = templ; st.voice = suara; st.seed = seedProyek;
     st.narasi = narasi; st.musik = musik; st.subtitle = subtitel; st.kartuJudul = true;
+    st.dialogVol = volDialog; st.musikVol = volMusik; st.ambienVol = volEfek;
+    if ("animasi3d".equals(templ) && pakaiDekor) st.dekor = PropsStudioActivity.tersimpan(this);
     if ("cerita3d".equals(templ) || "animasi3d".equals(templ)) {
       st.subtitle = true; st.kartuJudul = false; st.narasi = true;
       st.latar = DESK_LATAR.containsKey(latar) ? DESK_LATAR.get(latar) : latar;

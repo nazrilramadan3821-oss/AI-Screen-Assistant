@@ -74,6 +74,7 @@
         <activity android:name=".VideoAiActivity"/>
         <activity android:name=".VideoStudioActivity"/>
         <activity android:name=".Video3DActivity"/>
+        <activity android:name=".PropsStudioActivity"/>
         <service android:name=".VideoAiService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service
         android:name="com.nazril.asisten.FloatingWindowService"
