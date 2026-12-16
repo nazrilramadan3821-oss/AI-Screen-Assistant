@@ -84,6 +84,9 @@ public class VideoAi {
     public boolean subtitle = true;
     public boolean kartuJudul = true;    // kartu judul di awal dan kartu penutup di akhir
     public boolean musik = true;
+    public String latar = "";            // Cerita 3D: tempat utama cerita (kosong = AI memilih)
+    public String jamAwal = "";          // Cerita 3D: kartu waktu di awal, mis. 16.31 (kosong = tanpa)
+    public String tokohTetap = "";       // Cerita 3D: daftar tokoh tersimpan (JSON) yang dipakai ulang; tidak disimpan di proyek
     public int seed = 0;                 // seed pembuat gambar untuk satu proyek (0 = acak); menjaga tampilan antar adegan mirip
     public boolean debu = true;          // debu cahaya melayang di atas gambar
     public boolean ambien = true;        // suara suasana (hujan, ombak, pasar, dst.) per adegan
@@ -110,7 +113,7 @@ public class VideoAi {
       return new JSONObject().put("shortSide", shortSide).put("aspect", aspect).put("quality", quality).put("fps", fps)
           .put("durSec", durSec).put("gaya", gaya).put("genre", genre).put("voice", voice).put("narasi", narasi)
           .put("suaraAi", suaraAi).put("subtitle", subtitle).put("kartuJudul", kartuJudul).put("musik", musik)
-          .put("ambien", ambien).put("rapikanAi", rapikanAi).put("seed", seed);
+          .put("ambien", ambien).put("rapikanAi", rapikanAi).put("seed", seed).put("latar", latar).put("jamAwal", jamAwal);
     }
     void dariJson(JSONObject o) {
       if (o == null) return;
@@ -121,6 +124,7 @@ public class VideoAi {
       subtitle = o.optBoolean("subtitle", subtitle); kartuJudul = o.optBoolean("kartuJudul", kartuJudul);
       musik = o.optBoolean("musik", musik); ambien = o.optBoolean("ambien", ambien);
       rapikanAi = o.optBoolean("rapikanAi", rapikanAi); seed = o.optInt("seed", seed);
+      latar = o.optString("latar", latar); jamAwal = o.optString("jamAwal", jamAwal);
     }
   }
 
@@ -148,6 +152,7 @@ public class VideoAi {
     public String input = "";
     public String judul = "";
     public String penutup = "";
+    public String cast = "";   // Cerita 3D: daftar tokoh (JSON) dari naskah, untuk disimpan dan dipakai ulang
     public long diubah;
     public final List<Adegan> adegan = new ArrayList<>();
   }
@@ -206,7 +211,11 @@ public class VideoAi {
     sys.append("ATURAN pemakaian ulang gambar: baris berurutan di lokasi dan sudut yang sama BOLEH berbagi gambar; untuk itu salin shot, bingkai, dan aksi PERSIS sama. Ganti hanya saat sudut, lokasi, atau tokoh di bingkai berubah, minimal tiap 2 sampai 3 baris. ");
     sys.append("ATURAN emosi: 3-8 kata bahasa Inggris tentang cara mengucapkan baris itu. tempo: tenang, sedang, atau cepat. ");
     sys.append("ATURAN suasana (suara latar tipis): hujan, ombak, angin, hutan, malam, kota, keramaian, atau hening; jika ragu pilih hening. ");
-    String user = "Ide dari pengguna:\n" + input + "\n\n"
+    String tambahan = "";
+    if (st.latar != null && !st.latar.isEmpty()) tambahan += "LATAR UTAMA cerita: " + st.latar + " (tulis di gaya dalam bahasa Inggris, lengkap dengan benda khas tempat itu). ";
+    if (st.jamAwal != null && !st.jamAwal.isEmpty()) tambahan += "Scene PERTAMA wajib narator (tokoh kosong) dengan narasi persis \"Pukul " + st.jamAwal + "\", shot wide, bingkai kosong, aksi berupa pemandangan pembuka tempat itu. ";
+    if (st.tokohTetap != null && !st.tokohTetap.isEmpty()) tambahan += "TOKOH TETAP: pakai tokoh-tokoh ini persis (nama, rupa, suara tidak boleh diubah) dan tulis semuanya di daftar tokoh: " + st.tokohTetap + ". Boleh menambah tokoh baru bila perlu. ";
+    String user = "Ide dari pengguna:\n" + input + "\n\n" + tambahan + "\n"
         + (target > 0 ? "Buat sekitar " + target + " scene." : "Jika jumlah tidak disebut, buat 14 sampai 20 scene.");
     JSONObject body = new JSONObject();
     body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys.toString()))));
@@ -225,6 +234,7 @@ public class VideoAi {
     Proyek pr = new Proyek();
     pr.judul = j.optString("judul", "").trim();
     String visual = j.optString("gaya", "").trim();
+    if (j.optJSONArray("tokoh") != null) pr.cast = j.optJSONArray("tokoh").toString();
     java.util.Map<String, String> suaraTokoh = new java.util.HashMap<>();
     java.util.Map<String, String> rupaTokoh = new java.util.HashMap<>();
     JSONArray cast = j.optJSONArray("tokoh");

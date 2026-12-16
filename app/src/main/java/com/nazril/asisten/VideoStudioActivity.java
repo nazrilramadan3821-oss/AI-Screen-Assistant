@@ -37,6 +37,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 /**
@@ -85,6 +86,10 @@ public class VideoStudioActivity extends Activity {
   private int resolusi = 720;
   private String suara = "auto";
   private boolean narasi = true, musik = true, subtitel = true;
+  private String latar = "";
+  private boolean kartuWaktu = false, pakaiTokoh = false;
+  private LinearLayout kCerita;
+  private Button btnSimpanTokoh;
   private int seedProyek = new Random().nextInt(2000000000) + 1;   // menjaga tampilan antar gambar dalam satu proyek mirip
 
   private VideoAi.Proyek proyek;
@@ -176,6 +181,20 @@ public class VideoStudioActivity extends Activity {
     saklar(k3, "Musik latar", true, v -> musik = v);
     saklar(k3, "Subtitel", true, v -> subtitel = v);
 
+    kCerita = new LinearLayout(this);
+    kCerita.setOrientation(LinearLayout.VERTICAL);
+    k3.addView(kCerita);
+    kCerita.addView(text("Khusus Cerita 3D", 12, true, AKSEN));
+    pilihan(kCerita, "Latar cerita", new String[]{"Otomatis", "Warung makan", "Kampus", "Rumah", "Sekolah", "Kantor", "Pasar", "Taman"},
+        new String[]{"", "an Indonesian street food stall (warung) with a signboard, price list, cooking pots and plastic stools", "an Indonesian university campus with a gate, benches and notice boards",
+            "a cozy Indonesian family house with living room, sofa, TV and a dining table", "an Indonesian school classroom with desks, blackboard and flags",
+            "a modern office with desks, computers and a meeting table", "a busy Indonesian traditional market with stalls, baskets and hanging signs", "a city park with trees, benches, a fountain and a food cart"},
+        0, v -> latar = v);
+    saklar(kCerita, "Kartu waktu di awal (mis. 16.31)", false, v -> kartuWaktu = v);
+    if (!tokohTersimpan().isEmpty()) saklar(kCerita, "Pakai tokoh yang disimpan", false, v -> pakaiTokoh = v);
+    else kCerita.addView(text("Setelah naskah jadi, tekan “Simpan tokoh” untuk memakai tokoh yang sama di proyek berikutnya.", 11, false, SUB));
+    kCerita.setVisibility(View.GONE);
+
     btnNaskah = tombol("✍️  Buat Naskah", true);
     btnNaskah.setOnClickListener(v -> buatNaskah());
     root.addView(btnNaskah, lp(-1, dp(52), 14, 6));
@@ -201,6 +220,15 @@ public class VideoStudioActivity extends Activity {
     daftar = new LinearLayout(this);
     daftar.setOrientation(LinearLayout.VERTICAL);
     kartuNaskah.addView(daftar, lp(-1, -2, 4, 0));
+    btnSimpanTokoh = tombol("💾  Simpan tokoh untuk proyek lain", false);
+    btnSimpanTokoh.setVisibility(View.GONE);
+    btnSimpanTokoh.setOnClickListener(v -> {
+      if (proyek != null && proyek.cast != null && !proyek.cast.isEmpty()) {
+        getSharedPreferences("niko_video", MODE_PRIVATE).edit().putString("tokoh", proyek.cast).apply();
+        toast("Tokoh disimpan. Aktifkan “Pakai tokoh yang disimpan” untuk proyek berikutnya.");
+      }
+    });
+    kartuNaskah.addView(btnSimpanTokoh, lp(-1, dp(44), 8, 0));
     btnBuat = tombol("🎬  Buat Video", true);
     btnBuat.setOnClickListener(v -> buatVideo());
     kartuNaskah.addView(btnBuat, lp(-1, dp(52), 10, 0));
@@ -285,6 +313,7 @@ public class VideoStudioActivity extends Activity {
       kartuTemplate.get(i).setBackground(bulat(aktif ? AKSEN : PANEL2, 12));
       if (aktif) tvTemplateInfo.setText(TEMPLATE[i][2]);
     }
+    if (kCerita != null) kCerita.setVisibility("cerita3d".equals(templ) ? View.VISIBLE : View.GONE);
   }
 
   private interface Pilih { void ok(String v); }
@@ -333,8 +362,17 @@ public class VideoStudioActivity extends Activity {
     VideoAi.Settings st = new VideoAi.Settings();
     st.aspect = rasio; st.durSec = durasi; st.shortSide = resolusi; st.gaya = templ; st.voice = suara; st.seed = seedProyek;
     st.narasi = narasi; st.musik = musik; st.subtitle = subtitel; st.kartuJudul = true;
-    if ("cerita3d".equals(templ)) { st.subtitle = true; st.kartuJudul = false; st.narasi = true; }
+    if ("cerita3d".equals(templ)) {
+      st.subtitle = true; st.kartuJudul = false; st.narasi = true;
+      st.latar = latar;
+      if (kartuWaktu) st.jamAwal = String.format(Locale.US, "%02d.%02d", 6 + new Random().nextInt(16), new Random().nextInt(60));
+      if (pakaiTokoh) st.tokohTetap = tokohTersimpan();
+    }
     return st;
+  }
+
+  private String tokohTersimpan() {
+    try { return getSharedPreferences("niko_video", MODE_PRIVATE).getString("tokoh", ""); } catch (Exception e) { return ""; }
   }
 
   private Video2D.Settings st2() {
@@ -412,6 +450,7 @@ public class VideoStudioActivity extends Activity {
     kotakPrompt.clear();
     int n = proyek != null ? proyek.adegan.size() : adegan != null ? adegan.size() : 0;
     kartuNaskah.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
+    btnSimpanTokoh.setVisibility(proyek != null && "cerita3d".equals(templ) && proyek.cast != null && !proyek.cast.isEmpty() ? View.VISIBLE : View.GONE);
     if (n == 0) return;
     if (proyek != null && !proyek.judul.isEmpty()) {
       TextView j = text("“" + proyek.judul + "”", 16, true, TXT);
