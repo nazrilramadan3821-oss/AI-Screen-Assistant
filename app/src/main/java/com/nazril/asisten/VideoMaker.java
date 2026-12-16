@@ -129,7 +129,7 @@ public class VideoMaker {
                     boolean fail = false;
                     for (int i = 0; i < n; i++) {
                         File wav = new File(app.getCacheDir(), "tts_" + i + ".wav");
-                        if (!synth(tts, scenes.get(i).spoken, wav)) { fail = true; break; }
+                        if (!synth(tts, scenes.get(i).spoken, wav, NovaSuara.dipilih(app) ? 180 : 40)) { fail = true; break; }
                         Wav w = readWav(wav);
                         wav.delete();
                         if (rate0 == 0) rate0 = w.rate;
@@ -215,7 +215,7 @@ public class VideoMaker {
             holder[0] = new TextToSpeech(app, status -> {
                 ok[0] = (status == TextToSpeech.SUCCESS);
                 latch.countDown();
-            });
+            }, NovaSuara.dipilih(app) ? NovaSuara.PAKET : null);
         });
         if (!latch.await(8, TimeUnit.SECONDS) || !ok[0]) {
             shutdownTts(holder[0]);
@@ -232,7 +232,7 @@ public class VideoMaker {
         return t;
     }
 
-    private static boolean synth(TextToSpeech tts, String text, File f) throws Exception {
+    private static boolean synth(TextToSpeech tts, String text, File f, int detik) throws Exception {
         final CountDownLatch l = new CountDownLatch(1);
         final boolean[] good = {false};
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
@@ -244,7 +244,7 @@ public class VideoMaker {
         if (f.exists()) f.delete();
         int r = tts.synthesizeToFile(text, null, f, "u" + System.nanoTime());
         if (r != TextToSpeech.SUCCESS) return false;
-        if (!l.await(40, TimeUnit.SECONDS)) return false;
+        if (!l.await(detik, TimeUnit.SECONDS)) return false;
         return good[0] && f.length() > 44;
     }
 

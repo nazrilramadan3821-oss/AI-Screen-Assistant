@@ -785,7 +785,7 @@ public class Video2D {
     holder[0] = new TextToSpeech(ctx.getApplicationContext(), status -> {
       ok[0] = status == TextToSpeech.SUCCESS;
       ready.countDown();
-    });
+    }, NovaSuara.dipilih(ctx) ? NovaSuara.PAKET : null);
     try {
       if (!ready.await(10, TimeUnit.SECONDS) || !ok[0]) return;   // tanpa suara
       TextToSpeech tts = holder[0];
@@ -808,7 +808,7 @@ public class Video2D {
         tts.setSpeechRate(dasar[1] * pro[1]);
         int r = tts.synthesizeToFile(scenes.get(i).text, new Bundle(), f, "s" + i);
         if (r == TextToSpeech.SUCCESS) {
-          done[0].await(30, TimeUnit.SECONDS);
+          done[0].await(NovaSuara.dipilih(ctx) ? 180 : 30, TimeUnit.SECONDS);
           try { pcm[i] = wavTo44k(f); } catch (Exception e) { pcm[i] = null; }
           if (serak > 0f && pcm[i] != null) pcm[i] = seraki(pcm[i], serak);
         }

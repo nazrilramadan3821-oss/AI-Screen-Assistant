@@ -1441,7 +1441,9 @@ public class VideoAi {
     }
     int gagalAi = 0;
     String galat = null;
-    if (st.suaraAi) {
+    // NovaVoice dipilih di Pengaturan: jangan lewat Gemini sama sekali.
+    final boolean nova = NovaSuara.dipilih(ctx);
+    if (st.suaraAi && !nova) {
       final String tok = token();
       final AtomicInteger n = new AtomicInteger(0);
       final AtomicInteger gagal = new AtomicInteger(0);
@@ -1475,7 +1477,7 @@ public class VideoAi {
     boolean perluBawaan = false;
     for (Adegan a : sc) if (a.pcm == null) perluBawaan = true;
     if (perluBawaan) {
-      cb.onProgress(60, st.suaraAi ? "Suara AI gagal (" + galat + "), memakai suara bawaan HP..." : "Membuat suara narasi...");
+      cb.onProgress(60, nova ? "Membuat suara NovaVoice..." : st.suaraAi ? "Suara AI gagal (" + galat + "), memakai suara bawaan HP..." : "Membuat suara narasi...");
       synthBawaan(ctx, sc, st, dir, cb);
     }
   }
@@ -1484,7 +1486,7 @@ public class VideoAi {
     final CountDownLatch ready = new CountDownLatch(1);
     final boolean[] ok = {false};
     final TextToSpeech[] holder = new TextToSpeech[1];
-    holder[0] = new TextToSpeech(ctx.getApplicationContext(), s -> { ok[0] = s == TextToSpeech.SUCCESS; ready.countDown(); });
+    holder[0] = new TextToSpeech(ctx.getApplicationContext(), s -> { ok[0] = s == TextToSpeech.SUCCESS; ready.countDown(); }, NovaSuara.dipilih(ctx) ? NovaSuara.PAKET : null);
     try {
       if (!ready.await(10, TimeUnit.SECONDS) || !ok[0]) return;   // tanpa suara
       TextToSpeech tts = holder[0];
@@ -1504,7 +1506,7 @@ public class VideoAi {
         done[0] = new CountDownLatch(1);
         int r = tts.synthesizeToFile(sc.get(i).narasi, new Bundle(), f, "s" + i);
         if (r == TextToSpeech.SUCCESS) {
-          done[0].await(30, TimeUnit.SECONDS);
+          done[0].await(NovaSuara.dipilih(ctx) ? 180 : 30, TimeUnit.SECONDS);
           try { sc.get(i).pcm = wavTo44k(f); } catch (Exception e) { sc.get(i).pcm = null; }
         }
         f.delete();
