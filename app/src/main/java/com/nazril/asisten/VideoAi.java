@@ -462,7 +462,7 @@ public class VideoAi {
       dekat = lebar ? 0 : dekat + 1;
       if (!shot.equals(pilihDari(m.get("shot"), SHOT3, "medium"))) {
         a.prompt = ringkas3D(pilihDari(m.get("lokasi"), LOKASI3, "warung"), shot, pilihDari(m.get("aksi"), AKSI3, "bicara"),
-            pilihDari(m.get("emosi"), EMOSI3, "netral"), m.get("hadir") == null ? "" : m.get("hadir"), m.get("papan"));
+            m.get("benda") == null ? "" : m.get("benda"), pilihDari(m.get("emosi"), EMOSI3, "netral"), m.get("hadir") == null ? "" : m.get("hadir"), m.get("papan"));
       }
       prev2 = prev; prev = shot;
     }
