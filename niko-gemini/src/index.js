@@ -2,7 +2,7 @@ import { adminHandler, catatPengguna } from "./admin.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { akun, tokenDari, bebas } from "./auth.js";
 import { dompet } from "./kredit.js";
-import { ambil, dasarAkun, denganKepribadian } from "./pengaturan.js";
+import { ambil, dasarAkun, bebasSet, denganKepribadian } from "./pengaturan.js";
 import { CORS, reply, galat } from "./balas.js";
 import { denganKredit, belumMasuk } from "./potong.js";
 import { solve } from "./solve.js";
@@ -43,7 +43,7 @@ async function rute(req, env) {
     if (!uid) return belumMasuk();
     const set = await ambil(env);
     const dasar = dasarAkun(set, uid);
-    return reply({ ...(await dompet(env, uid).sisa(dasar.batas)), tingkat: bebas(env, uid) ? "bebas" : dasar.tingkat, perawatan: set.perawatan.aktif });
+    return reply({ ...(await dompet(env, uid).sisa(dasar.batas)), tingkat: (bebas(env, uid) || bebasSet(set, uid)) ? "bebas" : dasar.tingkat, perawatan: set.perawatan.aktif });
   }
   // Batas kecepatan per IP untuk jalur yang memanggil AI atau menebak kode: 60 permintaan per menit.
   if (["/api/solve", "/api/sapa", "/api/chat-stream", "/api/baca-file", "/api/undangan/pakai", "/"].includes(url.pathname) && req.method !== "GET") {
@@ -136,7 +136,7 @@ export class KreditInternal extends WorkerEntrypoint {
     const uid = await akun(token);
     if (!uid) return { status: 401 };
     const set = await ambil(this.env);
-    const pemilik = bebas(this.env, uid);
+    const pemilik = bebas(this.env, uid) || bebasSet(set, uid);
     if (set.perawatan.aktif && !pemilik) return { status: 503, uid, pesan: set.perawatan.pesan };
     if (pemilik) return { status: 200, uid, hari: "bebas" };
     if ((await dompet(this.env, uid).cekStatus()) !== "disetujui") return { status: 403, uid };

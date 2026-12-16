@@ -3,7 +3,7 @@ import { akun, tokenDari, emailDari } from "./auth.js";
 import { CORS } from "./balas.js";
 import { kodeBaru, tampilKode, bakukanKode, periksaBuat, buatCsv } from "./undangan.js";
 import { lupakanSiaga } from "./siaga.js";
-import { ambil, segarkan, dasarAkun, gabung, terapkan, TINGKAT, BAWAAN, MODEL_SAH } from "./pengaturan.js";
+import { ambil, segarkan, dasarAkun, bebasSet, gabung, terapkan, TINGKAT, BAWAAN, MODEL_SAH } from "./pengaturan.js";
 const enc = new TextEncoder();
 async function sha(t) {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -37,6 +37,7 @@ async function semuaAkun(env) {
   const b = buku(env);
   const peta = await b.semua();
   const bebas = bebasDaftar(env);
+  const setelan = await ambil(env);
   const kosong = Object.keys(peta).filter((u) => !peta[u].status).slice(0, SUBREQUEST_MAKS);
   if (kosong.length) {
     const isi = {};
@@ -46,8 +47,9 @@ async function semuaAkun(env) {
   }
   return Object.entries(peta).map(([uid, v]) => ({
     uid, email: v.email || uid, pertama: v.pertama || "", terakhir: v.terakhir || "",
-    status: akunBebas(bebas, uid, v.email) ? "disetujui" : (v.status || "menunggu"),
-    bebas: akunBebas(bebas, uid, v.email),
+    status: (akunBebas(bebas, uid, v.email) || bebasSet(setelan, uid)) ? "disetujui" : (v.status || "menunggu"),
+    bebas: akunBebas(bebas, uid, v.email) || bebasSet(setelan, uid),
+    bebasEnv: akunBebas(bebas, uid, v.email),
   }));
 }
 
@@ -87,7 +89,7 @@ async function detailPengguna(env, uid) {
   const batas = {};
   for (const j of Object.keys(BATAS)) batas[j] = s[j].batas;
   const riwayat = Object.entries(r).sort((x, y) => y[0].localeCompare(x[0])).map(([hari, v]) => ({ hari, ...v }));
-  return { uid, email: a.email, status: a.status, bebas: a.bebas, tingkat: a.bebas ? "bebas" : dasar.tingkat, alasan: a.status === "diblokir" ? alasan : "", pertama: a.pertama, terakhir: a.terakhir, hariIni: pakaiAngka(s), batas, bawaan: dasar.batas, khusus, riwayat };
+  return { uid, email: a.email, status: a.status, bebas: a.bebas, bebasEnv: a.bebasEnv, tingkat: a.bebas ? "bebas" : dasar.tingkat, alasan: a.status === "diblokir" ? alasan : "", pertama: a.pertama, terakhir: a.terakhir, hariIni: pakaiAngka(s), batas, bawaan: dasar.batas, khusus, riwayat };
 }
 
 // Pemakaian semua pengguna per hari (dijumlahkan dari riwayat tiap akun).
@@ -259,7 +261,7 @@ export async function adminHandler(request, env) {
       return json({ vip: daftar, tingkat: TINGKAT, jatah: gabung(simpan).tingkat });
     }
     const b = await bacaJson(request);
-    if (!b || typeof b.uid !== "string" || !(b.tingkat === null || TINGKAT.includes(b.tingkat))) return tidakSah();
+    if (!b || typeof b.uid !== "string" || !(b.tingkat === null || b.tingkat === "bebas" || TINGKAT.includes(b.tingkat))) return tidakSah();
     const peta = await bk.semua();
     if (!peta[b.uid]) return json({ error: "Akun tidak ditemukan" }, 404);
     simpan.vip = simpan.vip || {};

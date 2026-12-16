@@ -35,7 +35,7 @@ export function gabung(simpan) {
   }
   if (typeof s.kepribadian === "string") h.kepribadian = s.kepribadian.slice(0, 500);
   if (s.tingkat) for (const t of TINGKAT) if (s.tingkat[t]) for (const j of JENIS) if (angka(s.tingkat[t][j])) h.tingkat[t][j] = s.tingkat[t][j];
-  if (s.vip && typeof s.vip === "object") for (const [uid, v] of Object.entries(s.vip)) if (v && TINGKAT.includes(v.tingkat)) h.vip[uid] = v;
+  if (s.vip && typeof s.vip === "object") for (const [uid, v] of Object.entries(s.vip)) if (v && (TINGKAT.includes(v.tingkat) || v.tingkat === "bebas")) h.vip[uid] = v;
   return h;
 }
 
@@ -97,11 +97,14 @@ export async function ambil(env) {
 }
 export const segarkan = () => { cache = { t: 0, v: null }; };
 
+// Akun bebas: tidak memakai kredit sama sekali (dari daftar AKUN_BEBAS atau ditandai admin dari aplikasi).
+export const bebasSet = (set, uid) => !!(set && set.vip && set.vip[uid] && set.vip[uid].tingkat === "bebas");
+
 // Jatah dasar akun: pengaturan global, ditimpa jatah pangkat VIP kalau punya.
 export function dasarAkun(set, uid) {
   const v = set.vip[uid];
   const tingkat = v ? v.tingkat : null;
-  return { batas: { ...set.batas, ...(tingkat ? set.tingkat[tingkat] : {}) }, tingkat };
+  return { batas: { ...set.batas, ...(tingkat && set.tingkat[tingkat] ? set.tingkat[tingkat] : {}) }, tingkat };
 }
 
 // Tambahkan gaya bicara dari admin ke instruksi sistem Gemini.

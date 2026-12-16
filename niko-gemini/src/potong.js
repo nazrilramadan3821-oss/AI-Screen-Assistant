@@ -1,7 +1,7 @@
 import { akun, tokenDari, bebas } from "./auth.js";
 import { dompet } from "./kredit.js";
 import { galat } from "./balas.js";
-import { ambil, dasarAkun } from "./pengaturan.js";
+import { ambil, dasarAkun, bebasSet } from "./pengaturan.js";
 import { siagaAktif, catatSiaga } from "./siaga.js";
 
 export const belumMasuk = () => galat(401, "Silakan masuk dengan Google dulu.", "BELUM_MASUK");
@@ -11,7 +11,7 @@ export async function denganKredit(req, env, jenis, kerja) {
   const uid = await akun(tokenDari(req));
   if (!uid) return belumMasuk();
   const set = await ambil(env);
-  const pemilik = bebas(env, uid);
+  const pemilik = bebas(env, uid) || bebasSet(set, uid);
   if (set.perawatan.aktif && !pemilik) return galat(503, set.perawatan.pesan, "PERAWATAN");
   if (pemilik) { try { return await kerja(); } catch (e) { return galat(502, "Gagal menghubungi AI. Coba lagi.", "GAGAL"); } }
   const d = dompet(env, uid);
