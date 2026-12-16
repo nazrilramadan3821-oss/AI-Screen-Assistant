@@ -7,6 +7,7 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -44,9 +45,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -235,7 +238,7 @@ public class VideoAi {
     pr.judul = j.optString("judul", "").trim();
     String visual = j.optString("gaya", "").trim();
     if (j.optJSONArray("tokoh") != null) pr.cast = j.optJSONArray("tokoh").toString();
-    java.util.Map<String, String> suaraTokoh = new java.util.HashMap<>();
+    Map<String, String> suaraTokoh = new HashMap<>();
     java.util.Map<String, String> rupaTokoh = new java.util.HashMap<>();
     JSONArray cast = j.optJSONArray("tokoh");
     List<String> suaraOk = Arrays.asList("pria", "wanita", "ceria", "berat");
@@ -295,13 +298,195 @@ public class VideoAi {
     return pr;
   }
 
+  // ======================================================================== Animasi 3D (mesin Toon3D)
+
+  static volatile Toon3D.Dunia duniaAktif;
+  static final String[] LOKASI3 = {"warung", "kampus", "rumah", "sekolah", "kantor", "pasar", "taman", "jalan"};
+  static final String[] SHOT3 = {"wide", "medium", "close", "two", "ots", "follow", "low", "high"};
+  static final String[] AKSI3 = {"bicara", "jalan", "lari", "lompat", "duduk", "berdiri", "tunjuk", "lambai", "angkat_bahu"};
+  static final String[] EMOSI3 = {"netral", "senang", "sedih", "marah", "kaget", "tertawa", "menangis", "takut", "bingung"};
+
+  private static String pilihDari(String v, String[] ok, String def) {
+    String k = v == null ? "" : v.trim().toLowerCase(Locale.ROOT);
+    for (String o : ok) if (o.equals(k)) return o;
+    return def;
+  }
+
+  /** Ringkasan adegan 3D yang bisa disunting pengguna: "lokasi=warung; shot=wide; aksi=jalan; emosi=senang; hadir=Budi,Sari; papan=...". */
+  static String ringkas3D(String lokasi, String shot, String aksi, String emosi, String hadir, String papan) {
+    return "lokasi=" + lokasi + "; shot=" + shot + "; aksi=" + aksi + "; emosi=" + emosi + "; hadir=" + hadir + (papan == null || papan.isEmpty() ? "" : "; papan=" + papan);
+  }
+
+  static Map<String, String> urai3D(String prompt) {
+    Map<String, String> m = new HashMap<>();
+    if (prompt == null) return m;
+    for (String bag : prompt.split(";")) {
+      int i = bag.indexOf('=');
+      if (i > 0) m.put(bag.substring(0, i).trim().toLowerCase(Locale.ROOT), bag.substring(i + 1).trim());
+    }
+    return m;
+  }
+
+  private static Proyek tulisNaskah3D(String input, Settings st) throws Exception {
+    int target = st.durSec > 0 ? Math.max(8, Math.min(28, Math.round(st.durSec / 3.5f))) : 0;
+    StringBuilder sys = new StringBuilder();
+    sys.append("Kamu penulis skenario animasi 3D pendek bergaya TikTok. Tokoh-tokoh kotak seperti mainan berbicara, bergerak, dan berekspresi di sebuah lokasi. ");
+    sys.append("Balas HANYA JSON valid tanpa markdown: {\"judul\":\"...\",\"tokoh\":[{\"nama\":\"...\",\"suara\":\"...\",\"pria\":true,\"kulit\":\"...\",\"rambut\":\"...\",\"gaya\":\"...\",\"baju\":\"...\",\"celana\":\"...\",\"kacamata\":false,\"tinggi\":\"...\",\"badan\":\"...\"}],");
+    sys.append("\"scenes\":[{\"tokoh\":\"...\",\"narasi\":\"...\",\"lokasi\":\"...\",\"papan\":\"...\",\"hadir\":[\"...\"],\"shot\":\"...\",\"aksi\":\"...\",\"emosi\":\"...\",\"nada\":\"...\",\"tempo\":\"...\",\"suasana\":\"...\"}]}. ");
+    sys.append("ATURAN judul: pendek, bahasa Indonesia, maksimal 6 kata. ");
+    sys.append("ATURAN tokoh: 2 sampai 4 tokoh bernama pendek Indonesia, tampilan SANGAT berbeda satu sama lain. suara = pria, wanita, ceria, atau berat. pria = true/false. kulit = terang, sawo, atau gelap. rambut = warna (hitam, cokelat, pirang, abu, merah). gaya rambut = pendek, panjang, kuncir, topi, botak, jilbab, poni, atau keriting. baju dan celana = warna (merah, biru, hijau, kuning, putih, hitam, oranye, ungu, pink, abu, cokelat, navy, tosca, krem). tinggi = pendek, normal, tinggi, atau anak. badan = kurus, normal, atau gemuk. ");
+    sys.append("ATURAN lokasi (pilih satu per scene, persis dari daftar): warung, kampus, rumah, sekolah, kantor, pasar, taman, jalan. Lokasi hanya berganti bila cerita pindah tempat. ");
+    sys.append("ATURAN papan: tulisan papan nama tempat (maksimal 24 karakter, huruf kapital, boleh ada harga) HANYA pada scene pertama di tiap lokasi; kosongkan di scene lain di lokasi yang sama. ");
+    sys.append("ATURAN scenes: satu scene = satu baris ucapan satu tokoh (isi tokoh = nama persis dari daftar) atau narator (tokoh kosong) untuk keterangan singkat seperti waktu dan tempat. ");
+    sys.append("narasi = ucapan persis, bahasa Indonesia santai sehari-hari, maksimal 60 karakter, tanpa emoji dan tanda kurung. ");
+    sys.append("Cerita punya pembuka yang menarik di 2 scene pertama, konflik atau kejutan di tengah, dan akhir yang lucu atau menyentuh. ");
+    sys.append("ATURAN hadir: daftar nama semua tokoh yang tampil di scene itu (2 sampai 4, termasuk yang bicara), persis dari daftar tokoh. ");
+    sys.append("ATURAN shot, pilih satu: wide (seluruh tubuh dan lokasi), medium (setengah badan), close (wajah, hanya untuk emosi kuat), two (dua tokoh sekaligus), ots (dari balik bahu lawan bicara), follow (mengikuti tokoh yang berjalan), low (dari bawah, untuk tokoh yang gagah atau marah). Scene pertama di tiap lokasi WAJIB wide. Pakai variasi: sedikitnya 30% wide atau two, dan jangan memakai shot yang sama tiga kali berturut-turut. ");
+    sys.append("ATURAN aksi, pilih satu: bicara (biasa), jalan, lari, lompat, duduk, berdiri, tunjuk, lambai, angkat_bahu. Pakai gerakan nyata (jalan, lari, lompat, duduk, tunjuk, lambai) pada sedikitnya sepertiga scene supaya animasi hidup. 'duduk' hanya di lokasi yang punya tempat duduk (warung, kampus, rumah, sekolah, kantor, taman). ");
+    sys.append("ATURAN emosi, pilih satu: netral, senang, sedih, marah, kaget, tertawa, menangis, takut, bingung. Ekspresi wajah dan gerak tubuh mengikuti emosi, jadi pilih sesuai isi kalimat dan ganti-ganti. ");
+    sys.append("ATURAN nada: 3-8 kata bahasa Inggris tentang cara mengucapkan baris itu. tempo: tenang, sedang, atau cepat. ");
+    sys.append("ATURAN suasana (suara latar tipis): hujan, ombak, angin, hutan, malam, kota, keramaian, atau hening; jika ragu pilih hening. ");
+    String tambahan = "";
+    if (st.latar != null && !st.latar.isEmpty()) tambahan += "LOKASI UTAMA cerita: " + st.latar + ". ";
+    if (st.jamAwal != null && !st.jamAwal.isEmpty()) tambahan += "Scene PERTAMA wajib narator (tokoh kosong) dengan narasi persis \"Pukul " + st.jamAwal + "\", shot wide. ";
+    if (st.tokohTetap != null && !st.tokohTetap.isEmpty()) tambahan += "TOKOH TETAP: pakai tokoh-tokoh ini persis (semua field tidak boleh diubah): " + st.tokohTetap + ". Boleh menambah tokoh baru. ";
+    String user = "Ide dari pengguna:\n" + input + "\n\n" + tambahan + "\n"
+        + (target > 0 ? "Buat sekitar " + target + " scene." : "Jika jumlah tidak disebut, buat 14 sampai 20 scene.");
+    JSONObject body = new JSONObject();
+    body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys.toString()))));
+    body.put("contents", new JSONArray().put(new JSONObject().put("role", "user")
+        .put("parts", new JSONArray().put(new JSONObject().put("text", user)))));
+    body.put("generationConfig", new JSONObject().put("responseMimeType", "application/json").put("temperature", 0.9));
+    String resp = post(URL_GEMINI, body.toString(), 90000);
+    JSONObject r = new JSONObject(resp);
+    if (r.has("error")) throw new Exception(pesanError(r));
+    JSONArray parts = r.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts");
+    StringBuilder sb = new StringBuilder();
+    for (int i = 0; i < parts.length(); i++) sb.append(parts.getJSONObject(i).optString("text", ""));
+    String js = sb.toString().trim();
+    if (js.startsWith("```")) { js = js.replaceAll("^```[a-zA-Z]*", "").replaceAll("```\\s*$", "").trim(); }
+    JSONObject j = new JSONObject(js);
+    Proyek pr = new Proyek();
+    pr.judul = j.optString("judul", "").trim();
+    JSONArray cast = j.optJSONArray("tokoh");
+    if (cast == null || cast.length() == 0) throw new Exception("Naskah tanpa tokoh. Coba lagi.");
+    pr.cast = cast.toString();
+    Map<String, String> suaraTokoh = new HashMap<>();
+    List<String> namaTokoh = new ArrayList<>();
+    List<String> suaraOk = Arrays.asList("pria", "wanita", "ceria", "berat");
+    for (int i = 0; i < cast.length(); i++) {
+      JSONObject c = cast.optJSONObject(i);
+      if (c == null) continue;
+      String nm = c.optString("nama", "").trim();
+      if (nm.isEmpty()) continue;
+      namaTokoh.add(nm);
+      String sv = c.optString("suara", "").trim().toLowerCase(Locale.ROOT);
+      suaraTokoh.put(nm.toLowerCase(Locale.ROOT), suaraOk.contains(sv) ? sv : (c.optBoolean("pria", true) ? "pria" : "wanita"));
+    }
+    JSONArray arr = j.getJSONArray("scenes");
+    List<String> suasanaOk = Arrays.asList(SUASANA);
+    String lokTerakhir = "warung";
+    for (int i = 0; i < arr.length() && i < 30; i++) {
+      JSONObject o = arr.getJSONObject(i);
+      Adegan a = new Adegan();
+      a.narasi = o.optString("narasi", "").trim();
+      if (a.narasi.isEmpty()) continue;
+      a.tokoh = o.optString("tokoh", "").trim();
+      if (!a.tokoh.isEmpty()) {
+        String benar = null;
+        for (String nm : namaTokoh) if (nm.equalsIgnoreCase(a.tokoh)) benar = nm;
+        a.tokoh = benar == null ? "" : benar;
+      }
+      String sv = suaraTokoh.get(a.tokoh.toLowerCase(Locale.ROOT));
+      a.suara = sv == null ? "" : sv;
+      a.emosi = o.optString("nada", "").trim();
+      String lok = pilihDari(o.optString("lokasi", ""), LOKASI3, lokTerakhir);
+      boolean ganti = !lok.equals(lokTerakhir) || pr.adegan.isEmpty();
+      lokTerakhir = lok;
+      String shot = pilihDari(o.optString("shot", ""), SHOT3, "medium");
+      if (a.tokoh.isEmpty() || ganti) shot = "wide";
+      String aksi = pilihDari(o.optString("aksi", ""), AKSI3, "bicara");
+      String emo = pilihDari(o.optString("emosi", ""), EMOSI3, "netral");
+      StringBuilder hd = new StringBuilder();
+      JSONArray ha = o.optJSONArray("hadir");
+      if (ha != null) for (int k = 0; k < ha.length(); k++) {
+        String nm = ha.optString(k, "").trim();
+        for (String ok : namaTokoh) if (ok.equalsIgnoreCase(nm)) { if (hd.length() > 0) hd.append(','); hd.append(ok); break; }
+      }
+      if (hd.length() == 0 && !a.tokoh.isEmpty()) hd.append(a.tokoh);
+      String papan = ganti ? o.optString("papan", "").trim().replace(";", " ").replace("=", " ") : "";
+      if (papan.length() > 30) papan = papan.substring(0, 30);
+      a.prompt = ringkas3D(lok, shot, aksi, emo, hd.toString(), papan);
+      a.gerak = "auto";
+      String t = o.optString("tempo", "").trim().toLowerCase(Locale.ROOT);
+      a.tempo = ("tenang".equals(t) || "cepat".equals(t)) ? t : "sedang";
+      String su = o.optString("suasana", "").trim().toLowerCase(Locale.ROOT);
+      a.suasana = suasanaOk.contains(su) ? su : "";
+      pr.adegan.add(a);
+    }
+    return pr;
+  }
+
+  private static Toon3D.Rupa rupaDari(JSONObject c, int idx) {
+    Toon3D.Rupa r = new Toon3D.Rupa();
+    r.nama = c.optString("nama", "Tokoh" + idx).trim();
+    r.pria = c.optBoolean("pria", true);
+    int[] bajuAda = {0x4F8CFF, 0xC0392B, 0x3E9B5B, 0xE8B923};
+    r.kulit = Toon3D.warnaKulit(c.optString("kulit", ""), 0xE9BE92);
+    r.rambut = Toon3D.warna(c.optString("rambut", ""), 0x2B1D14);
+    r.baju = Toon3D.warna(c.optString("baju", ""), bajuAda[idx % 4]);
+    r.celana = Toon3D.warna(c.optString("celana", ""), 0x2F3A55);
+    r.topi = Toon3D.warna(c.optString("topi", ""), 0xC0392B);
+    String g = c.optString("gaya", c.optString("gayaRambut", "pendek")).trim().toLowerCase(Locale.ROOT);
+    List<String> gOk = Arrays.asList("pendek", "panjang", "kuncir", "topi", "botak", "jilbab", "poni", "keriting");
+    r.gaya = gOk.contains(g) ? g : (r.pria ? "pendek" : "panjang");
+    r.kacamata = c.optBoolean("kacamata", false);
+    String tg = c.optString("tinggi", "normal").toLowerCase(Locale.ROOT);
+    r.tinggi = tg.contains("anak") ? 0.72f : tg.contains("pendek") ? 0.88f : tg.contains("tinggi") ? 1.08f : 1f;
+    String bd = c.optString("badan", "normal").toLowerCase(Locale.ROOT);
+    r.lebar = bd.contains("gemuk") ? 1.28f : bd.contains("kurus") ? 0.84f : 1f;
+    return r;
+  }
+
+  /** Susun dunia 3D dari proyek setelah durasi adegan dan amplop suara diketahui. */
+  static Toon3D.Dunia bangunDunia3D(Proyek p, Settings st) {
+    Toon3D.Naskah ns = new Toon3D.Naskah();
+    try {
+      JSONArray cast = new JSONArray(p.cast == null || p.cast.isEmpty() ? "[]" : p.cast);
+      for (int i = 0; i < cast.length(); i++) { JSONObject c = cast.optJSONObject(i); if (c != null) ns.cast.add(rupaDari(c, i)); }
+    } catch (Exception ignored) {}
+    if (ns.cast.isEmpty()) {
+      try {
+        ns.cast.add(rupaDari(new JSONObject("{\"nama\":\"Budi\",\"pria\":true,\"baju\":\"merah\"}"), 0));
+        ns.cast.add(rupaDari(new JSONObject("{\"nama\":\"Sari\",\"pria\":false,\"baju\":\"hijau\",\"gaya\":\"panjang\"}"), 1));
+      } catch (Exception ignored) {}
+    }
+    ns.rasio = st.w() / (float) st.h();
+    for (Adegan a : p.adegan) {
+      Map<String, String> m = urai3D(a.prompt);
+      Toon3D.Adegan t = new Toon3D.Adegan();
+      t.tokoh = a.tokoh == null ? "" : a.tokoh;
+      t.narasi = a.narasi;
+      t.lokasi = pilihDari(m.get("lokasi"), LOKASI3, "warung");
+      t.shot = pilihDari(m.get("shot"), SHOT3, "medium");
+      t.aksi = pilihDari(m.get("aksi"), AKSI3, "bicara");
+      t.emosi = pilihDari(m.get("emosi"), EMOSI3, "netral");
+      t.papan = m.get("papan") == null ? "" : m.get("papan");
+      String h = m.get("hadir");
+      if (h != null) for (String nm : h.split(",")) if (!nm.trim().isEmpty()) t.hadir.add(nm.trim());
+      t.start = a.start; t.dur = a.dur; t.env = a.env;
+      ns.adegan.add(t);
+    }
+    return new Toon3D.Dunia(ns);
+  }
+
   /** Menyimpan proyek (naskah + referensi gambar + pengaturan). Gagal diam-diam: penyimpanan tidak boleh menghentikan kerja. */
   public static void simpanProyek(Context ctx, Proyek p, Settings st) {
     try {
       if (p.id == null) p.id = String.valueOf(System.currentTimeMillis());
       p.diubah = System.currentTimeMillis();
       JSONObject j = new JSONObject().put("id", p.id).put("judul", p.judul).put("penutup", p.penutup)
-          .put("input", p.input).put("diubah", p.diubah).put("set", st.toJson());
+          .put("input", p.input).put("diubah", p.diubah).put("cast", p.cast == null ? "" : p.cast).put("set", st.toJson());
       JSONArray arr = new JSONArray();
       for (Adegan a : p.adegan) {
         arr.put(new JSONObject().put("narasi", a.narasi).put("prompt", a.prompt).put("emosi", a.emosi)
@@ -346,6 +531,7 @@ public class VideoAi {
     p.judul = j.optString("judul", "");
     p.penutup = j.optString("penutup", "");
     p.input = j.optString("input", "");
+    p.cast = j.optString("cast", "");
     p.diubah = j.optLong("diubah", 0);
     if (st != null) st.dariJson(j.optJSONObject("set"));
     JSONArray arr = j.getJSONArray("adegan");
@@ -453,10 +639,13 @@ public class VideoAi {
     batal = false;
     List<Adegan> sc = p.adegan;
     if (sc.isEmpty()) throw new Exception("Naskah kosong.");
-    isiGambarKosong(sc);
-    boolean adaGambar = false;
-    for (Adegan a : sc) if (a.gambar != null) adaGambar = true;
-    if (!adaGambar) throw new Exception("Belum ada gambar. Buat gambar dulu.");
+    final boolean toon = "animasi3d".equals(st.gaya);
+    if (!toon) {
+      isiGambarKosong(sc);
+      boolean adaGambar = false;
+      for (Adegan a : sc) if (a.gambar != null) adaGambar = true;
+      if (!adaGambar) throw new Exception("Belum ada gambar. Buat gambar dulu.");
+    }
     simpanProyek(ctx, p, st);
     File dir = dirTemp(ctx);
 
@@ -466,7 +655,7 @@ public class VideoAi {
     cek();
     float total = 0;
     for (Adegan a : sc) {
-      boolean dlg = "cerita3d".equals(st.gaya);
+      boolean dlg = "cerita3d".equals(st.gaya) || toon;
       if (a.pcm != null && a.pcm.length > 0) a.nat = dlg ? Math.max(1.6f, a.pcm.length / (float) SR + 0.45f) : Math.max(3.5f, a.pcm.length / (float) SR + 1.0f);
       else a.nat = dlg ? Math.min(6f, Math.max(1.8f, 0.9f + a.narasi.length() * 0.055f)) : Math.min(9f, Math.max(3.5f, 1.8f + a.narasi.length() * 0.06f));
       a.env = a.pcm != null ? amplop(a.pcm) : null;
@@ -503,7 +692,12 @@ public class VideoAi {
     cek();
 
     // ---- video
-    encodeVideo(sc, total, st, audio, audioFormat, out, cb, p.judul, p.penutup);
+    duniaAktif = toon ? bangunDunia3D(p, st) : null;
+    try {
+      encodeVideo(sc, total, st, audio, audioFormat, out, cb, p.judul, p.penutup);
+    } finally {
+      duniaAktif = null;
+    }
     cb.onProgress(100, "Selesai");
     return total;
   }
@@ -587,6 +781,7 @@ public class VideoAi {
 
   private static Proyek tulisNaskah(String input, Settings st) throws Exception {
     if ("cerita3d".equals(st.gaya)) return tulisNaskahDialog(input, st);
+    if ("animasi3d".equals(st.gaya)) return tulisNaskah3D(input, st);
     int target = st.durSec > 0 ? Math.max(4, Math.min(20, Math.round(st.durSec / 6f))) : 0;
     StringBuilder sys = new StringBuilder();
     sys.append("Kamu sutradara video pendek bergaya generator video AI: tiap adegan = satu gambar sinematik + satu narasi suara. ");
@@ -722,6 +917,7 @@ public class VideoAi {
 
   /** Jumlah adegan yang benar-benar butuh permintaan ke server (bukan dari cache). Dipakai untuk perkiraan kredit. */
   public static int perluKredit(Context ctx, List<Adegan> sc, Settings st) {
+    if ("animasi3d".equals(st.gaya)) return 0;   // dirender di HP, tanpa gambar AI
     File dir = dirGambar(ctx);
     int n = 0;
     Set<String> sudah = new HashSet<>();
@@ -1356,6 +1552,7 @@ public class VideoAi {
     pt.kartu = q.kartuJudul;
     pt.debu = q.debu;
     if ("cerita3d".equals(q.gaya)) { pt.dialog = true; pt.XF = 0f; pt.kartu = false; }
+    if ("animasi3d".equals(q.gaya) && duniaAktif != null) { pt.dialog = true; pt.XF = 0f; pt.kartu = false; pt.toon = duniaAktif; pt.debu = false; }
     try {
       try {
         enc.configure(vf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
@@ -1446,6 +1643,7 @@ public class VideoAi {
    * + kartu judul/penutup + subtitel sorot kata + fade awal/akhir.
    */
   private static class Painter {
+    Toon3D.Dunia toon;                     // bila ada: latar 3D dirender langsung (bukan gambar AI)
     float XF = 0.6f;                       // lama crossfade antar adegan (detik); 0 = potongan keras (Cerita 3D)
     boolean dialog = false;                // gaya Cerita 3D: label tokoh, subtitel tebal bergaris tepi, denyut kamera
     static final float KARTU = 2.6f;       // lama kartu judul dan kartu penutup (detik)
@@ -1568,9 +1766,10 @@ public class VideoAi {
       Adegan a = sc.get(idx);
       float ts = t - a.start;
       c.drawColor(0xFF000000);
-      gambarAdegan(c, a, idx, ts / a.dur, 255);
+      if (toon != null) gambarToon(c, toon.frame(t, W, H));
+      else gambarAdegan(c, a, idx, ts / a.dur, 255);
       // crossfade ke adegan berikutnya di akhir adegan ini
-      if (idx + 1 < sc.size()) {
+      if (toon == null && idx + 1 < sc.size()) {
         float sisa = a.dur - ts;
         if (XF > 0f && sisa < XF) {
           float al = 1f - sisa / XF;
@@ -1592,6 +1791,53 @@ public class VideoAi {
         pFill.setColor(0xFF000000);
         pFill.setAlpha((int) (255 * (1f - Math.max(0f, fade))));
         c.drawRect(0, 0, W, H, pFill);
+      }
+    }
+
+    final Path toonPath = new Path();
+    final Paint toonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    final TextPaint toonTeks = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+
+    /** Gambar hasil mesin 3D: langit, latar, lalu grup yang sudah terurut. */
+    void gambarToon(Canvas c, Toon3D.Frame f) {
+      toonPaint.setShader(new LinearGradient(0, 0, 0, H, 0xFF000000 | f.langitAtas, 0xFF000000 | f.langitBawah, Shader.TileMode.CLAMP));
+      toonPaint.setStyle(Paint.Style.FILL);
+      c.drawRect(0, 0, W, H, toonPaint);
+      toonPaint.setShader(null);
+      for (Toon3D.Poly p : f.latar) toonPoly(c, p);
+      for (Toon3D.Grup g : f.grup) for (Toon3D.Poly p : g.poly) toonPoly(c, p);
+    }
+
+    void toonPoly(Canvas c, Toon3D.Poly p) {
+      toonPath.reset();
+      float mnx = 1e9f, mxx = -1e9f, mny = 1e9f, mxy = -1e9f;
+      for (int i = 0; i < p.n; i++) {
+        if (i == 0) toonPath.moveTo(p.x[i], p.y[i]); else toonPath.lineTo(p.x[i], p.y[i]);
+        mnx = Math.min(mnx, p.x[i]); mxx = Math.max(mxx, p.x[i]); mny = Math.min(mny, p.y[i]); mxy = Math.max(mxy, p.y[i]);
+      }
+      toonPath.close();
+      if (p.teks != null) {
+        float lebar = mxx - mnx, tinggi = mxy - mny;
+        if (lebar < 6f || tinggi < 4f) return;
+        toonTeks.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        toonTeks.setColor(0xFF000000 | p.warnaTeks);
+        float ukuran = tinggi * 0.5f;
+        toonTeks.setTextSize(ukuran);
+        float w = toonTeks.measureText(p.teks);
+        if (w > lebar * 0.95f) { ukuran *= lebar * 0.95f / w; toonTeks.setTextSize(ukuran); w = toonTeks.measureText(p.teks); }
+        c.drawText(p.teks, (mnx + mxx) / 2f - w / 2f, (mny + mxy) / 2f + ukuran * 0.35f, toonTeks);
+        return;
+      }
+      toonPaint.setStyle(Paint.Style.FILL);
+      toonPaint.setColor(0xFF000000 | p.isi);
+      toonPaint.setAlpha((int) (255 * Math.max(0f, Math.min(1f, p.alpha))));
+      c.drawPath(toonPath, toonPaint);
+      if (p.garis >= 0 && p.alpha >= 0.99f) {
+        toonPaint.setStyle(Paint.Style.STROKE);
+        toonPaint.setStrokeWidth(p.tebalGaris);
+        toonPaint.setStrokeJoin(Paint.Join.ROUND);
+        toonPaint.setColor(0xFF000000 | p.garis);
+        c.drawPath(toonPath, toonPaint);
       }
     }
 
