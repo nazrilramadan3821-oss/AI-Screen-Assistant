@@ -397,7 +397,7 @@ async function minta(balasan,teks,asal,tampil){
   };
   try{
     const awal=window.__awalan?window.__awalan().length:0;
-    const ing=konteksIngatan();
+    const ing=konteksIngatan()+panduanFitur(teks);
     const ktx=ing+konteksObrolan(3800-awal-teks.length-ing.length);
     const cari=mode!=='Terjemahan'&&(cariWeb||balasan.dataset.cari==='1');
     const jw=window.mintaJawaban?await window.mintaJawaban(ktx+teks,mode,cfg,{delta:gambarSebagian,id:i=>{sesi.idAlir=i},cari}):'Halaman siap. Sambungkan ke fungsi AI kamu.';
@@ -1218,6 +1218,19 @@ window.mintaJawaban=(teks,modeX,cfgX,opsi)=>new Promise(res=>{
 const KUNCI_ING='niko-ingatan';let ingatan=[];
 function muatIngatan(){try{const a=JSON.parse(localStorage.getItem(KUNCI_ING)||'[]');ingatan=Array.isArray(a)?a.filter(x=>typeof x==='string'&&x).slice(0,30):[]}catch(e){ingatan=[]}}
 function simpanIngatan(){try{localStorage.setItem(KUNCI_ING,JSON.stringify(ingatan))}catch(e){}}
+// Daftar fitur aplikasi. Disisipkan ke AI hanya saat pengguna menanyakan fitur/kemampuan, supaya jawabannya lengkap dan benar.
+const FITUR_TXT='[Fitur aplikasi Niko (AI Screen Assistant), sebutkan sesuai kebutuhan, jangan mengarang fitur lain: '
++'MODE CHAT: AI Chat, Pemecah Soal, Programmer, Terjemahan (otomatis Indonesia<->Inggris). '
++'INPUT: ketik, bicara (suara), unggah foto/gambar soal, pindai layar (tombol bulat melayang, jawaban muncul di atas aplikasi lain), Cari web (jawaban dengan sumber). '
++'BUAT: Buat Gambar dengan AI; Studio Video AI (pilih template: sinematik, dokumenter, render 3D, diorama, lukisan, tanah liat, Cerita 3D berdialog, kartun 2D, tokoh lidi 3D; ada naskah yang bisa diedit, suara narasi, musik, subtitel); Tulis (bantu menulis); PDF dan ZIP (buat/ekstrak berkas). '
++'ALAT HARIAN: Tugas, Ulangi (pengingat berulang), Hitung (kalkulator), Satuan (konversi), Notifikasi (saran balasan dari notifikasi), Game (ide game), Pintasan (tombol satu ketukan, bisa dibuat sendiri), Kuis. '
++'TEMAN: maskot Niko yang bisa diajak ngobrol hands-free dengan suara, ekspresi (bisa lewat kamera bila diizinkan, tidak ada gambar kamera yang disimpan/dikirim), mulut bergerak saat bicara, ganti kostum/baju/tas/aksesori/warna tubuh, ingat hal tentang pengguna, tingkat kedekatan dan XP, misi harian, koin dan Toko. '
++'INGATAN: perintah "ingat bahwa ...", "apa yang kamu ingat", "lupakan ingatan 1". '
++'AKUN: masuk dengan Google, kredit harian (chat, gambar, layar, sapaan) yang reset pukul 00.00 WITA, pangkat VIP Emas/Perak/Perunggu, kode undangan. '
++'LAIN: Riwayat obrolan (cari, ekspor, hapus), pengaturan, tema, privasi, suara jawaban, tetap jalan walau sinyal lemah (pesan antre lalu dikirim saat online).]\n';
+function panduanFitur(t){
+  return /\b(fitur|fungsi|kemampuan|bisa\s+(?:apa|ngapain|melakukan)|dapat\s+(?:apa|melakukan)|apa\s+saja\s+yang\s+(?:bisa|ada)|ada\s+apa\s+saja|menu\s+apa|cara\s+pakai|panduan|tutorial|kamu\s+bisa)\b/i.test(String(t||''))?FITUR_TXT:'';
+}
 function konteksIngatan(){
   if(!ingatan.length||mode==='Terjemahan')return '';
   const b=[];let n=0;for(const x of ingatan){if(n+x.length>700)break;b.push(x);n+=x.length+2}
