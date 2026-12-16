@@ -108,6 +108,13 @@ export class Kredit extends DurableObject {
     if (p.berakhir && Date.parse(p.berakhir) < Date.now()) return null;
     return p;
   }
+  async aturVersi(v) {
+    if (!v) await this.ctx.storage.delete("versi");
+    else await this.ctx.storage.put("versi", v);
+  }
+  async versi() {
+    return (await this.ctx.storage.get("versi")) || null;
+  }
   // ---- Keamanan admin: batas percobaan kunci per IP, perangkat baru, dan log terpisah (agar tidak menimpa log aktivitas)
   async tambahAman(e) {
     const g = (await this.ctx.storage.get("logAman")) || [];

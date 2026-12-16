@@ -141,11 +141,11 @@ function waktu(iso){const d=Date.parse(iso);if(!d)return '';const m=Math.floor((
 const STAT={disetujui:'Disetujui',diblokir:'Diblokir',menunggu:'Menunggu'};
 
 // ===== Navigasi =====
-const MENU=[['dash','🏠','Dashboard'],['akun','👤','Manajemen Akun'],['vip','👑','Akun VIP'],['undangan','🎟️','Kode Undangan'],['log','📋','Log Aktivitas'],['ai','🧠','Pengaturan AI'],['umum','📢','Pengumuman'],['notif','🔔','Notifikasi'],['aman','🛡️','Keamanan'],['tentang','ℹ️','Tentang Aplikasi']];
+const MENU=[['dash','🏠','Dashboard'],['stat','📊','Statistik'],['akun','👤','Manajemen Akun'],['vip','👑','Akun VIP'],['undangan','🎟️','Kode Undangan'],['log','📋','Log Aktivitas'],['ai','🧠','Pengaturan AI'],['umum','📢','Pengumuman'],['notif','🔔','Notifikasi'],['aman','🛡️','Keamanan'],['tentang','ℹ️','Tentang Aplikasi']];
 let layar='dash',filterAkun='',cariAkun='',pending=0,terlihatLog=0;
 function menuGambar(){$('menuIsi').replaceChildren(...MENU.map(([id,i,n])=>h('button',{class:id===layar?'on':'',on:{click:()=>{$('menu').classList.remove('on');pergi(id)}}},i,n)))}
 function pergi(id,opsi){layar=id;if(opsi&&opsi.filter!==undefined)filterAkun=opsi.filter;menuGambar();scrollTo(0,0);
-  const f={dash:vDash,akun:vAkun,vip:vVip,undangan:vUndangan,log:vLog,ai:vAi,umum:vUmum,notif:vNotif,aman:vAman,tentang:vTentang}[id];
+  const f={dash:vDash,stat:vStat,akun:vAkun,vip:vVip,undangan:vUndangan,log:vLog,ai:vAi,umum:vUmum,notif:vNotif,aman:vAman,tentang:vTentang}[id];
   $('isi').replaceChildren(h('p',{class:'mut'},'Memuat…'));f()}
 $('btnMenu').onclick=()=>{menuGambar();$('menu').classList.add('on')};
 $('menuTutup').onclick=()=>$('menu').classList.remove('on');
@@ -174,6 +174,34 @@ async function vDash(){
       h('button',{on:{click:()=>pergi('vip')}},'👑 Akun VIP'),h('button',{on:{click:()=>pergi('umum')}},'📢 Pengumuman'))))}
 function setPending(n){pending=n;$('btnBel').classList.toggle('on',n>0)}
 
+
+// ===== Statistik =====
+let hariStat=14;
+async function vStat(){
+  const r=await api('GET','/api/admin/stats?hari='+hariStat);if(layar!=='stat')return;
+  const d=r.j||{};const hr=d.harian||[];const T=d.total||{chat:0,gambar:0,layar:0,sapaan:0};
+  const W=[['chat','Chat','#4c7dff'],['gambar','Gambar','#b46bff'],['layar','Layar','#2ec4b6'],['sapaan','Sapaan','#ffb347']];
+  const jum=x=>x.chat+x.gambar+x.layar+x.sapaan;const maks=Math.max(1,...hr.map(jum));
+  const pil=h('div',{class:'row',style:'gap:8px;margin-bottom:10px'},...[7,14,30].map(n=>h('button',{class:n===hariStat?'p':'',on:{click:()=>{hariStat=n;pergi('stat')}}},n+' hari')));
+  const tumpuk=hr.length?h('div',{},h('div',{class:'cht'},hr.map(x=>h('div',{title:x.hari+': '+jum(x),style:'display:flex;flex-direction:column-reverse;background:none;height:'+Math.max(2,Math.round(jum(x)/maks*100))+'%'},...W.map(w=>x[w[0]]?h('span',{style:'display:block;background:'+w[2]+';flex:'+x[w[0]]}):null).filter(Boolean)))),
+    h('div',{class:'lab'},hr.map(x=>h('span',{},x.hari.slice(8))))):h('p',{class:'mut'},'Belum ada data.');
+  const tt=Math.max(1,jum(T));
+  const legenda=h('div',{style:'display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px'},...W.map(w=>h('span',{class:'mut'},h('i',{style:'display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:'+w[2]}),w[1]+' '+T[w[0]]+' ('+Math.round(T[w[0]]/tt*100)+'%)')));
+  const mA=Math.max(1,...hr.map(x=>x.aktif));
+  const aktif=hr.length?h('div',{},h('div',{class:'cht'},hr.map(x=>h('div',{title:x.hari+': '+x.aktif+' akun',class:x.aktif?'':'z',style:'height:'+Math.max(2,Math.round(x.aktif/mA*100))+'%'}))),h('div',{class:'lab'},hr.map(x=>h('span',{},x.aktif)))):'';
+  const pd=d.pendaftar||[];const mB=Math.max(1,...pd.map(x=>x.baru));
+  const baru=pd.length?h('div',{},h('div',{class:'cht'},pd.map(x=>h('div',{title:x.hari+': '+x.baru+' baru',class:x.baru?'':'z',style:'height:'+Math.max(2,Math.round(x.baru/mB*100))+'%'}))),h('div',{class:'lab'},pd.map(x=>h('span',{},x.baru)))):'';
+  const P=d.pangkat||{};const NP=[['emas','🥇 Emas'],['perak','🥈 Perak'],['perunggu','🥉 Perunggu'],['bebas','👑 Bebas'],['biasa','Biasa']];
+  const rata=hr.length?Math.round(jum(T)/hr.length):0;
+  $('isi').replaceChildren(h('h2',{},'Statistik'),pil,
+    h('div',{class:'grid'},h('div',{class:'st'},h('i',{},'📨'),h('div',{},h('small',{},'Total permintaan'),h('b',{},jum(T)))),h('div',{class:'st'},h('i',{},'📅'),h('div',{},h('small',{},'Rata-rata / hari'),h('b',{},rata)))),
+    h('div',{class:'k'},h('h3',{},'Pemakaian per hari'),tumpuk,legenda),
+    h('div',{class:'k'},h('h3',{},'Akun aktif per hari'),aktif),
+    h('div',{class:'k'},h('h3',{},'Pendaftar baru per hari'),baru,h('p',{class:'mut'},'Total akun: '+(d.jumlahAkun||0))),
+    h('div',{class:'k'},h('h3',{},'Paling aktif ('+hariStat+' hari)'),...((d.teratas||[]).length?d.teratas.map((o,i)=>h('div',{class:'row'},h('span',{class:'mut'},(i+1)+'.'),h('div',{class:'sp cut'},o.email),h('b',{},o.total))):[h('p',{class:'mut'},'Belum ada.')])),
+    h('div',{class:'k'},h('h3',{},'Sebaran pangkat'),...NP.map(([k,n])=>h('div',{class:'row'},h('div',{class:'sp'},n),h('b',{},P[k]||0)))),
+    h('p',{class:'mut'},'Dibaca dari '+(d.akunDibaca||0)+' akun terbaru. Koin dan misi disimpan di HP pengguna, jadi tidak muncul di sini.'))}
+
 // ===== Log =====
 function ketLog(e){
   if(e.jenis==='daftar')return['🆕','Pendaftar baru',e.email];
@@ -192,6 +220,7 @@ function ketLog(e){
   if(e.jenis==='perangkat_cabut')return['🚪','Perangkat admin dicabut',e.ke];
   if(e.jenis==='ekspor')return['📤','Ekspor CSV pengguna',e.ke];
   if(e.jenis==='pengaturan')return['⚙️','Pengaturan diubah',e.ke];
+  if(e.jenis==='versi')return['⬆️',e.ke==='dihapus'?'Info pembaruan dihapus':'Pembaruan aplikasi diumumkan',e.ke==='dihapus'?'':e.ke];
   if(e.jenis==='pengumuman')return['📢',e.ke==='dihapus'?'Pengumuman dihapus':'Pengumuman dikirim',e.ke==='dihapus'?'':e.ke];
   return['•',e.jenis,e.email||''];}
 function logBaris(e){const[i,t,s]=ketLog(e);return h('div',{class:'log'},h('i',{},i),h('div',{class:'sp',style:'min-width:0;flex:1'},h('b',{},t),h('div',{class:'mut cut'},s||'')),h('span',{class:'mut'},waktu(e.t)))}
@@ -363,9 +392,22 @@ async function vAi(){
       h('button',{class:'p',style:'width:100%;margin-top:8px',on:{click:()=>simpan({kepribadian:kp.value},'Kepribadian tersimpan')}},'Simpan')))}
 
 // ===== Pengumuman =====
+
+function versiKartu(V){
+  const kode=h('input',{type:'number',inputmode:'numeric',min:'1',placeholder:'Kode versi, mis. 3',value:V?V.kode:''});
+  const nama=h('input',{maxlength:'20',placeholder:'Nama versi, mis. 1.2',value:V?V.nama:''});
+  const url=h('input',{placeholder:'Tautan unduh APK (https://...)',value:V?V.url:''});
+  const cat=h('textarea',{maxlength:'300',placeholder:'Apa yang baru (boleh kosong)'});cat.value=V?V.catatan||'':'';
+  const wajib=h('input',{type:'checkbox'});wajib.checked=!!(V&&V.wajib);
+  return h('div',{class:'k'},h('h3',{},'⬆️ Pembaruan aplikasi'),
+    h('p',{class:'mut'},V?'Aktif: versi '+(V.nama||V.kode)+' (kode '+V.kode+'). Pengguna dengan kode lebih kecil melihat tombol Perbarui.':'Belum diatur. Isi setelah kamu mengunggah APK baru, supaya pengguna diberi tahu.'),
+    h('label',{},'Kode versi (angka, sama dengan versionCode APK)'),kode,h('label',{},'Nama versi'),nama,h('label',{},'Tautan unduh'),url,h('label',{},'Catatan'),cat,
+    h('label',{class:'row',style:'gap:8px'},wajib,h('span',{},'Wajib (tidak bisa ditutup)')),
+    h('button',{class:'p',style:'width:100%;margin-top:10px',on:{click:async()=>{const x=await api('POST','/api/admin/versi',{kode:parseInt(kode.value,10),nama:nama.value,url:url.value,catatan:cat.value,wajib:wajib.checked});if(x.st===200){toast('Info pembaruan tersimpan');vUmum()}else toast(galatTeks(x),true)}}},'Simpan info pembaruan'),
+    V?h('button',{class:'b',style:'width:100%;margin-top:8px',on:{click:async()=>{const x=await api('POST','/api/admin/versi',{hapus:true});if(x.st===200){toast('Dihapus');vUmum()}else toast(galatTeks(x),true)}}},'Hapus info pembaruan'):'')}
 async function vUmum(){
-  const r=await api('GET','/api/admin/pengumuman');if(layar!=='umum')return;
-  const a=r.j&&r.j.pengumuman;
+  const [r,rv]=await Promise.all([api('GET','/api/admin/pengumuman'),api('GET','/api/admin/versi')]);if(layar!=='umum')return;
+  const a=r.j&&r.j.pengumuman;const V=(rv.j&&rv.j.versi)||null;
   const j=h('input',{id:'uJudul',maxlength:'80',placeholder:'Judul (boleh kosong)'});const t=h('textarea',{id:'uTeks',maxlength:'500',placeholder:'Isi pesan untuk semua pengguna'});
   const hr=h('input',{id:'uHari',type:'number',min:'0',max:'365',inputmode:'numeric',placeholder:'0 = tanpa batas'});
   $('isi').replaceChildren(h('h2',{},'Pengumuman'),
@@ -376,7 +418,7 @@ async function vUmum(){
       h('button',{class:'p',style:'width:100%',on:{click:async()=>{const teks=t.value.trim();if(!teks)return toast('Isi pesannya dulu',true);const hari=hr.value.trim()===''?0:Number(hr.value);
         if(!Number.isInteger(hari)||hari<0||hari>365)return toast('Hari 0–365',true);
         if(!await tanya('Kirim ke semua pengguna?','Pesan ini akan tampil di aplikasi semua pengguna.','Kirim',false))return;
-        const x=await api('POST','/api/admin/pengumuman',{judul:j.value,teks,hari});if(x.st===200){toast('Pengumuman terkirim');vUmum()}else toast(galatTeks(x),true)}}},'Kirim pengumuman')))}
+        const x=await api('POST','/api/admin/pengumuman',{judul:j.value,teks,hari});if(x.st===200){toast('Pengumuman terkirim');vUmum()}else toast(galatTeks(x),true)}}},'Kirim pengumuman')),versiKartu(V))}
 
 // ===== Notifikasi / Keamanan / Tentang =====
 function suka(k,d){try{const v=localStorage.getItem(k);return v===null?d:v==='1'}catch(e){return d}}

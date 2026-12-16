@@ -420,6 +420,18 @@ public void bukaVideo() {
             android.widget.Toast.makeText(MainActivity.this, "Tidak bisa membuka pengaturan notifikasi", android.widget.Toast.LENGTH_SHORT).show();
         }
     }
+    // Hanya tautan https dari info pembaruan admin; tidak menerima skema lain.
+    @JavascriptInterface public void bukaUnduhan(String url) {
+        if (url == null || !url.startsWith("https://") || url.length() > 400) return;
+        try {
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {}
+    }
+    @JavascriptInterface public int kodeVersi() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
+    }
     @JavascriptInterface public void mintaPengumuman(String id) {
         new Thread(() -> {
             String hasil;

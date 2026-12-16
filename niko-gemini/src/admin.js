@@ -94,19 +94,32 @@ async function detailPengguna(env, uid) {
 
 // Pemakaian semua pengguna per hari (dijumlahkan dari riwayat tiap akun).
 async function statistik(env, hari) {
-  const semua = (await semuaAkun(env)).sort((x, y) => String(y.terakhir).localeCompare(String(x.terakhir))).slice(0, SUBREQUEST_MAKS);
+  const semuaTanpaBatas = await semuaAkun(env);
+  const setS = await ambil(env);
+  const semua = [...semuaTanpaBatas].sort((x, y) => String(y.terakhir).localeCompare(String(x.terakhir))).slice(0, SUBREQUEST_MAKS);
   const jumlah = {};
+  const orang = [];
   await Promise.all(semua.map(async (a) => {
     const r = await dompet(env, a.uid).riwayat();
+    let tot = 0;
+    const batasHari = new Date(Date.now() + 8 * 3600000 - (hari - 1) * 86400000).toISOString().slice(0, 10);
     for (const [h, v] of Object.entries(r)) {
+      if (h >= batasHari) tot += v.chat + v.gambar + v.layar + v.sapaan;
       const j = (jumlah[h] ||= { hari: h, chat: 0, gambar: 0, layar: 0, sapaan: 0, aktif: 0 });
       j.chat += v.chat; j.gambar += v.gambar; j.layar += v.layar; j.sapaan += v.sapaan;
       if (v.chat + v.gambar + v.layar + v.sapaan > 0) j.aktif++;
     }
+    orang.push({ email: a.email, total: tot });
   }));
   const harian = Object.values(jumlah).sort((x, y) => y.hari.localeCompare(x.hari)).slice(0, hari).reverse();
   const total = harian.reduce((n, h) => ({ chat: n.chat + h.chat, gambar: n.gambar + h.gambar, layar: n.layar + h.layar, sapaan: n.sapaan + h.sapaan }), { chat: 0, gambar: 0, layar: 0, sapaan: 0 });
-  return { harian, total, akunDibaca: semua.length };
+  const teratas = orang.filter((o) => o.total > 0).sort((x, y) => y.total - x.total).slice(0, 5);
+  const baru = {};
+  for (const a of semuaTanpaBatas) { const d = String(a.pertama).slice(0, 10); if (d) baru[d] = (baru[d] || 0) + 1; }
+  const pendaftar = harian.map((x) => ({ hari: x.hari, baru: baru[x.hari] || 0 }));
+  const pangkat = { emas: 0, perak: 0, perunggu: 0, bebas: 0, biasa: 0 };
+  for (const a of semuaTanpaBatas) { const t = a.bebas ? "bebas" : (setS.vip[a.uid] ? setS.vip[a.uid].tingkat : "biasa"); pangkat[t] = (pangkat[t] || 0) + 1; }
+  return { harian, total, akunDibaca: semua.length, teratas, pendaftar, pangkat, jumlahAkun: semuaTanpaBatas.length };
 }
 
 export async function catatPengguna(request, env) {
@@ -128,8 +141,9 @@ export async function adminHandler(request, env) {
   // Pengumuman untuk semua pengguna aplikasi (tanpa kunci; isinya memang publik).
   if (p === "/api/pengumuman") {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-    const a = await buku(env).pengumuman();
-    return new Response(JSON.stringify({ pengumuman: a ? { id: a.id, judul: a.judul, teks: a.teks } : null }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } });
+    const bkU = buku(env);
+    const [a, ver] = await Promise.all([bkU.pengumuman(), bkU.versi()]);
+    return new Response(JSON.stringify({ pengumuman: a ? { id: a.id, judul: a.judul, teks: a.teks } : null, versi: ver ? { kode: ver.kode, nama: ver.nama, url: ver.url, catatan: ver.catatan, wajib: !!ver.wajib } : null }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } });
   }
   if (p === "/admin") return new Response(HALAMAN, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex" } });
   if (!p.startsWith("/api/admin/")) return null;
@@ -313,6 +327,21 @@ export async function adminHandler(request, env) {
     await buku(env).tambahAman({ jenis: "ekspor", ke: semua.length + " akun", oleh: "admin" });
     const nama = "pengguna-niko-" + new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) + ".csv";
     return new Response(buatCsv(baris), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="' + nama + '"', "Cache-Control": "no-store" } });
+  }
+
+  if (p === "/api/admin/versi") {
+    const bk = buku(env);
+    if (!post) return json({ versi: await bk.versi() });
+    const b = await bacaJson(request);
+    if (!b || typeof b !== "object") return tidakSah();
+    if (b.hapus === true) { await bk.aturVersi(null); await bk.tambahLog({ jenis: "versi", ke: "dihapus", oleh: "admin" }); return json({ ok: true, versi: null }); }
+    const url2 = String(b.url || "").trim();
+    if (!Number.isInteger(b.kode) || b.kode < 1 || b.kode > 100000) return json({ error: "Kode versi harus angka bulat (mis. 3)" }, 400);
+    if (!/^https:\/\/[^\s]{4,300}$/.test(url2)) return json({ error: "Tautan unduhan harus diawali https://" }, 400);
+    const v = { kode: b.kode, nama: String(b.nama || "").trim().slice(0, 20), url: url2, catatan: String(b.catatan || "").trim().slice(0, 300), wajib: b.wajib === true, dibuat: new Date().toISOString() };
+    await bk.aturVersi(v);
+    await bk.tambahLog({ jenis: "versi", ke: "v" + (v.nama || v.kode), oleh: "admin" });
+    return json({ ok: true, versi: v });
   }
 
   if (p === "/api/admin/pengumuman") {
