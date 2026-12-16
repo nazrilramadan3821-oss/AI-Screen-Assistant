@@ -142,7 +142,9 @@ public class VideoAi {
     public String tempo = "sedang";      // tenang | sedang | cepat
     public String suasana = "";          // hujan | ombak | angin | hutan | malam | kota | keramaian | "" (hening)
     public String tokoh = "";            // pembicara (gaya Cerita 3D); kosong = narator
-    public String suara = "";            // suara pembicara: pria | wanita | ceria | berat; kosong = ikut pengaturan
+    public String suara = "";            // suara pembicara: pria | wanita | ceria | berat, atau nama suara Gemini; kosong = ikut pengaturan
+    public File suaraFile;               // rekaman suara pengguna (WAV 44,1 kHz mono); bila ada, dipakai menggantikan suara AI
+    public float nada = 1f;              // efek nada untuk rekaman: <1 lebih rendah, >1 lebih tinggi
     float[] env;                         // amplop kekerasan suara (30 per detik) untuk denyut kamera
     public File gambar;                  // berkas jpg (null jika belum/gagal dibuat)
     short[] pcm;                         // narasi 44,1 kHz mono
@@ -182,6 +184,7 @@ public class VideoAi {
   // ================================================================ penyimpanan proyek
 
   static File dirGambar(Context c) { File d = new File(c.getFilesDir(), "videoai/img"); d.mkdirs(); return d; }
+  static File dirSuara(Context c) { File d = new File(c.getFilesDir(), "videoai/suara"); d.mkdirs(); return d; }
   static File dirProyek(Context c) { File d = new File(c.getFilesDir(), "videoai/proyek"); d.mkdirs(); return d; }
   static File dirTemp(Context c) { File d = new File(c.getCacheDir(), "videoai"); d.mkdirs(); return d; }
 
@@ -303,7 +306,7 @@ public class VideoAi {
   static volatile Toon3D.Dunia duniaAktif;
   static final String[] LOKASI3 = {"warung", "kampus", "rumah", "sekolah", "kantor", "pasar", "taman", "jalan"};
   static final String[] SHOT3 = {"wide", "medium", "close", "two", "ots", "follow", "low", "high"};
-  static final String[] AKSI3 = {"bicara", "jalan", "lari", "lompat", "duduk", "berdiri", "tunjuk", "lambai", "angkat_bahu"};
+  static final String[] AKSI3 = {"bicara", "jalan", "lari", "lompat", "duduk", "berdiri", "tunjuk", "lambai", "angkat_bahu", "makan", "minum", "garuk", "tepuk", "kipas", "pegang_perut"};
   static final String[] EMOSI3 = {"netral", "senang", "sedih", "marah", "kaget", "tertawa", "menangis", "takut", "bingung"};
 
   private static String pilihDari(String v, String[] ok, String def) {
@@ -334,15 +337,15 @@ public class VideoAi {
     sys.append("Balas HANYA JSON valid tanpa markdown: {\"judul\":\"...\",\"tokoh\":[{\"nama\":\"...\",\"suara\":\"...\",\"pria\":true,\"kulit\":\"...\",\"rambut\":\"...\",\"gaya\":\"...\",\"baju\":\"...\",\"celana\":\"...\",\"kacamata\":false,\"tinggi\":\"...\",\"badan\":\"...\"}],");
     sys.append("\"scenes\":[{\"tokoh\":\"...\",\"narasi\":\"...\",\"lokasi\":\"...\",\"papan\":\"...\",\"hadir\":[\"...\"],\"shot\":\"...\",\"aksi\":\"...\",\"emosi\":\"...\",\"nada\":\"...\",\"tempo\":\"...\",\"suasana\":\"...\"}]}. ");
     sys.append("ATURAN judul: pendek, bahasa Indonesia, maksimal 6 kata. ");
-    sys.append("ATURAN tokoh: 2 sampai 4 tokoh bernama pendek Indonesia, tampilan SANGAT berbeda satu sama lain. suara = pria, wanita, ceria, atau berat. pria = true/false. kulit = terang, sawo, atau gelap. rambut = warna (hitam, cokelat, pirang, abu, merah). gaya rambut = pendek, panjang, kuncir, topi, botak, jilbab, poni, atau keriting. baju dan celana = warna (merah, biru, hijau, kuning, putih, hitam, oranye, ungu, pink, abu, cokelat, navy, tosca, krem). tinggi = pendek, normal, tinggi, atau anak. badan = kurus, normal, atau gemuk. ");
-    sys.append("ATURAN lokasi (pilih satu per scene, persis dari daftar): warung, kampus, rumah, sekolah, kantor, pasar, taman, jalan. Lokasi hanya berganti bila cerita pindah tempat. ");
+    sys.append("ATURAN tokoh: 3 sampai 5 tokoh bernama pendek Indonesia (jangan kurang dari 3), tampilan SANGAT berbeda satu sama lain. suara = pria, wanita, ceria, atau berat. pria = true/false. kulit = terang, sawo, atau gelap. rambut = warna (hitam, cokelat, pirang, abu, merah). gaya rambut = pendek, panjang, kuncir, topi, botak, jilbab, poni, atau keriting. baju dan celana = warna (merah, biru, hijau, kuning, putih, hitam, oranye, ungu, pink, abu, cokelat, navy, tosca, krem). tinggi = pendek, normal, tinggi, atau anak. badan = kurus, normal, atau gemuk. ");
+    sys.append("ATURAN lokasi (pilih satu per scene, persis dari daftar): warung, kampus, rumah, sekolah, kantor, pasar, taman, jalan. Cerita sebaiknya melewati 2 sampai 4 lokasi berbeda (mis. warung lalu jalan lalu rumah) supaya tidak monoton; lokasi hanya berganti bila cerita pindah tempat. Di tiap lokasi sudah ada properti dan figuran (pembeli, koki, orang lewat), jadi sebut hal-hal itu dalam dialog bila cocok. ");
     sys.append("ATURAN papan: tulisan papan nama tempat (maksimal 24 karakter, huruf kapital, boleh ada harga) HANYA pada scene pertama di tiap lokasi; kosongkan di scene lain di lokasi yang sama. ");
     sys.append("ATURAN scenes: satu scene = satu baris ucapan satu tokoh (isi tokoh = nama persis dari daftar) atau narator (tokoh kosong) untuk keterangan singkat seperti waktu dan tempat. ");
     sys.append("narasi = ucapan persis, bahasa Indonesia santai sehari-hari, maksimal 60 karakter, tanpa emoji dan tanda kurung. ");
     sys.append("Cerita punya pembuka yang menarik di 2 scene pertama, konflik atau kejutan di tengah, dan akhir yang lucu atau menyentuh. ");
-    sys.append("ATURAN hadir: daftar nama semua tokoh yang tampil di scene itu (2 sampai 4, termasuk yang bicara), persis dari daftar tokoh. ");
+    sys.append("ATURAN hadir: daftar nama semua tokoh yang tampil di scene itu (2 sampai 5, termasuk yang bicara; usahakan 3 atau lebih di scene pembuka dan scene ramai), persis dari daftar tokoh. ");
     sys.append("ATURAN shot, pilih satu: wide (seluruh tubuh dan lokasi), medium (setengah badan), close (wajah, hanya untuk emosi kuat), two (dua tokoh sekaligus), ots (dari balik bahu lawan bicara), follow (mengikuti tokoh yang berjalan), low (dari bawah, untuk tokoh yang gagah atau marah). Scene pertama di tiap lokasi WAJIB wide. Pakai variasi: sedikitnya 30% wide atau two, dan jangan memakai shot yang sama tiga kali berturut-turut. ");
-    sys.append("ATURAN aksi, pilih satu: bicara (biasa), jalan, lari, lompat, duduk, berdiri, tunjuk, lambai, angkat_bahu. Pakai gerakan nyata (jalan, lari, lompat, duduk, tunjuk, lambai) pada sedikitnya sepertiga scene supaya animasi hidup. 'duduk' hanya di lokasi yang punya tempat duduk (warung, kampus, rumah, sekolah, kantor, taman). ");
+    sys.append("ATURAN aksi, pilih satu: bicara (biasa), jalan, lari, lompat, duduk, berdiri, tunjuk, lambai, angkat_bahu, makan (menyendok makanan), minum, garuk (garuk kepala, saat bingung), tepuk (tepuk tangan, saat senang), kipas (mengipasi mulut, saat kepedasan), pegang_perut (saat lapar, sakit perut, atau tertawa). Pilih aksi yang SESUAI kalimat dan emosi, dan pakai aksi selain bicara pada sedikitnya separuh scene supaya animasi hidup dan tidak diam. 'duduk' hanya di lokasi yang punya tempat duduk (warung, kampus, rumah, sekolah, kantor, taman). ");
     sys.append("ATURAN emosi, pilih satu: netral, senang, sedih, marah, kaget, tertawa, menangis, takut, bingung. Ekspresi wajah dan gerak tubuh mengikuti emosi, jadi pilih sesuai isi kalimat dan ganti-ganti. ");
     sys.append("ATURAN nada: 3-8 kata bahasa Inggris tentang cara mengucapkan baris itu. tempo: tenang, sedang, atau cepat. ");
     sys.append("ATURAN suasana (suara latar tipis): hujan, ombak, angin, hutan, malam, kota, keramaian, atau hening; jika ragu pilih hening. ");
@@ -351,7 +354,7 @@ public class VideoAi {
     if (st.jamAwal != null && !st.jamAwal.isEmpty()) tambahan += "Scene PERTAMA wajib narator (tokoh kosong) dengan narasi persis \"Pukul " + st.jamAwal + "\", shot wide. ";
     if (st.tokohTetap != null && !st.tokohTetap.isEmpty()) tambahan += "TOKOH TETAP: pakai tokoh-tokoh ini persis (semua field tidak boleh diubah): " + st.tokohTetap + ". Boleh menambah tokoh baru. ";
     String user = "Ide dari pengguna:\n" + input + "\n\n" + tambahan + "\n"
-        + (target > 0 ? "Buat sekitar " + target + " scene." : "Jika jumlah tidak disebut, buat 14 sampai 20 scene.");
+        + (target > 0 ? "Buat sekitar " + target + " scene." : "Jika jumlah tidak disebut, buat 18 sampai 26 scene.");
     JSONObject body = new JSONObject();
     body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys.toString()))));
     body.put("contents", new JSONArray().put(new JSONObject().put("role", "user")
@@ -381,7 +384,12 @@ public class VideoAi {
       if (nm.isEmpty()) continue;
       namaTokoh.add(nm);
       String sv = c.optString("suara", "").trim().toLowerCase(Locale.ROOT);
-      suaraTokoh.put(nm.toLowerCase(Locale.ROOT), suaraOk.contains(sv) ? sv : (c.optBoolean("pria", true) ? "pria" : "wanita"));
+      boolean pria = c.optBoolean("pria", true);
+      String pilih;
+      if ("ceria".equals(sv)) pilih = new String[]{"Puck", "Zephyr", "Laomedeia"}[i % 3];
+      else if ("berat".equals(sv)) pilih = new String[]{"Algenib", "Gacrux", "Rasalgethi"}[i % 3];
+      else pilih = pria ? POOL_PRIA[i % POOL_PRIA.length] : POOL_WANITA[i % POOL_WANITA.length];
+      suaraTokoh.put(nm.toLowerCase(Locale.ROOT), pilih);
     }
     JSONArray arr = j.getJSONArray("scenes");
     List<String> suasanaOk = Arrays.asList(SUASANA);
@@ -424,7 +432,32 @@ public class VideoAi {
       a.suasana = suasanaOk.contains(su) ? su : "";
       pr.adegan.add(a);
     }
+    variasiShot3D(pr);
     return pr;
+  }
+
+  /** Pastikan kamera bervariasi: tidak lebih dari dua shot dekat berturut-turut, dan tidak ada shot sama dua kali berturut-turut. */
+  static void variasiShot3D(Proyek pr) {
+    String prev = "", prev2 = "";
+    int dekat = 0;
+    for (int i = 0; i < pr.adegan.size(); i++) {
+      Adegan a = pr.adegan.get(i);
+      Map<String, String> m = urai3D(a.prompt);
+      String shot = pilihDari(m.get("shot"), SHOT3, "medium");
+      boolean lebar = shot.equals("wide") || shot.equals("two");
+      boolean bergerak = !"bicara".equals(pilihDari(m.get("aksi"), AKSI3, "bicara")) && !a.tokoh.isEmpty();
+      if (!lebar && dekat >= 2) shot = (i % 2 == 0) ? "wide" : "two";
+      if (shot.equals(prev) && shot.equals(prev2)) shot = shot.equals("medium") ? "ots" : "medium";
+      if (shot.equals(prev) && !shot.equals("wide")) shot = shot.equals("medium") ? "two" : "medium";
+      if (bergerak && (shot.equals("close") || shot.equals("ots"))) shot = "follow";
+      lebar = shot.equals("wide") || shot.equals("two");
+      dekat = lebar ? 0 : dekat + 1;
+      if (!shot.equals(pilihDari(m.get("shot"), SHOT3, "medium"))) {
+        a.prompt = ringkas3D(pilihDari(m.get("lokasi"), LOKASI3, "warung"), shot, pilihDari(m.get("aksi"), AKSI3, "bicara"),
+            pilihDari(m.get("emosi"), EMOSI3, "netral"), m.get("hadir") == null ? "" : m.get("hadir"), m.get("papan"));
+      }
+      prev2 = prev; prev = shot;
+    }
   }
 
   private static Toon3D.Rupa rupaDari(JSONObject c, int idx) {
@@ -446,6 +479,80 @@ public class VideoAi {
     String bd = c.optString("badan", "normal").toLowerCase(Locale.ROOT);
     r.lebar = bd.contains("gemuk") ? 1.28f : bd.contains("kurus") ? 0.84f : 1f;
     return r;
+  }
+
+  /** Efek suara buatan kode dari kejadian animasi: langkah, mendarat, kaget, potongan kamera, tepuk, melompat. */
+  static float[] efek3D(List<float[]> kej, int n) {
+    float[] o = new float[n];
+    Random r = new Random(11);
+    for (float[] k : kej) {
+      int s0 = (int) (k[0] * SR);
+      int jenis = (int) k[1];
+      if (s0 < 0 || s0 >= n) continue;
+      int len; float amp;
+      switch (jenis) {
+        case 0: {          // langkah: ketukan tumpul pendek
+          len = (int) (0.07f * SR); amp = 0.20f;
+          float lp = 0f;
+          for (int j = 0; j < len && s0 + j < n; j++) {
+            float env = (float) Math.exp(-j / (0.018f * SR));
+            lp += 0.25f * ((r.nextFloat() * 2f - 1f) - lp);
+            o[s0 + j] += (lp * 1.6f + 0.5f * (float) Math.sin(2 * Math.PI * 95 * j / SR)) * env * amp;
+          }
+          break;
+        }
+        case 1: {          // mendarat: gedebuk rendah
+          len = (int) (0.22f * SR); amp = 0.42f;
+          for (int j = 0; j < len && s0 + j < n; j++) {
+            float env = (float) Math.exp(-j / (0.06f * SR));
+            o[s0 + j] += ((float) Math.sin(2 * Math.PI * 70 * j / SR) * 0.9f + (r.nextFloat() * 2f - 1f) * 0.25f) * env * amp;
+          }
+          break;
+        }
+        case 2: {          // kaget: nada naik singkat
+          len = (int) (0.22f * SR); amp = 0.28f;
+          double ph = 0;
+          for (int j = 0; j < len && s0 + j < n; j++) {
+            float u = j / (float) len, env = (float) Math.exp(-3.5f * u);
+            ph += 2 * Math.PI * (380 + 520 * u) / SR;
+            o[s0 + j] += (float) Math.sin(ph) * env * amp;
+          }
+          break;
+        }
+        case 3: {          // potongan kamera: desir pendek
+          len = (int) (0.20f * SR); amp = 0.16f;
+          float lp = 0f;
+          for (int j = 0; j < len && s0 + j < n; j++) {
+            float u = j / (float) len, env = (float) Math.sin(Math.PI * u);
+            float x = r.nextFloat() * 2f - 1f;
+            lp += (0.08f + 0.5f * u) * (x - lp);
+            o[s0 + j] += (x - lp) * 0.6f * env * amp + lp * 0.3f * env * amp;
+          }
+          break;
+        }
+        case 4: {          // tepuk tangan
+          len = (int) (0.05f * SR); amp = 0.30f;
+          float prev = 0f;
+          for (int j = 0; j < len && s0 + j < n; j++) {
+            float env = (float) Math.exp(-j / (0.011f * SR));
+            float x = r.nextFloat() * 2f - 1f;
+            o[s0 + j] += (x - prev * 0.5f) * env * amp;
+            prev = x;
+          }
+          break;
+        }
+        default: {         // melompat: nada naik cepat
+          len = (int) (0.14f * SR); amp = 0.20f;
+          double ph = 0;
+          for (int j = 0; j < len && s0 + j < n; j++) {
+            float u = j / (float) len, env = 1f - u;
+            ph += 2 * Math.PI * (220 + 340 * u) / SR;
+            o[s0 + j] += (float) Math.sin(ph) * env * amp;
+          }
+        }
+      }
+    }
+    return o;
   }
 
   /** Susun dunia 3D dari proyek setelah durasi adegan dan amplop suara diketahui. */
@@ -491,6 +598,7 @@ public class VideoAi {
       for (Adegan a : p.adegan) {
         arr.put(new JSONObject().put("narasi", a.narasi).put("prompt", a.prompt).put("emosi", a.emosi)
             .put("gerak", a.gerak).put("tempo", a.tempo).put("suasana", a.suasana).put("tokoh", a.tokoh).put("suara", a.suara)
+            .put("suaraFile", a.suaraFile == null ? "" : a.suaraFile.getName()).put("nada", a.nada)
             .put("gambar", a.gambar == null ? "" : a.gambar.getName()));
       }
       j.put("adegan", arr);
@@ -543,6 +651,9 @@ public class VideoAi {
       a.gerak = o.optString("gerak", "auto"); a.tempo = o.optString("tempo", "sedang");
       a.suasana = o.optString("suasana", "");
       a.tokoh = o.optString("tokoh", ""); a.suara = o.optString("suara", "");
+      String sf = o.optString("suaraFile", "");
+      if (!sf.isEmpty() && new File(dirSuara(ctx), sf).exists()) a.suaraFile = new File(dirSuara(ctx), sf);
+      a.nada = (float) o.optDouble("nada", 1.0);
       String g = o.optString("gambar", "");
       if (!g.isEmpty() && new File(img, g).exists()) a.gambar = new File(img, g);
       p.adegan.add(a);
@@ -664,12 +775,29 @@ public class VideoAi {
       total += a.dur;
     }
 
+    // ---- Animasi 3D: dunia dibangun sekarang (durasi dan amplop suara sudah diketahui); suasana otomatis dari lokasi
+    Toon3D.Dunia dunia3d = null;
+    if (toon) {
+      dunia3d = bangunDunia3D(p, st);
+      for (Adegan a : sc) {
+        if (a.suasana != null && !a.suasana.isEmpty()) continue;
+        String lok = urai3D(a.prompt).get("lokasi");
+        if (lok == null) continue;
+        switch (lok) {
+          case "warung": case "pasar": case "kampus": a.suasana = "keramaian"; break;
+          case "jalan": a.suasana = "kota"; break;
+          case "taman": a.suasana = "hutan"; break;
+          default: break;
+        }
+      }
+    }
+
     // ---- audio AAC: narasi + ambient + musik
     List<Chunk> audio = null;
     MediaFormat audioFormat = null;
     boolean adaSuara = false;
     for (Adegan a : sc) if (a.pcm != null) adaSuara = true;
-    if (adaSuara || st.musik || st.ambien) {
+    if (adaSuara || st.musik || st.ambien || toon) {
       cb.onProgress(62, "Memproses audio...");
       int n = (int) (total * SR) + SR / 5;
       float[] bed = st.musik ? musikPad(n, st.musikVol) : new float[n];
@@ -677,8 +805,12 @@ public class VideoAi {
         float[] amb = ambienMix(sc, n, st.ambienVol);
         for (int j = 0; j < n; j++) bed[j] += amb[j];
       }
+      if (dunia3d != null) {
+        float[] fx = efek3D(dunia3d.kejadian(), n);
+        for (int j = 0; j < n; j++) bed[j] += fx[j];
+      }
       short[] mix = new short[n];
-      for (int j = 0; j < n; j++) mix[j] = clip16((int) (bed[j] * 32767f));
+      for (int j = 0; j < n; j++) mix[j] = clip16((int) (Math.max(-1f, Math.min(1f, bed[j])) * 32767f));
       for (Adegan a : sc) {
         if (a.pcm == null) continue;
         int off = (int) (a.start * SR) + SR / 8;
@@ -692,7 +824,7 @@ public class VideoAi {
     cek();
 
     // ---- video
-    duniaAktif = toon ? bangunDunia3D(p, st) : null;
+    duniaAktif = dunia3d;
     try {
       encodeVideo(sc, total, st, audio, audioFormat, out, cb, p.judul, p.penutup);
     } finally {
@@ -1183,7 +1315,11 @@ public class VideoAi {
   private static final String[] TTS_MODEL = {"gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"};
   private static volatile String ttsModelOk = null;
 
+  static final String[] SUARA_GEMINI = {"Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe", "Autonoe", "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib", "Rasalgethi", "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", "Pulcherrima", "Achird", "Zubenelgenubi", "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat"};
+  static final String[] POOL_PRIA = {"Charon", "Fenrir", "Orus", "Iapetus", "Algieba", "Alnilam"};
+  static final String[] POOL_WANITA = {"Aoede", "Kore", "Leda", "Callirrhoe", "Despina", "Sulafat"};
   private static String namaSuara(String v) {
+    if (v != null) for (String n : SUARA_GEMINI) if (n.equals(v)) return n;
     if ("pria".equals(v)) return "Charon";
     if ("wanita".equals(v)) return "Aoede";
     if ("ceria".equals(v)) return "Puck";
@@ -1254,6 +1390,21 @@ public class VideoAi {
     return o;
   }
 
+  /** Ubah nada dengan membaca ulang sampel lebih cepat/lambat (durasi ikut berubah). faktor > 1 = lebih tinggi. */
+  static short[] ubahNada(short[] x, float faktor) {
+    if (x == null || Math.abs(faktor - 1f) < 0.01f) return x;
+    int n = (int) (x.length / faktor);
+    short[] o = new short[n];
+    for (int i = 0; i < n; i++) {
+      float pos = i * faktor;
+      int i0 = (int) pos;
+      float f = pos - i0;
+      short a = x[Math.min(x.length - 1, i0)], b = x[Math.min(x.length - 1, i0 + 1)];
+      o[i] = (short) (a + (b - a) * f);
+    }
+    return o;
+  }
+
   private static short[] resample(short[] mono, int sr) {
     if (sr == SR) return mono;
     int outN = (int) ((long) mono.length * SR / sr);
@@ -1271,6 +1422,11 @@ public class VideoAi {
 
   /** Utama: Gemini dulu (ekspresif), adegan yang gagal memakai TTS bawaan HP. */
   private static void synthAll(Context ctx, final List<Adegan> sc, final Settings st, File dir, final Callback cb) throws Exception {
+    for (Adegan a : sc) {
+      if (a.suaraFile != null && a.suaraFile.exists()) {
+        try { a.pcm = ubahNada(wavTo44k(a.suaraFile), a.nada); } catch (Exception e) { a.pcm = null; }
+      }
+    }
     int gagalAi = 0;
     String galat = null;
     if (st.suaraAi) {
@@ -1382,7 +1538,7 @@ public class VideoAi {
     } catch (Throwable ignored) {}
   }
 
-  private static short[] wavTo44k(File f) throws Exception {
+  static short[] wavTo44k(File f) throws Exception {
     byte[] b;
     try (FileInputStream in = new FileInputStream(f)) {
       ByteArrayOutputStream bo = new ByteArrayOutputStream();
