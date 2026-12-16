@@ -40,7 +40,8 @@ public final class Toon3D {
     public List<String> hadir = new ArrayList<>();   // nama tokoh yang tampil; kosong = sama seperti adegan sebelumnya
     public String shot = "medium";   // wide | medium | close | two | ots | follow | low | high
     public String emosi = "netral";  // netral senang sedih marah kaget tertawa menangis takut bingung
-    public String aksi = "bicara";   // bicara jalan lari lompat duduk berdiri tunjuk lambai angkat_bahu
+    public String aksi = "bicara";   // bicara jalan lari lompat duduk berdiri tunjuk lambai angkat_bahu + interaksi (lihat Interaksi3D)
+    public String benda = "";        // id alat peraga (Props3D) untuk aksi interaksi; kosong = bawaan aksi
     public float start, dur;
     public float[] env;              // kekerasan suara 30 per detik (0..1), null = tebak dari panjang kalimat
   }
@@ -49,6 +50,7 @@ public final class Toon3D {
     public final List<Rupa> cast = new ArrayList<>();
     public final List<Adegan> adegan = new ArrayList<>();
     public float rasio = 9f / 16f;   // lebar / tinggi layar
+    public final List<Props3D.Taruh> dekor = new ArrayList<>();   // objek dari 3D Props Studio, tampil di semua adegan
   }
 
   // ======================================================================== keluaran
@@ -1137,6 +1139,8 @@ public final class Toon3D {
     String emosi = "netral";
     boolean isyaratBicara;
     int kursi = -1;
+    String inter = "", benda = "";   // interaksi alat peraga yang berlaku di adegan ini
+    boolean interAktif, interLanjut; // aktif = tangan bergerak; lanjut = sudah disiapkan adegan sebelumnya
   }
 
   public static final class Dunia {
@@ -1181,7 +1185,7 @@ public final class Toon3D {
         case "tepuk": case "bertepuk": case "tepuk_tangan": return "tepuk";
         case "kipas": case "kepedasan": return "kipas";
         case "pegang_perut": case "perut": return "pegang_perut";
-        default: return "bicara";
+        default: return Interaksi3D.adalah(k) ? k : "bicara";
       }
     }
 
@@ -1207,6 +1211,9 @@ public final class Toon3D {
       String[] keadaanTerakhir = new String[M];
       java.util.Arrays.fill(keadaanTerakhir, "idle");
       java.util.Arrays.fill(kursiDipakai, -1);
+      String[] interT = new String[M], bendaT = new String[M];
+      java.util.Arrays.fill(interT, "");
+      java.util.Arrays.fill(bendaT, "");
       List<Integer> hadirSkrg = new ArrayList<>();
       String lokasiSkrg = "";
       Tempat tp = null;
@@ -1243,7 +1250,7 @@ public final class Toon3D {
             float ux = (q - (nu - 1) / 2f) * spasi;
             px[k] = ux; pz[k] = -0.12f * (ux / spasi) * (ux / spasi) * 0.5f;
             yaw[k] = (float) Math.atan2(-ux * 0.35f, 2.2f);
-            duduk[k] = false; kursiDipakai[k] = -1; keadaanTerakhir[k] = "idle";
+            duduk[k] = false; kursiDipakai[k] = -1; keadaanTerakhir[k] = "idle"; interT[k] = ""; bendaT[k] = "";
           }
         }
         tempatAdegan[i] = tp;
@@ -1324,6 +1331,31 @@ public final class Toon3D {
           if (sg.duduk && (ks.equals("jalan") || ks.equals("lari") || ks.equals("lompat"))) ks = "idle";
           sg.keadaan = ks;
         }
+        // interaksi alat peraga: menetap di adegan berikutnya sampai tokoh melakukan gerakan lain
+        for (int k : hd) {
+          Seg sg = seg[i][k];
+          if (k == pembicara && Interaksi3D.adalah(aksi)) {
+            String b = a.benda != null && Props3D.cari(a.benda) != null ? a.benda : Interaksi3D.bendaBawaan(aksi);
+            if ("buka_pintu".equals(aksi)) b = "pintu";
+            sg.interLanjut = aksi.equals(interT[k]) && b.equals(bendaT[k]);
+            interT[k] = aksi; bendaT[k] = b;
+            sg.interAktif = true;
+          } else if (k == pembicara && !"bicara".equals(aksi)) {
+            interT[k] = ""; bendaT[k] = "";
+          } else if (!interT[k].isEmpty()) {
+            sg.interLanjut = true;
+            String it = interT[k];
+            sg.interAktif = it.equals("makan") || it.equals("ketik") || it.equals("bawa");
+            if (it.equals("ambil")) { interT[k] = "bawa"; it = "bawa"; sg.interAktif = true; }
+            if (it.equals("letakkan") || it.equals("pindah") || it.equals("minum")) sg.interAktif = false;
+          }
+          sg.inter = interT[k]; sg.benda = bendaT[k];
+          if (!sg.inter.isEmpty()) {
+            sg.duduk = Interaksi3D.duduk(sg.inter, sg.benda);
+            sg.kursi = -1;
+            sg.keadaan = sg.duduk ? "duduk" : ("bawa".equals(sg.inter) && k == pembicara && "bawa".equals(aksi) ? "jalan" : "idle");
+          }
+        }
         // gerak berpindah
         for (int k : hd) {
           Seg sg = seg[i][k];
@@ -1359,6 +1391,8 @@ public final class Toon3D {
           Seg sg = seg[i][k];
           float fx, fz;
           if (sg.gerakDur > 0f) { fx = sg.x1 - sg.x0; fz = sg.z1 - sg.z0; sg.yaw1 = (float) Math.atan2(fx, fz); }
+          else if ("buka_pintu".equals(sg.inter)) { sg.yaw1 = 1.25f; sg.yaw0 = sg.yaw1; }   // menyamping, supaya daun pintu tidak menutupi tokoh
+          else if (!sg.inter.isEmpty() && !"bawa".equals(sg.inter)) { sg.yaw1 = klem(sg.x0 * -0.12f, -0.35f, 0.35f); sg.yaw0 = sg.yaw1; }
           else if (sg.duduk) sg.yaw1 = sg.yaw0;
           else {
             int fokus = -1;
@@ -1438,6 +1472,10 @@ public final class Toon3D {
       Ctx cx = new Ctx(cam, fr);
       lantai(cx, tp);
       for (Prop p : tp.prop) gambarProp(cx, p, t);
+      for (Props3D.Taruh d : ns.dekor) {
+        Props3D.Model mo = Props3D.cari(d.id);
+        if (mo != null) Props3D.gambar(cx, mo, mul(tr(d.x, 0, d.z), ry((float) Math.toRadians(d.rot))), d.skala, d.warna, 0f);
+      }
 
       int pembicara = cari(a.tokoh);
       float e = envDi(a, tl);
@@ -1460,7 +1498,7 @@ public final class Toon3D {
         wj.bicara = bicara;
         if (bicara) {
           float turun = Math.max(0f, e - ePrev) * 3f;   // anggukan pada kata bertekanan
-          if (sg.keadaan.equals("idle") || sg.keadaan.equals("duduk") || sg.keadaan.equals("jalan") || sg.keadaan.equals("tunjuk")) tambahBicara(pNow, tl, e, klem(turun, 0f, 1f), sg.duduk, kerja);
+          if ((sg.inter.isEmpty() || !sg.interAktif) && (sg.keadaan.equals("idle") || sg.keadaan.equals("duduk") || sg.keadaan.equals("jalan") || sg.keadaan.equals("tunjuk"))) tambahBicara(pNow, tl, e, klem(turun, 0f, 1f), sg.duduk, kerja);
           wj.buka = klem(e * 1.25f, 0f, 1f);
           wj.lebarMulut = 0.75f + 0.45f * (0.5f + 0.5f * s(tl * 21f + k));
         } else {
@@ -1477,9 +1515,13 @@ public final class Toon3D {
         // kedip
         float siklus = 3.2f + (k % 3) * 0.7f, tk = (t + k * 1.3f) % siklus;
         wj.kedip = tk < 0.13f ? s((float) Math.PI * tk / 0.13f) : 0f;
-        float yDasar = 0f;
-        if (sg.duduk) yDasar = 0f;
-        gambarTokoh(cx, ns.cast.get(k), ph[0], ph[1], ph[2], pNow, wj, yDasar);
+        if (!sg.inter.isEmpty()) {
+          Dimensi dim = new Dimensi(ns.cast.get(k));
+          Interaksi3D.Saat saat = Interaksi3D.hitung(sg.inter, sg.benda, dim, pNow, tl, a.dur, sg.interLanjut, sg.interAktif);
+          if (saat.kunyah > 0f) wj.buka = bicara ? Math.max(wj.buka, saat.kunyah) : saat.kunyah;
+          Interaksi3D.gambar(cx, mul(tr(ph[0], 0, ph[1]), ry(ph[2])), dim, sg.inter, sg.benda, saat);
+        }
+        gambarTokoh(cx, ns.cast.get(k), ph[0], ph[1], ph[2], pNow, wj, 0f);
       }
       // figuran: orang latar yang hidup sendiri
       for (int q = 0; q < tp.fig.size(); q++) gambarFig(cx, tp, tp.fig.get(q), q, t);
@@ -1583,6 +1625,8 @@ public final class Toon3D {
       boolean bergerak = pembicara >= 0 && seg[i][pembicara].gerakDur > 0f;
       if (pembicara < 0 && !sh.equals("wide")) sh = "wide";
       if (bergerak && (sh.equals("close") || sh.equals("ots"))) sh = "follow";
+      if (pembicara >= 0 && seg[i][pembicara].interAktif && !bergerak && (sh.equals("close") || sh.equals("low") || sh.equals("ots"))) sh = "medium";
+      if (pembicara >= 0 && "buka_pintu".equals(seg[i][pembicara].inter)) sh = "two";   // kamera dari samping: tokoh dan pintu terlihat
       float[] pos, tgt; float fov;
       switch (sh) {
         case "wide": {

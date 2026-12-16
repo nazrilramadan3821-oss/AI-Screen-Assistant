@@ -2,6 +2,12 @@ package com.nazril.asisten;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaPlayer;
+import android.media.MediaRecorder;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -33,6 +39,8 @@ import android.widget.VideoView;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.RandomAccessFile;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -88,6 +96,8 @@ public class VideoStudioActivity extends Activity {
   private String suara = "auto";
   private boolean narasi = true, musik = true, subtitel = true;
   private String latar = "";
+  private float volDialog = 1f, volMusik = 0.08f, volEfek = 0.10f;
+  private boolean pakaiDekor = true;
   private boolean kartuWaktu = false, pakaiTokoh = false;
   private LinearLayout kCerita;
   private Button btnSimpanTokoh;
@@ -176,11 +186,18 @@ public class VideoStudioActivity extends Activity {
     LinearLayout k3 = kartu(root, "3. Pengaturan");
     pilihan(k3, "Rasio", new String[]{"9:16 Vertikal", "16:9 Lebar", "1:1 Kotak"}, new String[]{"9:16", "16:9", "1:1"}, 0, v -> rasio = v);
     pilihan(k3, "Durasi", new String[]{"Otomatis", "± 30 dtk", "± 60 dtk"}, new String[]{"0", "30", "60"}, 0, v -> durasi = Integer.parseInt(v));
-    pilihan(k3, "Kualitas", new String[]{"480p", "720p", "1080p"}, new String[]{"480", "720", "1080"}, 1, v -> resolusi = Integer.parseInt(v));
+    pilihan(k3, "Kualitas", new String[]{"480p", "720p", "1080p", "4K"}, new String[]{"480", "720", "1080", "2160"}, 1, v -> resolusi = Integer.parseInt(v));
     pilihan(k3, "Suara", new String[]{"Otomatis", "Pria", "Wanita", "Ceria", "Berat"}, new String[]{"auto", "pria", "wanita", "ceria", "berat"}, 0, v -> suara = v);
     saklar(k3, "Narasi suara", true, v -> narasi = v);
     saklar(k3, "Musik latar", true, v -> musik = v);
     saklar(k3, "Subtitel", true, v -> subtitel = v);
+    pilihan(k3, "Volume suara tokoh", new String[]{"70%", "100%", "130%"}, new String[]{"0.7", "1", "1.3"}, 1, v -> volDialog = Float.parseFloat(v));
+    pilihan(k3, "Volume musik", new String[]{"Pelan", "Sedang", "Keras"}, new String[]{"0.03", "0.08", "0.14"}, 1, v -> volMusik = Float.parseFloat(v));
+    pilihan(k3, "Volume efek suasana", new String[]{"Mati", "Pelan", "Sedang", "Keras"}, new String[]{"0", "0.05", "0.10", "0.18"}, 2, v -> volEfek = Float.parseFloat(v));
+    saklar(k3, "Pakai objek dari 3D Props Studio (Animasi 3D)", true, v -> pakaiDekor = v);
+    Button studioProps = tombol("🪑  3D Props Studio", false);
+    studioProps.setOnClickListener(v -> startActivity(new Intent(this, PropsStudioActivity.class)));
+    k3.addView(studioProps, lp(-1, -2, 6, 6));
 
     kCerita = new LinearLayout(this);
     kCerita.setOrientation(LinearLayout.VERTICAL);
@@ -267,6 +284,8 @@ public class VideoStudioActivity extends Activity {
   }
 
   @Override protected void onPause() {
+    if (merekam) berhentiRekam();
+    if (pemutar != null) { try { pemutar.release(); } catch (Throwable ignored) {} pemutar = null; }
     super.onPause();
     VideoAiService.pasangPendengar(null);
     try { if (player.isPlaying()) player.pause(); } catch (Throwable ignored) {}
@@ -360,6 +379,8 @@ public class VideoStudioActivity extends Activity {
     VideoAi.Settings st = new VideoAi.Settings();
     st.aspect = rasio; st.durSec = durasi; st.shortSide = resolusi; st.gaya = templ; st.voice = suara; st.seed = seedProyek;
     st.narasi = narasi; st.musik = musik; st.subtitle = subtitel; st.kartuJudul = true;
+    st.dialogVol = volDialog; st.musikVol = volMusik; st.ambienVol = volEfek;
+    if ("animasi3d".equals(templ) && pakaiDekor) st.dekor = PropsStudioActivity.tersimpan(this);
     if ("cerita3d".equals(templ) || "animasi3d".equals(templ)) {
       st.subtitle = true; st.kartuJudul = false; st.narasi = true;
       st.latar = DESK_LATAR.containsKey(latar) ? DESK_LATAR.get(latar) : latar;
@@ -523,6 +544,151 @@ public class VideoStudioActivity extends Activity {
         kt.addView(pr, lp(-1, -2, 6, 0));
         kotakPrompt.add(pr);
       }
+      if (proyek != null) kt.addView(barisSuara(idx), lp(-1, -2, 6, 0));
+    }
+  }
+
+  // ------------------------------------------------------------------ rekam suara sendiri
+  private AudioRecord rekam;
+  private volatile boolean merekam;
+  private Thread utasRekam;
+  private int rekamIdx = -1;
+  private File rekamFile;
+  private MediaPlayer pemutar;
+  private int menungguIzin = -1;
+
+  private View barisSuara(final int idx) {
+    final VideoAi.Adegan a = proyek.adegan.get(idx);
+    LinearLayout kol = new LinearLayout(this);
+    kol.setOrientation(LinearLayout.VERTICAL);
+    final boolean ada = a.suaraFile != null && a.suaraFile.exists();
+    final boolean sedang = merekam && rekamIdx == idx;
+    TextView st = text(sedang ? "🔴 Merekam... ketuk Berhenti" : ada ? "🎙 Memakai suara rekamanmu" : "🎙 Suara: AI (bisa diganti suaramu sendiri)", 12, false, ada || sedang ? TXT : SUB);
+    kol.addView(st);
+    LinearLayout br = new LinearLayout(this);
+    br.setOrientation(LinearLayout.HORIZONTAL);
+    kol.addView(br, lp(-1, -2, 4, 0));
+    Button rec = tombol(sedang ? "⏹ Berhenti" : "🎙 Rekam", false);
+    rec.setTextSize(12);
+    rec.setOnClickListener(v -> { if (sedang) berhentiRekam(); else mulaiRekam(idx); });
+    br.addView(rec, new LinearLayout.LayoutParams(0, dp(36), 1f));
+    if (ada && !sedang) {
+      Button putar = tombol("▶ Putar", false);
+      putar.setTextSize(12);
+      putar.setOnClickListener(v -> putarRekaman(a.suaraFile));
+      br.addView(putar, new LinearLayout.LayoutParams(0, dp(36), 1f));
+      Button del = tombol("🗑", false);
+      del.setTextSize(12);
+      del.setOnClickListener(v -> { try { a.suaraFile.delete(); } catch (Throwable ignored) {} a.suaraFile = null; a.nada = 1f; simpanProyek(); tampilkanDaftar(); });
+      br.addView(del, new LinearLayout.LayoutParams(dp(48), dp(36)));
+      final String[] nm = {"Asli", "Tinggi", "Rendah"};
+      final float[] nv = {1f, 1.2f, 0.82f};
+      int cur = a.nada > 1.05f ? 1 : a.nada < 0.95f ? 2 : 0;
+      Button nada = tombol("Nada: " + nm[cur], false);
+      nada.setTextSize(12);
+      nada.setOnClickListener(v -> { a.nada = nv[(cur + 1) % 3]; simpanProyek(); tampilkanDaftar(); });
+      br.addView(nada, new LinearLayout.LayoutParams(0, dp(36), 1.2f));
+    }
+    return kol;
+  }
+
+  private void mulaiRekam(int idx) {
+    if (sibuk()) return;
+    if (merekam) berhentiRekam();
+    if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+      menungguIzin = idx;
+      requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 77);
+      return;
+    }
+    final int sr = 44100;
+    int min = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+    if (min <= 0) { Toast.makeText(this, "Mikrofon tidak tersedia", Toast.LENGTH_SHORT).show(); return; }
+    try {
+      rekam = new AudioRecord(MediaRecorder.AudioSource.MIC, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, Math.max(min, sr / 2) * 2);
+      if (rekam.getState() != AudioRecord.STATE_INITIALIZED) { rekam.release(); rekam = null; Toast.makeText(this, "Mikrofon tidak bisa dipakai", Toast.LENGTH_SHORT).show(); return; }
+      rekamFile = new File(VideoAi.dirSuara(this), "rek_" + System.currentTimeMillis() + "_" + idx + ".wav");
+      rekamIdx = idx;
+      merekam = true;
+      final AudioRecord rc = rekam;
+      final File f = rekamFile;
+      rc.startRecording();
+      utasRekam = new Thread(() -> {
+        try (RandomAccessFile out = new RandomAccessFile(f, "rw")) {
+          out.setLength(0);
+          out.write(new byte[44]);
+          byte[] buf = new byte[4096];
+          long total = 0;
+          while (merekam && total < sr * 2L * 120) {   // maksimal 2 menit
+            int r = rc.read(buf, 0, buf.length);
+            if (r <= 0) break;
+            out.write(buf, 0, r);
+            total += r;
+          }
+          out.seek(0);
+          out.write(kepalaWav(total, sr));
+        } catch (Throwable ignored) {}
+      });
+      utasRekam.start();
+      tampilkanDaftar();
+    } catch (Throwable e) {
+      merekam = false;
+      Toast.makeText(this, "Gagal merekam: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+    }
+  }
+
+  private void berhentiRekam() {
+    if (!merekam) return;
+    merekam = false;
+    try { if (utasRekam != null) utasRekam.join(1500); } catch (Throwable ignored) {}
+    try { rekam.stop(); } catch (Throwable ignored) {}
+    try { rekam.release(); } catch (Throwable ignored) {}
+    rekam = null;
+    if (proyek != null && rekamIdx >= 0 && rekamIdx < proyek.adegan.size() && rekamFile != null && rekamFile.length() > 44 + 44100) {
+      VideoAi.Adegan a = proyek.adegan.get(rekamIdx);
+      if (a.suaraFile != null && !a.suaraFile.equals(rekamFile)) try { a.suaraFile.delete(); } catch (Throwable ignored) {}
+      a.suaraFile = rekamFile;
+      simpanProyek();
+    } else if (rekamFile != null) {
+      try { rekamFile.delete(); } catch (Throwable ignored) {}
+      Toast.makeText(this, "Rekaman terlalu pendek", Toast.LENGTH_SHORT).show();
+    }
+    rekamIdx = -1;
+    tampilkanDaftar();
+  }
+
+  private static byte[] kepalaWav(long dataLen, int sr) {
+    long rate = sr * 2L;
+    byte[] h = new byte[44];
+    byte[] r = "RIFF".getBytes(), w = "WAVEfmt ".getBytes(), d = "data".getBytes();
+    System.arraycopy(r, 0, h, 0, 4);
+    le(h, 4, dataLen + 36, 4);
+    System.arraycopy(w, 0, h, 8, 8);
+    le(h, 16, 16, 4); le(h, 20, 1, 2); le(h, 22, 1, 2);
+    le(h, 24, sr, 4); le(h, 28, rate, 4); le(h, 32, 2, 2); le(h, 34, 16, 2);
+    System.arraycopy(d, 0, h, 36, 4);
+    le(h, 40, dataLen, 4);
+    return h;
+  }
+
+  private static void le(byte[] b, int o, long v, int n) { for (int i = 0; i < n; i++) b[o + i] = (byte) ((v >> (8 * i)) & 0xFF); }
+
+  private void putarRekaman(File f) {
+    try {
+      if (pemutar != null) { try { pemutar.release(); } catch (Throwable ignored) {} pemutar = null; }
+      pemutar = new MediaPlayer();
+      pemutar.setDataSource(f.getAbsolutePath());
+      pemutar.setOnCompletionListener(m -> { try { m.release(); } catch (Throwable ignored) {} if (pemutar == m) pemutar = null; });
+      pemutar.prepare();
+      pemutar.start();
+    } catch (Throwable e) { Toast.makeText(this, "Tidak bisa memutar", Toast.LENGTH_SHORT).show(); }
+  }
+
+  @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+    super.onRequestPermissionsResult(req, perms, res);
+    if (req == 77) {
+      int i = menungguIzin; menungguIzin = -1;
+      if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED && i >= 0) mulaiRekam(i);
+      else Toast.makeText(this, "Izin mikrofon diperlukan untuk merekam suara", Toast.LENGTH_LONG).show();
     }
   }
 
