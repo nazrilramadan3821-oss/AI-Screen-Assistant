@@ -17,6 +17,20 @@ public final class NovaSuara {
 
     private static Context app;
 
+    /**
+     * Kecepatan dan nada tetap untuk NovaVoice. Emosi, gaya, dan prosodi per kalimat membuat suaranya
+     * berubah-ubah dan pecah, jadi hanya slider Kecepatan yang dipakai. Nilai persis 1.0/1.0 dihindari
+     * karena NovaVoice menganggapnya "nada otomatis" (kecepatan berubah tiap kalimat).
+     */
+    static void stabilkan(TextToSpeech t, Context c) {
+        if (t == null || c == null || !dipilih(c)) return;
+        float r = c.getSharedPreferences("p", Context.MODE_PRIVATE).getFloat("suara_rate", 1f);
+        r = Math.max(0.75f, Math.min(1.2f, r));
+        if (Math.round(r * 100) == 100) r = 0.99f;
+        t.setSpeechRate(r);
+        t.setPitch(1f);
+    }
+
     static int sid(Context c) {
         return c.getSharedPreferences("p", Context.MODE_PRIVATE).getInt("nova_sid", 0);
     }
@@ -93,6 +107,7 @@ public final class NovaSuara {
             for (int i = 0; i < teks.size(); i++) {
                 tts.setSpeechRate(rr.get(i));
                 tts.setPitch(pp.get(i));
+                stabilkan(tts, app);
                 String s = teks.get(i);
                 int batas = TextToSpeech.getMaxSpeechInputLength();
                 if (s.length() > batas) s = s.substring(0, batas);

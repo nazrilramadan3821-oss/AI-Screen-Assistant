@@ -1504,6 +1504,7 @@ public class VideoAi {
         File f = new File(dir, "tts_" + i + ".wav");
         if (f.exists()) f.delete();
         done[0] = new CountDownLatch(1);
+        NovaSuara.stabilkan(tts, ctx);
         int r = tts.synthesizeToFile(sc.get(i).narasi, NovaSuara.param(ctx), f, "s" + i);
         if (r == TextToSpeech.SUCCESS) {
           done[0].await(NovaSuara.dipilih(ctx) ? 180 : 30, TimeUnit.SECONDS);

@@ -18,7 +18,7 @@ final class NikoPerintah {
     private static final Pattern CARI = Pattern.compile("^(?:cari|buka)\\s+(?:proyek|projek|repo)\\s+(.+)$");
     private static final Pattern FILE = Pattern.compile("^(?:baca|buka|edit)\\s+file\\s+(?:di|dari)\\s+(?:repo\\s+|github\\s+)?(.+)$");
     private static final Pattern DOMAIN = Pattern.compile("^buka\\s+(?:situs\\s+|web\\s+|website\\s+)?((?:https://)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}(?:/\\S*)?)$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern APP = Pattern.compile("^buka(?:kan)?\\s+(aplikasi\\s+|app\\s+)(.+)$");
+    private static final Pattern APP = Pattern.compile("^buka(?:kan)?\\s+(aplikasi\\s+|app\\s+|apk\\s+)(.+)$");
 
     static NikoPerintah baca(String teks) {
         if (teks == null || teks.length() > 200 || teks.contains("\n")) return null;

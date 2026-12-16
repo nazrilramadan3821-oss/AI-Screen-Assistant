@@ -242,6 +242,7 @@ public class VideoMaker {
             @Override public void onError(String id, int code) { l.countDown(); }
         });
         if (f.exists()) f.delete();
+        NovaSuara.stabilkan(tts, app);
         int r = tts.synthesizeToFile(text, NovaSuara.param(app), f, "u" + System.nanoTime());
         if (r != TextToSpeech.SUCCESS) return false;
         if (!l.await(NovaSuara.dipilih(app) ? 180 : 40, TimeUnit.SECONDS)) return false;
