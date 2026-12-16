@@ -364,7 +364,8 @@ async function kirim(teks,tampil,asal){
   teks=(teks||box.value).trim();if(!teks)return;
   if(sedangMenjawab)return; // satu pertanyaan sekali jalan; tekan tombol berhenti untuk membatalkan
   if(sedangEdit)selesaiEdit(true);
-  const lok=tampil?null:perintahIngatan(teks);
+  let lok=tampil?null:perintahIngatan(teks);
+  if(!tampil&&lok===null){try{const hp=window.Android&&Android.perintah&&Android.perintah(teks);if(hp)lok=hp}catch(z){}}
   if(lok!==null){ // perintah ingatan dijawab di HP, tanpa server dan tanpa kredit
     $('#hero').hidden=true;tambah('user',teks);box.value='';fit();
     const a=tambah('ai',lok);try{aksiPesan(a,teks,lok,mode)}catch(z){}return;
@@ -749,6 +750,8 @@ const SEK=[
   {t:'Atur tema, warna & foto latar…',type:'btn',run:()=>nikoTemaPanel()},
   {k:'aksen',t:'Warna aksen',type:'swatch',o:AKSEN.map(a=>`linear-gradient(135deg,${a[1]},${a[2]})`),n:AKSEN.map(a=>a[0])},
   {k:'teks',t:'Ukuran teks',type:'range',min:85,max:130,step:5,u:'%'}]],
+  ['github','GitHub',[
+  {t:'Buka GitHub: repo, kode, dan Pages…',type:'btn',run:()=>{try{Android.bukaGithub()}catch(e){}}}]],
   ['privasi','Mode Privasi',[
   {t:'Pilih aplikasi yang tidak boleh dibaca AI…',type:'btn',run:()=>nikoPrivasiPanel()}]],
   ['jendela','Jendela Mengambang',[

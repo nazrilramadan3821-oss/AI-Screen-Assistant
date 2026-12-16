@@ -1,0 +1,100 @@
+package com.nazril.asisten;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import org.json.JSONObject;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+/** Token GitHub milik pengguna (dienkripsi Android Keystore) dan panggilan ke api.github.com. Token tidak pernah dicatat ke log. */
+final class GitHubAkun {
+    private GitHubAkun() {}
+    private static final String ALIAS = "niko_github";
+
+    private static SharedPreferences sp(Context c) { return c.getSharedPreferences("github", Context.MODE_PRIVATE); }
+
+    private static SecretKey kunci() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if (ks.containsAlias(ALIAS)) return (SecretKey) ks.getKey(ALIAS, null);
+        KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        g.init(new KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
+        return g.generateKey();
+    }
+
+    static void simpan(Context c, String token) throws Exception {
+        Cipher x = Cipher.getInstance("AES/GCM/NoPadding");
+        x.init(Cipher.ENCRYPT_MODE, kunci());
+        String v = Base64.encodeToString(x.getIV(), Base64.NO_WRAP) + ":"
+            + Base64.encodeToString(x.doFinal(token.getBytes(StandardCharsets.UTF_8)), Base64.NO_WRAP);
+        sp(c).edit().putString("t", v).apply();
+    }
+
+    static String token(Context c) {
+        try {
+            String v = sp(c).getString("t", null);
+            if (v == null) return null;
+            String[] p = v.split(":");
+            Cipher x = Cipher.getInstance("AES/GCM/NoPadding");
+            x.init(Cipher.DECRYPT_MODE, kunci(), new GCMParameterSpec(128, Base64.decode(p[0], Base64.NO_WRAP)));
+            return new String(x.doFinal(Base64.decode(p[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
+        } catch (Exception e) { return null; }
+    }
+
+    static void keluar(Context c) { sp(c).edit().clear().apply(); }
+
+    /** path diawali "/". Mengembalikan isi respons; galat HTTP menjadi Exception dengan pesan yang bisa dibaca. */
+    static String api(Context c, String metode, String path, JSONObject isi) throws Exception {
+        String t = token(c);
+        if (t == null) throw new Exception("Belum tersambung ke GitHub");
+        HttpURLConnection h = (HttpURLConnection) new URL("https://api.github.com" + path).openConnection();
+        try {
+            h.setInstanceFollowRedirects(false);
+            h.setRequestMethod(metode);
+            h.setConnectTimeout(15000);
+            h.setReadTimeout(30000);
+            h.setRequestProperty("Authorization", "Bearer " + t);
+            h.setRequestProperty("Accept", "application/vnd.github+json");
+            h.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+            h.setRequestProperty("User-Agent", "AI-Screen-Assistant");
+            if (isi != null) {
+                h.setDoOutput(true);
+                h.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream o = h.getOutputStream()) { o.write(isi.toString().getBytes(StandardCharsets.UTF_8)); }
+            }
+            int k = h.getResponseCode();
+            String s = baca(k < 400 ? h.getInputStream() : h.getErrorStream());
+            if (k >= 200 && k < 300) return s;
+            String p = s;
+            try { p = new JSONObject(s).optString("message", s); } catch (Exception e) {}
+            if (k == 401) throw new Exception("Token salah atau kedaluwarsa (401)");
+            if (k == 403) throw new Exception("Token tidak punya izin untuk ini, atau kena batas GitHub (403): " + p);
+            if (k == 404) throw new Exception("Tidak ditemukan atau token tidak diberi akses (404)");
+            if (k == 409) throw new Exception("File sudah berubah di GitHub. Buka ulang filenya dulu (409)");
+            throw new Exception("GitHub " + k + ": " + p);
+        } finally { h.disconnect(); }
+    }
+
+    static String baca(InputStream is) throws Exception {
+        if (is == null) return "";
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] b = new byte[16384];
+        int n;
+        while ((n = is.read(b)) > 0) bo.write(b, 0, n);
+        return bo.toString("UTF-8");
+    }
+}

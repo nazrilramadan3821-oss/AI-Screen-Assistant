@@ -565,6 +565,48 @@ public void bukaVideo() {
             startActivity(i);
         } catch (Exception e) {}
     }
+    @JavascriptInterface public void bukaGithub() {
+        startActivity(new android.content.Intent(this, GitHubActivity.class));
+    }
+    /** Menjalankan perintah tindakan dari chat. Mengembalikan hasilnya, atau "" kalau itu pertanyaan biasa untuk AI. */
+    @JavascriptInterface public String perintah(String teks) {
+        NikoPerintah p = NikoPerintah.baca(teks);
+        if (p == null) return "";
+        try {
+            switch (p.jenis) {
+                case GITHUB:
+                    bukaGithub();
+                    return "Membuka GitHub.";
+                case CARI_PROYEK:
+                    startActivity(new android.content.Intent(this, GitHubActivity.class).putExtra("cari", p.nilai));
+                    return "Membuka GitHub, mencari proyek: " + p.nilai;
+                case SITUS:
+                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.nilai))
+                        .addCategory(android.content.Intent.CATEGORY_BROWSABLE));
+                    return "Membuka " + p.nilai;
+                default:
+                    android.content.pm.PackageManager pm = getPackageManager();
+                    android.content.Intent q = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER);
+                    String paket = null, nama = null;
+                    java.util.List<String> mirip = new java.util.ArrayList<>();
+                    for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(q, 0)) {
+                        String l = String.valueOf(r.loadLabel(pm));
+                        if (l.equalsIgnoreCase(p.nilai)) { paket = r.activityInfo.packageName; nama = l; mirip.clear(); break; }
+                        if (l.toLowerCase(java.util.Locale.ROOT).contains(p.nilai) && !mirip.contains(l)) {
+                            mirip.add(l); paket = r.activityInfo.packageName; nama = l;
+                        }
+                    }
+                    if (mirip.size() > 1) return "Ada beberapa aplikasi yang mirip: " + android.text.TextUtils.join(", ", mirip) + ". Sebut nama lengkapnya.";
+                    if (paket == null) return "Aplikasi \"" + p.nilai + "\" tidak ditemukan di HP ini. Daftar aplikasinya ada di Pengaturan > Jendela Mengambang.";
+                    android.content.Intent buka = pm.getLaunchIntentForPackage(paket);
+                    if (buka == null) return nama + " terpasang tapi tidak bisa dibuka dari sini.";
+                    startActivity(buka);
+                    return "Membuka " + nama + ".";
+            }
+        } catch (Exception e) {
+            return "Gagal menjalankan perintah: " + e.getMessage();
+        }
+    }
     @JavascriptInterface public void robotBersuara(boolean on) { SuaraBola.aktif = on; if (!on) SuaraBola.berhenti(); }
     protected void onCreate(Bundle b) { SuaraBola.init(this);
                                         super.onCreate(b);
