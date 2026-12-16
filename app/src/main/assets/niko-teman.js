@@ -575,7 +575,7 @@
   });
   var tTunggu = 0, tunggu = null;
   function piperDipakai() {
-    try { var st4 = JSON.parse(window.Android.statusPiper()); return !!(st4.siap && st4.mesin === 'piper'); } catch (e) { return false; }
+    try { var st4 = JSON.parse(window.Android.statusPiper()); return !!((st4.siap && st4.mesin === 'piper') || (st4.nova && st4.mesin === 'nova')); } catch (e) { return false; }
   }
   // bunyi pertama benar-benar keluar: mulut, aura, dan subtitle baru mulai di sini
   function suaraMulai(teks) {

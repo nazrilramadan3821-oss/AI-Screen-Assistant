@@ -65,6 +65,7 @@ public final class PiperSuara {
 
     public static boolean dipakai(Context c) {
         if (c == null) return false;
+        if (NovaSuara.dipilih(c)) return true;
         return "piper".equals(c.getSharedPreferences("p", Context.MODE_PRIVATE).getString("mesin_suara", "hp")) && siap(c);
     }
 
@@ -72,6 +73,7 @@ public final class PiperSuara {
         JSONObject o = new JSONObject();
         try {
             o.put("siap", siap(c));
+            o.put("nova", NovaSuara.terpasang(c));
             o.put("mesin", c.getSharedPreferences("p", Context.MODE_PRIVATE).getString("mesin_suara", "hp"));
             o.put("unduh", sibuk);
             o.put("persen", persen);
@@ -224,6 +226,14 @@ public final class PiperSuara {
     public static void bicara(final Context ctx, final String teks, float kecepatan, float nada, final Runnable selesai, final boolean mulut, final Runnable mulai) {
         final Context c = ctx.getApplicationContext();
         berhenti();
+        if (NovaSuara.dipilih(c)) {
+            if (mulut) SuaraBola.mulutMulai();
+            NovaSuara.bicara(c, teks, kecepatan, nada, () -> {
+                if (mulut) SuaraBola.mulutSelesai();
+                if (selesai != null) selesai.run();
+            }, mulai);
+            return;
+        }
         final int saya = ++token;
         final float p = Math.max(0.8f, Math.min(1.3f, nada));
         final float r = Math.max(0.5f, Math.min(2.0f, kecepatan));
@@ -300,6 +310,10 @@ public final class PiperSuara {
                                     final Runnable selesai, final Runnable mulai) {
         final Context c = ctx.getApplicationContext();
         berhenti();
+        if (NovaSuara.dipilih(c)) {
+            NovaSuara.bicaraSegmen(c, kalimat, rr, pp, selesai, mulai);
+            return;
+        }
         final int saya = ++token;
         new Thread(() -> {
             AudioTrack t = null;
@@ -358,6 +372,7 @@ public final class PiperSuara {
 
     /** Memuat model di latar belakang supaya jawaban pertama langsung bersuara (dipanggil saat layar Teman dibuka). */
     public static void panaskan(final Context ctx) {
+        if (ctx != null && NovaSuara.dipilih(ctx)) { NovaSuara.sambung(ctx); return; }
         if (ctx == null || memanaskan || !dipakai(ctx)) return;
         memanaskan = true;
         final Context c = ctx.getApplicationContext();
@@ -372,6 +387,7 @@ public final class PiperSuara {
 
     public static void berhenti() {
         token++;
+        NovaSuara.berhenti();
         AudioTrack t = trek;
         if (t != null) { try { t.pause(); t.flush(); } catch (Throwable e) {} }
     }

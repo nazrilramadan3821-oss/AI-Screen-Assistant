@@ -1055,7 +1055,7 @@ function bukaPilihSuara(){
       const lb=document.createElement('div');lb.textContent='Mesin suara';lb.style.cssText='margin:6px 0;font-size:13px;color:#94a3b8';box.appendChild(lb);
       const baris=document.createElement('div');baris.style.cssText='display:flex;gap:6px;flex-wrap:wrap';
       const cip={};
-      [['hp','Suara HP'],['piper','Piper Indonesia (offline)']].forEach(([k,t])=>{
+      [['hp','Suara HP'],['piper','Piper Indonesia (offline)'],['nova','NovaVoice (offline)']].forEach(([k,t])=>{
         const c=document.createElement('button');c.type='button';c.textContent=t;
         c.style.cssText='background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:99px;padding:8px 14px;font:14px system-ui';
         c.onclick=()=>{try{Android.pilihMesinSuara(k)}catch(e){};segar()};
@@ -1069,10 +1069,13 @@ function bukaPilihSuara(){
       let aksiFn=null;aksi.onclick=()=>{if(aksiFn)aksiFn()};
       function segar(){
         let s;try{s=JSON.parse(Android.statusPiper())}catch(e){return}
-        const pakai=s.mesin==='piper'&&s.siap?'piper':'hp';
+        const pakai=s.mesin==='nova'&&s.nova?'nova':s.mesin==='piper'&&s.siap?'piper':'hp';
         for(const k in cip)cip[k].style.borderColor=k===pakai?'#3b82f6':'#334155';
         aksi.hidden=false;aksi.disabled=false;
-        if(s.unduh){
+        if(s.mesin==='nova'){
+          aksi.hidden=true;
+          info.textContent=s.nova?'Suara NovaVoice aktif. Pilih karakter suaranya di aplikasi NOVAVOICE Offline.':'Aplikasi NOVAVOICE Offline belum terpasang. Pasang dulu, lalu pilih lagi.';
+        }else if(s.unduh){
           info.textContent=s.tahap==='ekstrak'?'Menyiapkan model...':'Mengunduh model... '+Math.max(0,s.persen)+'%';
           aksi.hidden=true;
         }else if(s.siap){

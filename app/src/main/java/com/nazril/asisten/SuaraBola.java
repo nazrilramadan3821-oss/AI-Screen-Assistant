@@ -35,6 +35,7 @@ public class SuaraBola {
     public static void init(Context c) {
         if (tts != null) return;
         app = c.getApplicationContext();
+        if (NovaSuara.dipilih(app)) NovaSuara.sambung(app);
         tts = new TextToSpeech(app, s -> {
             if (s != TextToSpeech.SUCCESS) return;
             siap = true;

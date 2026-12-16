@@ -147,7 +147,8 @@ public void bukaVideo() {
     @JavascriptInterface public void unduhPiper() { PiperSuara.unduh(getApplicationContext()); }
     @JavascriptInterface public void hapusPiper() { PiperSuara.hapus(getApplicationContext()); }
     @JavascriptInterface public void pilihMesinSuara(String m) {
-        getSharedPreferences("p", MODE_PRIVATE).edit().putString("mesin_suara", "piper".equals(m) ? "piper" : "hp").apply();
+        getSharedPreferences("p", MODE_PRIVATE).edit().putString("mesin_suara", "piper".equals(m) || "nova".equals(m) ? m : "hp").apply();
+        if ("nova".equals(m)) NovaSuara.sambung(getApplicationContext());
     }
     /** Membacakan jawaban chat dengan Piper. false = Piper tidak dipakai, pemanggil memakai suara HP. */
     @JavascriptInterface public boolean bacaPiper(String teks, double kecepatan, double nada) {
