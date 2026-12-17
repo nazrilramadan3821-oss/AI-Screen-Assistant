@@ -63,7 +63,13 @@ final class GitHubKode {
                 hasil = ganti;
             } else {
                 int p = hasil.indexOf(cari);
-                if (p < 0) throw new Exception("Bagian yang mau diganti AI tidak ditemukan di file");
+                if (p < 0) {   // AI sering meleset di spasi atau indentasi: coba cocokkan per baris tanpa memedulikan spasi
+                    String lenggang = cocokLonggar(hasil, cari, ganti);
+                    if (lenggang == null) throw new Exception("Bagian yang mau diganti AI tidak ditemukan di file");
+                    hasil = lenggang;
+                    jumlah++;
+                    continue;
+                }
                 if (hasil.indexOf(cari, p + 1) >= 0) throw new Exception("Bagian yang mau diganti AI muncul lebih dari sekali");
                 hasil = hasil.substring(0, p) + ganti + hasil.substring(p + cari.length());
             }
@@ -71,6 +77,37 @@ final class GitHubKode {
         }
         if (jumlah == 0) throw new Exception("AI tidak memberi usulan perubahan:\n" + jawaban);
         return hasil;
+    }
+
+    private static String rapat(String x) { return x.trim().replaceAll("\\s+", " "); }
+
+    /** Cocok per baris tanpa memedulikan spasi/indentasi; harus tepat satu tempat. null = tidak ketemu atau ambigu. */
+    static String cocokLonggar(String isi, String cari, String ganti) {
+        String[] L = isi.split("\n", -1), C = cari.split("\n", -1);
+        int a = 0, z = C.length;
+        while (a < z && C[a].trim().isEmpty()) a++;
+        while (z > a && C[z - 1].trim().isEmpty()) z--;
+        int n = z - a;
+        if (n <= 0) return null;
+        int ketemu = -1;
+        for (int i = 0; i + n <= L.length; i++) {
+            boolean cocok = true;
+            for (int j = 0; j < n && cocok; j++) cocok = rapat(L[i + j]).equals(rapat(C[a + j]));
+            if (cocok) { if (ketemu >= 0) return null; ketemu = i; }
+        }
+        if (ketemu < 0) return null;
+        String lead = L[ketemu].substring(0, L[ketemu].length() - L[ketemu].replaceAll("^\\s+", "").length());
+        if (!lead.isEmpty() && C[a].equals(C[a].replaceAll("^\\s+", ""))) {   // AI membuang indentasi: pasang lagi
+            StringBuilder g = new StringBuilder();
+            String[] gl = ganti.split("\n", -1);
+            for (int i = 0; i < gl.length; i++) g.append(i > 0 ? "\n" : "").append(gl[i].isEmpty() ? "" : lead + gl[i]);
+            ganti = g.toString();
+        }
+        StringBuilder o = new StringBuilder();
+        for (int i = 0; i < ketemu; i++) o.append(L[i]).append('\n');
+        o.append(ganti);
+        for (int i = ketemu + n; i < L.length; i++) o.append('\n').append(L[i]);
+        return o.toString();
     }
 
     private static final Pattern TEKS = Pattern.compile(

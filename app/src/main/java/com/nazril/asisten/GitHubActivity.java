@@ -429,13 +429,27 @@ public class GitHubActivity extends Activity {
                     + "Permintaan: " + q + infoBaru + "\nFile: " + p + "\n-----\n" + bagian);
             }
             if (jw.trim().startsWith("TIDAK_PERLU")) { catatan.append(p).append(": menurut AI tidak perlu diubah\n"); continue; }
-            try {
-                String baru = GitHubKode.terapkan(t, jw);
-                if (baru.equals(t)) continue;
-                h.asli.put(p, t);
-                h.baru.put(p, baru);
-                h.mode.put(p, f.getString("mode"));
-            } catch (Exception x) { catatan.append(p).append(": usulan AI tidak cocok dengan isi file, dilewati\n"); }
+            String baru = null;
+            try { baru = GitHubKode.terapkan(t, jw); }
+            catch (Exception x) {
+                try {   // coba lagi sekali, dengan menyebut kesalahannya
+                    String jw2 = ai("Usulan sebelumnya gagal diterapkan: " + x.getMessage() + ". Ulangi. Bagian CARI harus disalin PERSIS dari file di bawah (termasuk spasi), pendek, dan hanya muncul sekali. " + FORMAT
+                        + "Permintaan: " + q + infoBaru + "\nFile: " + p + "\n-----\n" + bagian);
+                    if (!jw2.trim().startsWith("TIDAK_PERLU")) baru = GitHubKode.terapkan(t, jw2);
+                } catch (Exception x2) { baru = null; }
+                if (baru == null && t.length() <= 30000) {   // file kecil: minta isi lengkap sebagai cadangan
+                    try {
+                        String penuh = ai("Tulis ulang file \"" + p + "\" secara LENGKAP dengan perubahan sesuai permintaan. Pertahankan semua isi lain apa adanya. Balas HANYA isi file, tanpa penjelasan dan tanpa pagar kode.\nPermintaan: " + q + infoBaru + "\n-----\n" + t)
+                            .replaceAll("^\\s*```[a-zA-Z]*\\s*", "").replaceAll("\\s*```\\s*$", "");
+                        if (penuh.trim().length() >= t.trim().length() / 2) baru = penuh.endsWith("\n") ? penuh : penuh + "\n";
+                    } catch (Exception x3) { baru = null; }
+                }
+            }
+            if (baru == null) { catatan.append(p).append(": usulan AI tidak cocok dengan isi file, dilewati\n"); continue; }
+            if (baru.equals(t)) continue;
+            h.asli.put(p, t);
+            h.baru.put(p, baru);
+            h.mode.put(p, f.getString("mode"));
         }
         // Pemeriksaan kedua oleh AI sebelum apa pun dikirim atau di-build.
         if (!h.baru.isEmpty()) {
