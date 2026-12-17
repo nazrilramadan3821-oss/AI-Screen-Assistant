@@ -289,14 +289,28 @@ public class GitHubActivity extends Activity {
             }
             if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", () -> otomatis(null));
             if (p.isEmpty()) tombol("💬 Obrolan dengan AI tentang repo ini", this::layarObrolan);
+            final LinearLayout lainnya = new LinearLayout(this);
+            lainnya.setOrientation(LinearLayout.VERTICAL);
+            lainnya.setVisibility(View.GONE);
             if (p.isEmpty()) {
                 LinearLayout ak2 = baris();
                 tombolDi(ak2, "🌿 Cabang: " + cabang, this::pilihCabang);
                 tombolDi(ak2, "📋 Aktivitas", this::aktivitas);
+                isi.removeView(ak2);
+                lainnya.addView(ak2, jarak(4, 4));
             }
             LinearLayout aksi = baris();
             tombolDi(aksi, "+ File baru", this::fileBaru);
             if (p.isEmpty()) tombolDi(aksi, "🌐 GitHub Pages", this::pages);
+            isi.removeView(aksi);
+            lainnya.addView(aksi, jarak(4, 4));
+            final Button bukaLain = tombol("⋯  Lainnya  ▾", () -> {});
+            bukaLain.setOnClickListener(x -> {
+                boolean b = lainnya.getVisibility() != View.VISIBLE;
+                lainnya.setVisibility(b ? View.VISIBLE : View.GONE);
+                bukaLain.setText(b ? "⋯  Lainnya  ▴" : "⋯  Lainnya  ▾");
+            });
+            isi.addView(lainnya);
             for (int lewat = 0; lewat < 2; lewat++) for (int i = 0; i < a.length(); i++) {
                 JSONObject f = a.optJSONObject(i);
                 boolean dir = "dir".equals(f.optString("type"));

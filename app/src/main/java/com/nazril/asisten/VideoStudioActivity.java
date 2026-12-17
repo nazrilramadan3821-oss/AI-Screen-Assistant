@@ -186,22 +186,33 @@ public class VideoStudioActivity extends Activity {
     LinearLayout k3 = kartu(root, "3. Pengaturan");
     pilihan(k3, "Rasio", new String[]{"9:16 Vertikal", "16:9 Lebar", "1:1 Kotak"}, new String[]{"9:16", "16:9", "1:1"}, 0, v -> rasio = v);
     pilihan(k3, "Durasi", new String[]{"Otomatis", "± 30 dtk", "± 60 dtk"}, new String[]{"0", "30", "60"}, 0, v -> durasi = Integer.parseInt(v));
-    pilihan(k3, "Kualitas", new String[]{"480p", "720p", "1080p", "4K"}, new String[]{"480", "720", "1080", "2160"}, 1, v -> resolusi = Integer.parseInt(v));
-    pilihan(k3, "Suara", new String[]{"Otomatis", "Pria", "Wanita", "Ceria", "Berat"}, new String[]{"auto", "pria", "wanita", "ceria", "berat"}, 0, v -> suara = v);
-    saklar(k3, "Narasi suara", true, v -> narasi = v);
-    saklar(k3, "Musik latar", true, v -> musik = v);
-    saklar(k3, "Subtitel", true, v -> subtitel = v);
-    pilihan(k3, "Volume suara tokoh", new String[]{"70%", "100%", "130%"}, new String[]{"0.7", "1", "1.3"}, 1, v -> volDialog = Float.parseFloat(v));
-    pilihan(k3, "Volume musik", new String[]{"Pelan", "Sedang", "Keras"}, new String[]{"0.03", "0.08", "0.14"}, 1, v -> volMusik = Float.parseFloat(v));
-    pilihan(k3, "Volume efek suasana", new String[]{"Mati", "Pelan", "Sedang", "Keras"}, new String[]{"0", "0.05", "0.10", "0.18"}, 2, v -> volEfek = Float.parseFloat(v));
-    saklar(k3, "Pakai objek dari 3D Props Studio (Animasi 3D)", true, v -> pakaiDekor = v);
+    final LinearLayout lanjut = new LinearLayout(this);
+    lanjut.setOrientation(LinearLayout.VERTICAL);
+    lanjut.setVisibility(View.GONE);
+    final Button bukaLanjut = tombol("⚙️  Pengaturan lanjutan  ▾", false);
+    bukaLanjut.setOnClickListener(v -> {
+      boolean buka = lanjut.getVisibility() != View.VISIBLE;
+      lanjut.setVisibility(buka ? View.VISIBLE : View.GONE);
+      bukaLanjut.setText(buka ? "⚙️  Pengaturan lanjutan  ▴" : "⚙️  Pengaturan lanjutan  ▾");
+    });
+    k3.addView(bukaLanjut, lp(-1, dp(44), 8, 4));
+    k3.addView(lanjut);
+    pilihan(lanjut, "Kualitas", new String[]{"480p", "720p", "1080p", "4K"}, new String[]{"480", "720", "1080", "2160"}, 1, v -> resolusi = Integer.parseInt(v));
+    pilihan(lanjut, "Suara", new String[]{"Otomatis", "Pria", "Wanita", "Ceria", "Berat"}, new String[]{"auto", "pria", "wanita", "ceria", "berat"}, 0, v -> suara = v);
+    saklar(lanjut, "Narasi suara", true, v -> narasi = v);
+    saklar(lanjut, "Musik latar", true, v -> musik = v);
+    saklar(lanjut, "Subtitel", true, v -> subtitel = v);
+    pilihan(lanjut, "Volume suara tokoh", new String[]{"70%", "100%", "130%"}, new String[]{"0.7", "1", "1.3"}, 1, v -> volDialog = Float.parseFloat(v));
+    pilihan(lanjut, "Volume musik", new String[]{"Pelan", "Sedang", "Keras"}, new String[]{"0.03", "0.08", "0.14"}, 1, v -> volMusik = Float.parseFloat(v));
+    pilihan(lanjut, "Volume efek suasana", new String[]{"Mati", "Pelan", "Sedang", "Keras"}, new String[]{"0", "0.05", "0.10", "0.18"}, 2, v -> volEfek = Float.parseFloat(v));
+    saklar(lanjut, "Pakai objek dari 3D Props Studio (Animasi 3D)", true, v -> pakaiDekor = v);
     Button studioProps = tombol("🪑  3D Props Studio", false);
     studioProps.setOnClickListener(v -> startActivity(new Intent(this, PropsStudioActivity.class)));
-    k3.addView(studioProps, lp(-1, -2, 6, 6));
+    lanjut.addView(studioProps, lp(-1, -2, 6, 6));
 
     kCerita = new LinearLayout(this);
     kCerita.setOrientation(LinearLayout.VERTICAL);
-    k3.addView(kCerita);
+    lanjut.addView(kCerita);
     kCerita.addView(text("Khusus Cerita 3D", 12, true, AKSEN));
     pilihan(kCerita, "Latar cerita", new String[]{"Otomatis", "Warung makan", "Kampus", "Rumah", "Sekolah", "Kantor", "Pasar", "Taman"},
         new String[]{"", "warung", "kampus", "rumah", "sekolah", "kantor", "pasar", "taman"}, 0, v -> latar = v);
@@ -537,14 +548,29 @@ public class VideoStudioActivity extends Activity {
       EditText nr = kotak(proyek != null ? proyek.adegan.get(i).narasi : adegan.get(i).text, "Narasi...");
       kt.addView(nr, lp(-1, -2, 6, 0));
       kotakNarasi.add(nr);
+      final LinearLayout lain = new LinearLayout(this);
+      lain.setOrientation(LinearLayout.VERTICAL);
+      final boolean terbuka = proyek != null && (rekamIdx == i || proyek.adegan.get(i).suaraFile != null);
+      lain.setVisibility(terbuka ? View.VISIBLE : View.GONE);
+      if (proyek != null) {
+        final Button bl = tombol(terbuka ? "⋯  Sembunyikan opsi adegan" : "⋯  Opsi adegan (suara, detail)", false);
+        bl.setTextSize(12);
+        bl.setOnClickListener(v -> {
+          boolean b = lain.getVisibility() != View.VISIBLE;
+          lain.setVisibility(b ? View.VISIBLE : View.GONE);
+          bl.setText(b ? "⋯  Sembunyikan opsi adegan" : "⋯  Opsi adegan (suara, detail)");
+        });
+        kt.addView(bl, lp(-1, dp(38), 6, 0));
+        kt.addView(lain, lp(-1, -2, 0, 0));
+      }
       if (proyek != null) {
         EditText pr = kotak(proyek.adegan.get(i).prompt, "animasi3d".equals(templ) ? "lokasi=...; shot=...; aksi=...; emosi=...; hadir=..." : "Prompt gambar (bahasa Inggris)...");
         pr.setTextSize(12);
         pr.setTextColor(SUB);
-        kt.addView(pr, lp(-1, -2, 6, 0));
+        lain.addView(pr, lp(-1, -2, 6, 0));
         kotakPrompt.add(pr);
       }
-      if (proyek != null) kt.addView(barisSuara(idx), lp(-1, -2, 6, 0));
+      if (proyek != null) lain.addView(barisSuara(idx), lp(-1, -2, 6, 0));
     }
   }
 
