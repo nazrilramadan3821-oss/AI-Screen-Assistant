@@ -39,7 +39,6 @@ public class GitHubActivity extends Activity {
     private int layar = 0; // 0 daftar repo, 1 folder, 2 file
     private boolean sibuk = false;
     private String tugasTertunda;
-    private String gameRepo, gameSimpan;   // tugas game yang belum dikirim ke AI (supaya tidak hilang kalau kotak dialog tertutup)
     private String gameNama, gameTugas;   // dari tab Game: buat repo baru lalu AI menulis game-nya
     private ScrollView gulir;
     private final java.util.ArrayList<String[]> riwayat = new java.util.ArrayList<>();
@@ -291,8 +290,7 @@ public class GitHubActivity extends Activity {
             repo = r.optString("full_name");
             cabang = r.optString("default_branch", "main");
             tugasTertunda = tugas;
-            gameRepo = repo;
-            gameSimpan = tugas;
+            getSharedPreferences("gh_game", MODE_PRIVATE).edit().putString(repo, tugas).apply();   // tersimpan sampai tugasnya dikirim ke AI
             layarFolder("");
         });
     }
@@ -360,7 +358,7 @@ public class GitHubActivity extends Activity {
     }
 
     private void otomatis(String awal) {
-        if (awal == null && gameSimpan != null && repo != null && repo.equals(gameRepo)) awal = gameSimpan;   // tugas game dari tab Game terisi otomatis
+        if (awal == null && repo != null) awal = getSharedPreferences("gh_game", MODE_PRIVATE).getString(repo, null);   // tugas game dari tab Game terisi otomatis
         EditText e = new EditText(this);
         if (awal != null) e.setText(awal);
         e.setHint("contoh: buatkan halaman profil dengan foto dan nama");
@@ -370,7 +368,7 @@ public class GitHubActivity extends Activity {
                 String q = e.getText().toString().trim();
                 if (q.isEmpty()) { kabar("Permintaan", "Tulis dulu apa yang mau dibuat atau diperbaiki."); return; }
                 if (q.length() > 3500) { kabar("Terlalu panjang", "Permintaanmu " + q.length() + " karakter, maksimal 3500. Persingkat sedikit lalu ketuk Mulai lagi."); return; }
-                gameSimpan = null;
+                if (repo != null) getSharedPreferences("gh_game", MODE_PRIVATE).edit().remove(repo).apply();
                 mulaiAgen(q);
             }).setNegativeButton("Batal", null).show();
     }
