@@ -74,7 +74,7 @@ final class GitHubKode {
     }
 
     private static final Pattern TEKS = Pattern.compile(
-        ".*\\.(java|kt|kts|js|mjs|ts|jsx|tsx|html|htm|css|scss|py|md|txt|xml|json|gradle|toml|yml|yaml|dart|php|c|h|cpp|go|rs|sh)$");
+        ".*\\.(java|kt|kts|js|mjs|ts|jsx|tsx|html|htm|xhtml|svg|vue|svelte|css|scss|py|md|txt|xml|json|gradle|toml|yml|yaml|dart|php|c|h|cpp|go|rs|sh)$");
     private static final Pattern RAHASIA = Pattern.compile(
         "(^|/)(\\.|node_modules/|build/|dist/|vendor/)|\\.(gradle|kts|sh)$|(^|/)package\\.json$|secret|credential|password|token|keystore|google-services|service-?account|package-lock|\\.min\\.");
 
