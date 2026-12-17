@@ -444,7 +444,7 @@ function tabGame(h){
       +'1. Judul game dan satu kalimat pengantar.\n'
       +'2. Alur cerita: awal, konflik, dan akhir, singkat saja.\n'
       +'3. Karakter: pemeran utama dan 2 sampai 3 karakter lain, masing-masing dengan nama, sifat, dan kemampuan.\n'
-      +'+(lv.value==='Tanpa level'?'4. Alur permainan tanpa level: bagaimana kesulitan naik pelan-pelan, rintangan atau musuh yang muncul, dan cara skor tertinggi disimpan.\n':'4. Nama level: tepat '+lv.value+' level, tiap level dengan nama yang menarik, tujuannya, dan tingkat kesulitannya.\n')+'
+      +(lv.value==='Tanpa level'?'4. Alur permainan tanpa level: bagaimana kesulitan naik pelan-pelan, rintangan atau musuh yang muncul, dan cara skor tertinggi disimpan.\n':'4. Nama level: tepat '+lv.value+' level, tiap level dengan nama yang menarik, tujuannya, dan tingkat kesulitannya.\n')
       +'5. Aturan permainan: kontrol, cara menang, cara kalah, skor atau nyawa.\n'
       +'6. Tips pemula: alat pembuat game yang cocok untuk pemula dan langkah pertama membuat prototipe dalam satu minggu.\n'
       +'Pakai bahasa sederhana dan jangan bertele-tele.';
