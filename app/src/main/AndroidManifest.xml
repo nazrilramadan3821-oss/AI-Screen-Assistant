@@ -76,7 +76,8 @@
         <activity android:name=".Video3DActivity"/>
         <activity android:name=".PropsStudioActivity"/>
         <activity android:name=".ProyekActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
-        <activity android:name=".GitHubActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <activity android:name=".KoneksiActivity" android:exported="false" />
+    <activity android:name=".GitHubActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
         <service android:name=".VideoAiService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service
         android:name="com.nazril.asisten.FloatingWindowService"
