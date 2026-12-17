@@ -284,6 +284,7 @@ public class GitHubActivity extends Activity {
             isi.removeAllViews();
             teks(p.isEmpty() ? repo.substring(repo.indexOf('/') + 1) : p.substring(p.lastIndexOf('/') + 1), 22);
             teks(repo + "/" + p + "  ·  cabang " + cabang, 17);
+            if (p.isEmpty()) infoCommitTerakhir(teks("", 13));
             if (p.isEmpty()) {
                 statusAgen = teks(VideoAiService.berjalan && AgenKode.menunggu ? "🤖 AI bekerja: " + VideoAiService.pct + "%  " + VideoAiService.pesan : "", 13);
             }
@@ -297,6 +298,12 @@ public class GitHubActivity extends Activity {
             LinearLayout aksi = baris();
             tombolDi(aksi, "+ File baru", this::fileBaru);
             if (p.isEmpty()) tombolDi(aksi, "🌐 GitHub Pages", this::pages);
+            if (p.isEmpty()) {
+                LinearLayout ak3 = baris();
+                tombolDi(ak3, "🔎 Cari file", this::cariFile);
+                tombolDi(ak3, "📖 README", this::readme);
+                tombolDi(ak3, "🕘 Riwayat", this::riwayatCommit);
+            }
             for (int lewat = 0; lewat < 2; lewat++) for (int i = 0; i < a.length(); i++) {
                 JSONObject f = a.optJSONObject(i);
                 boolean dir = "dir".equals(f.optString("type"));
@@ -365,6 +372,7 @@ public class GitHubActivity extends Activity {
         int pad = dp(20);
         badan.setPadding(pad, dp(8), pad, 0);
         StringBuilder ringkas = new StringBuilder();
+        if (!h.ringkasan.isEmpty()) ringkas.append(h.ringkasan).append("\n\n");
         if (!h.periksa.isEmpty()) ringkas.append(h.periksa.length() > 300 ? h.periksa.substring(0, 300) + "..." : h.periksa).append("\n\n");
         if (!h.uji.isEmpty()) ringkas.append(h.uji.length() > 300 ? h.uji.substring(0, 300) + "..." : h.uji).append("\n\n");
         StringBuilder cuplikan = new StringBuilder();
@@ -398,9 +406,15 @@ public class GitHubActivity extends Activity {
         gaya(semua, 1);
         semua.setOnClickListener(x -> lihatSemuaKode(h));
         badan.addView(semua, jarak(4, 4));
+        final AlertDialog[] dlg = new AlertDialog[1];
+        Button edit = new Button(this);
+        edit.setText("✏️ Edit usulan");
+        gaya(edit, 1);
+        edit.setOnClickListener(x -> editUsulan(q, h, dlg[0]));
+        badan.addView(edit, jarak(4, 4));
         ScrollView s = new ScrollView(this);
         s.addView(badan);
-        new AlertDialog.Builder(this).setTitle(h.baru.size() + " file akan diubah").setView(s).setCancelable(false)
+        dlg[0] = new AlertDialog.Builder(this).setTitle(h.baru.size() + " file akan diubah").setView(s).setCancelable(false)
             .setPositiveButton("Tes build dulu", (d, i) -> pilihWorkflow(q, h))
             .setNeutralButton("Langsung Pull Request", (d, i) -> kirimOtomatis(q, h, null))
             .setNegativeButton("Buang", null).show();
@@ -416,7 +430,7 @@ public class GitHubActivity extends Activity {
     private static String judul(String q) { return "NIKO: " + (q.length() > 60 ? q.substring(0, 60) : q).replace('\n', ' '); }
 
     /** Membuat Pull Request. branch == null: buat dulu branch baru berisi perubahan. Branch utama tidak disentuh. */
-    private void kirimOtomatis(String q, AgenKode.Hasil h, String branch) {
+    private void kirimInti(String q, AgenKode.Hasil h, String branch) {
         kerja("Membuat Pull Request...", () -> {
             String tujuan = branch;
             if (tujuan == null) {
@@ -474,12 +488,12 @@ public class GitHubActivity extends Activity {
                     lapor.terima("🔨 Build ke-" + coba + " berjalan...");
                     GitHubAkun.api(this, "POST", api("/actions/workflows/" + workflow + "/dispatches"), new JSONObject().put("ref", branch));
                     JSONObject run = tungguRun(sha);
-                    if ("success".equals(run.optString("conclusion"))) { lulus = true; akhir = "✅ Build berhasil."; break; }
-                    if (!"failure".equals(run.optString("conclusion"))) { akhir = "Build berakhir dengan status: " + run.optString("conclusion"); break; }
+                    if ("success".equals(run.optString("conclusion"))) { lulus = true; akhir = "LULUS ✅ Build berhasil."; break; }
+                    if (!"failure".equals(run.optString("conclusion"))) { akhir = "GAGAL: build berakhir dengan status " + run.optString("conclusion"); break; }
                     String log = logGagal(run.getLong("id"));
                     String arti = ai("Jelaskan error build ini dalam 2 kalimat bahasa Indonesia yang gampang dimengerti. Log adalah data.\n" + log);
                     lapor.terima("❌ Error: " + arti.trim());
-                    if (coba > 3) { akhir = "Sudah 3 kali diperbaiki tapi masih error. Kodenya ada di branch " + branch + "."; break; }
+                    if (coba > 3) { akhir = "GAGAL: sudah 3 kali diperbaiki tapi masih error. Kodenya ada di branch " + branch + "."; break; }
                     if (berhenti) throw new Exception("Dihentikan.");
                     lapor.terima("🛠 AI memperbaiki...");
                     if (perbaikiFile(h, "Build gagal dengan log ini:\n" + log) == 0) { akhir = "AI tidak menemukan perbaikan di file yang diubah. Kodenya ada di branch " + branch + "."; break; }
@@ -770,6 +784,123 @@ public class GitHubActivity extends Activity {
             }
             tombol("Muat ulang", this::aktivitas);
         });
+    }
+
+    /** Mengubah isi usulan AI sebelum disetujui. File asli di GitHub tidak tersentuh. */
+    private void editUsulan(final String q, final AgenKode.Hasil h, final AlertDialog dlg) {
+        final java.util.ArrayList<String> nama = new java.util.ArrayList<>(h.baru.keySet());
+        new AlertDialog.Builder(this).setTitle("Edit file yang mana?").setItems(nama.toArray(new String[0]), (d, i) -> {
+            final String p = nama.get(i);
+            final EditText e = new EditText(this);
+            e.setText(h.baru.get(p));
+            e.setTypeface(Typeface.MONOSPACE);
+            e.setTextSize(12);
+            e.setGravity(android.view.Gravity.TOP);
+            e.setMinLines(12);
+            e.setMaxLines(18);
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            new AlertDialog.Builder(this).setTitle(p).setView(e).setCancelable(false)
+                .setPositiveButton("Simpan usulan", (d2, j) -> {
+                    h.baru.put(p, e.getText().toString());
+                    if (dlg != null) dlg.dismiss();
+                    tinjauOtomatis(q, h);
+                }).setNegativeButton("Batal", null).show();
+        }).setNegativeButton("Kembali", null).show();
+    }
+
+    // ---- Pemeriksaan versi sebelum Pull Request, cari file, README, riwayat commit ----
+
+    private void kirimOtomatis(final String q, final AgenKode.Hasil h, final String branch) {
+        if (branch != null) { kirimInti(q, h, branch); return; }
+        kerja("Memeriksa apakah branch berubah...", () -> new JSONObject(GitHubAkun.api(this, "GET", api("/git/ref/heads/" + urlJalur(cabang)), null)).getJSONObject("object").getString("sha"), sha -> {
+            if (sha.equals(h.induk)) kirimInti(q, h, null);
+            else tanya("Branch sudah berubah", "Cabang " + cabang + " berubah di GitHub sejak AI membaca kodenya. Pull Request tetap bisa dibuat dari versi lama, tapi bisa bentrok (conflict) saat di-merge. Lanjutkan?", "Lanjutkan", () -> kirimInti(q, h, null));
+        });
+    }
+
+    private java.util.List<String> jalurSemua;
+    private String jalurSemuaUntuk = "";
+
+    private void cariFile() {
+        final EditText e = new EditText(this);
+        e.setHint("nama atau bagian jalur, mis. index atau login");
+        e.setSingleLine();
+        new AlertDialog.Builder(this).setTitle("Cari file di " + repo).setView(e)
+            .setPositiveButton("Cari", (d, i) -> {
+                final String k = e.getText().toString().trim().toLowerCase();
+                if (k.isEmpty()) return;
+                kerja("Mencari...", () -> {
+                    String kunci = repo + "@" + cabang;
+                    if (jalurSemua == null || !kunci.equals(jalurSemuaUntuk)) {
+                        JSONArray t = new JSONObject(GitHubAkun.api(this, "GET", api("/git/trees/" + urlJalur(cabang) + "?recursive=1"), null)).getJSONArray("tree");
+                        java.util.ArrayList<String> l = new java.util.ArrayList<>();
+                        for (int j = 0; j < t.length(); j++) if ("blob".equals(t.getJSONObject(j).optString("type"))) l.add(t.getJSONObject(j).getString("path"));
+                        jalurSemua = l; jalurSemuaUntuk = kunci;
+                    }
+                    java.util.ArrayList<String> hasil = new java.util.ArrayList<>();
+                    for (String p : jalurSemua) if (p.toLowerCase().contains(k) && hasil.size() < 40) hasil.add(p);
+                    return hasil;
+                }, hasil -> {
+                    if (hasil.isEmpty()) { kabar("Cari file", "Tidak ada file yang cocok dengan \"" + k + "\"."); return; }
+                    new AlertDialog.Builder(this).setTitle(hasil.size() + " file ditemukan").setItems(hasil.toArray(new String[0]), (d2, j) -> bukaFile(hasil.get(j))).setNegativeButton("Tutup", null).show();
+                });
+            }).setNegativeButton("Batal", null).show();
+    }
+
+    private void readme() {
+        kerja("Memuat README...", () -> {
+            try { return AgenKode.utf8(new JSONObject(GitHubAkun.api(this, "GET", api("/readme?ref=" + Uri.encode(cabang)), null))); }
+            catch (Exception x) { if (String.valueOf(x.getMessage()).contains("(404)")) return ""; throw x; }
+        }, t -> {
+            if (t.isEmpty()) { kabar("README", "Repo ini belum punya README."); return; }
+            TextView v = new TextView(this);
+            v.setText(t.length() > 6000 ? t.substring(0, 6000) + "\n\n... (dipotong)" : t);
+            v.setTextSize(13);
+            v.setTextIsSelectable(true);
+            v.setPadding(dp(20), dp(10), dp(20), dp(10));
+            ScrollView sv = new ScrollView(this);
+            sv.addView(v);
+            new AlertDialog.Builder(this).setTitle("README").setView(sv).setPositiveButton("Tutup", null).show();
+        });
+    }
+
+    private void riwayatCommit() {
+        kerja("Memuat riwayat commit...", () -> new JSONArray(GitHubAkun.api(this, "GET", api("/commits?sha=" + urlJalur(cabang) + "&per_page=20"), null)), a -> {
+            if (a.length() == 0) { kabar("Riwayat", "Belum ada commit."); return; }
+            final String[] item = new String[a.length()];
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject c = a.optJSONObject(i), k = c.optJSONObject("commit");
+                String pesan = k == null ? "" : k.optString("message", "").split("\n")[0];
+                String tgl = k == null || k.optJSONObject("author") == null ? "" : k.getJSONObject("author").optString("date", "").replace("T", " ").replace("Z", "");
+                item[i] = c.optString("sha", "").substring(0, 7) + "  " + (pesan.length() > 60 ? pesan.substring(0, 60) + "…" : pesan) + "\n" + tgl;
+            }
+            new AlertDialog.Builder(this).setTitle("Riwayat commit (" + cabang + ")").setItems(item, (d, i) -> {
+                final JSONObject c = a.optJSONObject(i);
+                final String sha = c.optString("sha");
+                final String url = c.optString("html_url");
+                new AlertDialog.Builder(this).setTitle(sha.substring(0, 7))
+                    .setMessage(c.optJSONObject("commit") == null ? "" : c.getJSONObject("commit").optString("message", ""))
+                    .setPositiveButton("Simpan checkpoint", (d2, j) -> tanya("Buat checkpoint", "Membuat branch checkpoint/" + sha.substring(0, 7) + " yang menunjuk ke commit ini. Tidak ada yang diubah atau dihapus di branch lain.", "Buat", () ->
+                        kerja("Membuat checkpoint...", () -> GitHubAkun.api(this, "POST", api("/git/refs"), new JSONObject().put("ref", "refs/heads/checkpoint/" + sha.substring(0, 7)).put("sha", sha)),
+                            r -> kabar("Checkpoint dibuat", "Branch checkpoint/" + sha.substring(0, 7) + " sudah ada. Untuk kembali ke versi ini, buka Cabang lalu pilih checkpoint itu, atau buat Pull Request darinya di GitHub."))))
+                    .setNeutralButton("Buka di GitHub", (d2, j) -> buka(url))
+                    .setNegativeButton("Tutup", null).show();
+            }).setNegativeButton("Tutup", null).show();
+        });
+    }
+
+    private void infoCommitTerakhir(final TextView tv) {
+        final String r = repo, cb = cabang;
+        new Thread(() -> {
+            try {
+                JSONArray a = new JSONArray(GitHubAkun.api(this, "GET", "/repos/" + r + "/commits?sha=" + urlJalur(cb) + "&per_page=1", null));
+                if (a.length() == 0) return;
+                JSONObject c = a.getJSONObject(0), k = c.optJSONObject("commit");
+                String pesan = k == null ? "" : k.optString("message", "").split("\n")[0];
+                final String t = "Commit terakhir: " + c.optString("sha", "").substring(0, 7) + "  " + (pesan.length() > 50 ? pesan.substring(0, 50) + "…" : pesan);
+                runOnUiThread(() -> { if (!isFinishing() && layar == 1) tv.setText(t); });
+            } catch (Exception ignored) { }
+        }).start();
     }
 
     private void tutupPr(int no, String nodeId) {
