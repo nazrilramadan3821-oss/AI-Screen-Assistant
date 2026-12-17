@@ -783,6 +783,7 @@ public class GitHubActivity extends Activity {
                 kartu(ikon + "  " + r.optString("display_title", r.optString("name")) + "\n" + r.optString("head_branch") + "  ·  " + r.optString("created_at").replace("T", " ").replace("Z", ""),
                     "Buka", () -> buka(url), null, null);
             }
+            tombol("🌐 Buka situs (versi terbaru)", () -> bukaSitusTerbaru(false));
             tombol("Muat ulang", this::aktivitas);
         });
     }
@@ -925,7 +926,12 @@ public class GitHubActivity extends Activity {
 
     private void merge(int no) {
         kerja("Menggabungkan #" + no + "...", () -> GitHubAkun.api(this, "PUT", api("/pulls/" + no + "/merge"), new JSONObject().put("merge_method", "squash")),
-            r -> { kabar("Selesai", "Pull Request #" + no + " sudah digabung."); aktivitas(); });
+            r -> {
+                new AlertDialog.Builder(this).setTitle("Selesai").setMessage("Pull Request #" + no + " sudah digabung. Kalau repo ini memakai GitHub Pages, ketuk tombol di bawah: aplikasi menunggu situsnya selesai dibangun, lalu membukanya dengan tautan baru supaya tidak tampil versi lama dari cache.")
+                    .setPositiveButton("Buka situs terbaru", (d, i) -> bukaSitusTerbaru(true))
+                    .setNegativeButton("Tutup", null).show();
+                aktivitas();
+            });
     }
 
     // ---- Obrolan: tanya jawab berkelanjutan tentang repo; AI boleh membaca file, perubahan tetap lewat persetujuan ----
@@ -1160,6 +1166,39 @@ mulaiAgen(q));
         else tinjauOtomatis(h.q, h);
     }
 
+    /** Tambahan ?v=waktu supaya browser tidak memakai halaman lama dari cache (GitHub Pages menyimpan cache sampai 10 menit). */
+    private static String urlSegar(String url) {
+        String dasar = url.replaceAll("[?&]v=\\d+", "");
+        return dasar + (dasar.contains("?") ? "&" : "?") + "v=" + System.currentTimeMillis();
+    }
+
+    /** Membuka situs GitHub Pages repo ini. tunggu = tunggu dulu sampai build Pages selesai (sampai 3 menit). */
+    private void bukaSitusTerbaru(final boolean tunggu) {
+        kerja(tunggu ? "Menunggu GitHub Pages selesai membangun situs...\n(sampai 3 menit)" : "Menyiapkan tautan...", () -> {
+            String url;
+            try { url = new JSONObject(GitHubAkun.api(this, "GET", api("/pages"), null)).getString("html_url"); }
+            catch (Exception x) { if (String.valueOf(x.getMessage()).contains("(404)")) throw new Exception("Repo ini belum memakai GitHub Pages."); throw x; }
+            if (tunggu) {
+                try {
+                    boolean pernahBerjalan = false;
+                    for (int i = 0; i < 30; i++) {
+                        JSONArray runs = new JSONObject(GitHubAkun.api(this, "GET", api("/actions/runs?per_page=6"), null)).getJSONArray("workflow_runs");
+                        boolean berjalan = false;
+                        for (int j = 0; j < runs.length(); j++) {
+                            JSONObject r = runs.getJSONObject(j);
+                            if (r.optString("name").toLowerCase().contains("pages") && !"completed".equals(r.optString("status"))) berjalan = true;
+                        }
+                        if (berjalan) pernahBerjalan = true;
+                        else if (pernahBerjalan || i >= 2) break;
+                        Thread.sleep(6000);
+                    }
+                } catch (InterruptedException ie) { throw ie; }
+                catch (Exception ignored) { Thread.sleep(15000); }   // token tanpa izin Actions: beri waktu sebentar saja
+            }
+            return url;
+        }, url -> buka(urlSegar(url)));
+    }
+
     private void pages() {
         kerja("Memeriksa GitHub Pages...", () -> new JSONObject(GitHubAkun.api(this, "GET", api("/pages"), null)), p -> {
             String url = p.optString("html_url");
@@ -1168,7 +1207,7 @@ mulaiAgen(q));
                 .setMessage("Alamat: " + url + "\nStatus: " + p.optString("status", "tidak diketahui")
                     + (src == null ? "" : "\nSumber: branch " + src.optString("branch") + ", folder " + src.optString("path"))
                     + "\n\nUntuk memperbaiki situsnya, buka file HTML, CSS, atau JS di repo ini lalu pakai Perbaiki dengan AI.")
-                .setPositiveButton("Buka situs", (d, i) -> buka(url)).setNegativeButton("Tutup", null).show();
+                .setPositiveButton("Buka situs", (d, i) -> buka(urlSegar(url))).setNegativeButton("Tutup", null).show();
         });
     }
 
