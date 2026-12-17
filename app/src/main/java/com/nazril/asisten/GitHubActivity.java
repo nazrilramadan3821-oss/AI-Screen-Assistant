@@ -286,7 +286,7 @@ public class GitHubActivity extends Activity {
             teks(repo + "/" + p + "  ·  cabang " + cabang, 17);
             if (p.isEmpty()) infoCommitTerakhir(teks("", 13));
             if (p.isEmpty()) {
-                statusAgen = teks(VideoAiService.berjalan && AgenKode.menunggu ? "🤖 AI bekerja: " + VideoAiService.pct + "%  " + VideoAiService.pesan : "", 13);
+                statusAgen = teks(VideoAiService.berjalan && AgenKode.menunggu ? (VideoAiService.jumlahAntre() > 0 ? "⏳ Menunggu tugas AI lain selesai: " + VideoAiService.pesan : "🤖 AI bekerja: " + VideoAiService.pct + "%  " + VideoAiService.pesan) : "", 13);
             }
             if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", () -> otomatis(null));
             if (p.isEmpty()) tombol("💬 Obrolan dengan AI tentang repo ini", this::layarObrolan);
@@ -1116,7 +1116,7 @@ mulaiAgen(q));
 
     @Override protected void onResume() {
         super.onResume();
-        VideoAiService.pasangPendengar(pendengarAgen);
+        VideoAiService.pasangPendengar(GitHubActivity.class, pendengarAgen);
         cekHasilAgen();
     }
 
@@ -1128,11 +1128,16 @@ mulaiAgen(q));
     private void mulaiAgen(final String q) {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 91);
+        if (AgenKode.menunggu) {
+            kabar("Masih ada tugas kode", "Tugas kode sebelumnya belum selesai atau belum kamu tinjau. Selesaikan atau tinjau dulu, lalu kirim tugas berikutnya.");
+            return;
+        }
         final Context app = getApplicationContext();
         final String r = repo, cb = cabang;
         AgenKode.terakhir = null;
         AgenKode.menunggu = true;
-        boolean jalan = VideoAiService.mulai(app, "AI menulis kode: " + r, GitHubActivity.class, cbk -> {
+        final boolean antre = VideoAiService.berjalan;
+        int jalan = VideoAiService.antri(app, "AI menulis kode: " + r, GitHubActivity.class, cbk -> {
             VideoAi.batal = false;
             AgenKode.Hasil h = new AgenKode(app, r, cb, new AgenKode.Lapor() {
                 @Override public void kemajuan(int pct, String pesan) { cbk.onProgress(pct, pesan); }
@@ -1141,9 +1146,16 @@ mulaiAgen(q));
             AgenKode.terakhir = h;
             return h.kosong() ? "Tidak ada perubahan. " + h.catatan : h.jumlahFile() + " file siap ditinjau. Ketuk untuk melihat dan menyetujui.";
         });
-        if (!jalan) {
+        if (jalan < 0) {
             AgenKode.menunggu = false;
-            kabar("Masih sibuk", "Ada tugas AI lain yang berjalan (video atau kode). Tunggu selesai, atau batalkan dari notifikasinya.");
+            kabar("Tidak bisa mulai", "Sistem menolak menjalankan tugas di latar belakang. Coba lagi.");
+            return;
+        }
+        if (antre) {
+            if (statusAgen != null) statusAgen.setText("⏳ Menunggu tugas AI lain selesai...");
+            new AlertDialog.Builder(this).setTitle("Masuk antrean")
+                .setMessage("Ada tugas AI lain yang sedang berjalan (mis. membuat video). Tugas kode ini menunggu giliran dan jalan otomatis setelah itu selesai. Kamu diberi tahu lewat notifikasi.\n\nBelum ada yang diubah di GitHub sebelum kamu setuju.")
+                .setPositiveButton("OK", null).show();
             return;
         }
         if (statusAgen != null) statusAgen.setText("🤖 AI mulai bekerja...");
@@ -1156,7 +1168,7 @@ mulaiAgen(q));
         if (!AgenKode.menunggu || sibuk) return;
         boolean[] ok = new boolean[1];
         String[] msg = new String[1];
-        if (!VideoAiService.konsumsiHasil(ok, msg)) return;
+        if (!VideoAiService.konsumsiHasil(GitHubActivity.class, ok, msg)) return;
         AgenKode.menunggu = false;
         if (statusAgen != null) statusAgen.setText("");
         final AgenKode.Hasil h = AgenKode.terakhir;

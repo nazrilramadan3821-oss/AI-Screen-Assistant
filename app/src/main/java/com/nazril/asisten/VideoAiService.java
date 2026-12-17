@@ -14,6 +14,9 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Menjalankan satu tugas panjang (naskah, gambar, atau render video) sebagai foreground service supaya tidak mati
@@ -47,6 +50,11 @@ public class VideoAiService extends Service {
   private static volatile String judulTugas = "";
   private static volatile Class<?> layarTujuan = VideoAiActivity.class;   // layar yang dibuka saat notifikasi diketuk
   private static volatile Pendengar pendengar;
+  private static volatile Class<?> pendengarLayar;   // null = menerima apa saja (cara lama)
+  /** Tugas yang menunggu giliran (hanya lewat antri()). */
+  private static final ArrayDeque<Object[]> antrean = new ArrayDeque<>();
+  /** Hasil yang belum dilihat, per layar pemilik tugas, supaya hasil satu layar tidak diambil layar lain. */
+  private static final Map<Class<?>, Object[]> hasilLayar = new HashMap<>();
   private static final Handler utama = new Handler(Looper.getMainLooper());
 
   /** Status yang bisa dibaca layar saat dibuka kembali. */
@@ -54,19 +62,40 @@ public class VideoAiService extends Service {
   public static volatile int pct = 0;
   public static volatile String pesan = "";
   /** Hasil tugas terakhir yang belum dilihat layar (layar membaca lalu menurunkan flag lewat konsumsiHasil). */
-  private static volatile boolean adaHasil = false;
-  private static volatile boolean hasilOk = false;
-  private static volatile String hasilPesan = "";
+  public static void pasangPendengar(Pendengar p) { pendengarLayar = null; pendengar = p; }
 
-  public static void pasangPendengar(Pendengar p) { pendengar = p; }
+  /** Pendengar khusus satu layar: hanya menerima kemajuan dan hasil tugas milik layar itu. */
+  public static void pasangPendengar(Class<?> layar, Pendengar p) { pendengarLayar = p == null ? null : layar; pendengar = p; }
 
-  /** true jika ada hasil yang belum dibaca; mengisi ok/pesan lewat array dua elemen. */
+  /** true jika ada hasil yang belum dibaca (dari layar mana pun, cara lama); mengisi ok/pesan lewat array dua elemen. */
   public static synchronized boolean konsumsiHasil(boolean[] ok, String[] msg) {
-    if (!adaHasil) return false;
-    adaHasil = false;
-    ok[0] = hasilOk;
-    msg[0] = hasilPesan;
+    if (hasilLayar.isEmpty()) return false;
+    Class<?> k = hasilLayar.keySet().iterator().next();
+    return konsumsiHasil(k, ok, msg);
+  }
+
+  /** Seperti di atas, tetapi hanya hasil tugas milik layar ini. */
+  public static synchronized boolean konsumsiHasil(Class<?> layar, boolean[] ok, String[] msg) {
+    Object[] h = hasilLayar.remove(layar);
+    if (h == null) return false;
+    ok[0] = (Boolean) h[0];
+    msg[0] = (String) h[1];
     return true;
+  }
+
+  /** Jumlah tugas yang menunggu giliran. */
+  public static synchronized int jumlahAntre() { return antrean.size(); }
+
+  /**
+   * Seperti mulai(), tetapi kalau masih ada tugas berjalan, tugas ini menunggu giliran dan jalan otomatis setelah yang berjalan selesai.
+   * 0 = langsung jalan, 1 = masuk antrean, -1 = ditolak sistem.
+   */
+  public static synchronized int antri(Context c, String judul, Class<?> layar, Tugas t) {
+    if (berjalan) {
+      antrean.add(new Object[]{judul, layar, t});
+      return 1;
+    }
+    return mulai(c, judul, layar, t) ? 0 : -1;
   }
 
   /** Memulai tugas; notifikasi membuka VideoAiActivity. */
@@ -78,7 +107,7 @@ public class VideoAiService extends Service {
     berjalan = true;
     pct = 0;
     pesan = judul;
-    adaHasil = false;
+    hasilLayar.remove(layar == null ? VideoAiActivity.class : layar);
     menunggu = t;
     judulTugas = judul;
     layarTujuan = layar == null ? VideoAiActivity.class : layar;
@@ -123,25 +152,38 @@ public class VideoAiService extends Service {
       stopSelf();
       return START_NOT_STICKY;
     }
-    final String judul = judulTugas;
+    final String judul0 = judulTugas;
+    final Class<?> layar0 = layarTujuan;
     new Thread(() -> {
-      PowerManager.WakeLock wl = null;
-      try {
-        wl = ((PowerManager) getSystemService(Context.POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "videoai:render");
-        wl.acquire(60L * 60L * 1000L);
-      } catch (Throwable ignored) {}
-      boolean ok = false;
-      String hasil;
-      try {
-        hasil = t.jalankan((p, m) -> kemajuan(judul, p, m));
-        ok = true;
-      } catch (Throwable e) {
-        String m = e.getMessage();
-        hasil = "Gagal: " + (m == null ? e.getClass().getSimpleName() : m);
-      } finally {
-        try { if (wl != null && wl.isHeld()) wl.release(); } catch (Throwable ignored) {}
+      Tugas tt = t;
+      String judul = judul0;
+      Class<?> layar = layar0;
+      while (tt != null) {
+        PowerManager.WakeLock wl = null;
+        try {
+          wl = ((PowerManager) getSystemService(Context.POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "videoai:render");
+          wl.acquire(60L * 60L * 1000L);
+        } catch (Throwable ignored) {}
+        boolean ok = false;
+        String hasil;
+        final String j = judul;
+        try {
+          hasil = tt.jalankan((p, m) -> kemajuan(j, p, m));
+          ok = true;
+        } catch (Throwable e) {
+          String m = e.getMessage();
+          hasil = "Gagal: " + (m == null ? e.getClass().getSimpleName() : m);
+        } finally {
+          try { if (wl != null && wl.isHeld()) wl.release(); } catch (Throwable ignored) {}
+        }
+        Object[] lanjut = selesai(judul, layar, ok, hasil);
+        if (lanjut == null) { tt = null; continue; }
+        judul = (String) lanjut[0];
+        layar = (Class<?>) lanjut[1];
+        tt = (Tugas) lanjut[2];
+        VideoAi.batal = false;
+        try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(ID_PROSES, notif(judul, 0, "Memulai...")); } catch (Throwable ignored) {}
       }
-      selesai(judul, ok, hasil);
     }, "VideoAiService").start();
     return START_NOT_STICKY;
   }
@@ -150,7 +192,8 @@ public class VideoAiService extends Service {
     pct = p;
     pesan = m == null ? "" : m;
     final Pendengar l = pendengar;
-    if (l != null) utama.post(() -> l.onKemajuan(p, pesan));
+    final Class<?> pl = pendengarLayar;
+    if (l != null && (pl == null || pl == layarTujuan)) utama.post(() -> l.onKemajuan(p, pesan));
     long now = System.currentTimeMillis();
     if (now - terakhirNotif > 1000) {
       terakhirNotif = now;
@@ -159,21 +202,31 @@ public class VideoAiService extends Service {
     }
   }
 
-  private void selesai(String judul, final boolean ok, final String hasil) {
+  /** Mengembalikan tugas berikutnya dari antrean ({judul, layar, tugas}), atau null kalau service boleh berhenti. */
+  private Object[] selesai(String judul, Class<?> layar, final boolean ok, final String hasil) {
+    final Object[] berikut;
+    final Pendengar l;
+    final Class<?> pl;
     synchronized (VideoAiService.class) {
-      hasilOk = ok;
-      hasilPesan = hasil;
-      adaHasil = true;
-      berjalan = false;
+      hasilLayar.put(layar == null ? VideoAiActivity.class : layar, new Object[]{ok, hasil});
+      berikut = antrean.poll();
+      if (berikut != null) {       // berjalan tetap true: tugas berikut langsung jalan di thread yang sama
+        judulTugas = (String) berikut[0];
+        layarTujuan = berikut[1] == null ? VideoAiActivity.class : (Class<?>) berikut[1];
+        pct = 0;
+        pesan = judulTugas;
+      } else berjalan = false;
+      l = pendengar;
+      pl = pendengarLayar;
     }
-    stopForeground(true);
-    final Pendengar l = pendengar;
-    if (l != null) {
+    final Class<?> tujuan = layar == null ? VideoAiActivity.class : layar;
+    if (berikut == null) stopForeground(true);
+    if (l != null && (pl == null || pl == tujuan)) {
       utama.post(() -> l.onSelesai(ok, hasil));
     } else {
-      // layar sedang tidak terbuka: beri tahu lewat notifikasi
+      // layar pemilik tugas sedang tidak terbuka: beri tahu lewat notifikasi
       try {
-        Intent buka = new Intent(this, layarTujuan).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Intent buka = new Intent(this, tujuan).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 0, buka, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, KANAL) : new Notification.Builder(this);
         b.setSmallIcon(android.R.drawable.stat_sys_download_done)
@@ -184,7 +237,8 @@ public class VideoAiService extends Service {
         ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(ID_HASIL, b.build());
       } catch (Throwable ignored) {}
     }
-    stopSelf();
+    if (berikut == null) { stopSelf(); return null; }
+    return berikut;
   }
 
   // ------------------------------------------------------------------ notifikasi

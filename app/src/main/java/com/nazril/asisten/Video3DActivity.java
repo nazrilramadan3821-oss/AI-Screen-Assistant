@@ -209,11 +209,11 @@ public class Video3DActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume();
-    VideoAiService.pasangPendengar(pend);
+    VideoAiService.pasangPendengar(getClass(), pend);
     if (!shotAktif.isEmpty() && baris.isEmpty()) tampilkanDaftar();
     boolean[] ok = {false};
     String[] msg = {null};
-    if (VideoAiService.konsumsiHasil(ok, msg)) {
+    if (VideoAiService.konsumsiHasil(getClass(), ok, msg)) {
       tangani(ok[0], msg[0]);
     } else if (sibuk()) {
       atur(true, VideoAiService.pesan);
@@ -238,7 +238,7 @@ public class Video3DActivity extends Activity {
       status.setText(msg);
     }
     @Override public void onSelesai(boolean ok, String pesan) {
-      VideoAiService.konsumsiHasil(new boolean[1], new String[1]);
+      VideoAiService.konsumsiHasil(getClass(), new boolean[1], new String[1]);
       tangani(ok, pesan);
     }
   };

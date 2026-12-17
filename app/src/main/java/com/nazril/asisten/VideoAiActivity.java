@@ -220,12 +220,12 @@ public class VideoAiActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume();
-    VideoAiService.pasangPendengar(pend);
+    VideoAiService.pasangPendengar(getClass(), pend);
     if (proyek == null && proyekAktif != null) { proyek = proyekAktif; terapkanProyekKeUi(); }
     if (proyek == null && !sibuk()) bukaTerakhir();
     boolean[] ok = {false};
     String[] msg = {null};
-    if (VideoAiService.konsumsiHasil(ok, msg)) {
+    if (VideoAiService.konsumsiHasil(getClass(), ok, msg)) {
       tangani(ok[0], msg[0]);
     } else if (sibuk()) {
       atur(true, VideoAiService.pesan);
@@ -247,7 +247,7 @@ public class VideoAiActivity extends Activity {
       status.setText(msg);
     }
     @Override public void onSelesai(boolean ok, String pesan) {
-      VideoAiService.konsumsiHasil(new boolean[1], new String[1]);   // hasil sudah ditangani di sini
+      VideoAiService.konsumsiHasil(getClass(), new boolean[1], new String[1]);   // hasil sudah ditangani di sini
       tangani(ok, pesan);
     }
   };

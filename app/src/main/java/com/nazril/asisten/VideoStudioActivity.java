@@ -283,14 +283,14 @@ public class VideoStudioActivity extends Activity {
 
   @Override protected void onResume() {
     super.onResume();
-    VideoAiService.pasangPendengar(pend);
+    VideoAiService.pasangPendengar(getClass(), pend);
     if (VideoAiService.berjalan) {
       atur(true, VideoAiService.pesan);
       bar.setProgress(VideoAiService.pct);
     } else {
       boolean[] ok = new boolean[1];
       String[] msg = new String[1];
-      if (VideoAiService.konsumsiHasil(ok, msg)) tangani(ok[0], msg[0]);
+      if (VideoAiService.konsumsiHasil(getClass(), ok, msg)) tangani(ok[0], msg[0]);
     }
   }
 
@@ -310,7 +310,7 @@ public class VideoStudioActivity extends Activity {
       status.setText(msg);
     }
     @Override public void onSelesai(boolean ok, String pesan) {
-      VideoAiService.konsumsiHasil(new boolean[1], new String[1]);
+      VideoAiService.konsumsiHasil(getClass(), new boolean[1], new String[1]);
       tangani(ok, pesan);
     }
   };
