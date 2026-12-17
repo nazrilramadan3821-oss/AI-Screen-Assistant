@@ -388,6 +388,7 @@ public class GitHubActivity extends Activity {
             }
             ringkas.append("• ").append(p).append(h.asli.get(p).isEmpty() ? "  (baru)" : "").append("  +").append(tambah).append(" −").append(hapus).append('\n');
         }
+        for (String p : h.hapus.keySet()) ringkas.append("• ").append(p).append("  (DIHAPUS)\n");
         TextView t1 = new TextView(this);
         t1.setText(ringkas.toString().trim());
         t1.setTextSize(14);
@@ -414,9 +415,9 @@ public class GitHubActivity extends Activity {
         badan.addView(edit, jarak(4, 4));
         ScrollView s = new ScrollView(this);
         s.addView(badan);
-        dlg[0] = new AlertDialog.Builder(this).setTitle(h.baru.size() + " file akan diubah").setView(s).setCancelable(false)
-            .setPositiveButton("Tes build dulu", (d, i) -> pilihWorkflow(q, h))
-            .setNeutralButton("Langsung Pull Request", (d, i) -> kirimOtomatis(q, h, null))
+        dlg[0] = new AlertDialog.Builder(this).setTitle(h.jumlahFile() + " file akan diubah").setView(s).setCancelable(false)
+            .setPositiveButton("Tes build dulu", (d, i) -> konfirmasiHapus(h, () -> pilihWorkflow(q, h)))
+            .setNeutralButton("Langsung Pull Request", (d, i) -> konfirmasiHapus(h, () -> kirimOtomatis(q, h, null)))
             .setNegativeButton("Buang", null).show();
     }
 
@@ -786,6 +787,13 @@ public class GitHubActivity extends Activity {
         });
     }
 
+    /** Penghapusan file selalu butuh persetujuan tersendiri, dengan daftar jelas. */
+    private void konfirmasiHapus(AgenKode.Hasil h, Runnable lanjut) {
+        if (h.hapus.isEmpty()) { lanjut.run(); return; }
+        tanya("Hapus " + h.hapus.size() + " file?", "AI mengusulkan menghapus:\n\n" + android.text.TextUtils.join("\n", h.hapus.keySet())
+            + "\n\nFile baru benar-benar hilang dari cabang setelah Pull Request di-merge. Isinya tetap ada di riwayat Git.", "Setuju hapus", lanjut);
+    }
+
     /** Mengubah isi usulan AI sebelum disetujui. File asli di GitHub tidak tersentuh. */
     private void editUsulan(final String q, final AgenKode.Hasil h, final AlertDialog dlg) {
         final java.util.ArrayList<String> nama = new java.util.ArrayList<>(h.baru.keySet());
@@ -1125,7 +1133,7 @@ mulaiAgen(q));
                 @Override public boolean batal() { return VideoAi.batal; }
             }).susun(q);
             AgenKode.terakhir = h;
-            return h.baru.isEmpty() ? "Tidak ada perubahan. " + h.catatan : h.baru.size() + " file siap ditinjau. Ketuk untuk melihat dan menyetujui.";
+            return h.kosong() ? "Tidak ada perubahan. " + h.catatan : h.jumlahFile() + " file siap ditinjau. Ketuk untuk melihat dan menyetujui.";
         });
         if (!jalan) {
             AgenKode.menunggu = false;
@@ -1148,7 +1156,7 @@ mulaiAgen(q));
         final AgenKode.Hasil h = AgenKode.terakhir;
         if (!ok[0] || h == null) { kabar("AI gagal", msg[0] == null ? "Tidak diketahui" : msg[0]); return; }
         repo = h.repo; cabang = h.cabang;
-        if (h.baru.isEmpty()) kabar("Tidak ada perubahan", h.catatan);
+        if (h.kosong()) kabar("Tidak ada perubahan", h.catatan);
         else tinjauOtomatis(h.q, h);
     }
 

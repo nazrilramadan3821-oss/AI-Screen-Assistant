@@ -37,6 +37,33 @@ final class UjiWeb {
     + "L.forEach(function(e){try{var h=e.getAttribute('href');if(e.tagName==='A'&&h&&h.charAt(0)!=='#')return;if(e.tagName==='INPUT'||e.tagName==='SELECT'||e.tagName==='TEXTAREA')return;e.click()}catch(x){o.err.push('klik \"'+nm(e)+'\": '+x.message)}});"
     + "o.sesudah=tx();return JSON.stringify(o)})()";
 
+  /** Memeriksa sintaks JavaScript lewat WebView. "OK", pesan error, atau null kalau tidak bisa diperiksa. */
+  static String sintaksJs(final Context c, final String src) {
+    final String[] hasil = {null};
+    final CountDownLatch kunci = new CountDownLatch(1);
+    final Handler h = new Handler(Looper.getMainLooper());
+    final WebView[] wv = {null};
+    h.post(() -> {
+      try {
+        final WebView w = new WebView(c.getApplicationContext());
+        wv[0] = w;
+        w.getSettings().setJavaScriptEnabled(true);
+        w.getSettings().setBlockNetworkLoads(true);
+        w.setWebViewClient(new WebViewClient() {
+          @Override public void onPageFinished(WebView v, String u) {
+            String js = "(function(){try{new Function(" + JSONObject.quote(src) + ");return 'OK'}catch(e){return String(e.message)}})()";
+            v.evaluateJavascript(js, val -> { hasil[0] = val; kunci.countDown(); });
+          }
+        });
+        w.loadDataWithBaseURL("https://uji.invalid/", "<html></html>", "text/html", "utf-8", null);
+      } catch (Throwable e) { kunci.countDown(); }
+    });
+    try { kunci.await(10, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+    h.post(() -> { try { if (wv[0] != null) wv[0].destroy(); } catch (Throwable ignored) {} });
+    if (hasil[0] == null || hasil[0].equals("null")) return null;
+    try { return new JSONArray("[" + hasil[0] + "]").getString(0); } catch (Exception e) { return null; }
+  }
+
   static String uji(final Context c, final String html) {
     final String[] hasil = {null};
     final CountDownLatch kunci = new CountDownLatch(1);
