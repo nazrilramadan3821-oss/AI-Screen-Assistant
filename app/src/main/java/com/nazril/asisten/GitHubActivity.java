@@ -225,7 +225,7 @@ public class GitHubActivity extends Activity {
     private Button tombolAtas() {
         Button b = new Button(this);
         b.setAllCaps(false);
-        b.setText("✨ Perbaiki otomatis (AI cari filenya sendiri)");
+        b.setText("✨ Suruh AI ngoding (perbaiki atau buat fitur)");
         b.setOnClickListener(x -> { if (!sibuk) otomatis(); });
         return b;
     }
@@ -247,8 +247,8 @@ public class GitHubActivity extends Activity {
 
     private void otomatis() {
         EditText e = new EditText(this);
-        e.setHint("contoh: tombol kirim di halaman chat tidak bisa diklik");
-        new AlertDialog.Builder(this).setTitle("Apa yang mau diperbaiki?").setView(e)
+        e.setHint("contoh: buatkan halaman profil dengan foto dan nama");
+        new AlertDialog.Builder(this).setTitle("Mau dibuatkan atau diperbaiki apa?").setView(e)
             .setMessage("AI akan melihat daftar file di " + repo + ", memilih sampai 3 file, lalu isi file itu (dan potongan hasil pencarian) dikirim ke server NIKO dan layanan AI-nya. File seperti .env dan keystore dilewati, tapi jangan pakai ini kalau ada password di dalam kode.\n\nBelum ada yang diubah di GitHub sebelum kamu setuju.")
             .setPositiveButton("Mulai", (d, i) -> {
                 String q = e.getText().toString().trim();
@@ -309,17 +309,32 @@ public class GitHubActivity extends Activity {
         StringBuilder cocok = new StringBuilder();
         for (int i = 0; i < Math.min(8, urut.size()); i++) if (skor.getOrDefault(urut.get(i), 0) > 0)
             cocok.append(urut.get(i)).append(" (").append(skor.get(urut.get(i))).append(" kata cocok di isinya)\n");
-        java.util.List<String> pilih = GitHubKode.pilihan(ai("Pilih maksimal 3 file yang paling mungkin perlu diubah untuk permintaan ini. "
-            + "Balas HANYA jalur file, satu per baris, persis seperti di daftar.\nPermintaan: " + q + "\nHasil pencarian isi:\n" + cocok + "Daftar file:\n" + daftar), ada.keySet(), 3);
-        if (pilih.isEmpty()) throw new Exception("AI tidak menemukan file yang cocok. Coba jelaskan lebih detail, misalnya sebut nama halaman atau fiturnya.");
+        String rencana = ai("Pilih maksimal 3 file yang perlu diubah untuk permintaan ini, dan kalau perlu file baru, maksimal 2. "
+            + "Balas HANYA jalur file, satu per baris. File yang sudah ada: persis seperti di daftar. File baru: tulis BARU: jalur/nama.ext.\nPermintaan: " + q + "\nHasil pencarian isi:\n" + cocok + "Daftar file:\n" + daftar);
+        java.util.List<String> pilih = GitHubKode.pilihan(rencana, ada.keySet(), 3);
+        // Cek terhadap SEMUA jalur di repo, supaya "file baru" tidak pernah menimpa file yang ada.
+        java.util.Set<String> semuaJalur = new java.util.HashSet<>();
+        for (int i = 0; i < semua.length(); i++) semuaJalur.add(semua.getJSONObject(i).getString("path"));
+        java.util.List<String> baruDibuat = pohon.optBoolean("truncated") ? new java.util.ArrayList<String>() : GitHubKode.fileBaru(rencana, semuaJalur, 2);
+        if (pilih.isEmpty() && baruDibuat.isEmpty()) throw new Exception("AI tidak menemukan file yang cocok. Coba jelaskan lebih detail, misalnya sebut nama halaman atau fiturnya.");
         StringBuilder catatan = new StringBuilder();
+        for (String p : baruDibuat) {
+            String isiBaru = ai("Tulis isi lengkap file baru \"" + p + "\" untuk permintaan ini. Ringkas, di bawah 250 baris. Balas HANYA kodenya.\nPermintaan: " + q
+                + "\nFile lain yang ikut dibuat atau diubah: " + pilih + " " + baruDibuat)
+                .replaceAll("^\\s*```[a-zA-Z]*\\s*", "").replaceAll("\\s*```\\s*$", "").trim();
+            if (isiBaru.isEmpty()) { catatan.append(p).append(": AI tidak menulis isinya\n"); continue; }
+            h.asli.put(p, "");
+            h.baru.put(p, isiBaru + "\n");
+            h.mode.put(p, "100644");
+        }
+        String infoBaru = baruDibuat.isEmpty() ? "" : "\nFile baru yang sudah dibuat untuk permintaan ini (sambungkan kalau perlu): " + baruDibuat;
         for (String p : pilih) {
             JSONObject f = ada.get(p);
             String t = isiFile.containsKey(p) ? isiFile.get(p) : utf8(new JSONObject(GitHubAkun.api(this, "GET", api("/git/blobs/" + f.getString("sha")), null)));
             String bagian = GitHubKode.potong(t, kunci, 24000);
             if (bagian == null) { catatan.append(p).append(": file besar dan bagian yang relevan tidak ketemu\n"); continue; }
             String jw = ai("Ubah file kode berikut HANYA kalau perlu untuk permintaan ini. Kalau file ini tidak perlu diubah, balas: TIDAK_PERLU. Kalau perlu: " + FORMAT
-                + "Permintaan: " + q + "\nFile: " + p + "\n-----\n" + bagian);
+                + "Permintaan: " + q + infoBaru + "\nFile: " + p + "\n-----\n" + bagian);
             if (jw.trim().startsWith("TIDAK_PERLU")) { catatan.append(p).append(": menurut AI tidak perlu diubah\n"); continue; }
             try {
                 String baru = GitHubKode.terapkan(t, jw);

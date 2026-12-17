@@ -143,6 +143,18 @@ final class GitHubKode {
         return o.substring(0, Math.min(o.length(), maks));
     }
 
+    /** File baru yang diusulkan AI lewat baris "BARU: jalur". Ditolak kalau sudah ada atau bukan file kode yang aman. */
+    static List<String> fileBaru(String jawaban, java.util.Collection<String> sudahAda, int maks) {
+        List<String> o = new ArrayList<>();
+        for (String baris : jawaban.split("\n")) {
+            Matcher m = Pattern.compile("^\\s*(?:(?:[-*]|\\d+[.)])\\s*)?BARU:\\s*`?([^`\\s]+)`?\\s*$").matcher(baris);
+            if (!m.matches()) continue;
+            String p = m.group(1);
+            if (bolehOtomatis(p) && !sudahAda.contains(p) && !o.contains(p) && o.size() < maks) o.add(p);
+        }
+        return o;
+    }
+
     static boolean jalurAman(String p) {
         if (p == null || p.isEmpty() || p.startsWith("/") || p.endsWith("/") || p.contains("\\")) return false;
         for (String s : p.split("/", -1)) if (s.isEmpty() || s.equals(".") || s.equals("..")) return false;
