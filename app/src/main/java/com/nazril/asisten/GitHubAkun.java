@@ -82,6 +82,8 @@ final class GitHubAkun {
             String p = s;
             try { p = new JSONObject(s).optString("message", s); } catch (Exception e) {}
             if (k == 401) throw new Exception("Token salah atau kedaluwarsa (401)");
+            if (k == 403 && p.contains("not accessible by personal access token"))
+                throw new Exception("Token belum punya izin yang cukup untuk langkah ini (" + metode + " " + path.split("\\?")[0] + ").\n\nBuka github.com > Settings > Developer settings > Fine-grained tokens > pilih token ini > Edit. Pastikan izin Repository ini Read and write: Contents, Pull requests, Administration, Pages. Actions cukup Read-only. Setelah disimpan, token yang sama langsung berlaku, tidak perlu ditempel ulang.");
             if (k == 403) throw new Exception("Token tidak punya izin untuk ini, atau kena batas GitHub (403): " + p);
             if (k == 404) throw new Exception("Tidak ditemukan atau token tidak diberi akses (404)");
             if (k == 409) throw new Exception("File sudah berubah di GitHub. Buka ulang filenya dulu (409)");
