@@ -39,6 +39,7 @@ public class GitHubActivity extends Activity {
     private int layar = 0; // 0 daftar repo, 1 folder, 2 file
     private boolean sibuk = false;
     private String tugasTertunda;
+    private String gameRepo, gameSimpan;   // tugas game yang belum dikirim ke AI (supaya tidak hilang kalau kotak dialog tertutup)
     private String gameNama, gameTugas;   // dari tab Game: buat repo baru lalu AI menulis game-nya
     private ScrollView gulir;
     private final java.util.ArrayList<String[]> riwayat = new java.util.ArrayList<>();
@@ -290,6 +291,8 @@ public class GitHubActivity extends Activity {
             repo = r.optString("full_name");
             cabang = r.optString("default_branch", "main");
             tugasTertunda = tugas;
+            gameRepo = repo;
+            gameSimpan = tugas;
             layarFolder("");
         });
     }
@@ -357,6 +360,7 @@ public class GitHubActivity extends Activity {
     }
 
     private void otomatis(String awal) {
+        if (awal == null && gameSimpan != null && repo != null && repo.equals(gameRepo)) awal = gameSimpan;   // tugas game dari tab Game terisi otomatis
         EditText e = new EditText(this);
         if (awal != null) e.setText(awal);
         e.setHint("contoh: buatkan halaman profil dengan foto dan nama");
@@ -365,6 +369,7 @@ public class GitHubActivity extends Activity {
             .setPositiveButton("Mulai", (d, i) -> {
                 String q = e.getText().toString().trim();
                 if (q.isEmpty() || q.length() > 1500) { kabar("Permintaan", "Tulis masalahnya, maksimal 1500 karakter."); return; }
+                gameSimpan = null;
                 mulaiAgen(q);
             }).setNegativeButton("Batal", null).show();
     }
