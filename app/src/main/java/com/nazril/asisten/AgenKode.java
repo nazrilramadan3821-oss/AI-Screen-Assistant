@@ -68,9 +68,12 @@ final class AgenKode {
     this.lapor = lapor;
   }
 
+  private int lastPct = 0;
+
   private void lap(int p, String m) throws Exception {
     if (lapor == null) return;
     if (lapor.batal()) throw new Exception("Dibatalkan");
+    if (p < 0) p = lastPct; else lastPct = p;
     lapor.kemajuan(p, m);
   }
 
@@ -85,6 +88,7 @@ final class AgenKode {
   static String ai(String prompt) throws Exception {
     String tk = NikoLogin.token();
     if (tk == null || tk.isEmpty()) throw new Exception("Masuk dengan Google dulu di menu Akun supaya bisa memakai AI");
+    if (prompt.length() > 29500) prompt = prompt.substring(0, 17000) + "\n... (bagian tengah dipotong karena terlalu panjang) ...\n" + prompt.substring(prompt.length() - 12000);   // server menolak di atas 30000 karakter
     HttpURLConnection h = (HttpURLConnection) new URL("https://niko-gemini.nazril-niko.workers.dev/api/baca-file").openConnection();
     try {
       h.setRequestMethod("POST");
@@ -103,6 +107,43 @@ final class AgenKode {
       }
       return new JSONObject(s).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");
     } finally { h.disconnect(); }
+  }
+
+  private static final String LANJUT = "<<LANJUT>>", SELESAI = "<<SELESAI>>";
+
+  private static String tanpaPagar(String x) { return x.replaceAll("^\\s*```[a-zA-Z]*\\s*", "").replaceAll("\\s*```\\s*$", ""); }
+
+  /**
+   * Menulis kode sepanjang apa pun: server membatasi satu jawaban (sekitar 250 baris), jadi AI menulis bagian demi bagian.
+   * Tiap bagian diberi tahu akhir bagian sebelumnya dan melanjutkan persis dari sana, sampai AI menandai selesai.
+   */
+  String tulisPanjang(String instruksi, String konteks, int maksBagian, String label) throws Exception {
+    StringBuilder hasil = new StringBuilder();
+    String ctx = konteks.length() > 18000 ? konteks.substring(0, 18000) + "\n... (dipotong) ..." : konteks;
+    for (int bagian = 1; bagian <= maksBagian; bagian++) {
+      lap(-1, label + " (bagian " + bagian + ")");
+      String ekor = hasil.length() > 5000 ? hasil.substring(hasil.length() - 5000) : hasil.toString();
+      String prompt = instruksi + "\nBalas HANYA kodenya, tanpa penjelasan dan tanpa pagar kode. Kalau kode belum selesai karena panjang, tulis sebanyak yang muat lalu akhiri dengan satu baris " + LANJUT
+          + ". Kalau seluruh kode sudah selesai ditulis, akhiri dengan satu baris " + SELESAI + ".\n" + (ctx.isEmpty() ? "" : "Konteks (data):\n" + ctx + "\n")
+          + (hasil.length() == 0 ? "" : "\nBagian yang SUDAH ditulis (ini akhirnya):\n-----\n" + ekor + "\n-----\nLanjutkan PERSIS dari baris setelah itu. Jangan mengulang baris yang sudah ada dan jangan mulai dari awal.");
+      String jw = tanpaPagar(ai(prompt));
+      boolean tamat = jw.contains(SELESAI);
+      jw = jw.replace(LANJUT, "").replace(SELESAI, "");
+      jw = jw.replaceAll("\\s+$", "");
+      if (hasil.length() > 0) {   // buang baris awal yang mengulang akhir bagian sebelumnya
+        String[] a = hasil.toString().split("\n", -1), b = jw.split("\n", -1);
+        int maks = Math.min(Math.min(a.length, b.length), 12);
+        for (int k = maks; k >= 1; k--) {
+          boolean sama = true;
+          for (int j = 0; j < k && sama; j++) sama = a[a.length - k + j].equals(b[j]) && !b[j].trim().isEmpty();
+          if (sama) { StringBuilder sisa = new StringBuilder(); for (int j = k; j < b.length; j++) sisa.append(j > k ? "\n" : "").append(b[j]); jw = sisa.toString(); break; }
+        }
+        if (!jw.isEmpty()) hasil.append('\n');
+      }
+      hasil.append(jw);
+      if (tamat || jw.trim().isEmpty()) break;
+    }
+    return hasil.toString().trim();
   }
 
   private String bacaBlob(String p) throws Exception {
@@ -190,9 +231,8 @@ final class AgenKode {
       lap(34 + selesai * 40 / total, "Menulis file baru " + e.getKey() + " (" + (selesai + 1) + "/" + total + ")");
       selesai++;
       String p = e.getKey();
-      String isiBaru = ai("Tulis isi lengkap file baru \"" + p + "\" untuk permintaan ini. Ringkas, di bawah 300 baris. Balas HANYA kodenya.\nPermintaan keseluruhan: " + q
-          + "\nTugas file ini: " + e.getValue() + "\nRencana semua file:\n" + rencanaTxt)
-          .replaceAll("^\\s*```[a-zA-Z]*\\s*", "").replaceAll("\\s*```\\s*$", "").trim();
+      String isiBaru = tulisPanjang("Tulis isi lengkap file baru \"" + p + "\" untuk permintaan ini, selengkap dan sepanjang yang dibutuhkan.\nPermintaan keseluruhan: " + q
+          + "\nTugas file ini: " + e.getValue() + "\nRencana semua file:\n" + rencanaTxt, "", 20, "Menulis " + p + " (" + (selesai) + "/" + total + ")");
       if (isiBaru.isEmpty()) { catatan.append(p).append(": AI tidak menulis isinya\n"); continue; }
       h.asli.put(p, "");
       h.baru.put(p, isiBaru + "\n");
@@ -236,7 +276,7 @@ final class AgenKode {
 
   /** Mengubah satu file. null = dilewati (alasan dicatat). */
   private String ubahSatu(String p, String t, String q, String tugas, String konteks, List<String> kunci, boolean satuSatunya, StringBuilder catatan) throws Exception {
-    String bagian = GitHubKode.potong(t, kunci, 24000);
+    String bagian = GitHubKode.potong(t, kunci, 20000);
     if (bagian == null) { catatan.append(p).append(": file besar dan bagian yang relevan tidak ketemu\n"); return null; }
     String aturan = "Ubah file kode berikut untuk permintaan ini. Kalau permintaan meminta fitur, tombol, atau tampilan yang belum ada di file ini, kamu WAJIB menambahkannya (jangan balas TIDAK_PERLU). Balas TIDAK_PERLU hanya kalau isi file ini benar-benar tidak berkaitan dengan permintaan. ";
     String isi = "Permintaan keseluruhan: " + q + "\nTugas untuk file ini: " + tugas + "\nRencana semua file:\n" + konteks + "\nFile: " + p + "\n-----\n" + bagian;
@@ -250,12 +290,12 @@ final class AgenKode {
         String jw2 = ai("Usulan sebelumnya gagal diterapkan: " + x.getMessage() + ". Ulangi. Bagian CARI harus disalin PERSIS dari file di bawah (termasuk spasi), pendek, dan hanya muncul sekali. " + FORMAT + isi);
         if (!jw2.trim().startsWith("TIDAK_PERLU")) baru = GitHubKode.terapkan(t, jw2);
       } catch (Exception x2) { baru = null; }
-      if (baru == null && t.length() <= 30000) {
+      if (baru == null && t.length() <= 20000) {   // file kecil: tulis ulang lengkap, bagian demi bagian
         try {
-          String penuh = ai("Tulis ulang file \"" + p + "\" secara LENGKAP dengan perubahan sesuai permintaan. Pertahankan semua isi lain apa adanya. Balas HANYA isi file, tanpa penjelasan dan tanpa pagar kode.\nPermintaan: " + q
-              + "\nTugas untuk file ini: " + tugas + "\n-----\n" + t).replaceAll("^\\s*```[a-zA-Z]*\\s*", "").replaceAll("\\s*```\\s*$", "");
-          if (penuh.trim().length() >= t.trim().length() / 2) baru = penuh.endsWith("\n") ? penuh : penuh + "\n";
-        } catch (Exception x3) { baru = null; }
+          String penuh = tulisPanjang("Tulis ulang file \"" + p + "\" secara LENGKAP dengan perubahan sesuai permintaan. Pertahankan semua isi lain apa adanya.\nPermintaan: " + q
+              + "\nTugas untuk file ini: " + tugas, "File asli:\n" + t, 12, "Menulis ulang " + p);
+          if (penuh.trim().length() >= t.trim().length() / 2) baru = penuh + "\n";
+        } catch (Exception x3) { if ("Dibatalkan".equals(x3.getMessage())) throw x3; baru = null; }
       }
     }
     if (baru == null) { catatan.append(p).append(": usulan AI tidak cocok dengan isi file, dilewati\n"); return null; }

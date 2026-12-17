@@ -101,7 +101,7 @@ async function rute(req, env) {
     const bagian = [];
     if (data) bagian.push({ inlineData: { mimeType: mime, data } });
     bagian.push({ text: teks });
-    const isiFile = { contents: [{ role: "user", parts: bagian }], generationConfig: { temperature: 0.6, maxOutputTokens: 3072 } };
+    const isiFile = { contents: [{ role: "user", parts: bagian }], generationConfig: { temperature: 0.6, maxOutputTokens: 8192 } };
     return denganKredit(req, env, "layar", () => bacaFile(env, isiFile));
   }
 
