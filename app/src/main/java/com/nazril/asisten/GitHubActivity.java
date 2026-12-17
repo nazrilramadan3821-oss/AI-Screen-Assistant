@@ -871,7 +871,7 @@ public class GitHubActivity extends Activity {
             for (int i = 0; i < a.length(); i++) {
                 JSONObject c = a.optJSONObject(i), k = c.optJSONObject("commit");
                 String pesan = k == null ? "" : k.optString("message", "").split("\n")[0];
-                String tgl = k == null || k.optJSONObject("author") == null ? "" : k.getJSONObject("author").optString("date", "").replace("T", " ").replace("Z", "");
+                String tgl = k == null || k.optJSONObject("author") == null ? "" : k.optJSONObject("author").optString("date", "").replace("T", " ").replace("Z", "");
                 item[i] = c.optString("sha", "").substring(0, 7) + "  " + (pesan.length() > 60 ? pesan.substring(0, 60) + "…" : pesan) + "\n" + tgl;
             }
             new AlertDialog.Builder(this).setTitle("Riwayat commit (" + cabang + ")").setItems(item, (d, i) -> {
@@ -879,7 +879,7 @@ public class GitHubActivity extends Activity {
                 final String sha = c.optString("sha");
                 final String url = c.optString("html_url");
                 new AlertDialog.Builder(this).setTitle(sha.substring(0, 7))
-                    .setMessage(c.optJSONObject("commit") == null ? "" : c.getJSONObject("commit").optString("message", ""))
+                    .setMessage(c.optJSONObject("commit") == null ? "" : c.optJSONObject("commit").optString("message", ""))
                     .setPositiveButton("Simpan checkpoint", (d2, j) -> tanya("Buat checkpoint", "Membuat branch checkpoint/" + sha.substring(0, 7) + " yang menunjuk ke commit ini. Tidak ada yang diubah atau dihapus di branch lain.", "Buat", () ->
                         kerja("Membuat checkpoint...", () -> GitHubAkun.api(this, "POST", api("/git/refs"), new JSONObject().put("ref", "refs/heads/checkpoint/" + sha.substring(0, 7)).put("sha", sha)),
                             r -> kabar("Checkpoint dibuat", "Branch checkpoint/" + sha.substring(0, 7) + " sudah ada. Untuk kembali ke versi ini, buka Cabang lalu pilih checkpoint itu, atau buat Pull Request darinya di GitHub."))))
