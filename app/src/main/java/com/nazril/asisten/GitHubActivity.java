@@ -47,8 +47,6 @@ public class GitHubActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        // Token dan kode pribadi tidak boleh ikut tangkapan layar.
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         ScrollView s = new ScrollView(this);
         s.setBackgroundColor(Color.parseColor("#0f172a"));
         s.setFitsSystemWindows(true);
@@ -188,6 +186,8 @@ public class GitHubActivity extends Activity {
     }
 
     private void layarMasuk() {
+        // Hanya layar memasukkan token yang diblokir dari tangkapan layar; layar lain boleh di-screenshot.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         layar = 0;
         isi.removeAllViews();
         teks("Sambungkan GitHub", 22);
@@ -212,6 +212,7 @@ public class GitHubActivity extends Activity {
     }
 
     private void layarRepo() {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         kerja("Memuat repositori...", () -> new JSONArray(GitHubAkun.api(this, "GET", "/user/repos?per_page=100&sort=pushed", null)), a -> {
             layar = 0;
             isi.removeAllViews();
