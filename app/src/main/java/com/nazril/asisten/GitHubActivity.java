@@ -289,28 +289,14 @@ public class GitHubActivity extends Activity {
             }
             if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", () -> otomatis(null));
             if (p.isEmpty()) tombol("💬 Obrolan dengan AI tentang repo ini", this::layarObrolan);
-            final LinearLayout lainnya = new LinearLayout(this);
-            lainnya.setOrientation(LinearLayout.VERTICAL);
-            lainnya.setVisibility(View.GONE);
             if (p.isEmpty()) {
                 LinearLayout ak2 = baris();
                 tombolDi(ak2, "🌿 Cabang: " + cabang, this::pilihCabang);
                 tombolDi(ak2, "📋 Aktivitas", this::aktivitas);
-                isi.removeView(ak2);
-                lainnya.addView(ak2, jarak(4, 4));
             }
             LinearLayout aksi = baris();
             tombolDi(aksi, "+ File baru", this::fileBaru);
             if (p.isEmpty()) tombolDi(aksi, "🌐 GitHub Pages", this::pages);
-            isi.removeView(aksi);
-            lainnya.addView(aksi, jarak(4, 4));
-            final Button bukaLain = tombol("⋯  Lainnya  ▾", () -> {});
-            bukaLain.setOnClickListener(x -> {
-                boolean b = lainnya.getVisibility() != View.VISIBLE;
-                lainnya.setVisibility(b ? View.VISIBLE : View.GONE);
-                bukaLain.setText(b ? "⋯  Lainnya  ▴" : "⋯  Lainnya  ▾");
-            });
-            isi.addView(lainnya);
             for (int lewat = 0; lewat < 2; lewat++) for (int i = 0; i < a.length(); i++) {
                 JSONObject f = a.optJSONObject(i);
                 boolean dir = "dir".equals(f.optString("type"));
@@ -349,21 +335,71 @@ public class GitHubActivity extends Activity {
             }).setNegativeButton("Batal", null).show();
     }
 
-    private void tinjauOtomatis(String q, AgenKode.Hasil h) {
+    private SpannableStringBuilder berwarna(String teks) {
         SpannableStringBuilder sb = new SpannableStringBuilder();
-        for (String baris : (h.periksa + (h.uji.isEmpty() ? "" : "\n" + h.uji) + "\n\n" + h.teksDiff()).split("\n")) {
+        for (String baris : teks.split("\n")) {
             int a = sb.length();
             sb.append(baris).append('\n');
             int warna = baris.startsWith("+ ") ? Color.parseColor("#16a34a") : baris.startsWith("- ") ? Color.parseColor("#dc2626") : 0;
             if (warna != 0) sb.setSpan(new ForegroundColorSpan(warna), a, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
+        return sb;
+    }
+
+    private void lihatSemuaKode(AgenKode.Hasil h) {
         TextView v = new TextView(this);
-        v.setText(sb);
+        v.setText(berwarna(h.teksDiff()));
         v.setTypeface(Typeface.MONOSPACE);
         v.setTextSize(12);
+        v.setTextIsSelectable(true);
         v.setPadding(32, 16, 32, 16);
         ScrollView s = new ScrollView(this);
         s.addView(v);
+        new AlertDialog.Builder(this).setTitle("Seluruh perubahan").setView(s).setPositiveButton("Tutup", null).show();
+    }
+
+    /** Ringkasan singkat: hasil periksa dan uji, daftar file dengan jumlah baris, cuplikan beberapa baris, dan tombol untuk melihat semuanya. */
+    private void tinjauOtomatis(String q, AgenKode.Hasil h) {
+        LinearLayout badan = new LinearLayout(this);
+        badan.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(20);
+        badan.setPadding(pad, dp(8), pad, 0);
+        StringBuilder ringkas = new StringBuilder();
+        if (!h.periksa.isEmpty()) ringkas.append(h.periksa.length() > 300 ? h.periksa.substring(0, 300) + "..." : h.periksa).append("\n\n");
+        if (!h.uji.isEmpty()) ringkas.append(h.uji.length() > 300 ? h.uji.substring(0, 300) + "..." : h.uji).append("\n\n");
+        StringBuilder cuplikan = new StringBuilder();
+        int tampil = 0, sisa = 0;
+        for (String p : h.baru.keySet()) {
+            int tambah = 0, hapus = 0;
+            String[] baris = GitHubKode.diff(h.asli.get(p), h.baru.get(p)).split("\n");
+            for (String b : baris) {
+                boolean plus = b.startsWith("+ "), min = b.startsWith("- ");
+                if (plus) tambah++;
+                if (min) hapus++;
+                if (plus || min) { if (tampil < 10) { cuplikan.append(b.length() > 70 ? b.substring(0, 70) + "…" : b).append('\n'); tampil++; } else sisa++; }
+            }
+            ringkas.append("• ").append(p).append(h.asli.get(p).isEmpty() ? "  (baru)" : "").append("  +").append(tambah).append(" −").append(hapus).append('\n');
+        }
+        TextView t1 = new TextView(this);
+        t1.setText(ringkas.toString().trim());
+        t1.setTextSize(14);
+        badan.addView(t1);
+        TextView t2 = new TextView(this);
+        SpannableStringBuilder cp = berwarna(cuplikan.toString().trim());
+        if (sisa > 0) cp.append("\n… dan ").append(String.valueOf(sisa)).append(" baris lain");
+        t2.setText(cp);
+        t2.setTypeface(Typeface.MONOSPACE);
+        t2.setTextSize(11);
+        t2.setPadding(dp(10), dp(8), dp(10), dp(8));
+        t2.setBackground(bentuk(Color.parseColor("#0b1220"), Color.parseColor("#334155"), 10));
+        badan.addView(t2, jarak(10, 6));
+        Button semua = new Button(this);
+        semua.setText("📄 Lihat seluruh kode");
+        gaya(semua, 1);
+        semua.setOnClickListener(x -> lihatSemuaKode(h));
+        badan.addView(semua, jarak(4, 4));
+        ScrollView s = new ScrollView(this);
+        s.addView(badan);
         new AlertDialog.Builder(this).setTitle(h.baru.size() + " file akan diubah").setView(s).setCancelable(false)
             .setPositiveButton("Tes build dulu", (d, i) -> pilihWorkflow(q, h))
             .setNeutralButton("Langsung Pull Request", (d, i) -> kirimOtomatis(q, h, null))
@@ -560,22 +596,50 @@ public class GitHubActivity extends Activity {
     }
 
     private void tinjau(String baru, AlertDialog editor) {
-        String d = GitHubKode.diff(fileIsi, baru);
-        SpannableStringBuilder sb = new SpannableStringBuilder();
-        for (String baris : d.split("\n")) {
-            int a = sb.length();
-            sb.append(baris).append('\n');
-            int warna = baris.startsWith("+ ") ? Color.parseColor("#16a34a") : baris.startsWith("- ") ? Color.parseColor("#dc2626") : 0;
-            if (warna != 0) sb.setSpan(new ForegroundColorSpan(warna), a, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        final String d = GitHubKode.diff(fileIsi, baru);
+        int tambah = 0, hapus = 0;
+        StringBuilder cuplikan = new StringBuilder();
+        int tampil = 0, sisa = 0;
+        for (String b : d.split("\n")) {
+            boolean plus = b.startsWith("+ "), min = b.startsWith("- ");
+            if (plus) tambah++;
+            if (min) hapus++;
+            if (plus || min) { if (tampil < 10) { cuplikan.append(b.length() > 70 ? b.substring(0, 70) + "…" : b).append('\n'); tampil++; } else sisa++; }
         }
-        TextView v = new TextView(this);
-        v.setText(sb);
-        v.setTypeface(Typeface.MONOSPACE);
-        v.setTextSize(12);
-        v.setPadding(32, 16, 32, 16);
+        LinearLayout badan = new LinearLayout(this);
+        badan.setOrientation(LinearLayout.VERTICAL);
+        badan.setPadding(dp(20), dp(8), dp(20), 0);
+        TextView t1 = new TextView(this);
+        t1.setText(fileJalur + "\n+" + tambah + " baris, −" + hapus + " baris");
+        t1.setTextSize(14);
+        badan.addView(t1);
+        TextView t2 = new TextView(this);
+        SpannableStringBuilder cp = berwarna(cuplikan.toString().trim());
+        if (sisa > 0) cp.append("\n… dan ").append(String.valueOf(sisa)).append(" baris lain");
+        t2.setText(cp);
+        t2.setTypeface(Typeface.MONOSPACE);
+        t2.setTextSize(11);
+        t2.setPadding(dp(10), dp(8), dp(10), dp(8));
+        t2.setBackground(bentuk(Color.parseColor("#0b1220"), Color.parseColor("#334155"), 10));
+        badan.addView(t2, jarak(10, 6));
+        Button semua = new Button(this);
+        semua.setText("📄 Lihat seluruh kode");
+        gaya(semua, 1);
+        semua.setOnClickListener(x -> {
+            TextView v = new TextView(this);
+            v.setText(berwarna(d));
+            v.setTypeface(Typeface.MONOSPACE);
+            v.setTextSize(12);
+            v.setTextIsSelectable(true);
+            v.setPadding(32, 16, 32, 16);
+            ScrollView sv = new ScrollView(this);
+            sv.addView(v);
+            new AlertDialog.Builder(this).setTitle("Sebelum (merah) dan sesudah (hijau)").setView(sv).setPositiveButton("Tutup", null).show();
+        });
+        badan.addView(semua, jarak(4, 4));
         ScrollView s = new ScrollView(this);
-        s.addView(v);
-        new AlertDialog.Builder(this).setTitle("Sebelum (merah) dan sesudah (hijau)").setView(s)
+        s.addView(badan);
+        new AlertDialog.Builder(this).setTitle("Periksa perubahan").setView(s)
             .setPositiveButton("Setuju, lanjut", (dl, i) -> { editor.dismiss(); pilihTujuan(baru); })
             .setNegativeButton("Kembali", null).show();
     }
