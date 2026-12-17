@@ -342,13 +342,18 @@ public class KoneksiActivity extends Activity {
     }
 
     private String terbitVercel(String repo, Map<String, byte[]> berkas) throws Exception {
-        long total = 0;
+        // Berkas diunggah satu per satu (tanpa batas 3 MB di badan permintaan), lalu deployment hanya memuat daftar sha-nya.
         JSONArray fl = new JSONArray();
+        java.util.HashSet<String> sudah = new java.util.HashSet<>();
+        java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
         for (Map.Entry<String, byte[]> e : berkas.entrySet()) {
-            total += e.getValue().length;
-            if (total > 3 * 1024 * 1024) throw new Exception("Repo terlalu besar untuk dikirim ke Vercel dari HP (maksimal 3 MB)");
-            fl.put(new JSONObject().put("file", e.getKey()).put("encoding", "base64")
-                .put("data", android.util.Base64.encodeToString(e.getValue(), android.util.Base64.NO_WRAP)));
+            byte[] isiB = e.getValue();
+            StringBuilder hx = new StringBuilder();
+            for (byte x : md.digest(isiB)) hx.append(String.format("%02x", x));
+            String sha = hx.toString();
+            if (sudah.add(sha))
+                web("POST", "https://api.vercel.com/v2/files", "vercel", new String[][]{{"x-vercel-digest", sha}}, "application/octet-stream", isiB);
+            fl.put(new JSONObject().put("file", e.getKey()).put("sha", sha).put("size", isiB.length));
         }
         String slug = repo.substring(repo.indexOf('/') + 1).toLowerCase().replaceAll("[^a-z0-9-]+", "-").replaceAll("^-+|-+$", "");
         if (slug.isEmpty()) slug = "situs";
