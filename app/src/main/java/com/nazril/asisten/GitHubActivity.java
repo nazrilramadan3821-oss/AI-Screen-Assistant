@@ -39,6 +39,7 @@ public class GitHubActivity extends Activity {
     private int layar = 0; // 0 daftar repo, 1 folder, 2 file
     private boolean sibuk = false;
     private String tugasTertunda;
+    private String gameNama, gameTugas;   // dari tab Game: buat repo baru lalu AI menulis game-nya
     private ScrollView gulir;
     private final java.util.ArrayList<String[]> riwayat = new java.util.ArrayList<>();
     private final java.util.LinkedHashMap<String, String> pohonSha = new java.util.LinkedHashMap<>();
@@ -60,6 +61,8 @@ public class GitHubActivity extends Activity {
         gulir = s;
         setContentView(s);
         tugasTertunda = getIntent().getStringExtra("tugas");
+        gameNama = getIntent().getStringExtra("gameNama");
+        gameTugas = getIntent().getStringExtra("gameTugas");
         if (GitHubAkun.token(this) == null) layarMasuk(); else layarRepo();
     }
 
@@ -253,6 +256,7 @@ public class GitHubActivity extends Activity {
             String awal = getIntent().getStringExtra("cari");
             if (awal != null) cari.setText(awal);
             isiDaftar.run();
+            if (gameTugas != null) { String n = gameNama, t = gameTugas; gameTugas = null; buatRepoGame(n, t); return; }
             if (tugasTertunda != null && daftar.getChildCount() == 1) { daftar.getChildAt(0).performClick(); return; }
             if (tugasTertunda != null && daftar.getChildCount() != 1) { tugasTertunda = null; kabar("Pilih repo", "Repo untuk tugas itu tidak ditemukan atau ada lebih dari satu yang cocok. Pilih repo yang benar di daftar, lalu ketuk \"✨ Suruh AI ngoding\"."); }
             tombol("Putuskan GitHub (hapus token dari HP)", () -> tanya("Putuskan GitHub", "Token akan dihapus dari HP ini.", "Hapus", () -> {
@@ -265,6 +269,29 @@ public class GitHubActivity extends Activity {
             tombol("Coba lagi", () -> { isi.removeAllViews(); layarRepo(); });
             tombol("Ganti token", () -> { GitHubAkun.keluar(this); layarMasuk(); });
         }
+    }
+
+    /** Dari tab Game: buat repo baru (setelah disetujui), lalu AI menulis game-nya lewat alur agen biasa (cabang + Pull Request). */
+    private void buatRepoGame(final String ide, final String tugas) {
+        String dasar = java.text.Normalizer.normalize(ide == null ? "" : ide, java.text.Normalizer.Form.NFD)
+            .replaceAll("[^\\p{ASCII}]", "").toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        if (dasar.length() > 30) dasar = dasar.substring(0, 30).replaceAll("-+$", "");
+        final String nama = "game-" + (dasar.isEmpty() ? "baru" : dasar) + "-" + (100 + new java.util.Random().nextInt(900));
+        new AlertDialog.Builder(this).setTitle("Buat game di GitHub")
+            .setMessage("Aplikasi akan membuat repo baru \"" + nama + "\" di akunmu, lalu AI menulis game-nya sebagai usulan (Pull Request). Kamu meninjau dan menyetujui dulu sebelum game masuk ke repo.\n\nPublik: bisa dimainkan lewat GitHub Pages. Privat: hanya kamu yang melihat kodenya (GitHub Pages untuk repo privat butuh akun berbayar).")
+            .setPositiveButton("Buat publik", (d, i) -> buatRepoGameJalan(nama, tugas, false))
+            .setNeutralButton("Buat privat", (d, i) -> buatRepoGameJalan(nama, tugas, true))
+            .setNegativeButton("Batal", null).show();
+    }
+
+    private void buatRepoGameJalan(final String nama, final String tugas, final boolean privat) {
+        kerja("Membuat repo...", () -> new JSONObject(GitHubAkun.api(this, "POST", "/user/repos",
+            new JSONObject().put("name", nama).put("description", "Game dibuat dengan AI Screen Assistant").put("private", privat).put("auto_init", true))), r -> {
+            repo = r.optString("full_name");
+            cabang = r.optString("default_branch", "main");
+            tugasTertunda = tugas;
+            layarFolder("");
+        });
     }
 
     private String api(String akhir) { return "/repos/" + repo + akhir; }

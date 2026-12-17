@@ -407,7 +407,7 @@ var IDE_ACAK=[
   'Petani di planet asing yang menanam sayur antargalaksi'
 ];
 function tabGame(h){
-  h.appendChild(el('div','alatInfo','Ceritakan idemu singkat saja. AI akan membuatkan alur cerita, karakter, nama level, dan aturan permainan.'));
+  h.appendChild(el('div','alatInfo','Ceritakan idemu singkat saja. Pilih 🎮 Buat konsep untuk alur cerita dan aturan, atau 🚀 untuk langsung dibuatkan game yang bisa dimainkan di GitHub (kamu tetap menyetujui dulu sebelum ada yang dibuat).'));
   var ide=el('textarea','alatIn');
   ide.rows=4;ide.maxLength=600;ide.style.height='auto';ide.style.padding='10px 12px';
   ide.placeholder='Contoh: kucing penjaga perpustakaan yang berpetualang di dunia buku';
@@ -423,10 +423,11 @@ function tabGame(h){
     r.appendChild(l);r.appendChild(s);h.appendChild(r);
     return s;
   }
-  var genre=pilih('Genre',['Bebas','Petualangan','Aksi','Teka-teki','Balapan','Simulasi','Edukasi','Horor ringan'],'Bebas');
+  var genre=pilih('Genre',['Bebas','Petualangan','Aksi','Teka-teki','Balapan','Simulasi','Edukasi','Horor ringan','Platformer','Tembak-menembak','Strategi','Bertahan hidup','Tower defense','RPG','Olahraga','Musik / ritme','Kartu / papan','Mengingat (memory)','Kuis','Klik santai (idle)','Arcade tanpa akhir'],'Bebas');
   var alat=pilih('Platform',['HP','PC','Web'],'HP');
   var umur=pilih('Pemain',['Semua umur','Anak-anak','Remaja','Dewasa'],'Semua umur');
-  var lv=pilih('Jumlah level',['3','5','8'],'5');
+  var lv=pilih('Level',['Tanpa level','1','3','5','8','10','15'],'5');
+  function lvTeks(){return lv.value==='Tanpa level'?'Tanpa level (sekali main atau tanpa akhir)':'Jumlah level: '+lv.value}
   var info=el('div','alatInfo','');
   var r=el('div','alatRow');
   var acak=el('button','alatBtn lembut','🎲 Ide acak');acak.type='button';
@@ -438,18 +439,35 @@ function tabGame(h){
     ls.simpan(K_GAME,t);
     var p='Kamu perancang game yang sabar dan suka mengajari pemula. Buatkan konsep game sederhana dari ideku.\n\n'
       +'Ideku: '+t+'\n'
-      +'Genre: '+genre.value+'. Platform: '+alat.value+'. Pemain: '+umur.value+'. Jumlah level: '+lv.value+'.\n\n'
+      +'Genre: '+genre.value+'. Platform: '+alat.value+'. Pemain: '+umur.value+'. '+lvTeks()+'.\n\n'
       +'Tulis dalam bahasa Indonesia dengan bagian berikut, tiap bagian diawali judul biasa (tanpa tanda bintang atau pagar):\n'
       +'1. Judul game dan satu kalimat pengantar.\n'
       +'2. Alur cerita: awal, konflik, dan akhir, singkat saja.\n'
       +'3. Karakter: pemeran utama dan 2 sampai 3 karakter lain, masing-masing dengan nama, sifat, dan kemampuan.\n'
-      +'4. Nama level: tepat '+lv.value+' level, tiap level dengan nama yang menarik, tujuannya, dan tingkat kesulitannya.\n'
+      +'+(lv.value==='Tanpa level'?'4. Alur permainan tanpa level: bagaimana kesulitan naik pelan-pelan, rintangan atau musuh yang muncul, dan cara skor tertinggi disimpan.\n':'4. Nama level: tepat '+lv.value+' level, tiap level dengan nama yang menarik, tujuannya, dan tingkat kesulitannya.\n')+'
       +'5. Aturan permainan: kontrol, cara menang, cara kalah, skor atau nyawa.\n'
       +'6. Tips pemula: alat pembuat game yang cocok untuk pemula dan langkah pertama membuat prototipe dalam satu minggu.\n'
       +'Pakai bahasa sederhana dan jangan bertele-tele.';
     if(!kirimAI(p,'🎮 Konsep game: '+t.slice(0,40)))info.textContent='AI masih menjawab, coba lagi sebentar lagi.';
   };
   r.appendChild(acak);r.appendChild(buat);h.appendChild(r);
+  var r2=el('div','alatRow');
+  var gh=el('button','alatBtn','🚀 Buat game langsung di GitHub');gh.type='button';
+  gh.onclick=function(){
+    var t=ide.value.trim();
+    if(!t){info.textContent='Tulis idemu dulu, atau tekan Ide acak.';return}
+    ls.simpan(K_GAME,t);
+    var lvl=lv.value==='Tanpa level'
+      ?'Tanpa level: sekali main/tanpa akhir, kesulitan naik pelan, skor tertinggi di localStorage.'
+      :lv.value+' level: ada layar pilih level, tiap level bernama dan bertujuan sendiri, kesulitan naik bertahap, level terbuka satu per satu, kemajuan di localStorage.';
+    var tugas='Buat game web lengkap sebagai SATU file index.html (HTML, CSS, JS di dalamnya, tanpa pustaka luar atau gambar; gambar dengan canvas/emoji) plus README.md singkat. '
+      +'Ide: '+t.slice(0,350)+'. Genre: '+genre.value+'. Pemain: '+umur.value+'. '+lvl+' '
+      +'Layar HP tegak 360x640, tetap rapi di layar besar, kontrol sentuh (ketuk/geser) dengan tombol besar. '
+      +'Ada layar judul + tombol Mulai, skor/nyawa, tombol Jeda, layar Game Over + Main lagi. Semua teks bahasa Indonesia.';
+    try{Android.buatGameGithub(t.slice(0,60),tugas);info.textContent='Membuka GitHub...'}
+    catch(e){info.textContent='Fitur ini hanya ada di aplikasi.'}
+  };
+  r2.appendChild(gh);h.appendChild(r2);
   h.appendChild(info);
 }
 
