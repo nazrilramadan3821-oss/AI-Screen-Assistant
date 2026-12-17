@@ -446,7 +446,16 @@ public class GitHubActivity extends Activity {
                 }
             }
             if (baru == null) { catatan.append(p).append(": usulan AI tidak cocok dengan isi file, dilewati\n"); continue; }
-            if (baru.equals(t)) continue;
+            if (baru.equals(t)) {   // AI mengembalikan isi yang sama: desak sekali lagi, karena AI tidak melihat tampilan di layar
+                try {
+                    String jw3 = ai("Usulanmu menghasilkan file yang IDENTIK dengan aslinya, padahal pengguna sudah melihat hasilnya di layar dan masih salah. Anggap permintaan ini BELUM terpenuhi. "
+                        + "Cari penyebabnya, terutama aturan CSS (grid-area, grid-row, grid-column, grid-template-areas, order, position, flex) atau JavaScript yang membuat tampilan tidak sesuai, lalu ubah. "
+                        + "Ganti aturan penyebabnya, jangan hanya menambah aturan baru di bawahnya. " + FORMAT
+                        + "Permintaan: " + q + infoBaru + "\nFile: " + p + "\n-----\n" + bagian);
+                    if (!jw3.trim().startsWith("TIDAK_PERLU")) baru = GitHubKode.terapkan(t, jw3);
+                } catch (Exception x4) { }
+                if (baru.equals(t)) { catatan.append(p).append(": AI menganggap file sudah benar (hasilnya sama dengan aslinya). Sebutkan gejalanya dengan jelas, misalnya: tombol ← ada di baris bawah sendiri, atau kirim potongan CSS-nya.\n"); continue; }
+            }
             h.asli.put(p, t);
             h.baru.put(p, baru);
             h.mode.put(p, f.getString("mode"));
