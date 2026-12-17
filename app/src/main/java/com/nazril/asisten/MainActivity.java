@@ -598,6 +598,11 @@ public void bukaVideo() {
                 case CARI_PROYEK:
                     startActivity(new android.content.Intent(this, GitHubActivity.class).putExtra("cari", p.nilai));
                     return "Membuka GitHub, mencari proyek: " + p.nilai;
+                case TUGAS_GITHUB: {
+                    String[] bagi = p.nilai.split("\n", 2);
+                    startActivity(new android.content.Intent(this, GitHubActivity.class).putExtra("cari", bagi[0]).putExtra("tugas", bagi[1]));
+                    return "Membuka GitHub, repo " + bagi[0] + ". Tugasnya: " + bagi[1] + ". Kamu akan diminta setuju dulu sebelum ada yang diubah.";
+                }
                 case SITUS:
                     startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.nilai))
                         .addCategory(android.content.Intent.CATEGORY_BROWSABLE));

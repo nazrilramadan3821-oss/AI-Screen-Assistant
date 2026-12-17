@@ -36,6 +36,7 @@ public class GitHubActivity extends Activity {
     private String fileJalur, fileSha, fileIsi;
     private int layar = 0; // 0 daftar repo, 1 folder, 2 file
     private boolean sibuk = false;
+    private String tugasTertunda;
 
     interface Kerja<T> { T jalan() throws Exception; }
     interface Lanjut<T> { void terima(T v); }
@@ -53,12 +54,14 @@ public class GitHubActivity extends Activity {
         isi.setPadding(p, p, p, p);
         s.addView(isi);
         setContentView(s);
+        tugasTertunda = getIntent().getStringExtra("tugas");
         if (GitHubAkun.token(this) == null) layarMasuk(); else layarRepo();
     }
 
     @Override public void onBackPressed() {
         if (sibuk) return;
-        if (layar == 2) layarFolder(jalur);
+        if (layar == 3) layarFolder("");
+        else if (layar == 2) layarFolder(jalur);
         else if (layar == 1 && !jalur.isEmpty()) layarFolder(jalur.contains("/") ? jalur.substring(0, jalur.lastIndexOf('/')) : "");
         else if (layar == 1) layarRepo();
         else finish();
@@ -242,6 +245,8 @@ public class GitHubActivity extends Activity {
             String awal = getIntent().getStringExtra("cari");
             if (awal != null) cari.setText(awal);
             isiDaftar.run();
+            if (tugasTertunda != null && daftar.getChildCount() == 1) { daftar.getChildAt(0).performClick(); return; }
+            if (tugasTertunda != null && daftar.getChildCount() != 1) { tugasTertunda = null; kabar("Pilih repo", "Repo untuk tugas itu tidak ditemukan atau ada lebih dari satu yang cocok. Pilih repo yang benar di daftar, lalu ketuk \"✨ Suruh AI ngoding\"."); }
             tombol("Putuskan GitHub (hapus token dari HP)", () -> tanya("Putuskan GitHub", "Token akan dihapus dari HP ini.", "Hapus", () -> {
                 GitHubAkun.keluar(this);
                 layarMasuk();
@@ -271,7 +276,8 @@ public class GitHubActivity extends Activity {
             isi.removeAllViews();
             teks(p.isEmpty() ? repo.substring(repo.indexOf('/') + 1) : p.substring(p.lastIndexOf('/') + 1), 22);
             teks(repo + "/" + p + "  ·  cabang " + cabang, 17);
-            if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", this::otomatis);
+            if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", () -> otomatis(null));
+            if (p.isEmpty()) tombol("📋 Aktivitas: Pull Request dan build", this::aktivitas);
             LinearLayout aksi = baris();
             tombolDi(aksi, "+ File baru", this::fileBaru);
             if (p.isEmpty()) tombolDi(aksi, "🌐 GitHub Pages", this::pages);
@@ -286,6 +292,7 @@ public class GitHubActivity extends Activity {
                 b.setOnClickListener(x -> { if (!sibuk) { if (dir) layarFolder(fp); else bukaFile(fp); } });
                 isi.addView(b, jarak(3, 3));
             }
+            if (tugasTertunda != null && p.isEmpty()) { String t = tugasTertunda; tugasTertunda = null; otomatis(t); }
         });
     }
 
@@ -295,7 +302,7 @@ public class GitHubActivity extends Activity {
         Button b = new Button(this);
         b.setAllCaps(false);
         b.setText("✨ Suruh AI ngoding (perbaiki atau buat fitur)");
-        b.setOnClickListener(x -> { if (!sibuk) otomatis(); });
+        b.setOnClickListener(x -> { if (!sibuk) otomatis(null); });
         return b;
     }
 
@@ -314,8 +321,9 @@ public class GitHubActivity extends Activity {
         }
     }
 
-    private void otomatis() {
+    private void otomatis(String awal) {
         EditText e = new EditText(this);
+        if (awal != null) e.setText(awal);
         e.setHint("contoh: buatkan halaman profil dengan foto dan nama");
         new AlertDialog.Builder(this).setTitle("Mau dibuatkan atau diperbaiki apa?").setView(e)
             .setMessage("AI akan melihat daftar file di " + repo + ", memilih sampai 3 file, lalu isi file itu (dan potongan hasil pencarian) dikirim ke server NIKO dan layanan AI-nya. File seperti .env dan keystore dilewati, tapi jangan pakai ini kalau ada password di dalam kode.\n\nBelum ada yang diubah di GitHub sebelum kamu setuju.")
@@ -764,6 +772,70 @@ public class GitHubActivity extends Activity {
             }
             return new JSONObject(s).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");
         } finally { c.disconnect(); }
+    }
+
+    // ---- Aktivitas: Pull Request terbuka (bisa di-merge) dan status build terakhir ----
+
+    private void kartu(String teksIsi, String t1, Runnable r1, String t2, Runnable r2) {
+        LinearLayout k = new LinearLayout(this);
+        k.setOrientation(LinearLayout.VERTICAL);
+        k.setPadding(dp(12), dp(10), dp(12), dp(10));
+        k.setBackground(bentuk(Color.parseColor("#1e293b"), Color.parseColor("#334155"), 12));
+        TextView v = new TextView(this);
+        v.setText(teksIsi);
+        v.setTextSize(14);
+        v.setTextColor(Color.parseColor("#e2e8f0"));
+        k.addView(v);
+        if (t1 != null) {
+            LinearLayout b = new LinearLayout(this);
+            b.setOrientation(LinearLayout.HORIZONTAL);
+            k.addView(b, jarak(8, 0));
+            tombolDi(b, t1, r1);
+            if (t2 != null) tombolDi(b, t2, r2);
+        }
+        isi.addView(k, jarak(4, 4));
+    }
+
+    private void aktivitas() {
+        kerja("Memuat aktivitas...", () -> {
+            JSONArray pr = new JSONArray(GitHubAkun.api(this, "GET", api("/pulls?state=open&per_page=10"), null));
+            JSONArray run = new JSONArray();
+            try { run = new JSONObject(GitHubAkun.api(this, "GET", api("/actions/runs?per_page=8"), null)).optJSONArray("workflow_runs"); }
+            catch (Exception ignored) {}   // token tanpa izin Actions: bagian build dilewati
+            return new JSONArray[]{pr, run == null ? new JSONArray() : run};
+        }, h -> {
+            layar = 3;
+            isi.removeAllViews();
+            teks("Aktivitas", 22);
+            teks(repo, 17);
+            teks("Pull Request terbuka", 16);
+            if (h[0].length() == 0) teks("Tidak ada.", 14);
+            for (int i = 0; i < h[0].length(); i++) {
+                JSONObject r = h[0].optJSONObject(i);
+                final int no = r.optInt("number");
+                final String url = r.optString("html_url");
+                final String judulPr = r.optString("title");
+                kartu("#" + no + "  " + judulPr + "\n" + "cabang: " + (r.optJSONObject("head") == null ? "" : r.optJSONObject("head").optString("ref")) + (r.optBoolean("draft") ? "  ·  draf" : ""),
+                    "Buka", () -> buka(url),
+                    "Merge", () -> tanya("Merge #" + no, "Gabungkan \"" + judulPr + "\" ke " + cabang + "? Ini mengubah repo dan tidak bisa dibatalkan dari sini.", "Merge", () -> merge(no)));
+            }
+            teks("Build terakhir", 16);
+            if (h[1].length() == 0) teks("Tidak ada, atau token belum punya izin Actions.", 14);
+            for (int i = 0; i < h[1].length(); i++) {
+                JSONObject r = h[1].optJSONObject(i);
+                String st = r.optString("status"), hs = r.optString("conclusion");
+                String ikon = !"completed".equals(st) ? "⏳" : "success".equals(hs) ? "✅" : "cancelled".equals(hs) ? "⚪" : "❌";
+                final String url = r.optString("html_url");
+                kartu(ikon + "  " + r.optString("display_title", r.optString("name")) + "\n" + r.optString("head_branch") + "  ·  " + r.optString("created_at").replace("T", " ").replace("Z", ""),
+                    "Buka", () -> buka(url), null, null);
+            }
+            tombol("Muat ulang", this::aktivitas);
+        });
+    }
+
+    private void merge(int no) {
+        kerja("Menggabungkan #" + no + "...", () -> GitHubAkun.api(this, "PUT", api("/pulls/" + no + "/merge"), new JSONObject().put("merge_method", "squash")),
+            r -> { kabar("Selesai", "Pull Request #" + no + " sudah digabung."); aktivitas(); });
     }
 
     private void pages() {
