@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ContentValues;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -50,16 +52,32 @@ public class ProyekActivity extends Activity {
         l.setFitsSystemWindows(true);
         int p = (int) (12 * getResources().getDisplayMetrics().density);
         l.setPadding(p, p, p, p);
+        TextView judul = new TextView(this);
+        judul.setText("Buat proyek web");
+        judul.setTextSize(24);
+        judul.setTypeface(Typeface.DEFAULT_BOLD);
+        judul.setTextColor(Color.WHITE);
+        l.addView(judul);
         kolom = new EditText(this);
-        kolom.setHint("contoh: kalkulator dengan tombol besar");
+        kolom.setHint("Mau bikin apa? contoh: kalkulator dengan tombol besar");
         kolom.setTextColor(Color.WHITE);
-        kolom.setHintTextColor(Color.GRAY);
+        kolom.setHintTextColor(Color.parseColor("#64748b"));
+        kolom.setTextSize(15);
         kolom.setMaxLines(3);
-        l.addView(kolom);
+        kolom.setPadding(dp(14), dp(12), dp(14), dp(12));
+        kolom.setBackground(bentuk(Color.parseColor("#0b1220"), Color.parseColor("#334155")));
+        LinearLayout.LayoutParams lk = new LinearLayout.LayoutParams(-1, -2);
+        lk.topMargin = dp(10); lk.bottomMargin = dp(8);
+        l.addView(kolom, lk);
         buat = tombol(l, "Buat dan jalankan", () -> mulai());
-        berhenti = tombol(l, "Berhenti", () -> { sesi++; h.removeCallbacksAndMessages(null); selesai("Dihentikan."); });
-        simpan = tombol(l, "Simpan ke folder Download", () -> simpan());
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        l.addView(bar);
+        berhenti = tombolBaris(bar, "Berhenti", () -> { sesi++; h.removeCallbacksAndMessages(null); selesai("Dihentikan."); });
+        simpan = tombolBaris(bar, "Simpan ke Download", () -> simpan());
         status = new TextView(this);
+        status.setPadding(0, dp(10), 0, dp(10));
+        status.setTextSize(13);
         status.setTextColor(Color.parseColor("#94a3b8"));
         status.setText("Tulis mau bikin apa. AI menulis kodenya, memeriksa, menjalankan di bawah ini, dan memperbaiki sendiri kalau error.\nPermintaan dan kodenya dikirim ke server NIKO.");
         l.addView(status);
@@ -80,6 +98,7 @@ public class ProyekActivity extends Activity {
                 return true;
             }
         });
+        web.setBackgroundColor(Color.WHITE);
         l.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(l);
         selesai(null);
@@ -92,12 +111,43 @@ public class ProyekActivity extends Activity {
         super.onDestroy();
     }
 
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private GradientDrawable bentuk(int isi, int garis) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(isi);
+        g.setCornerRadius(dp(12));
+        if (garis != 0) g.setStroke(dp(1), garis);
+        return g;
+    }
+
+    private void gaya(Button v, boolean utama) {
+        v.setAllCaps(false);
+        v.setTextSize(14);
+        v.setStateListAnimator(null);
+        v.setMinHeight(0); v.setMinimumHeight(dp(48));
+        v.setTextColor(Color.WHITE);
+        if (utama) { v.setTypeface(Typeface.DEFAULT_BOLD); v.setBackground(bentuk(Color.parseColor("#6366f1"), 0)); }
+        else v.setBackground(bentuk(Color.parseColor("#1e293b"), Color.parseColor("#334155")));
+    }
+
     private Button tombol(LinearLayout l, String t, Runnable r) {
         Button v = new Button(this);
         v.setText(t);
-        v.setAllCaps(false);
+        gaya(v, true);
         v.setOnClickListener(x -> r.run());
         l.addView(v);
+        return v;
+    }
+
+    private Button tombolBaris(LinearLayout bar, String t, Runnable r) {
+        Button v = new Button(this);
+        v.setText(t);
+        gaya(v, false);
+        v.setOnClickListener(x -> r.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+        if (bar.getChildCount() > 0) lp.leftMargin = dp(8);
+        bar.addView(v, lp);
         return v;
     }
 

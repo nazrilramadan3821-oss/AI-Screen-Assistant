@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
@@ -63,23 +64,91 @@ public class GitHubActivity extends Activity {
         else finish();
     }
 
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+    private GradientDrawable bentuk(int isiW, int garisW, int r) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(isiW);
+        g.setCornerRadius(dp(r));
+        if (garisW != 0) g.setStroke(dp(1), garisW);
+        return g;
+    }
+
+    private LinearLayout.LayoutParams jarak(int atas, int bawah) {
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, -2);
+        l.topMargin = dp(atas); l.bottomMargin = dp(bawah);
+        return l;
+    }
+
+    /** Judul besar, keterangan abu-abu kecil, atau teks biasa, menurut ukuran huruf. */
     private TextView teks(String t, int sp) {
         TextView v = new TextView(this);
         v.setText(t);
-        v.setTextSize(sp);
-        v.setTextColor(Color.parseColor("#e2e8f0"));
-        v.setPadding(0, 12, 0, 12);
+        v.setTextSize(sp >= 20 ? 24 : sp);
+        if (sp >= 20) { v.setTypeface(Typeface.DEFAULT_BOLD); v.setTextColor(Color.WHITE); v.setPadding(0, dp(4), 0, dp(10)); }
+        else if (sp <= 13) { v.setTextColor(Color.parseColor("#cbd5e1")); v.setPadding(0, dp(4), 0, dp(4)); }
+        else if (sp >= 17) { v.setTextColor(Color.parseColor("#94a3b8")); v.setPadding(0, dp(2), 0, dp(10)); }
+        else { v.setTextColor(Color.parseColor("#cbd5e1")); v.setLineSpacing(0, 1.2f); v.setPadding(0, dp(4), 0, dp(10)); }
         isi.addView(v);
         return v;
+    }
+
+    /** gaya: 0 utama (ungu), 1 biasa, 2 bahaya, 3 baris daftar */
+    private void gaya(Button v, int g) {
+        v.setAllCaps(false);
+        v.setTextSize(g == 3 ? 15 : 14);
+        v.setStateListAnimator(null);
+        v.setMinHeight(0); v.setMinimumHeight(dp(g == 3 ? 46 : 48));
+        v.setPadding(dp(14), dp(8), dp(14), dp(8));
+        int fg = Color.WHITE, bg, gr = 0;
+        if (g == 0) { bg = Color.parseColor("#6366f1"); v.setTypeface(Typeface.DEFAULT_BOLD); }
+        else if (g == 2) { bg = Color.TRANSPARENT; gr = Color.parseColor("#7f1d1d"); fg = Color.parseColor("#fca5a5"); }
+        else if (g == 3) { bg = Color.parseColor("#1e293b"); v.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL); }
+        else { bg = Color.parseColor("#1e293b"); gr = Color.parseColor("#334155"); }
+        v.setTextColor(fg);
+        v.setBackground(bentuk(bg, gr, 12));
+    }
+
+    private int gayaDari(String t) {
+        String k = t.toLowerCase();
+        if (k.startsWith("hapus") || k.startsWith("putuskan")) return 2;
+        if (k.startsWith("sambungkan") || k.startsWith("perbaiki") || k.startsWith("✨")) return 0;
+        return 1;
     }
 
     private Button tombol(String t, Runnable r) {
         Button v = new Button(this);
         v.setText(t);
-        v.setAllCaps(false);
+        gaya(v, gayaDari(t));
         v.setOnClickListener(x -> { if (!sibuk) r.run(); });
-        isi.addView(v);
+        isi.addView(v, jarak(4, 4));
         return v;
+    }
+
+    private LinearLayout baris() {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.HORIZONTAL);
+        isi.addView(b, jarak(4, 4));
+        return b;
+    }
+
+    private Button tombolDi(LinearLayout b, String t, Runnable r) {
+        Button v = new Button(this);
+        v.setText(t);
+        gaya(v, gayaDari(t));
+        v.setOnClickListener(x -> { if (!sibuk) r.run(); });
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1f);
+        if (b.getChildCount() > 0) l.leftMargin = dp(8);
+        b.addView(v, l);
+        return v;
+    }
+
+    private void kolom(EditText e) {
+        e.setTextColor(Color.WHITE);
+        e.setHintTextColor(Color.parseColor("#64748b"));
+        e.setTextSize(15);
+        e.setPadding(dp(14), dp(12), dp(14), dp(12));
+        e.setBackground(bentuk(Color.parseColor("#0b1220"), Color.parseColor("#334155"), 12));
     }
 
     private void kabar(String judul, String pesan) {
@@ -114,19 +183,15 @@ public class GitHubActivity extends Activity {
         layar = 0;
         isi.removeAllViews();
         teks("Sambungkan GitHub", 22);
-        teks("1. Ketuk tombol di bawah untuk membuat token di situs resmi GitHub.\n"
-            + "2. Di Repository access, pilih HANYA repo yang boleh dibuka NIKO.\n"
-            + "3. Di Permissions, pilih: Contents = Read and write, Pull requests = Read and write, Actions = Read and write (untuk tes build), Pages = Read-only.\n"
-            + "4. Salin tokennya, tempel di kolom ini.\n\n"
-            + "Token disimpan terenkripsi di HP ini saja. Jangan kirim token ke siapa pun, termasuk ke chat AI.", 15);
+        teks("Token disimpan terenkripsi di HP ini saja. Jangan kirim ke siapa pun, termasuk ke chat AI.", 14);
+        teks("Langkah:\n1. Ketuk \"Buat token\" di bawah.\n2. Repository access: pilih HANYA repo yang boleh dibuka NIKO.\n3. Permissions: Contents, Pull requests, Actions = Read and write. Pages = Read-only.\n4. Salin token, tempel di kolom di bawah.", 14);
         tombol("Buat token di github.com", () -> buka("https://github.com/settings/personal-access-tokens/new"));
         EditText e = new EditText(this);
         e.setHint("github_pat_...");
-        e.setTextColor(Color.WHITE);
-        e.setHintTextColor(Color.GRAY);
+        kolom(e);
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        isi.addView(e);
+        isi.addView(e, jarak(8, 8));
         tombol("Sambungkan", () -> {
             final String t = e.getText().toString().trim();
             if (!t.matches("[A-Za-z0-9_]{20,}")) { kabar("Token", "Format token tidak benar."); return; }
@@ -146,9 +211,8 @@ public class GitHubActivity extends Activity {
             EditText cari = new EditText(this);
             cari.setHint("Cari proyek...");
             cari.setSingleLine();
-            cari.setTextColor(Color.WHITE);
-            cari.setHintTextColor(Color.GRAY);
-            isi.addView(cari);
+            kolom(cari);
+            isi.addView(cari, jarak(0, 8));
             LinearLayout daftar = new LinearLayout(this);
             daftar.setOrientation(LinearLayout.VERTICAL);
             isi.addView(daftar);
@@ -159,15 +223,15 @@ public class GitHubActivity extends Activity {
                     JSONObject r = a.optJSONObject(i);
                     if (r == null || !r.optString("full_name").toLowerCase().contains(q)) continue;
                     Button b = new Button(this);
-                    b.setAllCaps(false);
-                    b.setText(r.optString("full_name") + (r.optBoolean("private") ? "  (privat)" : ""));
+                    gaya(b, 3);
+                    b.setText((r.optBoolean("private") ? "🔒 " : "📦 ") + r.optString("full_name"));
                     b.setOnClickListener(x -> {
                         if (sibuk) return;
                         repo = r.optString("full_name");
                         cabang = r.optString("default_branch", "main");
                         layarFolder("");
                     });
-                    daftar.addView(b);
+                    daftar.addView(b, jarak(3, 3));
                 }
             };
             cari.addTextChangedListener(new android.text.TextWatcher() {
@@ -205,18 +269,23 @@ public class GitHubActivity extends Activity {
             layar = 1;
             jalur = p;
             isi.removeAllViews();
-            teks(repo + "\n/" + p + "   [" + cabang + "]", 17);
+            teks(p.isEmpty() ? repo.substring(repo.indexOf('/') + 1) : p.substring(p.lastIndexOf('/') + 1), 22);
+            teks(repo + "/" + p + "  ·  cabang " + cabang, 17);
+            if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", this::otomatis);
+            LinearLayout aksi = baris();
+            tombolDi(aksi, "+ File baru", this::fileBaru);
+            if (p.isEmpty()) tombolDi(aksi, "🌐 GitHub Pages", this::pages);
             for (int lewat = 0; lewat < 2; lewat++) for (int i = 0; i < a.length(); i++) {
                 JSONObject f = a.optJSONObject(i);
                 boolean dir = "dir".equals(f.optString("type"));
                 if (dir != (lewat == 0)) continue;
                 String fp = f.optString("path");
-                Button b = tombol((dir ? "📁 " : "📄 ") + f.optString("name"), () -> { if (dir) layarFolder(fp); else bukaFile(fp); });
-                b.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
+                Button b = new Button(this);
+                gaya(b, 3);
+                b.setText((dir ? "📁  " : "📄  ") + f.optString("name"));
+                b.setOnClickListener(x -> { if (!sibuk) { if (dir) layarFolder(fp); else bukaFile(fp); } });
+                isi.addView(b, jarak(3, 3));
             }
-            if (p.isEmpty()) isi.addView(tombolAtas(), 1);
-            tombol("+ File baru di sini", this::fileBaru);
-            if (p.isEmpty()) tombol("GitHub Pages", this::pages);
         });
     }
 
@@ -545,14 +614,18 @@ public class GitHubActivity extends Activity {
             fileIsi = r[1];
             layar = 2;
             isi.removeAllViews();
+            teks(p.substring(p.lastIndexOf('/') + 1), 22);
             teks(p, 17);
-            tombol("Jelaskan dengan AI", this::jelaskan);
             tombol("Perbaiki / ubah dengan AI", this::mintaAi);
-            tombol("Edit sendiri", () -> editor(fileIsi));
-            tombol("Hapus file", () -> pilihTujuan(null));
+            LinearLayout aksi = baris();
+            tombolDi(aksi, "💡 Jelaskan", this::jelaskan);
+            tombolDi(aksi, "✏️ Edit", () -> editor(fileIsi));
             TextView v = teks(fileIsi.length() > 60000 ? fileIsi.substring(0, 60000) + "\n... (dipotong di tampilan)" : fileIsi, 12);
             v.setTypeface(Typeface.MONOSPACE);
             v.setTextIsSelectable(true);
+            v.setPadding(dp(12), dp(12), dp(12), dp(12));
+            v.setBackground(bentuk(Color.parseColor("#0b1220"), Color.parseColor("#334155"), 12));
+            tombol("Hapus file ini", () -> pilihTujuan(null));
         });
     }
 
