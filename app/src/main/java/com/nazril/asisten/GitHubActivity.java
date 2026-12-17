@@ -368,7 +368,8 @@ public class GitHubActivity extends Activity {
             .setMessage("AI akan melihat daftar file di " + repo + ", memecah pekerjaan per file (sampai 12 file), lalu isi file itu (dan potongan hasil pencarian) dikirim ke server NIKO dan layanan AI-nya. File seperti .env dan keystore dilewati, tapi jangan pakai ini kalau ada password di dalam kode.\n\nBelum ada yang diubah di GitHub sebelum kamu setuju.")
             .setPositiveButton("Mulai", (d, i) -> {
                 String q = e.getText().toString().trim();
-                if (q.isEmpty() || q.length() > 1500) { kabar("Permintaan", "Tulis masalahnya, maksimal 1500 karakter."); return; }
+                if (q.isEmpty()) { kabar("Permintaan", "Tulis dulu apa yang mau dibuat atau diperbaiki."); return; }
+                if (q.length() > 3500) { kabar("Terlalu panjang", "Permintaanmu " + q.length() + " karakter, maksimal 3500. Persingkat sedikit lalu ketuk Mulai lagi."); return; }
                 gameSimpan = null;
                 mulaiAgen(q);
             }).setNegativeButton("Batal", null).show();
