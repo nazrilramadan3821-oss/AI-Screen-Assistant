@@ -806,7 +806,9 @@ public class GitHubActivity extends Activity {
 
     // ---- Aktivitas: Pull Request terbuka (bisa di-merge) dan status build terakhir ----
 
-    private void kartu(String teksIsi, String t1, Runnable r1, String t2, Runnable r2) {
+    private void kartu(String teksIsi, String t1, Runnable r1, String t2, Runnable r2) { kartu(teksIsi, t1, r1, t2, r2, null, null); }
+
+    private void kartu(String teksIsi, String t1, Runnable r1, String t2, Runnable r2, String t3, Runnable r3) {
         LinearLayout k = new LinearLayout(this);
         k.setOrientation(LinearLayout.VERTICAL);
         k.setPadding(dp(12), dp(10), dp(12), dp(10));
@@ -822,6 +824,7 @@ public class GitHubActivity extends Activity {
             k.addView(b, jarak(8, 0));
             tombolDi(b, t1, r1);
             if (t2 != null) tombolDi(b, t2, r2);
+            if (t3 != null) tombolDi(b, t3, r3);
         }
         isi.addView(k, jarak(4, 4));
     }
@@ -845,9 +848,11 @@ public class GitHubActivity extends Activity {
                 final int no = r.optInt("number");
                 final String url = r.optString("html_url");
                 final String judulPr = r.optString("title");
+                final String nodeId = r.optString("node_id");
                 kartu("#" + no + "  " + judulPr + "\n" + "cabang: " + (r.optJSONObject("head") == null ? "" : r.optJSONObject("head").optString("ref")) + (r.optBoolean("draft") ? "  ·  draf" : ""),
                     "Buka", () -> buka(url),
-                    "Merge", () -> tanya("Merge #" + no, "Gabungkan \"" + judulPr + "\" ke " + cabang + "? Ini mengubah repo dan tidak bisa dibatalkan dari sini.", "Merge", () -> merge(no)));
+                    "Merge", () -> tanya("Merge #" + no, "Gabungkan \"" + judulPr + "\" ke " + cabang + "? Ini mengubah repo dan tidak bisa dibatalkan dari sini.", "Merge", () -> merge(no)),
+                    "Tutup", () -> tanya("Tutup #" + no, "Tutup Pull Request ini tanpa menggabungkannya? Isinya tidak masuk ke " + cabang + ". Bisa dibuka lagi dari github.com.", "Tutup", () -> tutupPr(no, nodeId)));
             }
             teks("Build terakhir", 16);
             if (h[1].length() == 0) teks("Tidak ada, atau token belum punya izin Actions.", 14);
@@ -861,6 +866,18 @@ public class GitHubActivity extends Activity {
             }
             tombol("Muat ulang", this::aktivitas);
         });
+    }
+
+    private void tutupPr(int no, String nodeId) {
+        // HttpURLConnection tidak mendukung PATCH, jadi PR ditutup lewat GraphQL (POST biasa).
+        kerja("Menutup #" + no + "...", () -> {
+            String r = GitHubAkun.api(this, "POST", "/graphql", new JSONObject()
+                .put("query", "mutation($id:ID!){closePullRequest(input:{pullRequestId:$id}){pullRequest{state}}}")
+                .put("variables", new JSONObject().put("id", nodeId)));
+            JSONObject j = new JSONObject(r);
+            if (j.has("errors")) throw new Exception(j.getJSONArray("errors").getJSONObject(0).optString("message", "gagal menutup"));
+            return r;
+        }, r -> aktivitas());
     }
 
     private void merge(int no) {
