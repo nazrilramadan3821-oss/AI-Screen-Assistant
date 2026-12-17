@@ -750,7 +750,9 @@ const SEK=[
   {t:'Atur tema, warna & foto latar…',type:'btn',run:()=>nikoTemaPanel()},
   {k:'aksen',t:'Warna aksen',type:'swatch',o:AKSEN.map(a=>`linear-gradient(135deg,${a[1]},${a[2]})`),n:AKSEN.map(a=>a[0])},
   {k:'teks',t:'Ukuran teks',type:'range',min:85,max:130,step:5,u:'%'}]],
-  ['github','GitHub',[
+  ['proyek','Buat proyek',[
+  {t:'Buat aplikasi web dengan AI dan jalankan…',type:'btn',run:()=>{try{Android.bukaProyek()}catch(e){}}}]],
+ ['github','GitHub',[
   {t:'Buka GitHub: repo, kode, dan Pages…',type:'btn',run:()=>{try{Android.bukaGithub()}catch(e){}}}]],
   ['privasi','Mode Privasi',[
   {t:'Pilih aplikasi yang tidak boleh dibaca AI…',type:'btn',run:()=>nikoPrivasiPanel()}]],

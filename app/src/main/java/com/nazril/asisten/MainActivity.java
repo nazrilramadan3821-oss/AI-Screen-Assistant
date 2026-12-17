@@ -577,6 +577,9 @@ public void bukaVideo() {
             runOnUiThread(() -> w.evaluateJavascript("window.__novaMulai&&__novaMulai(" + ms + ")", null));
         });
     }
+    @JavascriptInterface public void bukaProyek() {
+        startActivity(new android.content.Intent(this, ProyekActivity.class));
+    }
     @JavascriptInterface public void bukaGithub() {
         startActivity(new android.content.Intent(this, GitHubActivity.class));
     }
@@ -586,6 +589,9 @@ public void bukaVideo() {
         if (p == null) return "";
         try {
             switch (p.jenis) {
+                case PROYEK:
+                    bukaProyek();
+                    return "Membuka Buat proyek.";
                 case GITHUB:
                     bukaGithub();
                     return "Membuka GitHub.";

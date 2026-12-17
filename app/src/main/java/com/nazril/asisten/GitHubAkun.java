@@ -89,6 +89,31 @@ final class GitHubAkun {
         } finally { h.disconnect(); }
     }
 
+    /** Log job Actions: GitHub membalas dengan pengalihan ke URL sementara, yang diunduh TANPA token. */
+    static String log(Context c, String path) throws Exception {
+        String t = token(c);
+        if (t == null) throw new Exception("Belum tersambung ke GitHub");
+        HttpURLConnection h = (HttpURLConnection) new URL("https://api.github.com" + path).openConnection();
+        String ke;
+        try {
+            h.setInstanceFollowRedirects(false);
+            h.setConnectTimeout(15000);
+            h.setReadTimeout(30000);
+            h.setRequestProperty("Authorization", "Bearer " + t);
+            h.setRequestProperty("User-Agent", "AI-Screen-Assistant");
+            int k = h.getResponseCode();
+            if (k != 302) throw new Exception("Log build tidak bisa dibaca (" + k + ")");
+            ke = h.getHeaderField("Location");
+        } finally { h.disconnect(); }
+        if (ke == null || !ke.startsWith("https://")) throw new Exception("Alamat log build tidak sah");
+        HttpURLConnection u = (HttpURLConnection) new URL(ke).openConnection();
+        try {
+            u.setConnectTimeout(15000);
+            u.setReadTimeout(30000);
+            return baca(u.getInputStream());
+        } finally { u.disconnect(); }
+    }
+
     static String baca(InputStream is) throws Exception {
         if (is == null) return "";
         ByteArrayOutputStream bo = new ByteArrayOutputStream();

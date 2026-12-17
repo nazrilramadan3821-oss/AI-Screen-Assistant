@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 
 /** Mengenali perintah tindakan dari kalimat pengguna. Logika murni; null = pertanyaan biasa untuk AI. */
 final class NikoPerintah {
-    enum Jenis { GITHUB, CARI_PROYEK, SITUS, APLIKASI }
+    enum Jenis { PROYEK, GITHUB, CARI_PROYEK, SITUS, APLIKASI }
 
     final Jenis jenis;
     final String nilai;
@@ -27,6 +27,7 @@ final class NikoPerintah {
         if (a.find()) asli = asli.substring(a.end());
         String t = asli.toLowerCase(Locale.ROOT).replace(" titik ", ".");
         Matcher m;
+        if (t.matches("^(?:buat|bikin|buka)\\s+(?:proyek|projek)(?:\\s+baru)?$")) return new NikoPerintah(Jenis.PROYEK, "");
         if (GITHUB.matcher(t).matches()) return new NikoPerintah(Jenis.GITHUB, "");
         if ((m = FILE.matcher(t)).matches()) return new NikoPerintah(Jenis.CARI_PROYEK, m.group(1));
         if ((m = CARI.matcher(t)).matches()) return new NikoPerintah(Jenis.CARI_PROYEK, m.group(1));

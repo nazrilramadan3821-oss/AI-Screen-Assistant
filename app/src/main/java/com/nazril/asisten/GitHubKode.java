@@ -76,7 +76,7 @@ final class GitHubKode {
     private static final Pattern TEKS = Pattern.compile(
         ".*\\.(java|kt|kts|js|mjs|ts|jsx|tsx|html|htm|css|scss|py|md|txt|xml|json|gradle|toml|yml|yaml|dart|php|c|h|cpp|go|rs|sh)$");
     private static final Pattern RAHASIA = Pattern.compile(
-        "(^|/)(\\.|node_modules/|build/|dist/|vendor/)|secret|credential|password|token|keystore|google-services|service-?account|package-lock|\\.min\\.");
+        "(^|/)(\\.|node_modules/|build/|dist/|vendor/)|\\.(gradle|kts|sh)$|(^|/)package\\.json$|secret|credential|password|token|keystore|google-services|service-?account|package-lock|\\.min\\.");
 
     /** File yang boleh dipilih mode otomatis: teks/kode biasa, bukan file rahasia, hasil build, atau file tersembunyi (.env, .github). */
     static boolean bolehOtomatis(String p) {
@@ -93,6 +93,54 @@ final class GitHubKode {
             if (ada.contains(p) && !o.contains(p) && o.size() < maks) o.add(p);
         }
         return o;
+    }
+
+    /** File kecil dikembalikan utuh. File besar: hanya baris di sekitar kata kunci. null = tidak ada bagian yang cocok. */
+    static String potong(String isi, List<String> kunci, int maks) {
+        if (isi.length() <= maks) return isi;
+        String[] b = isi.split("\n", -1);
+        boolean[] ambil = new boolean[b.length];
+        int total = 0;
+        for (String k : kunci) {
+            String q = k.toLowerCase(java.util.Locale.ROOT);
+            if (q.length() < 3) continue;
+            for (int i = 0; i < b.length; i++) {
+                if (!b[i].toLowerCase(java.util.Locale.ROOT).contains(q)) continue;
+                int a = Math.max(0, i - 25), z = Math.min(b.length - 1, i + 25), tambah = 0;
+                for (int x = a; x <= z; x++) if (!ambil[x]) tambah += b[x].length() + 1;
+                if (total + tambah > maks - 600) continue;
+                for (int x = a; x <= z; x++) ambil[x] = true;
+                total += tambah;
+            }
+        }
+        if (total == 0) return null;
+        StringBuilder o = new StringBuilder();
+        boolean jeda = false;
+        for (int i = 0; i < b.length; i++) {
+            if (ambil[i]) { o.append(b[i]).append('\n'); jeda = false; }
+            else if (!jeda) { if (o.length() < maks - 40) o.append("... (baris lain tidak ditampilkan) ...\n"); jeda = true; }
+        }
+        return o.length() > maks ? null : o.toString();
+    }
+
+    static List<String> kataKunci(String teks) {
+        List<String> o = new ArrayList<>();
+        for (String s : teks.split("[\\s,;`\"']+")) if (s.length() >= 3 && s.length() <= 60 && !o.contains(s) && o.size() < 12) o.add(s);
+        return o;
+    }
+
+    /** Baris log build yang paling berguna: baris error dan sekitarnya, kalau tidak ada: ekornya. */
+    static String ringkasLog(String log, int maks) {
+        String[] b = log.split("\n");
+        StringBuilder o = new StringBuilder();
+        int sampai = -1;
+        Pattern p = Pattern.compile("(?i)error[: ]|error\\]|exception|failed|what went wrong|^.*e: ");
+        for (int i = 0; i < b.length && o.length() < maks; i++) {
+            if (!p.matcher(b[i]).find()) continue;
+            for (int x = Math.max(sampai + 1, i - 2); x <= Math.min(b.length - 1, i + 6); x++) { o.append(b[x]).append('\n'); sampai = x; }
+        }
+        if (o.length() == 0) return log.substring(Math.max(0, log.length() - maks));
+        return o.substring(0, Math.min(o.length(), maks));
     }
 
     static boolean jalurAman(String p) {
