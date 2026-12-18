@@ -257,9 +257,14 @@ public class VideoAiService extends Service {
     Intent batal = new Intent(this, VideoAiService.class).setAction(AKSI_BATAL);
     PendingIntent pb = PendingIntent.getService(this, 1, batal, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, KANAL) : new Notification.Builder(this);
+    // Tampilan ringkas hanya memperlihatkan judul dan batang progres, jadi persen dan kegiatan yang sedang berjalan ditaruh di judul.
+    String kegiatan = (teks == null || teks.trim().isEmpty()) ? "Memulai..." : teks.trim();
+    String persen = p > 0 ? Math.min(100, p) + "%" : "";
     b.setSmallIcon(android.R.drawable.stat_sys_upload)
-        .setContentTitle(judul)
-        .setContentText(teks == null ? "" : teks)
+        .setContentTitle(persen.isEmpty() ? kegiatan : persen + " · " + kegiatan)
+        .setContentText(judul)
+        .setSubText(persen.isEmpty() ? null : persen)
+        .setStyle(new Notification.BigTextStyle().bigText(judul + "\n" + kegiatan + (persen.isEmpty() ? "" : "  (" + persen + ")")))
         .setContentIntent(pi)
         .setOngoing(true)
         .setOnlyAlertOnce(true)
