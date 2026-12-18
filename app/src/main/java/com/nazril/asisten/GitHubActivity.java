@@ -1243,7 +1243,11 @@ mulaiAgen(q));
     }
 
     private void pages() {
-        kerja("Memeriksa GitHub Pages...", () -> new JSONObject(GitHubAkun.api(this, "GET", api("/pages"), null)), p -> {
+        kerja("Memeriksa GitHub Pages...", () -> {
+            try { return new JSONObject(GitHubAkun.api(this, "GET", api("/pages"), null)); }
+            catch (Exception e) { if (String.valueOf(e.getMessage()).contains("(404)")) return null; throw e; }   // 404 = Pages belum aktif
+        }, p -> {
+            if (p == null) { tawarkanPages(); return; }
             String url = p.optString("html_url");
             JSONObject src = p.optJSONObject("source");
             new AlertDialog.Builder(this).setTitle("GitHub Pages")
@@ -1252,6 +1256,25 @@ mulaiAgen(q));
                     + "\n\nUntuk memperbaiki situsnya, buka file HTML, CSS, atau JS di repo ini lalu pakai Perbaiki dengan AI.")
                 .setPositiveButton("Buka situs", (d, i) -> buka(urlSegar(url))).setNegativeButton("Tutup", null).show();
         });
+    }
+
+    /** Pages belum aktif: tawarkan mengaktifkannya dari cabang yang sedang dibuka (folder root). */
+    private void tawarkanPages() {
+        new AlertDialog.Builder(this).setTitle("GitHub Pages belum aktif")
+            .setMessage("Aktifkan GitHub Pages untuk repo ini dari cabang \"" + cabang + "\" (folder utama)? Situsnya jadi publik di alamat github.io. Repo privat butuh akun GitHub berbayar untuk ini.")
+            .setPositiveButton("Aktifkan", (d, i) -> kerja("Mengaktifkan GitHub Pages...", () -> {
+                try {
+                    return new JSONObject(GitHubAkun.api(this, "POST", api("/pages"),
+                        new JSONObject().put("source", new JSONObject().put("branch", cabang).put("path", "/"))));
+                } catch (Exception e) {
+                    if (String.valueOf(e.getMessage()).contains("(409)")) return new JSONObject();   // sudah aktif
+                    throw e;
+                }
+            }, r -> new AlertDialog.Builder(this).setTitle("GitHub Pages aktif")
+                .setMessage("Situs sedang dibangun GitHub, biasanya selesai dalam 1 sampai 2 menit. Ketuk \"Buka situs terbaru\" untuk menunggu lalu membukanya.")
+                .setPositiveButton("Buka situs terbaru", (d2, i2) -> bukaSitusTerbaru(true))
+                .setNegativeButton("Nanti", null).show()))
+            .setNegativeButton("Batal", null).show();
     }
 
     private void buka(String url) {
