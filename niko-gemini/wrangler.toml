@@ -8,9 +8,18 @@ keep_vars = true
 name = "KREDIT"
 class_name = "Kredit"
 
+# Galeri game komunitas
+[[durable_objects.bindings]]
+name = "GALERI"
+class_name = "Galeri"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Kredit"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Galeri"]
 
 [placement]
 region = "aws:us-east-1"

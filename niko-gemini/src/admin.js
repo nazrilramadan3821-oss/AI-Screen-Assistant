@@ -3,6 +3,7 @@ import { akun, tokenDari, emailDari } from "./auth.js";
 import { CORS } from "./balas.js";
 import { kodeBaru, tampilKode, bakukanKode, periksaBuat, buatCsv } from "./undangan.js";
 import { lupakanSiaga } from "./siaga.js";
+import { galeriAdmin } from "./galeri.js";
 import { ambil, segarkan, dasarAkun, bebasSet, gabung, terapkan, TINGKAT, BAWAAN, MODEL_SAH } from "./pengaturan.js";
 const enc = new TextEncoder();
 async function sha(t) {
@@ -199,6 +200,8 @@ export async function adminHandler(request, env) {
     }
     return json({ error: "Gagal membuat kode, coba lagi" }, 500);
   }
+
+  if (p.startsWith("/api/admin/game")) return galeriAdmin(request, env, p, json);
 
   if (p === "/api/admin/users") return json(await daftarPengguna(env, url));
 
