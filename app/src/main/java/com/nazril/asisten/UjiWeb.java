@@ -64,6 +64,31 @@ final class UjiWeb {
     try { return new JSONArray("[" + hasil[0] + "]").getString(0); } catch (Exception e) { return null; }
   }
 
+  /** Error JavaScript yang pasti merusak halaman, diambil dari laporan uji(); null kalau bersih. Error jaringan (uji berjalan tanpa internet) diabaikan. */
+  static String kesalahanKeras(String laporan) {
+    if (laporan == null) return null;
+    StringBuilder r = new StringBuilder();
+    boolean kumpul = false;
+    for (String baris : laporan.split("\n")) {
+      String t = baris.trim();
+      if (t.startsWith("Error JavaScript di konsol:") || t.startsWith("Error saat semua tombol diklik sekali:")) {
+        kumpul = true;
+        String sisa = t.substring(t.indexOf(':') + 1).trim();
+        if (!sisa.isEmpty() && !sisa.equals("tidak ada")) r.append(sisa).append('\n');
+        else if (sisa.equals("tidak ada")) kumpul = false;
+        continue;
+      }
+      if (t.startsWith("Teks halaman") || t.startsWith("Viewport") || t.startsWith("Error saat")) { kumpul = false; continue; }
+      if (kumpul && !t.isEmpty()) {
+        String k = t.toLowerCase();
+        if (k.contains("failed to load resource") || k.contains("net::err") || k.contains("favicon") || k.contains("resizeobserver")) continue;
+        r.append(t).append('\n');
+      }
+    }
+    String hasil = r.toString().trim();
+    return hasil.isEmpty() ? null : (hasil.length() > 1200 ? hasil.substring(0, 1200) : hasil);
+  }
+
   static String uji(final Context c, final String html) {
     final String[] hasil = {null};
     final CountDownLatch kunci = new CountDownLatch(1);

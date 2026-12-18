@@ -814,6 +814,7 @@ public class GitHubActivity extends Activity {
                 kartu(ikon + "  " + r.optString("display_title", r.optString("name")) + "\n" + r.optString("head_branch") + "  ·  " + r.optString("created_at").replace("T", " ").replace("Z", ""),
                     "Buka", () -> buka(url), null, null);
             }
+            tombol("🩺 Periksa situs & perbaiki otomatis", () -> periksaSitus(false, 0));
             tombol("🌐 Buka situs (versi terbaru)", () -> bukaSitusTerbaru(false));
             tombol("Muat ulang", this::aktivitas);
         });
@@ -957,12 +958,7 @@ public class GitHubActivity extends Activity {
 
     private void merge(int no) {
         kerja("Menggabungkan #" + no + "...", () -> GitHubAkun.api(this, "PUT", api("/pulls/" + no + "/merge"), new JSONObject().put("merge_method", "squash")),
-            r -> {
-                new AlertDialog.Builder(this).setTitle("Selesai").setMessage("Pull Request #" + no + " sudah digabung. Kalau repo ini memakai GitHub Pages, ketuk tombol di bawah: aplikasi menunggu situsnya selesai dibangun, lalu membukanya dengan tautan baru supaya tidak tampil versi lama dari cache.")
-                    .setPositiveButton("Buka situs terbaru", (d, i) -> bukaSitusTerbaru(true))
-                    .setNegativeButton("Tutup", null).show();
-                aktivitas();
-            });
+            r -> periksaSitus(true, no));
     }
 
     // ---- Obrolan: tanya jawab berkelanjutan tentang repo; AI boleh membaca file, perubahan tetap lewat persetujuan ----
@@ -1207,6 +1203,69 @@ mulaiAgen(q));
         repo = h.repo; cabang = h.cabang;
         if (h.kosong()) kabar("Tidak ada perubahan", h.catatan);
         else tinjauOtomatis(h.q, h);
+    }
+
+    private static final java.util.regex.Pattern LOKAL_JS = java.util.regex.Pattern.compile("<script([^>]*?)\\ssrc=[\"']([^\"':]+?)[\"']([^>]*)>\\s*</script>", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern LOKAL_CSS = java.util.regex.Pattern.compile("<link[^>]*?href=[\"']([^\"':]+?\\.css)[\"'][^>]*>", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    private String ambilTeksRepo(String path) {
+        try { return AgenKode.utf8(new JSONObject(GitHubAkun.api(this, "GET", api("/contents/" + urlJalur(path) + "?ref=" + Uri.encode(cabang)), null))); }
+        catch (Exception e) { return null; }
+    }
+
+    /**
+     * Memeriksa index.html di cabang ini tanpa bantuan pengguna: dibuka di WebView tersembunyi, semua tombol diklik, lalu error JavaScript dicari.
+     * Kalau ada error, pengguna cukup mengetuk "Perbaiki otomatis". setelahMerge = dipanggil sesudah Pull Request digabung.
+     */
+    private void periksaSitus(final boolean setelahMerge, final int noPr) {
+        kerja("Memeriksa situs hasil perubahan...", () -> {
+            String htm = ambilTeksRepo("index.html");
+            if (htm == null) return "TIDAK ADA";
+            if (htm.toLowerCase().matches("(?s).*<script[^>]+src=[\"']https?:.*")) return "LUAR";
+            StringBuffer o = new StringBuffer();
+            java.util.regex.Matcher m = LOKAL_JS.matcher(htm);
+            int n = 0;
+            while (m.find() && n++ < 8) {
+                String js = ambilTeksRepo(m.group(2).replaceFirst("^\\./", ""));
+                m.appendReplacement(o, java.util.regex.Matcher.quoteReplacement(js == null ? m.group() : "<script>" + js.replace("</script", "<\\/script") + "</script>"));
+            }
+            m.appendTail(o);
+            htm = o.toString();
+            o = new StringBuffer();
+            m = LOKAL_CSS.matcher(htm);
+            while (m.find() && n++ < 12) {
+                String css = ambilTeksRepo(m.group(1).replaceFirst("^\\./", ""));
+                m.appendReplacement(o, java.util.regex.Matcher.quoteReplacement(css == null ? m.group() : "<style>" + css + "</style>"));
+            }
+            m.appendTail(o);
+            String lap = UjiWeb.uji(this, o.toString());
+            if (lap == null) return "TERHALANG";
+            String keras = UjiWeb.kesalahanKeras(lap);
+            return keras == null ? "OK" : "ADA\n" + keras;
+        }, hasil -> {
+            String judul = setelahMerge ? "Pull Request #" + noPr + " digabung" : "Hasil pemeriksaan";
+            if (hasil.startsWith("ADA\n")) {
+                final String err = hasil.substring(4);
+                new AlertDialog.Builder(this).setTitle(judul + ", tapi situs punya error")
+                    .setMessage("Saat dibuka, halaman menghasilkan error JavaScript, jadi kemungkinan tampil kosong atau tombolnya tidak bekerja:\n\n" + err
+                        + "\n\nKetuk Perbaiki otomatis. AI memperbaikinya dan kamu tetap menyetujui dulu sebelum ada yang berubah.")
+                    .setPositiveButton("Perbaiki otomatis", (d, i) -> mulaiAgen("Situs rusak: halaman menghasilkan error JavaScript saat dibuka. Perbaiki penyebabnya di index.html dan file yang dipakainya (mis. deklarasi const ganda, id elemen HTML dan JS tidak cocok, fungsi atau variabel tidak ada), tanpa menghapus fitur yang sudah ada.\nError:\n" + err))
+                    .setNegativeButton("Nanti", null).show();
+            } else if (hasil.equals("OK")) {
+                new AlertDialog.Builder(this).setTitle(judul)
+                    .setMessage("Situs lolos pemeriksaan dasar: tidak ada error JavaScript saat dibuka dan semua tombol diklik. Tampilan dan rasa mainnya tetap perlu kamu lihat sendiri.\n\nKalau repo ini memakai GitHub Pages, ketuk tombol di bawah untuk membukanya dengan versi terbaru.")
+                    .setPositiveButton("Buka situs terbaru", (d, i) -> bukaSitusTerbaru(setelahMerge))
+                    .setNegativeButton("Tutup", null).show();
+            } else {
+                String ket = hasil.equals("LUAR") ? "Halaman ini memakai pustaka dari internet (mis. Three.js), sedangkan pemeriksaan berjalan tanpa internet, jadi tidak bisa diuji otomatis."
+                    : hasil.equals("TIDAK ADA") ? "Repo ini tidak punya index.html, jadi bukan situs web yang bisa diperiksa di sini."
+                    : "Halaman tidak bisa dijalankan di pemeriksa.";
+                new AlertDialog.Builder(this).setTitle(judul).setMessage(ket)
+                    .setPositiveButton("Buka situs terbaru", (d, i) -> bukaSitusTerbaru(setelahMerge))
+                    .setNegativeButton("Tutup", null).show();
+            }
+            if (setelahMerge) aktivitas();   // segarkan daftar: PR yang baru digabung hilang dari daftar terbuka
+        });
     }
 
     /** Tambahan ?v=waktu supaya browser tidak memakai halaman lama dari cache (GitHub Pages menyimpan cache sampai 10 menit). */
