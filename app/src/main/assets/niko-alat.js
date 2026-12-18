@@ -459,6 +459,8 @@ function tabGame(h){
   var umur=pilih('Pemain',['Semua umur','Anak-anak','Remaja','Dewasa'],'Semua umur');
   var lv=pilih('Level',['Tanpa level','1','3','5','8','10','15'],'5');
   var mesin=pilih('Mesin',['2D Canvas','3D Three.js','3D dunia blok'],'2D Canvas');
+  var templat=pilih('Template',['Tanpa template'].concat(Object.keys(window.NIKO_TEMPLAT||{})),'Tanpa template');
+  var papan=pilih('Papan skor',['Skor tertinggi saja','Top 5 di HP'],'Skor tertinggi saja');
   var MESIN3D='Pustaka luar satu-satunya: Three.js r128 dari https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js. Kalau Three.js gagal dimuat, tampilkan pesan yang jelas. Jaga tetap ringan di HP (pixelRatio maksimal 2, kurang dari 300 objek).';
   var MESINTEKS={
     '2D Canvas':'Gambar dengan canvas 2D atau emoji.',
@@ -509,10 +511,20 @@ function tabGame(h){
       +'jeda otomatis saat tab disembunyikan; ukuran canvas mengikuti layar dan tajam di layar HP; skor tertinggi disimpan di localStorage dibungkus try/catch. '
       +'Sebelum selesai, telusuri kode sekali lagi untuk mencari bug (variabel tak terdefinisi, tombol yang tidak berfungsi, game yang tidak bisa dimulai ulang) dan perbaiki. '
       +'README.md berisi cara main, kontrol, dan cara melihat game lewat GitHub Pages.';
+    if(papan.value!=='Skor tertinggi saja')tugas+=' Papan skor: simpan 5 skor terbaik di localStorage (kunci "papan", dibungkus try/catch), tampilkan di layar judul dan layar Game Over lengkap dengan urutan 1 sampai 5; skor baru yang masuk 5 besar diberi tanda.';
+    var TP=window.NIKO_TEMPLAT&&window.NIKO_TEMPLAT[templat.value];
+    if(TP){
+      if(mesin.value!=='2D Canvas'){info.textContent='Template hanya untuk mesin 2D Canvas. Ganti Mesin atau pilih Tanpa template.';return}
+      tugas+=' TEMPLAT: mulai dari kerangka index.html berikut yang SUDAH BERJALAN. Pertahankan mekanik intinya (loop, kontrol, nyawa, skor, jeda, game over), tetapi ganti judul, tema, warna, bentuk, dan teks sesuai ideku, lalu kembangkan dengan syarat-syarat di atas. Kerangka:\n'+TP.kode;
+    }
     try{Android.buatGameGithub(t.slice(0,60),tugas);info.textContent='Membuka GitHub...'}
     catch(e){info.textContent='Fitur ini hanya ada di aplikasi.'}
   };
   r2.appendChild(gh);h.appendChild(r2);
+  var r3=el('div','alatRow');
+  var saya=el('button','alatBtn lembut','📂 Game saya');saya.type='button';
+  saya.onclick=function(){try{Android.bukaGameSaya()}catch(e){info.textContent='Fitur ini hanya ada di aplikasi.'}};
+  r3.appendChild(saya);h.appendChild(r3);
   h.appendChild(info);
 }
 
