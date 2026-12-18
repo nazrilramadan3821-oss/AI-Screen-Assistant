@@ -106,6 +106,20 @@ public void bukaVideo() {
             startActivity(i);
         } catch (Exception e) {}
     }
+    /** Mainkan game kiriman komunitas di jendela terpisah (tanpa akses ke jembatan Android). */
+    @JavascriptInterface public boolean mainkanGame(String judul, String html) {
+        try {
+            if (html == null || html.length() < 50 || html.length() > 200000) return false;
+            String nama = "game-main-" + System.currentTimeMillis() + ".html";
+            java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(getCacheDir(), nama));
+            o.write(html.getBytes("UTF-8")); o.close();
+            Intent i = new Intent(this, MainkanGameActivity.class);
+            i.putExtra(MainkanGameActivity.EXTRA_BERKAS, nama);
+            i.putExtra(MainkanGameActivity.EXTRA_JUDUL, judul == null ? "" : judul);
+            startActivity(i);
+            return true;
+        } catch (Exception e) { return false; }
+    }
     /** Salin teks ke papan klip. Mengembalikan true kalau berhasil. */
     @JavascriptInterface public boolean salin(String teks) {
         try {

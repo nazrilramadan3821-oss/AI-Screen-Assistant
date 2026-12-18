@@ -141,11 +141,11 @@ function waktu(iso){const d=Date.parse(iso);if(!d)return '';const m=Math.floor((
 const STAT={disetujui:'Disetujui',diblokir:'Diblokir',menunggu:'Menunggu'};
 
 // ===== Navigasi =====
-const MENU=[['dash','🏠','Dashboard'],['stat','📊','Statistik'],['akun','👤','Manajemen Akun'],['vip','👑','Akun VIP'],['undangan','🎟️','Kode Undangan'],['log','📋','Log Aktivitas'],['ai','🧠','Pengaturan AI'],['umum','📢','Pengumuman'],['notif','🔔','Notifikasi'],['aman','🛡️','Keamanan'],['tentang','ℹ️','Tentang Aplikasi']];
+const MENU=[['dash','🏠','Dashboard'],['stat','📊','Statistik'],['akun','👤','Manajemen Akun'],['vip','👑','Akun VIP'],['undangan','🎟️','Kode Undangan'],['log','📋','Log Aktivitas'],['ai','🧠','Pengaturan AI'],['game','🎮','Game Komunitas'],['umum','📢','Pengumuman'],['notif','🔔','Notifikasi'],['aman','🛡️','Keamanan'],['tentang','ℹ️','Tentang Aplikasi']];
 let layar='dash',filterAkun='',cariAkun='',pending=0,terlihatLog=0;
 function menuGambar(){$('menuIsi').replaceChildren(...MENU.map(([id,i,n])=>h('button',{class:id===layar?'on':'',on:{click:()=>{$('menu').classList.remove('on');pergi(id)}}},i,n)))}
 function pergi(id,opsi){layar=id;if(opsi&&opsi.filter!==undefined)filterAkun=opsi.filter;menuGambar();scrollTo(0,0);
-  const f={dash:vDash,stat:vStat,akun:vAkun,vip:vVip,undangan:vUndangan,log:vLog,ai:vAi,umum:vUmum,notif:vNotif,aman:vAman,tentang:vTentang}[id];
+  const f={dash:vDash,stat:vStat,akun:vAkun,vip:vVip,undangan:vUndangan,log:vLog,ai:vAi,game:vGame,umum:vUmum,notif:vNotif,aman:vAman,tentang:vTentang}[id];
   $('isi').replaceChildren(h('p',{class:'mut'},'Memuat…'));f()}
 $('btnMenu').onclick=()=>{menuGambar();$('menu').classList.add('on')};
 $('menuTutup').onclick=()=>$('menu').classList.remove('on');
@@ -405,6 +405,27 @@ function versiKartu(V){
     h('label',{class:'row',style:'gap:8px'},wajib,h('span',{},'Wajib (tidak bisa ditutup)')),
     h('button',{class:'p',style:'width:100%;margin-top:10px',on:{click:async()=>{const x=await api('POST','/api/admin/versi',{kode:parseInt(kode.value,10),nama:nama.value,url:url.value,catatan:cat.value,wajib:wajib.checked});if(x.st===200){toast('Info pembaruan tersimpan');vUmum()}else toast(galatTeks(x),true)}}},'Simpan info pembaruan'),
     V?h('button',{class:'b',style:'width:100%;margin-top:8px',on:{click:async()=>{const x=await api('POST','/api/admin/versi',{hapus:true});if(x.st===200){toast('Dihapus');vUmum()}else toast(galatTeks(x),true)}}},'Hapus info pembaruan'):'')}
+async function vGame(){
+  const r=await api('GET','/api/admin/game');if(layar!=='game')return;
+  if(r.st!==200)return $('isi').replaceChildren(h('p',{class:'mut'},galatTeks(r)));
+  const L=r.j.game||[],R=r.j.ringkas||{};
+  const aksi=async(jalur,badan,ok)=>{const x=await api('POST',jalur,badan);if(x.st===200){toast(ok);vGame()}else toast(galatTeks(x),true)};
+  $('isi').replaceChildren(
+    h('div',{class:'k'},h('b',null,'Game komunitas'),
+      h('p',{class:'mut'},'Antrean: '+(R.menunggu||0)+' menunggu · '+(R.dilaporkan||0)+' dilaporkan · '+(R.disetujui||0)+' tayang · '+(R.ditolak||0)+' ditolak'),
+      h('p',{class:'mut'},'Periksa kodenya sebelum menyetujui: cari akses jaringan yang mencurigakan, konten tidak pantas, atau kode yang mencoba keluar dari game.')),
+    ...(L.length?L.map(g=>h('div',{class:'k'},
+      h('b',null,g.judul),
+      h('p',{class:'mut'},g.genre+' · oleh '+g.penulis+' · '+Math.round(g.ukuran/1000)+' rb karakter'+(g.status==='dilaporkan'?' · 🚩 '+g.lapor+' laporan':'')),
+      g.deskripsi?h('p',null,g.deskripsi):'',
+      h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},
+        h('button',{on:{click:async(ev)=>{const x=await api('GET','/api/admin/game/isi?id='+encodeURIComponent(g.id));if(x.st!==200)return toast(galatTeks(x),true);
+          const ta=h('textarea',{readonly:true,style:'width:100%;height:260px;font:11px monospace;margin-top:8px'});ta.value=x.j.html;
+          const k=ev.target.closest('.k');const lama=k.querySelector('textarea');if(lama){lama.remove();return}k.appendChild(ta)}}},'🔍 Lihat kode'),
+        h('button',{class:'p',on:{click:()=>aksi('/api/admin/game/putuskan',{id:g.id,setuju:true},'Disetujui, game tayang')}},'✅ Setujui'),
+        h('button',{class:'b',on:{click:()=>aksi('/api/admin/game/putuskan',{id:g.id,setuju:false},'Ditolak')}},'❌ Tolak'),
+        h('button',{class:'b',on:{click:async()=>{if(!await tanya('Hapus game?','Game dihapus permanen dari server.','Hapus',true))return;aksi('/api/admin/game/hapus',{id:g.id},'Dihapus')}}},'🗑 Hapus')))):[h('p',{class:'mut'},'Tidak ada game yang menunggu.')]));
+}
 async function vUmum(){
   const [r,rv]=await Promise.all([api('GET','/api/admin/pengumuman'),api('GET','/api/admin/versi')]);if(layar!=='umum')return;
   const a=r.j&&r.j.pengumuman;const V=(rv.j&&rv.j.versi)||null;

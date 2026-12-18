@@ -1,0 +1,110 @@
+package com.nazril.asisten;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+
+/**
+ * Memainkan game kiriman pengguna lain. Sengaja memakai WebView TERPISAH tanpa jembatan "Android"
+ * (token login, berkas, GitHub, dll.), dengan asal (origin) sendiri sehingga penyimpanan lokalnya
+ * tidak bercampur dengan aplikasi. Jangan menambahkan addJavascriptInterface di sini.
+ */
+public class MainkanGameActivity extends Activity {
+  static final String EXTRA_BERKAS = "berkas";
+  static final String EXTRA_JUDUL = "judul";
+  private static final String ASAL = "https://game.niko-komunitas.invalid/";
+  private WebView web;
+
+  @Override protected void onCreate(Bundle b) {
+    super.onCreate(b);
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    String judul = getIntent().getStringExtra(EXTRA_JUDUL);
+    String html = baca(getIntent().getStringExtra(EXTRA_BERKAS));
+    if (html == null) { finish(); return; }
+
+    LinearLayout root = new LinearLayout(this);
+    root.setOrientation(LinearLayout.VERTICAL);
+    root.setBackgroundColor(Color.BLACK);
+
+    LinearLayout bar = new LinearLayout(this);
+    bar.setOrientation(LinearLayout.HORIZONTAL);
+    bar.setGravity(Gravity.CENTER_VERTICAL);
+    bar.setBackgroundColor(Color.parseColor("#141a2c"));
+    int p = (int) (10 * getResources().getDisplayMetrics().density);
+    bar.setPadding(p, p, p, p);
+    TextView tutup = new TextView(this);
+    tutup.setText("✕ Tutup");
+    tutup.setTextColor(Color.WHITE);
+    tutup.setTextSize(15);
+    tutup.setPadding(p, p / 2, p * 2, p / 2);
+    tutup.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { finish(); } });
+    TextView nama = new TextView(this);
+    nama.setText(judul == null ? "Game komunitas" : judul);
+    nama.setTextColor(Color.parseColor("#c9d4f0"));
+    nama.setTextSize(14);
+    nama.setSingleLine(true);
+    nama.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    bar.addView(tutup);
+    bar.addView(nama, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+    root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+    web = new WebView(this);
+    WebSettings s = web.getSettings();
+    s.setJavaScriptEnabled(true);
+    s.setDomStorageEnabled(true);
+    s.setAllowFileAccess(false);
+    s.setAllowContentAccess(false);
+    s.setAllowFileAccessFromFileURLs(false);
+    s.setAllowUniversalAccessFromFileURLs(false);
+    s.setGeolocationEnabled(false);
+    s.setMediaPlaybackRequiresUserGesture(false);
+    s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    s.setSupportMultipleWindows(false);
+    web.setWebChromeClient(new WebChromeClient());
+    web.setWebViewClient(new WebViewClient() {
+      // Game tidak boleh membawa pemain ke halaman lain.
+      @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+    });
+    root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+    setContentView(root);
+    web.loadDataWithBaseURL(ASAL, html, "text/html", "utf-8", null);
+  }
+
+  private String baca(String nama) {
+    if (nama == null || nama.contains("/") || nama.contains("..")) return null;
+    try {
+      File f = new File(getCacheDir(), nama);
+      if (!f.isFile() || f.length() > 400000) return null;
+      InputStream in = new FileInputStream(f);
+      ByteArrayOutputStream o = new ByteArrayOutputStream();
+      byte[] buf = new byte[8192]; int n;
+      while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+      in.close();
+      f.delete();
+      return o.toString("UTF-8");
+    } catch (Exception e) { return null; }
+  }
+
+  @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
+  @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
+  @Override protected void onDestroy() {
+    if (web != null) { web.loadUrl("about:blank"); web.destroy(); web = null; }
+    super.onDestroy();
+  }
+}
