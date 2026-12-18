@@ -501,7 +501,14 @@ function tabGame(h){
     var tugas='Buat game web lengkap sebagai SATU file index.html (HTML, CSS, JS di dalamnya, tanpa file gambar) plus README.md singkat. '+MESINTEKS[mesin.value]+' '
       +'Ide: '+t.slice(0,350)+'. Genre: '+genre.value+'. Pemain: '+umur.value+'. '+lvl+' '
       +'Layar HP tegak 360x640, tetap rapi di layar besar, kontrol sentuh (ketuk/geser) dengan tombol besar. '
-      +'Ada layar judul + tombol Mulai, skor/nyawa, tombol Jeda, layar Game Over + Main lagi. Semua teks bahasa Indonesia.';
+      +'Ada layar judul + tombol Mulai, skor/nyawa, tombol Jeda, layar Game Over + Main lagi. Semua teks bahasa Indonesia. '
+      +'Kalau ideku singkat, lengkapi sendiri: nama game, tokoh, tujuan, rintangan/musuh, dan aturan menang-kalah tanpa bertanya balik. '
+      +'Kualitas: gerak dan loop game pakai requestAnimationFrame dengan delta waktu supaya kecepatannya sama di HP lambat maupun cepat; '
+      +'ada animasi halus (efek saat kena, saat dapat skor, transisi layar); efek suara sederhana lewat WebAudio yang baru aktif setelah ketukan pertama, '
+      +'dengan tombol bisukan; getar (navigator.vibrate) saat kalah jika tersedia; kesulitan naik bertahap dan adil; '
+      +'jeda otomatis saat tab disembunyikan; ukuran canvas mengikuti layar dan tajam di layar HP; skor tertinggi disimpan di localStorage dibungkus try/catch. '
+      +'Sebelum selesai, telusuri kode sekali lagi untuk mencari bug (variabel tak terdefinisi, tombol yang tidak berfungsi, game yang tidak bisa dimulai ulang) dan perbaiki. '
+      +'README.md berisi cara main, kontrol, dan cara melihat game lewat GitHub Pages.';
     try{Android.buatGameGithub(t.slice(0,60),tugas);info.textContent='Membuka GitHub...'}
     catch(e){info.textContent='Fitur ini hanya ada di aplikasi.'}
   };
