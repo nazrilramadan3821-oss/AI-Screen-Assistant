@@ -406,6 +406,37 @@ var IDE_ACAK=[
   'Detektif sekolah yang mencari barang-barang hilang',
   'Petani di planet asing yang menanam sayur antargalaksi'
 ];
+// Ide per genre: tombol "Ide acak" memilih dari genre yang sedang dipilih (Bebas = semua).
+var IDE_GENRE={
+  'Petualangan':['Anak desa mencari peta harta karun di hutan yang berubah tiap malam','Kura-kura pemberani yang mengantar surat antarpulau','Penjelajah gua kristal yang dibantu kelelawar pemandu'],
+  'Aksi':['Ninja kucing melompati atap kota sambil menghindari lampu sorot','Pilot pesawat kertas melawan burung camar raksasa','Pemadam kebakaran robot menyelamatkan gedung yang terus tumbuh'],
+  'Teka-teki':['Memutar cermin untuk memantulkan sinar ke lilin yang mati','Menyusun pipa air supaya taman gersang kembali hijau','Memindahkan kotak sihir ke tempatnya sebelum bulan terbit'],
+  'Balapan':['Balap gerobak labu di jalan desa saat panen','Balap kapal layar melewati pusaran dan paus','Balap sepeda di kota terapung dengan jalan yang berputar'],
+  'Simulasi':['Mengelola warung kopi di stasiun kereta uap','Merawat kebun binatang mini di atap gedung','Mengatur pasar malam: stan, antrean, dan cuaca'],
+  'Edukasi':['Menyusun tata surya sambil belajar nama dan urutan planet','Petualangan hitung-hitungan di pasar tradisional','Belajar huruf dan kata dengan memberi makan monster lucu'],
+  'Horor ringan':['Mencari kunci di sekolah tua dengan senter yang makin redup','Rumah boneka yang berpindah ruangan setiap lampu padam','Menjaga api unggun dari bayangan yang mendekat'],
+  'Platformer':['Siput berloncatan menuju puncak menara jam','Hantu kecil yang bisa menembus dinding tertentu','Tikus pencuri keju di dapur raksasa'],
+  'Tembak-menembak':['Penembak ketapel membersihkan taman dari hama berbaju zirah','Pertahanan pangkalan bulan: tembak meteor dengan laser, tanpa kekerasan ke makhluk hidup','Tim robot tembak bola warna di arena untuk merebut bendera'],
+  'Strategi':['Memimpin koloni semut merebut bukit gula dari semut api','Membangun benteng pasir sebelum ombak pasang','Mengatur jalur kereta barang antarkota dengan jatah batu bara terbatas'],
+  'Bertahan hidup':['Terdampar di pulau kecil: cari air, api, dan makanan sebelum badai','Bertahan 7 malam di stasiun kutub tanpa pemanas','Penjaga mercusuar menghadapi kabut dan kapal tersesat'],
+  'Tower defense':['Menara bunga matahari melawan gerombolan siput lapar','Pertahankan kastil es dari api naga kecil','Menjaga lumbung dari tikus dengan perangkap dan kucing'],
+  'RPG':['Pandai besi muda yang mengembara mencari besi langit','Tim tiga sahabat mengusir kabut dari lembah','Penyihir pasar malam yang menukar mantra dengan barang'],
+  'Olahraga':['Sepak bola mini dengan satu tombol tendang dan satu tombol lompat','Lempar bola basket ke ring yang bergerak','Lari estafet antarhewan di lintasan hutan'],
+  'Musik / ritme':['Ketuk nada gamelan yang jatuh tepat di garisnya','Ritme drum anak jalanan untuk membuka pintu kota','Band robot yang tampil kalau kamu tepat mengetuk irama'],
+  'Kartu / papan':['Kartu monster sederhana: tiap kartu punya serang dan jaga','Ular tangga dengan kartu kejutan dan jebakan','Catur mini 5x5 melawan komputer yang bisa dipilih tingkatnya'],
+  'Mengingat (memory)':['Cari pasangan kartu buah yang makin cepat membalik','Hafalkan urutan lampu kota malam lalu ulangi','Cocokkan pasangan bayangan hewan di kebun binatang'],
+  'Kuis':['Kuis pengetahuan umum Indonesia dengan nyawa dan bantuan 50:50','Tebak lagu daerah dari nada pertama yang dimainkan','Tebak gambar yang dibuka potongan demi potongan'],
+  'Klik santai (idle)':['Pabrik teh yang terus berjalan walau ditinggal','Menumbuhkan hutan dengan menyiram tanpa henti','Toko permen otomatis dengan peningkatan bertahap'],
+  'Arcade tanpa akhir':['Menangkap bintang jatuh sambil menghindari meteor, makin cepat tanpa akhir','Ikan kecil menghindari jaring yang makin rapat','Menumpuk kotak setinggi mungkin sebelum menara goyah']
+};
+function ideAcak(g){
+  var daftar=(g&&IDE_GENRE[g])||null;
+  if(!daftar){
+    daftar=IDE_ACAK.slice();
+    for(var k in IDE_GENRE)daftar=daftar.concat(IDE_GENRE[k]);
+  }
+  return daftar[Math.floor(Math.random()*daftar.length)];
+}
 function tabGame(h){
   h.appendChild(el('div','alatInfo','Ceritakan idemu singkat saja. Pilih 🎮 Buat konsep untuk alur cerita dan aturan, atau 🚀 untuk langsung dibuatkan game yang bisa dimainkan di GitHub (kamu tetap menyetujui dulu sebelum ada yang dibuat).'));
   var ide=el('textarea','alatIn');
@@ -438,7 +469,7 @@ function tabGame(h){
   var info=el('div','alatInfo','');
   var r=el('div','alatRow');
   var acak=el('button','alatBtn lembut','🎲 Ide acak');acak.type='button';
-  acak.onclick=function(){ide.value=IDE_ACAK[Math.floor(Math.random()*IDE_ACAK.length)];info.textContent=''};
+  acak.onclick=function(){ide.value=ideAcak(genre.value);info.textContent=''};
   var buat=el('button','alatBtn','🎮 Buat konsep');buat.type='button';
   buat.onclick=function(){
     var t=ide.value.trim();
