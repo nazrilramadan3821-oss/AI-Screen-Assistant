@@ -1220,7 +1220,7 @@ mulaiAgen(q));
         kerja(tunggu ? "Menunggu GitHub Pages selesai membangun situs...\n(sampai 3 menit)" : "Menyiapkan tautan...", () -> {
             String url;
             try { url = new JSONObject(GitHubAkun.api(this, "GET", api("/pages"), null)).getString("html_url"); }
-            catch (Exception x) { if (String.valueOf(x.getMessage()).contains("(404)")) throw new Exception("Repo ini belum memakai GitHub Pages."); throw x; }
+            catch (Exception x) { if (String.valueOf(x.getMessage()).contains("(404)")) return null; throw x; }   // null = Pages belum aktif
             if (tunggu) {
                 try {
                     boolean pernahBerjalan = false;
@@ -1239,7 +1239,7 @@ mulaiAgen(q));
                 catch (Exception ignored) { Thread.sleep(15000); }   // token tanpa izin Actions: beri waktu sebentar saja
             }
             return url;
-        }, url -> buka(urlSegar(url)));
+        }, url -> { if (url == null) tawarkanPages(); else buka(urlSegar(url)); });
     }
 
     private void pages() {
