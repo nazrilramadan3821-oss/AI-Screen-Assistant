@@ -583,6 +583,9 @@ public void bukaVideo() {
     @JavascriptInterface public void buatGameGithub(String ide, String tugas) {
         startActivity(new android.content.Intent(this, GitHubActivity.class).putExtra("gameNama", ide).putExtra("gameTugas", tugas));
     }
+    @JavascriptInterface public void bukaTerminal() {
+        startActivity(new android.content.Intent(this, TerminalActivity.class));
+    }
     @JavascriptInterface public void bukaKoneksi() {
         startActivity(new android.content.Intent(this, KoneksiActivity.class));
     }

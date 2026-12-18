@@ -427,6 +427,13 @@ function tabGame(h){
   var alat=pilih('Platform',['HP','PC','Web'],'HP');
   var umur=pilih('Pemain',['Semua umur','Anak-anak','Remaja','Dewasa'],'Semua umur');
   var lv=pilih('Level',['Tanpa level','1','3','5','8','10','15'],'5');
+  var mesin=pilih('Mesin',['2D Canvas','3D Three.js','3D dunia blok'],'2D Canvas');
+  var MESIN3D='Pustaka luar satu-satunya: Three.js r128 dari https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js. Kalau Three.js gagal dimuat, tampilkan pesan yang jelas. Jaga tetap ringan di HP (pixelRatio maksimal 2, kurang dari 300 objek).';
+  var MESINTEKS={
+    '2D Canvas':'Gambar dengan canvas 2D atau emoji.',
+    '3D Three.js':'Game 3D dengan Three.js. Model 3D (karakter, musuh, pohon, benda) dibangun dari bentuk dasar (kotak, bola, silinder) yang digabung dalam Group, dengan cahaya, bayangan sederhana, dan kamera orang ketiga yang mengikuti pemain. Kontrol: joystick virtual kiri bawah dan tombol aksi kanan bawah. '+MESIN3D,
+    '3D dunia blok':'Game 3D dunia blok (voxel) dengan Three.js: dunia dari kubus (InstancedMesh) per potongan 16x16 dengan tinggi acak dan warna polos tanpa gambar, karakter dari kotak, kamera orang pertama atau ketiga. Kontrol: joystick virtual, tombol Lompat, Gali, dan Taruh yang tersusun tanpa tumpang tindih. '+MESIN3D
+  };
   function lvTeks(){return lv.value==='Tanpa level'?'Tanpa level (sekali main atau tanpa akhir)':'Jumlah level: '+lv.value}
   var info=el('div','alatInfo','');
   var r=el('div','alatRow');
@@ -439,7 +446,7 @@ function tabGame(h){
     ls.simpan(K_GAME,t);
     var p='Kamu perancang game yang sabar dan suka mengajari pemula. Buatkan konsep game sederhana dari ideku.\n\n'
       +'Ideku: '+t+'\n'
-      +'Genre: '+genre.value+'. Platform: '+alat.value+'. Pemain: '+umur.value+'. '+lvTeks()+'.\n\n'
+      +'Mesin: '+mesin.value+'. Genre: '+genre.value+'. Platform: '+alat.value+'. Pemain: '+umur.value+'. '+lvTeks()+'.\n\n'
       +'Tulis dalam bahasa Indonesia dengan bagian berikut, tiap bagian diawali judul biasa (tanpa tanda bintang atau pagar):\n'
       +'1. Judul game dan satu kalimat pengantar.\n'
       +'2. Alur cerita: awal, konflik, dan akhir, singkat saja.\n'
@@ -460,7 +467,7 @@ function tabGame(h){
     var lvl=lv.value==='Tanpa level'
       ?'Tanpa level: sekali main/tanpa akhir, kesulitan naik pelan, skor tertinggi di localStorage.'
       :lv.value+' level: ada layar pilih level, tiap level bernama dan bertujuan sendiri, kesulitan naik bertahap, level terbuka satu per satu, kemajuan di localStorage.';
-    var tugas='Buat game web lengkap sebagai SATU file index.html (HTML, CSS, JS di dalamnya, tanpa pustaka luar atau gambar; gambar dengan canvas/emoji) plus README.md singkat. '
+    var tugas='Buat game web lengkap sebagai SATU file index.html (HTML, CSS, JS di dalamnya, tanpa file gambar) plus README.md singkat. '+MESINTEKS[mesin.value]+' '
       +'Ide: '+t.slice(0,350)+'. Genre: '+genre.value+'. Pemain: '+umur.value+'. '+lvl+' '
       +'Layar HP tegak 360x640, tetap rapi di layar besar, kontrol sentuh (ketuk/geser) dengan tombol besar. '
       +'Ada layar judul + tombol Mulai, skor/nyawa, tombol Jeda, layar Game Over + Main lagi. Semua teks bahasa Indonesia.';
