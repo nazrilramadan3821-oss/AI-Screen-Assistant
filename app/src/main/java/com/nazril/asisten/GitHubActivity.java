@@ -326,6 +326,7 @@ public class GitHubActivity extends Activity {
             }
             if (p.isEmpty()) tombol("🔧 Cek build", this::cekBuildTerakhir);
             if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", () -> otomatis(null));
+            if (p.isEmpty() && repo.toLowerCase().contains("game")) tombol("🎮 Revisi game dengan AI (lebih mudah, tambah musuh, dll.)", this::revisiGame);
             if (p.isEmpty()) tombol("💬 Obrolan dengan AI tentang repo ini", this::layarObrolan);
             if (p.isEmpty()) {
                 LinearLayout ak2 = baris();
@@ -764,21 +765,85 @@ public class GitHubActivity extends Activity {
         return Character.toUpperCase(n.charAt(0)) + n.substring(1);
     }
 
-    /** Satu ketuk: ambil index.html, titipkan ke aplikasi utama, lalu buka Galeri &gt; Posting dengan kode sudah terisi. */
+    /**
+     * Menjalankan game di penguji tersembunyi (tanpa internet, viewport 360x640, semua tombol diklik sekali).
+     * Hasil: "OK", "ADA\n<error>", "LUAR" (memakai pustaka dari internet, tidak bisa diuji), atau "TERHALANG" (penguji tidak bisa menjalankannya).
+     * Harus dipanggil dari thread latar (lewat kerja()).
+     */
+    private String ujiHtml(String t) {
+        if (t.toLowerCase().matches("(?s).*<script[^>]+src=[\"']https?:.*")) return "LUAR";
+        String lap = UjiWeb.uji(this, t);
+        if (lap == null) return "TERHALANG";
+        String keras = UjiWeb.kesalahanKeras(lap);
+        return keras == null ? "OK" : "ADA\n" + keras;
+    }
+
+    private static String permintaanBugGame(String err) {
+        return "Game web ini menghasilkan error JavaScript saat dibuka. Perbaiki penyebabnya di index.html (mis. deklarasi const ganda, id elemen HTML dan JS tidak cocok, fungsi atau variabel tidak ada), tanpa menghapus fitur yang sudah ada.\nError:\n" + err;
+    }
+
+    /** Satu ketuk: ambil index.html, uji dulu, titipkan ke aplikasi utama, lalu buka Galeri &gt; Posting dengan kode sudah terisi. */
     private void postingGaleri() {
         ambilIndexHtml(t -> {
             if (t == null) { tanpaIndexHtml(); return; }
             if (t.length() > 150000) { kabar("Terlalu besar", "index.html berukuran " + t.length() + " karakter, melebihi batas Galeri (150 ribu karakter). Perkecil gamenya dulu."); return; }
-            try {
-                java.io.File f = new java.io.File(getCacheDir(), "galeri-kirim.json");
-                java.io.FileOutputStream o = new java.io.FileOutputStream(f);
-                o.write(new JSONObject().put("judul", judulDariRepo()).put("html", t).toString().getBytes(StandardCharsets.UTF_8));
-                o.close();
-                startActivity(new Intent(this, MainActivity.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    .putExtra("aksi_cepat", "galeri-posting"));
-            } catch (Exception e) { kabar("Gagal", "Tidak bisa menyiapkan game untuk diposting: " + e.getMessage()); }
+            kerja("Menguji game sebelum diposting...", () -> ujiHtml(t), hasil -> {
+                if (hasil.startsWith("ADA\n")) {
+                    final String err = hasil.substring(4);
+                    new AlertDialog.Builder(this).setTitle("Game punya error")
+                        .setMessage("Saat dijalankan, game menghasilkan error JavaScript, jadi kemungkinan tidak bisa dimainkan:\n\n" + err
+                            + "\n\nPerbaiki dulu dengan AI sebelum diposting? Kamu tetap menyetujui dulu sebelum ada yang berubah di GitHub.")
+                        .setPositiveButton("Perbaiki dengan AI", (d, i) -> mulaiAgen(permintaanBugGame(err)))
+                        .setNeutralButton("Posting saja", (d, i) -> kirimKeGaleri(t, "ADA"))
+                        .setNegativeButton("Batal", null).show();
+                } else kirimKeGaleri(t, hasil);
+            });
         });
+    }
+
+    /** Titipkan game ke aplikasi utama (berkas sementara, dibaca sekali) lalu buka Galeri &gt; Posting. uji = hasil ujiHtml (tanpa isi error). */
+    private void kirimKeGaleri(String t, String uji) {
+        try {
+            java.io.File f = new java.io.File(getCacheDir(), "galeri-kirim.json");
+            java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+            o.write(new JSONObject().put("judul", judulDariRepo()).put("html", t).put("teruji", true).put("uji", uji).toString().getBytes(StandardCharsets.UTF_8));
+            o.close();
+            startActivity(new Intent(this, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("aksi_cepat", "galeri-posting"));
+        } catch (Exception e) { kabar("Gagal", "Tidak bisa menyiapkan game untuk diposting: " + e.getMessage()); }
+    }
+
+    /** Menu revisi cepat untuk repo game: pilihan siap pakai yang membuka dialog tugas AI (bisa diubah sebelum Mulai). */
+    private void revisiGame() {
+        final String[] label = {"🐞 Cari dan perbaiki bug", "😌 Buat lebih mudah", "😈 Buat lebih sulit", "👾 Tambah musuh atau rintangan",
+            "🎚 Tambah level baru", "🎨 Percantik tampilan dan animasi", "🔊 Tambah efek suara", "🏆 Tambah dukungan papan skor", "✍ Tulis permintaan sendiri"};
+        final String awal = "Ubah game web ini (semua kode ada di index.html; tetap satu file, tanpa file gambar atau suara terpisah). ";
+        final String akhir = " Jangan menghapus fitur yang sudah ada.";
+        final String[] isi = {
+            null,
+            awal + "Buat game lebih mudah dan ramah pemula: kecepatan awal lebih pelan, musuh atau rintangan lebih sedikit, nyawa tambahan, dan kesulitan naik lebih landai." + akhir,
+            awal + "Buat game lebih menantang: kecepatan dan jumlah musuh naik lebih cepat, tambah pola rintangan baru, tetap adil (tidak ada keadaan yang mustahil dilewati)." + akhir,
+            awal + "Tambah 2 jenis musuh atau rintangan baru dengan perilaku berbeda dari yang sudah ada, lengkap dengan gambar atau animasinya, dan munculkan bertahap di level yang sesuai." + akhir,
+            awal + "Tambah 3 level baru yang lebih sulit dari level terakhir, masing-masing dengan nama dan tujuan sendiri, terbuka satu per satu, kemajuan tersimpan di localStorage dibungkus try/catch." + akhir,
+            awal + "Percantik tampilan: palet warna yang serasi, animasi halus saat kena, saat dapat skor, dan saat pindah layar, tombol besar yang mudah diketuk, tetap ringan di HP." + akhir,
+            awal + "Tambahkan efek suara lewat WebAudio tanpa file suara: fungsi sfx(nama) untuk lompat, skor, kena, menang, kalah, klik; tiap bunyi dari osilator dengan gain meluruh; AudioContext dibuat dan di-resume saat ketukan pertama; tombol 🔊/🔇 tersimpan di localStorage." + akhir,
+            awal + "Tambahkan dukungan papan skor Galeri: setiap skor bertambah dan saat Game Over, cetak console.log(\"NIKO_SKOR:\"+Math.floor(skor)) (angka bulat, makin tinggi makin baik, tanpa teks lain di baris itu). Jangan ubah hal lain." + akhir,
+            null
+        };
+        new AlertDialog.Builder(this).setTitle("Revisi game dengan AI").setItems(label, (d, i) -> {
+            if (i == label.length - 1) { otomatis(null); return; }
+            if (i != 0) { otomatis(isi[i]); return; }
+            // Cari bug: uji dulu supaya error yang nyata ikut dikirim ke AI.
+            ambilIndexHtml(t -> {
+                if (t == null) { tanpaIndexHtml(); return; }
+                kerja("Mencari error...", () -> ujiHtml(t), hasil -> {
+                    if (hasil.startsWith("ADA\n")) otomatis(permintaanBugGame(hasil.substring(4)));
+                    else otomatis(awal + "Periksa kode sekali lagi untuk mencari bug (variabel tak terdefinisi, tombol yang tidak berfungsi, game yang tidak bisa dimulai ulang, tampilan terpotong di layar 360x640) dan perbaiki."
+                        + (hasil.equals("OK") ? " Uji otomatis tidak menemukan error JavaScript saat dibuka." : "") + akhir);
+                });
+            });
+        }).setNegativeButton("Tutup", null).show();
     }
 
     /** Salin alamat situs GitHub Pages repo ini. */

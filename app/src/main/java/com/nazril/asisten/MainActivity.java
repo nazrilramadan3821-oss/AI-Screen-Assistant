@@ -140,6 +140,23 @@ public void bukaVideo() {
             return o.toString("UTF-8");
         } catch (Exception e) { return ""; }
     }
+    /**
+     * Menguji game yang ditempel di Galeri &gt; Posting: dijalankan di penguji tersembunyi (tanpa internet, semua tombol diklik sekali).
+     * Berjalan di thread latar; hasilnya {bisa, error, luar} dikirim ke window.__hasilUji.
+     */
+    @JavascriptInterface public void ujiGame(final String html) {
+        new Thread(() -> {
+            String hasil = "{\"bisa\":false,\"error\":\"\",\"luar\":false}";
+            try {
+                boolean luar = html != null && html.toLowerCase().matches("(?s).*<script[^>]+src=[\"']https?:.*");
+                String lap = (html == null || html.length() > 200000) ? null : UjiWeb.uji(this, html);
+                String keras = UjiWeb.kesalahanKeras(lap);
+                hasil = new org.json.JSONObject().put("bisa", lap != null).put("error", keras == null ? "" : keras).put("luar", luar).toString();
+            } catch (Throwable e) { }
+            final String js = "try{window.__hasilUji&&__hasilUji(" + hasil + ")}catch(e){}";
+            runOnUiThread(() -> w.evaluateJavascript(js, null));
+        }).start();
+    }
     /** Setelah game komunitas ditutup, beri tahu halaman supaya skornya bisa dikirim. */
     @Override protected void onResume() {
         super.onResume();
