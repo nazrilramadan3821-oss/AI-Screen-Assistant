@@ -45,9 +45,17 @@ public class TerminalActivity extends Activity {
     private Button modeAplikasi, modeTermuxBtn;
     private static final int IZIN_TERMUX = 4401;
     private static final String AKSI_HASIL_TERMUX = "com.nazril.asisten.TERMUX_RESULT";
+    private static final String TERMUX_ACTION_RUN_COMMAND = "com.termux.RUN_COMMAND";
+    private static final String TERMUX_SERVICE_RUN_COMMAND = "com.termux.app.RunCommandService";
+    private static final String TERMUX_EXTRA_COMMAND_PATH = "com.termux.RUN_COMMAND_PATH";
+    private static final String TERMUX_EXTRA_ARGUMENTS = "com.termux.RUN_COMMAND_ARGUMENTS";
+    private static final String TERMUX_EXTRA_WORKDIR = "com.termux.RUN_COMMAND_WORKDIR";
+    private static final String TERMUX_EXTRA_BACKGROUND = "com.termux.RUN_COMMAND_BACKGROUND";
+    private static final String TERMUX_EXTRA_PENDING_INTENT = "com.termux.RUN_COMMAND_PENDING_INTENT";
+    private static final String TERMUX_EXTRA_RESULT = "result";
     private final BroadcastReceiver penerimaTermux = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            Bundle hasil = intent.getBundleExtra("result");
+            Bundle hasil = intent.getBundleExtra(TERMUX_EXTRA_RESULT);
             if (hasil == null) { tulis("[Termux] Tidak ada data hasil.\n"); return; }
             String out = hasil.getString("stdout", "");
             String err = hasil.getString("stderr", "");
@@ -217,6 +225,17 @@ public class TerminalActivity extends Activity {
         catch (PackageManager.NameNotFoundException e) { return false; }
     }
 
+    private boolean termuxMendukungHasil() {
+        try {
+            String[] bagian = getPackageManager().getPackageInfo("com.termux", 0).versionName.split("\\.");
+            int mayor = Integer.parseInt(bagian[0]);
+            int minor = Integer.parseInt(bagian[1].replaceAll("[^0-9].*$", ""));
+            return mayor > 0 || minor >= 109;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void panduanTermux() {
         if (!termuxTerpasang()) {
             tulis("Termux belum terpasang.\nPasang Termux dari F-Droid, bukan Google Play Store: https://f-droid.org/packages/com.termux/\n");
@@ -229,6 +248,10 @@ public class TerminalActivity extends Activity {
 
     private void jalankanTermux(String cmd) {
         if (!termuxTerpasang()) { panduanTermux(); return; }
+        if (!termuxMendukungHasil()) {
+            tulis("Termux terlalu lama atau versinya tidak dikenali. Perbarui Termux dari F-Droid ke versi 0.109 atau lebih baru agar hasil perintah bisa dikirim kembali.\n");
+            return;
+        }
         if (checkSelfPermission("com.termux.permission.RUN_COMMAND") != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{"com.termux.permission.RUN_COMMAND"}, IZIN_TERMUX);
             return;
@@ -238,13 +261,13 @@ public class TerminalActivity extends Activity {
             hasil.setPackage(getPackageName());
             PendingIntent pending = PendingIntent.getBroadcast(this, (int) System.currentTimeMillis(), hasil,
                 PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
-            Intent i = new Intent("com.termux.RUN_COMMAND");
-            i.setComponent(new ComponentName("com.termux", "com.termux.app.RunCommandService"));
-            i.putExtra("RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash");
-            i.putExtra("RUN_COMMAND_ARGUMENTS", new String[]{"-lc", cmd});
-            i.putExtra("RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home");
-            i.putExtra("RUN_COMMAND_BACKGROUND", true);
-            i.putExtra("RUN_COMMAND_PENDING_INTENT", pending);
+            Intent i = new Intent(TERMUX_ACTION_RUN_COMMAND);
+            i.setComponent(new ComponentName("com.termux", TERMUX_SERVICE_RUN_COMMAND));
+            i.putExtra(TERMUX_EXTRA_COMMAND_PATH, "/data/data/com.termux/files/usr/bin/bash");
+            i.putExtra(TERMUX_EXTRA_ARGUMENTS, new String[]{"-lc", cmd});
+            i.putExtra(TERMUX_EXTRA_WORKDIR, "/data/data/com.termux/files/home");
+            i.putExtra(TERMUX_EXTRA_BACKGROUND, true);
+            i.putExtra(TERMUX_EXTRA_PENDING_INTENT, pending);
             startService(i);
             tulis("[Menunggu hasil Termux]\n");
         } catch (Exception e) {
