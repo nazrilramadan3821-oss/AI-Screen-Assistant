@@ -319,6 +319,11 @@ public class GitHubActivity extends Activity {
             if (p.isEmpty()) {
                 statusAgen = teks(VideoAiService.berjalan && AgenKode.menunggu ? (VideoAiService.jumlahAntre() > 0 ? "⏳ Menunggu tugas AI lain selesai: " + VideoAiService.pesan : "🤖 AI bekerja: " + VideoAiService.pct + "%  " + VideoAiService.pesan) : "", 13);
             }
+            if (p.isEmpty()) {
+                LinearLayout workflow = baris();
+                tombolDi(workflow, "🔨 Build APK", () -> konfirmasiDispatch("build-apk.yml", "Build APK"));
+                tombolDi(workflow, "🚀 Deploy Server", () -> konfirmasiDispatch("deploy-server.yml", "Deploy Server"));
+            }
             if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", () -> otomatis(null));
             if (p.isEmpty()) tombol("💬 Obrolan dengan AI tentang repo ini", this::layarObrolan);
             if (p.isEmpty()) {
@@ -575,6 +580,48 @@ public class GitHubActivity extends Activity {
             if (r.length() > 0 && "completed".equals(r.getJSONObject(0).optString("status"))) return r.getJSONObject(0);
         }
         throw new Exception("Build belum selesai setelah 20 menit. Cek tab Actions di GitHub.");
+    }
+
+    private void konfirmasiDispatch(String file, String judul) {
+        tanya(judul, "Jalankan workflow " + file + " di cabang " + cabang + "?\n\nTombol ini hanya memulai workflow. Tidak ada merge atau deploy otomatis selain yang sudah ditentukan workflow.", "Jalankan", () -> dispatchWorkflow(file, judul));
+    }
+
+    private void dispatchWorkflow(String file, String judul) {
+        kerja("Memulai " + judul + "...", () -> {
+            try {
+                GitHubAkun.api(this, "POST", api("/actions/workflows/" + file + "/dispatches"),
+                    new JSONObject().put("ref", cabang));
+            } catch (Exception e) {
+                String x = String.valueOf(e.getMessage());
+                if (x.contains("(403)") || x.toLowerCase().contains("izin") || x.toLowerCase().contains("forbidden")) {
+                    throw new Exception("Token tidak memiliki izin workflow Actions. Pastikan token memiliki Actions: Read and write, lalu sambungkan ulang atau edit izin fine-grained.");
+                }
+                throw e;
+            }
+            JSONObject run = null;
+            long batas = System.currentTimeMillis() + 60000L;
+            while (System.currentTimeMillis() < batas) {
+                Thread.sleep(2000);
+                try {
+                    JSONObject out = new JSONObject(GitHubAkun.api(this, "GET",
+                        api("/actions/workflows/" + file + "/runs?branch=" + Uri.encode(cabang) + "&per_page=1"), null));
+                    JSONArray runs = out.optJSONArray("workflow_runs");
+                    if (runs != null && runs.length() > 0) { run = runs.getJSONObject(0); break; }
+                } catch (Exception ignored) {}
+            }
+            if (run == null) throw new Exception("Workflow dikirim, tetapi status run terakhir belum tersedia. Periksa tab Actions.");
+            return run;
+        }, run -> {
+            long id = run.optLong("id");
+            String status = run.optString("status", "unknown");
+            String conclusion = run.optString("conclusion", "");
+            String url = run.optString("html_url", "");
+            String statusText = "Status: " + status + (conclusion.isEmpty() ? "" : "\nHasil: " + conclusion);
+            new AlertDialog.Builder(this).setTitle(judul + " dijalankan")
+                .setMessage("Cabang: " + cabang + "\nRun #" + id + "\n" + statusText)
+                .setPositiveButton("Buka run", (d, i) -> { if (!url.isEmpty()) buka(url); })
+                .setNegativeButton("Tutup", null).show();
+        });
     }
 
     private String logGagal(long run) throws Exception {
