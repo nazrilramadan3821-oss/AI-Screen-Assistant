@@ -120,6 +120,31 @@ public void bukaVideo() {
             return true;
         } catch (Exception e) { return false; }
     }
+    /** Skor tertinggi dari game komunitas yang baru ditutup, sebagai teks angka. Kosong kalau tidak ada. Dibaca sekali lalu dihapus. */
+    @JavascriptInterface public String skorGameTerakhir() {
+        long n = MainkanGameActivity.skorTerbaik;
+        MainkanGameActivity.skorTerbaik = -1;
+        return n < 0 ? "" : String.valueOf(n);
+    }
+    /** Game dari GitHub yang menunggu diposting ke Galeri (dititipkan GitHubActivity). Berisi {judul, html}; dibaca sekali lalu dihapus. */
+    @JavascriptInterface public String ambilKirimGaleri() {
+        try {
+            java.io.File f = new java.io.File(getCacheDir(), "galeri-kirim.json");
+            if (!f.isFile() || f.length() > 400000) { f.delete(); return ""; }
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192]; int n;
+            while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+            in.close();
+            f.delete();
+            return o.toString("UTF-8");
+        } catch (Exception e) { return ""; }
+    }
+    /** Setelah game komunitas ditutup, beri tahu halaman supaya skornya bisa dikirim. */
+    @Override protected void onResume() {
+        super.onResume();
+        if (w != null) w.evaluateJavascript("try{window.__gameSelesai&&__gameSelesai()}catch(e){}", null);
+    }
     /** Salin teks ke papan klip. Mengembalikan true kalau berhasil. */
     @JavascriptInterface public boolean salin(String teks) {
         try {

@@ -329,8 +329,9 @@ public class GitHubActivity extends Activity {
             LinearLayout aksi = baris();
             tombolDi(aksi, "+ File baru", this::fileBaru);
             if (p.isEmpty()) tombolDi(aksi, "🌐 GitHub Pages", this::pages);
+            if (p.isEmpty()) tombol("🏆 Posting ke Galeri (satu ketuk)", this::postingGaleri);
             if (p.isEmpty()) {
-                // Untuk memposting game ke Galeri: salin kode HTML-nya (satu file index.html) atau link situsnya.
+                // Cara lain: salin kode HTML-nya (satu file index.html) atau link situsnya.
                 LinearLayout ak4 = baris();
                 tombolDi(ak4, "📋 Salin kode HTML game", this::salinHtmlGame);
                 tombolDi(ak4, "🔗 Salin link game", this::salinLinkGame);
@@ -627,23 +628,57 @@ public class GitHubActivity extends Activity {
         } catch (Exception e) { kabar("Gagal menyalin", "Papan klip tidak bisa dipakai saat ini."); }
     }
 
-    /** Salin isi index.html di folder utama repo (game satu file) untuk ditempel di Galeri &gt; Posting. */
-    private void salinHtmlGame() {
+    /** Ambil isi index.html di folder utama repo (game satu file). Hasil null kalau filenya tidak ada. */
+    private void ambilIndexHtml(Lanjut<String> lanjut) {
         kerja("Mengambil index.html...", () -> {
             try {
                 JSONObject f = new JSONObject(GitHubAkun.api(this, "GET", api("/contents/index.html?ref=" + Uri.encode(cabang)), null));
-                if (!"base64".equals(f.optString("encoding"))) throw new Exception("index.html terlalu besar untuk disalin dari sini (lebih dari 1 MB)");
+                if (!"base64".equals(f.optString("encoding"))) throw new Exception("index.html terlalu besar untuk dipakai dari sini (lebih dari 1 MB)");
                 byte[] raw = Base64.decode(f.getString("content"), Base64.DEFAULT);
                 return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();
             } catch (Exception e) {
                 if (String.valueOf(e.getMessage()).contains("(404)")) return null;
                 throw e;
             }
-        }, t -> {
-            if (t == null) { kabar("Tidak ada index.html", "Di folder utama repo ini tidak ada file index.html. Game untuk Galeri harus satu file HTML lengkap bernama index.html. Kalau namanya lain, buka filenya dan ketuk \"📋 Salin\"."); return; }
+        }, lanjut);
+    }
+
+    private void tanpaIndexHtml() {
+        kabar("Tidak ada index.html", "Di folder utama repo ini tidak ada file index.html. Game untuk Galeri harus satu file HTML lengkap bernama index.html. Kalau namanya lain, buka filenya dan ketuk \"📋 Salin\".");
+    }
+
+    /** Salin isi index.html untuk ditempel di Galeri &gt; Posting. */
+    private void salinHtmlGame() {
+        ambilIndexHtml(t -> {
+            if (t == null) { tanpaIndexHtml(); return; }
             salin(t, "Kode HTML game disalin (" + t.length() + " karakter)");
             String peringatan = t.length() > 150000 ? "\n\nPerhatian: kode ini lebih dari 150 ribu karakter, melebihi batas Galeri." : "";
             kabar("Kode HTML disalin", "Sekarang kembali ke aplikasi, ketuk + lalu Galeri, pilih Posting, dan ketuk Tempel dari papan klip." + peringatan);
+        });
+    }
+
+    /** Nama repo "game-kucing-penjaga-123" menjadi judul awal "Kucing penjaga". */
+    private String judulDariRepo() {
+        String n = repo == null ? "" : repo.substring(repo.indexOf('/') + 1);
+        n = n.replaceFirst("^game-", "").replaceFirst("-\\d{3}$", "").replace('-', ' ').trim();
+        if (n.isEmpty()) return "Game baruku";
+        return Character.toUpperCase(n.charAt(0)) + n.substring(1);
+    }
+
+    /** Satu ketuk: ambil index.html, titipkan ke aplikasi utama, lalu buka Galeri &gt; Posting dengan kode sudah terisi. */
+    private void postingGaleri() {
+        ambilIndexHtml(t -> {
+            if (t == null) { tanpaIndexHtml(); return; }
+            if (t.length() > 150000) { kabar("Terlalu besar", "index.html berukuran " + t.length() + " karakter, melebihi batas Galeri (150 ribu karakter). Perkecil gamenya dulu."); return; }
+            try {
+                java.io.File f = new java.io.File(getCacheDir(), "galeri-kirim.json");
+                java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+                o.write(new JSONObject().put("judul", judulDariRepo()).put("html", t).toString().getBytes(StandardCharsets.UTF_8));
+                o.close();
+                startActivity(new Intent(this, MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra("aksi_cepat", "galeri-posting"));
+            } catch (Exception e) { kabar("Gagal", "Tidak bisa menyiapkan game untuk diposting: " + e.getMessage()); }
         });
     }
 

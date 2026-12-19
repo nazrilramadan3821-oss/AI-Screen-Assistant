@@ -352,7 +352,7 @@ document.querySelectorAll('[data-aksi]').forEach(b=>b.onclick=()=>{
 document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{box.value=b.dataset.q+' ';fit();box.focus()});
 $('#orb').onclick=()=>window.aksi&&window.aksi('Layar');
 // Dipanggil aplikasi saat dibuka dari pintasan ikon (tekan lama)
-window.__aksiCepat=n=>{if(n==='layar'){window.aksi&&window.aksi('Layar')}else{box.focus()}};
+window.__aksiCepat=n=>{if(n==='layar'){window.aksi&&window.aksi('Layar')}else if(n==='galeri-posting'){window.bukaGaleriPosting&&window.bukaGaleriPosting()}else{box.focus()}};
 $('#menuBtn').onclick=e=>{e.stopPropagation();sheet.hidden=!sheet.hidden};
 document.addEventListener('click',e=>{if(!sheet.contains(e.target))sheet.hidden=true});
 

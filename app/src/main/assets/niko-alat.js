@@ -458,10 +458,13 @@ function tabGame(h){
   var alat=pilih('Platform',['HP','PC','Web'],'HP');
   var umur=pilih('Pemain',['Semua umur','Anak-anak','Remaja','Dewasa'],'Semua umur');
   var lv=pilih('Level',['Tanpa level','1','3','5','8','10','15'],'5');
-  var mesin=pilih('Mesin',['2D Canvas','3D Three.js','3D dunia blok'],'2D Canvas');
+  var mesin=pilih('Mesin',['2D Canvas','2D Platformer','2D Tembak atas-bawah','2D Puzzle','3D Three.js','3D dunia blok'],'2D Canvas');
   var MESIN3D='Pustaka luar satu-satunya: Three.js r128 dari https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js. Kalau Three.js gagal dimuat, tampilkan pesan yang jelas. Jaga tetap ringan di HP (pixelRatio maksimal 2, kurang dari 300 objek).';
   var MESINTEKS={
     '2D Canvas':'Gambar dengan canvas 2D atau emoji.',
+    '2D Platformer':'Platformer 2D samping (side-scroller) dengan canvas: gravitasi, lompat (makin lama ditekan makin tinggi), coyote time, peta level dari array teks (tile), kamera mengikuti pemain, koin, musuh berpatroli, duri, dan bendera tujuan. Kontrol: tombol kiri, kanan, dan lompat besar di bawah layar.',
+    '2D Tembak atas-bawah':'Penembak pesawat atas-bawah (shoot em up) dengan canvas: pemain digeser dengan jari dan menembak otomatis, musuh datang bergelombang dengan pola berbeda, ada power-up (peluru ganda, perisai), ledakan partikel, dan bos di akhir level. Musuh berupa robot, meteor, atau makhluk fantasi.',
+    '2D Puzzle':'Puzzle 2D berbasis kotak (grid): pilih satu pola yang jelas (cocokkan 3, geser balok, atau dorong kotak ala Sokoban), level dari data array, penghitung langkah, tombol Ulang dan Batalkan langkah, bintang 1 sampai 3 sesuai hasil. Pastikan tiap level pasti bisa diselesaikan.',
     '3D Three.js':'Game 3D dengan Three.js. Model 3D (karakter, musuh, pohon, benda) dibangun dari bentuk dasar (kotak, bola, silinder) yang digabung dalam Group, dengan cahaya, bayangan sederhana, dan kamera orang ketiga yang mengikuti pemain. Kontrol: joystick virtual kiri bawah dan tombol aksi kanan bawah. '+MESIN3D,
     '3D dunia blok':'Game 3D dunia blok (voxel) dengan Three.js: dunia dari kubus (InstancedMesh) per potongan 16x16 dengan tinggi acak dan warna polos tanpa gambar, karakter dari kotak, kamera orang pertama atau ketiga. Kontrol: joystick virtual, tombol Lompat, Gali, dan Taruh yang tersusun tanpa tumpang tindih. '+MESIN3D
   };
@@ -504,9 +507,10 @@ function tabGame(h){
       +'Ada layar judul + tombol Mulai, skor/nyawa, tombol Jeda, layar Game Over + Main lagi. Semua teks bahasa Indonesia. '
       +'Kalau ideku singkat, lengkapi sendiri: nama game, tokoh, tujuan, rintangan/musuh, dan aturan menang-kalah tanpa bertanya balik. '
       +'Kualitas: gerak dan loop game pakai requestAnimationFrame dengan delta waktu supaya kecepatannya sama di HP lambat maupun cepat; '
-      +'ada animasi halus (efek saat kena, saat dapat skor, transisi layar); efek suara sederhana lewat WebAudio yang baru aktif setelah ketukan pertama, '
-      +'dengan tombol bisukan; getar (navigator.vibrate) saat kalah jika tersedia; kesulitan naik bertahap dan adil; '
+      +'ada animasi halus (efek saat kena, saat dapat skor, transisi layar); suara dibuat sendiri lewat WebAudio (tanpa file suara): fungsi sfx(nama) untuk lompat, skor, kena, menang, kalah, klik; tiap bunyi dari osilator (sine/square/triangle) dengan gain meluruh 0.05-0.4 detik dan nada meluncur naik atau turun; AudioContext dibuat dan di-resume saat ketukan pertama; tombol 🔊/🔇 tersimpan di localStorage; '
+      +'getar (navigator.vibrate) saat kalah jika tersedia; kesulitan naik bertahap dan adil; '
       +'jeda otomatis saat tab disembunyikan; ukuran canvas mengikuti layar dan tajam di layar HP; skor tertinggi disimpan di localStorage dibungkus try/catch. '
+      +'Papan skor: tiap skor bertambah dan saat Game Over, cetak console.log("NIKO_SKOR:"+Math.floor(skor)) (angka bulat, makin tinggi makin baik, tanpa teks lain di baris itu). '
       +'Sebelum selesai, telusuri kode sekali lagi untuk mencari bug (variabel tak terdefinisi, tombol yang tidak berfungsi, game yang tidak bisa dimulai ulang) dan perbaiki. '
       +'README.md berisi cara main, kontrol, dan cara melihat game lewat GitHub Pages.';
     try{Android.buatGameGithub(t.slice(0,60),tugas);info.textContent='Membuka GitHub...'}
@@ -548,6 +552,20 @@ function yakin(teks,ya){
 }
 var galeriLayar='daftar',galeriGenre='',galeriUrut='baru',galeriHal=0;
 var KODE_LINK=/^https?:\/\/\S+$/i;   // teks satu baris berupa link saja, bukan kode HTML
+var galeriAktif=null,galeriDraf=null,galeriPapanGame=null,galeriSkorBaru=null;
+// Galeri hanya menerima SATU file HTML: skrip, gaya, gambar, atau suara dari file lain akan gagal dimuat.
+function fileLuar(k){
+  return /<script[^>]+src\s*=\s*["'](?!https?:|\/\/|data:)[^"']+["']/i.test(k)
+    ||/<link[^>]+href\s*=\s*["'](?!https?:|\/\/|data:)[^"']+["']/i.test(k)
+    ||/<(img|audio|source|video)[^>]+src\s*=\s*["'](?!https?:|\/\/|data:|blob:)[^"']+["']/i.test(k);
+}
+// Catatan singkat tentang kode yang akan diposting: file lain yang dipanggil, dan dukungan papan skor.
+function catatanKode(k){
+  var t=fileLuar(k)
+    ?'⚠ Game ini memanggil file lain (skrip, gaya, gambar, atau suara). Galeri hanya menerima SATU file HTML, jadi gabungkan dulu isinya ke index.html.'
+    :'✅ Kode terlihat berupa satu file lengkap.';
+  return t+(/NIKO_SKOR/.test(k)?' 🏆 Mendukung papan skor.':' ℹ Tanpa papan skor (game belum mengirim skor).');
+}
 function tabGaleri(h){
   var nav=el('div','alatRow');
   [['daftar','🌐 Jelajah'],['kirim','➕ Posting'],['saya','📁 Punyaku']].forEach(function(t){
@@ -557,6 +575,7 @@ function tabGaleri(h){
     nav.appendChild(b);
   });
   h.appendChild(nav);
+  if(galeriLayar==='papan')return galeriPapan(h);
   if(galeriLayar==='kirim')return galeriKirim(h);
   if(galeriLayar==='saya')return galeriSaya(h);
   return galeriDaftar(h);
@@ -565,6 +584,7 @@ function galeriMain(id,judul,info){
   info.textContent='Mengambil game...';
   galeriApi('GET','/api/game/ambil?id='+encodeURIComponent(id)).then(function(r){
     if(!r.ok){info.textContent=r.pesan;return}
+    galeriAktif={id:id,judul:r.data.judul||judul};
     var ok=false;try{ok=Android.mainkanGame(r.data.judul||judul,r.data.html)}catch(e){}
     info.textContent=ok?'':'Game hanya bisa dimainkan di aplikasi.';
   });
@@ -598,7 +618,9 @@ function galeriDaftar(h){
       var main=el('button','alatBtn','▶ Main');main.type='button';main.onclick=function(){galeriMain(x.id,x.judul,info)};
       var suka=el('button','alatKecil',(x.sukaku?'❤ ':'🤍 ')+x.suka);suka.type='button';
       suka.onclick=function(){galeriApi('POST','/api/game/suka',{id:x.id}).then(function(s){if(s.ok){x.sukaku=s.data.sukaku;x.suka=s.data.suka;suka.textContent=(x.sukaku?'❤ ':'🤍 ')+x.suka}else info.textContent=s.pesan})};
-      br.appendChild(main);br.appendChild(suka);
+      var skorB=el('button','alatKecil','🏆 Skor');skorB.type='button';
+      skorB.onclick=function(){galeriPapanGame={id:x.id,judul:x.judul};galeriLayar='papan';render()};
+      br.appendChild(main);br.appendChild(suka);br.appendChild(skorB);
       if(!x.milikku){
         var lp=el('button','alatKecil','🚩 Lapor');lp.type='button';
         lp.onclick=function(){
@@ -618,7 +640,7 @@ function galeriDaftar(h){
   });
 }
 function galeriKirim(h){
-  h.appendChild(el('div','alatInfo','Game harus berupa SATU file HTML lengkap (seperti hasil 🚀 Buat game di GitHub). Cara termudah: buka repo game-nya di GitHub, ketuk 📋 Salin kode HTML game, lalu kembali ke sini dan ketuk Tempel dari papan klip. Game baru tampil di galeri setelah disetujui admin, biasanya butuh waktu.'));
+  h.appendChild(el('div','alatInfo','Game harus berupa SATU file HTML lengkap (seperti hasil 🚀 Buat game di GitHub). Cara termudah: buka GitHub, pilih repo game-nya, lalu ketuk 🏆 Posting ke Galeri (kodenya terisi otomatis). Atau ketuk 📋 Salin kode HTML game, lalu Tempel dari papan klip di sini. Game baru tampil di galeri setelah disetujui admin, biasanya butuh waktu.'));
   var judul=el('input','alatIn');judul.type='text';judul.maxLength=60;judul.placeholder='Judul game';judul.setAttribute('aria-label','Judul game');
   var desk=el('textarea','alatIn');desk.rows=2;desk.maxLength=300;desk.style.cssText='height:auto;padding:10px 12px';desk.placeholder='Deskripsi singkat (cara main, dll.)';desk.setAttribute('aria-label','Deskripsi');
   var nama=el('input','alatIn');nama.type='text';nama.maxLength=30;nama.placeholder='Nama penulis yang ditampilkan';nama.setAttribute('aria-label','Nama penulis');
@@ -629,12 +651,17 @@ function galeriKirim(h){
   kode.placeholder='Tempel kode HTML game di sini (mulai dari <!DOCTYPE html>)';kode.setAttribute('aria-label','Kode HTML game');
   [judul,desk,nama,genreR,kode].forEach(function(x){h.appendChild(x)});
   var info=el('div','alatInfo','');
+  var draf=galeriDraf;galeriDraf=null;   // kode yang dikirim dari layar GitHub lewat tombol "Posting ke Galeri"
+  if(draf&&draf.html){
+    judul.value=String(draf.judul||'').slice(0,60);kode.value=draf.html;
+    info.textContent='Kode game dari GitHub sudah terisi ('+draf.html.length+' karakter). Cek judulnya, lalu ketuk Kirim untuk ditinjau. '+catatanKode(draf.html);
+  }
   var br=el('div','alatRow');
   var tempel=el('button','alatKecil','📋 Tempel dari papan klip');tempel.type='button';
   tempel.onclick=function(){
     try{navigator.clipboard.readText().then(function(t){
       if(KODE_LINK.test(t.trim())){info.textContent='Yang ada di papan klip adalah link, bukan kode HTML. Di GitHub ketuk 📋 Salin kode HTML game, lalu tempel lagi.';return}
-      kode.value=t;info.textContent=t.length+' karakter ditempel.'}).catch(function(){info.textContent='Tahan lama di kotak kode lalu pilih Tempel.'})}
+      kode.value=t;info.textContent=t.length+' karakter ditempel. '+catatanKode(t)}).catch(function(){info.textContent='Tahan lama di kotak kode lalu pilih Tempel.'})}
     catch(e){info.textContent='Tahan lama di kotak kode lalu pilih Tempel.'}
   };
   var kirim=el('button','alatBtn','🚀 Kirim untuk ditinjau');kirim.type='button';
@@ -643,6 +670,7 @@ function galeriKirim(h){
     if(j.length<3){info.textContent='Judul minimal 3 huruf.';return}
     if(KODE_LINK.test(k)){info.textContent='Yang kamu tempel adalah link, bukan kode HTML. Di GitHub ketuk 📋 Salin kode HTML game, lalu tempel di kotak kode.';return}
     if(k.length<200){info.textContent='Tempel dulu kode HTML game-nya.';return}
+    if(fileLuar(k)){info.textContent=catatanKode(k);return}
     if(k.length>150000){info.textContent='Kode terlalu besar (maks. 150 ribu karakter).';return}
     yakin('Kirim game ini ke galeri? Kodenya akan diperiksa admin dan hanya boleh berisi game, tanpa konten berbahaya atau tidak pantas.','Kirim').then(function(ya){
       if(!ya)return;
@@ -658,6 +686,55 @@ function galeriKirim(h){
   };
   br.appendChild(tempel);br.appendChild(kirim);h.appendChild(br);h.appendChild(info);
 }
+function galeriPapan(h){
+  var g=galeriPapanGame;
+  if(!g){galeriLayar='daftar';return galeriDaftar(h)}
+  var nav=el('div','alatRow');
+  var kb=el('button','alatKecil','← Kembali');kb.type='button';kb.onclick=function(){galeriLayar='daftar';render()};
+  var mb=el('button','alatKecil','▶ Main');mb.type='button';
+  nav.appendChild(kb);nav.appendChild(mb);h.appendChild(nav);
+  var jd=el('b',null,'🏆 '+g.judul);jd.style.cssText='display:block;font-size:16px;margin:6px 2px';h.appendChild(jd);
+  var baru=galeriSkorBaru;galeriSkorBaru=null;
+  if(baru&&baru.id===g.id){
+    var bk=el('div','alatInfo','Skormu barusan: '+baru.skor+(baru.rekor?' · rekor barumu! 🎉':''));bk.style.fontWeight='700';h.appendChild(bk);
+  }
+  var kotak=el('div');h.appendChild(kotak);
+  var info=el('div','alatInfo','Memuat papan skor...');h.appendChild(info);
+  mb.onclick=function(){galeriMain(g.id,g.judul,info)};
+  galeriApi('GET','/api/game/papan?id='+encodeURIComponent(g.id)).then(function(r){
+    if(!r.ok){info.textContent=r.pesan;return}
+    var d=r.data,p=d.papan||[];
+    info.textContent=p.length?'':'Belum ada skor. Mainkan game ini dan jadilah yang pertama! (Hanya game yang mengirim skor yang tampil di sini.)';
+    p.forEach(function(x,i){
+      var b=el('div');
+      b.style.cssText='display:flex;gap:10px;align-items:center;padding:9px 12px;margin:5px 0;border-radius:12px;background:var(--panel);border:1px solid '+(x.saya?'var(--blue)':'var(--line)');
+      var no=el('b',null,['🥇','🥈','🥉'][i]||(i+1)+'.');no.style.cssText='width:30px;flex:none;text-align:center';
+      var nm=el('span',null,x.nama+(x.saya?' (kamu)':''));nm.style.cssText='flex:1;min-width:0;word-break:break-word';
+      b.appendChild(no);b.appendChild(nm);b.appendChild(el('b',null,String(x.skor)));
+      kotak.appendChild(b);
+    });
+    if(d.terbaikku!=null)h.appendChild(el('div','alatInfo','Rekormu: '+d.terbaikku+' · peringkat '+d.peringkatku+' dari '+d.jumlah+' pemain'));
+  });
+}
+// Dipanggil aplikasi setelah game komunitas ditutup: kirim skor tertinggi sesi itu, lalu tampilkan papan skornya.
+window.__gameSelesai=function(){
+  var s='';try{s=Android.skorGameTerakhir()}catch(e){}
+  var n=parseInt(s,10);
+  if(!galeriAktif||!(n>=0))return;
+  var g=galeriAktif;
+  galeriApi('POST','/api/game/skor',{id:g.id,skor:n,nama:ls.ambil(K_GALERI_NAMA,'')}).then(function(r){
+    if(!r.ok)return;
+    galeriSkorBaru={id:g.id,skor:r.data.baru,rekor:!!r.data.rekor};
+    galeriPapanGame={id:g.id,judul:g.judul};galeriLayar='papan';
+    buka('Galeri');
+  });
+};
+// Dipanggil aplikasi setelah tombol "Posting ke Galeri" di layar GitHub: buka Posting dengan kode game terisi.
+window.bukaGaleriPosting=function(){
+  var d=null;try{d=JSON.parse(Android.ambilKirimGaleri()||'null')}catch(e){}
+  galeriDraf=d;galeriLayar='kirim';galeriHal=0;
+  buka('Galeri');
+};
 function galeriSaya(h){
   var info=el('div','alatInfo','Memuat...');h.appendChild(info);
   var NAMA={menunggu:'⏳ Menunggu persetujuan',disetujui:'✅ Tayang',ditolak:'❌ Ditolak admin',dilaporkan:'🚩 Ditinjau ulang (dilaporkan)'};
@@ -678,7 +755,9 @@ function galeriSaya(h){
           galeriApi('POST','/api/game/hapus',{id:x.id}).then(function(s){if(s.ok)render();else info.textContent=s.pesan});
         });
       };
-      br.appendChild(m);br.appendChild(d);k.appendChild(br);h.appendChild(k);
+      var sk=el('button','alatKecil','🏆 Skor');sk.type='button';
+      sk.onclick=function(){galeriPapanGame={id:x.id,judul:x.judul};galeriLayar='papan';render()};
+      br.appendChild(m);br.appendChild(sk);br.appendChild(d);k.appendChild(br);h.appendChild(k);
     });
   });
 }
