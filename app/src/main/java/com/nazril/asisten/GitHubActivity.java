@@ -319,6 +319,7 @@ public class GitHubActivity extends Activity {
             if (p.isEmpty()) {
                 statusAgen = teks(VideoAiService.berjalan && AgenKode.menunggu ? (VideoAiService.jumlahAntre() > 0 ? "⏳ Menunggu tugas AI lain selesai: " + VideoAiService.pesan : "🤖 AI bekerja: " + VideoAiService.pct + "%  " + VideoAiService.pesan) : "", 13);
             }
+            if (p.isEmpty()) tombol("🔧 Cek build", this::cekBuildTerakhir);
             if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", () -> otomatis(null));
             if (p.isEmpty()) tombol("💬 Obrolan dengan AI tentang repo ini", this::layarObrolan);
             if (p.isEmpty()) {
@@ -575,6 +576,57 @@ public class GitHubActivity extends Activity {
             if (r.length() > 0 && "completed".equals(r.getJSONObject(0).optString("status"))) return r.getJSONObject(0);
         }
         throw new Exception("Build belum selesai setelah 20 menit. Cek tab Actions di GitHub.");
+    }
+
+    /** Memeriksa run build-apk terakhir di cabang yang sedang dibuka. */
+    private void cekBuildTerakhir() {
+        kerja("Memeriksa build APK...", () -> {
+            String path = api("/actions/workflows/build-apk.yml/runs?branch=" + Uri.encode(cabang) + "&per_page=1");
+            JSONObject out = new JSONObject(GitHubAkun.api(this, "GET", path, null));
+            JSONArray runs = out.optJSONArray("workflow_runs");
+            if (runs == null || runs.length() == 0) throw new Exception("Workflow build-apk.yml belum pernah dijalankan di cabang " + cabang + ".");
+            return runs.getJSONObject(0);
+        }, run -> {
+            long id = run.optLong("id");
+            String status = run.optString("status", "unknown");
+            String conclusion = run.optString("conclusion", "");
+            String url = run.optString("html_url", "");
+            if ("completed".equals(status) && "success".equals(conclusion)) {
+                new AlertDialog.Builder(this).setTitle("Build berhasil")
+                    .setMessage("Run terakhir build APK di cabang " + cabang + " lulus.\n\nRun: #" + id)
+                    .setPositiveButton("Buka build", (d, i) -> { if (!url.isEmpty()) buka(url); })
+                    .setNegativeButton("Tutup", null).show();
+                return;
+            }
+            if (!"completed".equals(status)) {
+                new AlertDialog.Builder(this).setTitle("Build berjalan")
+                    .setMessage("Status build: " + status + ". Tunggu sebentar lalu pilih Cek build lagi.")
+                    .setPositiveButton("Buka build", (d, i) -> { if (!url.isEmpty()) buka(url); })
+                    .setNegativeButton("Tutup", null).show();
+                return;
+            }
+            final long runId = id;
+            kerja("Mengambil log build gagal...", () -> logGagalDenganRingkasan(runId), log -> {
+                new AlertDialog.Builder(this).setTitle("Build gagal")
+                    .setMessage("Cabang: " + cabang + "\nRun: #" + runId + "\n\n" + log)
+                    .setPositiveButton("Perbaiki dengan AI", (d, i) -> {
+                        otomatis("Perbaiki build APK yang gagal di branch " + cabang + " berdasarkan log berikut. Jangan merge atau publish otomatis.\n\n" + log);
+                    })
+                    .setNeutralButton("Buka build", (d, i) -> { if (!url.isEmpty()) buka(url); })
+                    .setNegativeButton("Tutup", null).show();
+            });
+        });
+    }
+
+    private String logGagalDenganRingkasan(long run) throws Exception {
+        JSONArray jobs = new JSONObject(GitHubAkun.api(this, "GET", api("/actions/runs/" + run + "/jobs"), null)).getJSONArray("jobs");
+        for (int i = 0; i < jobs.length(); i++) {
+            JSONObject jb = jobs.getJSONObject(i);
+            if (!"failure".equals(jb.optString("conclusion"))) continue;
+            String log = GitHubAkun.log(this, api("/actions/jobs/" + jb.getLong("id") + "/logs"));
+            return GitHubKode.ringkasLog150(log);
+        }
+        return "Tidak ditemukan job yang gagal. Cek status dan log di halaman run.";
     }
 
     private String logGagal(long run) throws Exception {
