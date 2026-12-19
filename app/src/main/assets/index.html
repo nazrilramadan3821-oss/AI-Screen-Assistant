@@ -365,7 +365,8 @@ async function kirim(teks,tampil,asal){
   teks=(teks||box.value).trim();if(!teks)return;
   if(sedangMenjawab)return; // satu pertanyaan sekali jalan; tekan tombol berhenti untuk membatalkan
   if(sedangEdit)selesaiEdit(true);
-  let lok=tampil?null:perintahIngatan(teks);
+  let lok=tampil?null:perintahAplikasi(teks);
+  if(lok===null&&!tampil)lok=perintahIngatan(teks);
   if(!tampil&&lok===null){try{const hp=window.Android&&Android.perintah&&Android.perintah(teks);if(hp)lok=hp}catch(z){}}
   if(lok!==null){ // perintah ingatan dijawab di HP, tanpa server dan tanpa kredit
     $('#hero').hidden=true;tambah('user',teks);box.value='';fit();
@@ -1213,7 +1214,8 @@ window.__awalan=function(){
     'Terjemahan':'[Mode Terjemahan: terjemahkan teks pengguna. Keluarkan HANYA hasil terjemahan tanpa penjelasan. Kalau teksnya berbahasa Indonesia terjemahkan ke Inggris, selain itu ke Indonesia, kecuali pengguna menyebut bahasa tujuan. Tetap ikuti format keluaran sistem.] '
   };
   const n=N[m]||'';
-  return m==='Terjemahan'?n:(window.__ATURAN_BAHASA+n);
+  const catatanLayar='[Kemampuan layar: AI tidak bisa membuka layar, aplikasi, atau menjalankan perintah secara langsung. Jika pengguna meminta membuka fitur, arahkan ke menu yang benar; jangan mengaku sudah membuka atau sudah menjalankan sesuatu.] ';
+  return m==='Terjemahan'?n+catatanLayar:(window.__ATURAN_BAHASA+n+catatanLayar);
 };
 const CATATAN_CADANGAN='\n\n(Mode cadangan: Gemini sedang penuh, jawaban ini teks saja. Scan gambar baru bisa lagi nanti.)';
 window.__alir={};
@@ -1252,7 +1254,10 @@ const FITUR_TXT='[Fitur aplikasi Niko (AI Screen Assistant), sebutkan sesuai keb
 +'MODE CHAT: AI Chat, Pemecah Soal, Programmer, Terjemahan (otomatis Indonesia<->Inggris). '
 +'INPUT: ketik, bicara (suara), unggah foto/gambar soal, pindai layar (tombol bulat melayang, jawaban muncul di atas aplikasi lain), Cari web (jawaban dengan sumber). '
 +'BUAT: Buat Gambar dengan AI; Studio Video AI (pilih template: sinematik, dokumenter, render 3D, diorama, lukisan, tanah liat, Cerita 3D berdialog, kartun 2D, tokoh lidi 3D; ada naskah yang bisa diedit, suara narasi, musik, subtitel); Tulis (bantu menulis); PDF dan ZIP (buat/ekstrak berkas). '
-+'ALAT HARIAN: Tugas, Ulangi (pengingat berulang), Hitung (kalkulator), Satuan (konversi), Notifikasi (saran balasan dari notifikasi), Game (ide game), Pintasan (tombol satu ketukan, bisa dibuat sendiri), Kuis. '
++'TERMINAL: Terminal aplikasi untuk perintah terbatas di Android. '
++'PROYEK DAN GITHUB: Buat proyek, GitHub untuk repo/kode/Pull Request/Actions, serta Koneksi untuk GitHub dan layanan penerbitan. '
++'GAME DAN GALERI: panel Game untuk ide dan pembuatan game; Galeri untuk menjelajah dan mengirim game komunitas. '
++'ALAT HARIAN: Tugas, Ulangi (pengingat berulang), Hitung (kalkulator), Satuan (konversi), Notifikasi (saran balasan dari notifikasi), Pintasan (tombol satu ketukan, bisa dibuat sendiri), Kuis. '
 +'TEMAN: maskot Niko yang bisa diajak ngobrol hands-free dengan suara, ekspresi (bisa lewat kamera bila diizinkan, tidak ada gambar kamera yang disimpan/dikirim), mulut bergerak saat bicara, ganti kostum/baju/tas/aksesori/warna tubuh, ingat hal tentang pengguna, tingkat kedekatan dan XP, misi harian, koin dan Toko. '
 +'INGATAN: perintah "ingat bahwa ...", "apa yang kamu ingat", "lupakan ingatan 1". '
 +'AKUN: masuk dengan Google, kredit harian (chat, gambar, layar, sapaan) yang reset pukul 00.00 WITA, pangkat VIP Emas/Perak/Perunggu, kode undangan. '
@@ -1266,6 +1271,30 @@ function konteksIngatan(){
   return b.length?'[Hal yang pengguna minta untuk diingat (anggap benar, pakai bila relevan): '+b.join('; ')+']\n':'';
 }
 function daftarIngatan(){return ingatan.length?'Yang aku ingat:\n'+ingatan.map((x,i)=>(i+1)+'. '+x).join('\n')+'\n\nKetik "lupakan ingatan 1" untuk menghapus satu, atau "lupakan semua ingatan".':'Belum ada yang kuingat. Ketik "ingat bahwa ..." untuk menyimpan sesuatu.'}
+// Perintah membuka layar aplikasi. Dijalankan sebelum permintaan ke server dan tidak memakai kredit.
+function perintahAplikasi(teks){
+  const m=/^(?:tolong\s+)?(?:buka|bukakan)\s+(terminal|galeri|game|alat|github|koneksi|pengaturan|kostum|riwayat|pintasan|tulis|(?:buat\s+)?proyek)\s*[.!]?$/i.exec(String(teks||'').trim());
+  if(!m)return null;
+  const f=m[1].toLowerCase().replace(/\s+/g,' ');
+  let tutup=true;
+  try{
+    if(f==='terminal'){Android.bukaTerminal();}
+    else if(f==='galeri'){if(window.bukaGame)bukaGame('Galeri');else if(window.bukaAlat)bukaAlat('Galeri');else window.aksi&&window.aksi('Galeri');}
+    else if(f==='game'){if(window.bukaGame)bukaGame('Game');else if(window.bukaAlat)bukaAlat('Game');else window.aksi&&window.aksi('Game');}
+    else if(f==='alat'){if(window.bukaAlat)bukaAlat('Tugas');}
+    else if(f==='github'){Android.bukaGithub();}
+    else if(f==='koneksi'){Android.bukaKoneksi();}
+    else if(f==='pengaturan'){bukaSetelan('');}
+    else if(f==='kostum'){bukaKostum('fl');}
+    else if(f==='riwayat'){window.aksi&&window.aksi('Riwayat');}
+    else if(f==='pintasan'){$('#plus').click();}
+    else if(f==='tulis'){panelTulis();}
+    else if(f==='buat proyek'||f==='proyek'){Android.bukaProyek();}
+  }catch(e){
+    return 'Fitur '+f+' tidak bisa dibuka: '+e.message;
+  }
+  return ({terminal:'Terminal',galeri:'Galeri',game:'Game',alat:'Alat',github:'GitHub',koneksi:'Koneksi',pengaturan:'Pengaturan',kostum:'Kostum',riwayat:'Riwayat',pintasan:'Pintasan',tulis:'Tulis',proyek:'Buat proyek','buat proyek':'Buat proyek'})[f]+' dibuka.';
+}
 // Mengembalikan teks balasan kalau pesan itu perintah ingatan, selain itu null.
 function perintahIngatan(teks){
   const t=String(teks).trim();
