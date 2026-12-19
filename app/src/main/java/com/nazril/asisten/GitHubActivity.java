@@ -376,15 +376,51 @@ public class GitHubActivity extends Activity {
 
     private void otomatis(String awal) {
         if (awal == null && repo != null) awal = getSharedPreferences("gh_game", MODE_PRIVATE).getString(repo, null);   // tugas game dari tab Game terisi otomatis
+        final int MAKS = 3500;
         EditText e = new EditText(this);
         if (awal != null) e.setText(awal);
         e.setHint("contoh: buatkan halaman profil dengan foto dan nama");
-        new AlertDialog.Builder(this).setTitle("Mau dibuatkan atau diperbaiki apa?").setView(e)
-            .setMessage("AI akan melihat daftar file di " + repo + ", memecah pekerjaan per file (sampai 12 file), lalu isi file itu (dan potongan hasil pencarian) dikirim ke server NIKO dan layanan AI-nya. File seperti .env dan keystore dilewati, tapi jangan pakai ini kalau ada password di dalam kode.\n\nBelum ada yang diubah di GitHub sebelum kamu setuju.")
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        e.setMinLines(4);
+        e.setMaxLines(9);
+        e.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        e.setVerticalScrollBarEnabled(true);
+        e.setTextSize(14);
+        // Penghitung karakter: merah kalau lewat batas.
+        final TextView hitung = new TextView(this);
+        hitung.setTextSize(12);
+        hitung.setGravity(android.view.Gravity.END);
+        final Runnable perbarui = () -> {
+            int n = e.getText().length();
+            hitung.setText(n + " / " + MAKS + " karakter" + (n > MAKS ? " (terlalu panjang, persingkat dulu)" : ""));
+            hitung.setTextColor(n > MAKS ? Color.parseColor("#dc2626") : Color.GRAY);
+        };
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void onTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void afterTextChanged(android.text.Editable x) { perbarui.run(); }
+        });
+        perbarui.run();
+        // Penjelasan dibuat kecil dan bisa digulir, supaya isian dan tombol tetap kelihatan di layar kecil.
+        TextView info = new TextView(this);
+        info.setTextSize(13);
+        info.setTextColor(Color.DKGRAY);
+        info.setText("AI akan melihat daftar file di " + repo + ", memecah pekerjaan per file (sampai 12 file), lalu isi file itu (dan potongan hasil pencarian) dikirim ke server NIKO dan layanan AI-nya. File seperti .env dan keystore dilewati, tapi jangan pakai ini kalau ada password di dalam kode.\n\nBelum ada yang diubah di GitHub sebelum kamu setuju.");
+        ScrollView sv = new ScrollView(this);
+        LinearLayout kotak = new LinearLayout(this);
+        kotak.setOrientation(LinearLayout.VERTICAL);
+        kotak.setPadding(dp(20), dp(4), dp(20), 0);
+        kotak.addView(info);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(12);
+        kotak.addView(e, lp);
+        kotak.addView(hitung);
+        sv.addView(kotak);
+        new AlertDialog.Builder(this).setTitle("Mau dibuatkan atau diperbaiki apa?").setView(sv)
             .setPositiveButton("Mulai", (d, i) -> {
                 String q = e.getText().toString().trim();
                 if (q.isEmpty()) { kabar("Permintaan", "Tulis dulu apa yang mau dibuat atau diperbaiki."); return; }
-                if (q.length() > 3500) { kabar("Terlalu panjang", "Permintaanmu " + q.length() + " karakter, maksimal 3500. Persingkat sedikit lalu ketuk Mulai lagi."); return; }
+                if (q.length() > MAKS) { kabar("Terlalu panjang", "Permintaanmu " + q.length() + " karakter, maksimal " + MAKS + ". Persingkat sedikit lalu ketuk Mulai lagi."); return; }
                 if (repo != null) getSharedPreferences("gh_game", MODE_PRIVATE).edit().remove(repo).apply();
                 mulaiAgen(q);
             }).setNegativeButton("Batal", null).show();
