@@ -7,6 +7,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -24,10 +25,17 @@ import java.io.InputStream;
  * Memainkan game kiriman pengguna lain. Sengaja memakai WebView TERPISAH tanpa jembatan "Android"
  * (token login, berkas, GitHub, dll.), dengan asal (origin) sendiri sehingga penyimpanan lokalnya
  * tidak bercampur dengan aplikasi. Jangan menambahkan addJavascriptInterface di sini.
+ *
+ * Papan skor: game cukup mencetak console.log("NIKO_SKOR:123"). Aplikasi hanya membaca baris
+ * konsol itu (angka bulat saja), tanpa jembatan apa pun ke game. Skor tertinggi sesi ini disimpan
+ * di skorTerbaik, lalu diambil MainActivity setelah game ditutup.
  */
 public class MainkanGameActivity extends Activity {
   static final String EXTRA_BERKAS = "berkas";
   static final String EXTRA_JUDUL = "judul";
+  /** Skor tertinggi yang dilaporkan game pada sesi bermain terakhir; -1 kalau tidak ada. */
+  static volatile long skorTerbaik = -1;
+  private static final java.util.regex.Pattern POLA_SKOR = java.util.regex.Pattern.compile("^NIKO_SKOR:(\\d{1,10})$");
   private static final String ASAL = "https://game.niko-komunitas.invalid/";
   private WebView web;
 
@@ -37,6 +45,7 @@ public class MainkanGameActivity extends Activity {
     String judul = getIntent().getStringExtra(EXTRA_JUDUL);
     String html = baca(getIntent().getStringExtra(EXTRA_BERKAS));
     if (html == null) { finish(); return; }
+    skorTerbaik = -1;
 
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
@@ -76,7 +85,15 @@ public class MainkanGameActivity extends Activity {
     s.setMediaPlaybackRequiresUserGesture(false);
     s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
     s.setSupportMultipleWindows(false);
-    web.setWebChromeClient(new WebChromeClient());
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override public boolean onConsoleMessage(ConsoleMessage m) {
+        try {
+          java.util.regex.Matcher x = POLA_SKOR.matcher(m.message() == null ? "" : m.message().trim());
+          if (x.matches()) { long n = Long.parseLong(x.group(1)); if (n > skorTerbaik) skorTerbaik = n; }
+        } catch (Exception e) { }
+        return true;
+      }
+    });
     web.setWebViewClient(new WebViewClient() {
       // Game tidak boleh membawa pemain ke halaman lain.
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }

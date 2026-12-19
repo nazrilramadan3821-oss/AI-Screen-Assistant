@@ -11,6 +11,8 @@ const MAKS_PER_HARI = 5;        // kiriman per akun per 24 jam
 const MAKS_TOTAL = 30;          // game per akun
 const LAPOR_SEMBUNYI = 3;       // jumlah laporan yang menyembunyikan game sampai ditinjau lagi
 const HALAMAN = 20;
+const MAKS_SKOR = 1000000000;   // batas wajar skor
+const TOP_SKOR = 10;            // jumlah baris papan skor
 export const GENRE = ["Petualangan", "Aksi", "Teka-teki", "Balapan", "Simulasi", "Edukasi", "Horor ringan", "Platformer", "Tembak-menembak", "Strategi", "Bertahan hidup", "Tower defense", "RPG", "Olahraga", "Musik / ritme", "Kartu / papan", "Mengingat (memory)", "Kuis", "Klik santai (idle)", "Arcade tanpa akhir", "Lainnya"];
 
 const bersih = (t, maks) => String(t == null ? "" : t).replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, maks);
@@ -23,6 +25,34 @@ export class Galeri extends DurableObject {
     this.sql.exec("CREATE TABLE IF NOT EXISTS game (id TEXT PRIMARY KEY, uid TEXT NOT NULL, penulis TEXT, judul TEXT, deskripsi TEXT, genre TEXT, html TEXT, status TEXT, dibuat INTEGER, suka INTEGER DEFAULT 0, lapor INTEGER DEFAULT 0, main INTEGER DEFAULT 0)");
     this.sql.exec("CREATE TABLE IF NOT EXISTS aksi (id TEXT, uid TEXT, jenis TEXT, PRIMARY KEY (id, uid, jenis))");
     this.sql.exec("CREATE INDEX IF NOT EXISTS game_status ON game (status, dibuat)");
+    // Skor tertinggi tiap pemain di tiap game (satu baris per pemain per game).
+    this.sql.exec("CREATE TABLE IF NOT EXISTS skor (id TEXT NOT NULL, uid TEXT NOT NULL, nama TEXT, skor INTEGER NOT NULL, waktu INTEGER, PRIMARY KEY (id, uid))");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS skor_papan ON skor (id, skor DESC)");
+  }
+
+  // Skor dikirim oleh game itu sendiri lewat aplikasi, jadi papan ini untuk seru-seruan, bukan bukti keaslian.
+  kirimSkor(uid, d) {
+    const g = this.sql.exec("SELECT id, uid, status FROM game WHERE id=?", String(d.id)).toArray()[0];
+    if (!g || (g.status !== "disetujui" && g.uid !== uid)) return { error: "Game tidak ditemukan." };
+    const n = Math.floor(Number(d.skor));
+    if (!Number.isFinite(n) || n < 0 || n > MAKS_SKOR) return { error: "Skor tidak sah." };
+    const lama = this.sql.exec("SELECT skor FROM skor WHERE id=? AND uid=?", g.id, uid).toArray()[0];
+    this.sql.exec(
+      "INSERT INTO skor (id, uid, nama, skor, waktu) VALUES (?,?,?,?,?) ON CONFLICT(id, uid) DO UPDATE SET nama=excluded.nama, waktu=CASE WHEN excluded.skor>skor THEN excluded.waktu ELSE waktu END, skor=MAX(skor, excluded.skor)",
+      g.id, uid, bersih(d.nama, 20) || "Pemain", n, Date.now());
+    const hasil = this.papan(uid, g.id);
+    return { ...hasil, baru: n, rekor: !lama || n > lama.skor };
+  }
+
+  papan(uid, id) {
+    const g = this.sql.exec("SELECT id, uid, status FROM game WHERE id=?", String(id)).toArray()[0];
+    if (!g || (g.status !== "disetujui" && g.uid !== uid)) return null;
+    const papan = this.sql.exec("SELECT nama, skor, (uid=?) saya FROM skor WHERE id=? ORDER BY skor DESC, waktu ASC LIMIT ?", uid, g.id, TOP_SKOR)
+      .toArray().map((x) => ({ nama: x.nama, skor: x.skor, saya: !!x.saya }));
+    const mine = this.sql.exec("SELECT skor FROM skor WHERE id=? AND uid=?", g.id, uid).toArray()[0];
+    const peringkat = mine ? this.sql.exec("SELECT COUNT(*)+1 n FROM skor WHERE id=? AND skor>?", g.id, mine.skor).toArray()[0].n : null;
+    const jumlah = this.sql.exec("SELECT COUNT(*) n FROM skor WHERE id=?", g.id).toArray()[0].n;
+    return { papan, terbaikku: mine ? mine.skor : null, peringkatku: peringkat, jumlah };
   }
 
   kirim(uid, d) {
@@ -70,7 +100,7 @@ export class Galeri extends DurableObject {
 
   hapus(uid, id) {
     const n = this.sql.exec("DELETE FROM game WHERE id=? AND uid=? RETURNING id", String(id), uid).toArray().length;
-    if (n) this.sql.exec("DELETE FROM aksi WHERE id=?", String(id));
+    if (n) { this.sql.exec("DELETE FROM aksi WHERE id=?", String(id)); this.sql.exec("DELETE FROM skor WHERE id=?", String(id)); }
     return { ok: n > 0 };
   }
 
@@ -111,6 +141,7 @@ export class Galeri extends DurableObject {
   admHapus(id) {
     this.sql.exec("DELETE FROM game WHERE id=?", String(id));
     this.sql.exec("DELETE FROM aksi WHERE id=?", String(id));
+    this.sql.exec("DELETE FROM skor WHERE id=?", String(id));
     return { ok: true };
   }
   admRingkas() {
@@ -144,6 +175,10 @@ export async function galeriRute(req, env) {
     const x = await g.ambil(uid, url.searchParams.get("id") || "");
     return x ? reply(x) : galat(404, "Game tidak ditemukan.", "TIDAK_ADA");
   }
+  if (p === "/api/game/papan" && !post) {
+    const x = await g.papan(uid, url.searchParams.get("id") || "");
+    return x ? reply(x) : galat(404, "Game tidak ditemukan.", "TIDAK_ADA");
+  }
   if (!post) return galat(405, "Metode tidak didukung.", "SALAH");
   const b = await bacaBadan(req, MAKS_HTML + 5000);
   if (!b) return galat(400, "Permintaan tidak sah atau terlalu besar.", "SALAH");
@@ -151,6 +186,7 @@ export async function galeriRute(req, env) {
     const x = await g.kirim(uid, b);
     return x.error ? galat(400, x.error, "SALAH") : reply(x);
   }
+  if (p === "/api/game/skor") { const x = await g.kirimSkor(uid, b); return x.error ? galat(400, x.error, "SALAH") : reply(x); }
   if (p === "/api/game/hapus") return reply(await g.hapus(uid, b.id));
   if (p === "/api/game/suka") { const x = await g.suka(uid, b.id); return x.error ? galat(404, x.error, "TIDAK_ADA") : reply(x); }
   if (p === "/api/game/lapor") { const x = await g.lapor(uid, b.id); return x.error ? galat(400, x.error, "SALAH") : reply(x); }
