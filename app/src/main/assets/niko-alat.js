@@ -763,7 +763,8 @@ function galeriSaya(h){
 }
 
 // ---------- panel ----------
-var TAB=[['Tugas',tabTugas],['Ulangi',tabUlangi],['Hitung',tabHitung],['Satuan',tabSatuan],['Notifikasi',tabNotif],['Game',tabGame],['Galeri',tabGaleri]];
+var TAB=[['Tugas',tabTugas],['Ulangi',tabUlangi],['Hitung',tabHitung],['Satuan',tabSatuan],['Notifikasi',tabNotif]];
+var TAB_GAME=[['Game',tabGame],['Galeri',tabGaleri]];
 var tabAktif='Tugas',panel=null,isiEl=null;
 function tutup(){if(panel)panel.hidden=true}
 function render(){
@@ -794,6 +795,34 @@ function buka(tab){
 }
 window.bukaAlat=buka;
 
+// Panel Game/Galeri terpisah dari alat harian.
+var panelGame=null,isiGame=null,tabGameAktif='Game';
+function bukaGame(tab){
+  tabGameAktif=tab||'Game';
+  if(!panelGame){
+    panelGame=el('div','panelCari');
+    var kotak=el('div','pcBox');kotak.setAttribute('role','dialog');kotak.setAttribute('aria-label','Game');
+    var kep=el('div','pcHead');var jd=el('b',null,'Game');jd.style.cssText='flex:1;align-self:center;font-size:16px';kep.appendChild(jd);
+    var x=el('button','icon-btn');x.type='button';x.setAttribute('aria-label','Tutup');x.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';x.onclick=function(){panelGame.hidden=true};kep.appendChild(x);
+    kotak.appendChild(kep);
+    var tb=el('div','alatTabs');
+    TAB_GAME.forEach(function(t){var b=el('button','alatTab',t[0]);b.type='button';b.dataset.t=t[0];b.onclick=function(){tabGameAktif=t[0];renderGame()};tb.appendChild(b)});
+    kotak.appendChild(tb);
+    isiGame=el('div');kotak.appendChild(isiGame);
+    panelGame.appendChild(kotak);document.body.appendChild(panelGame);
+    panelGame.onclick=function(e){if(e.target===panelGame)panelGame.hidden=true};
+  }
+  panelGame.hidden=false;renderGame();
+}
+function renderGame(){
+  if(!panelGame)return;
+  panelGame.querySelectorAll('.alatTab').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.t===tabGameAktif))});
+  isiGame.textContent='';
+  var f=TAB_GAME.filter(function(t){return t[0]===tabGameAktif})[0];
+  try{f[1](isiGame)}catch(e){isiGame.appendChild(el('div','pcKosong','Gagal memuat: '+e.message))}
+}
+window.bukaGame=bukaGame;
+
 // lencana angka di tombol Alat: tugas terlambat/hari ini + kartu jatuh tempo
 function lencana(){
   var b=document.getElementById('btnAlat');if(!b)return;
@@ -807,7 +836,9 @@ var tombol=document.getElementById('btnAlat');
 if(tombol)tombol.onclick=function(){buka()};
 // Galeri game komunitas: tombol sendiri di menu +, langsung membuka tab Galeri
 var tombolGaleri=document.getElementById('btnGaleri');
-if(tombolGaleri)tombolGaleri.onclick=function(){galeriLayar='daftar';galeriHal=0;buka('Galeri')};
+if(tombolGaleri)tombolGaleri.onclick=function(){galeriLayar='daftar';galeriHal=0;bukaGame('Galeri')};
+var tombolGame=document.getElementById('btnGame');
+if(tombolGame)tombolGame.onclick=function(){bukaGame('Game')};
 lencana();
 setInterval(lencana,60000);
 })();
