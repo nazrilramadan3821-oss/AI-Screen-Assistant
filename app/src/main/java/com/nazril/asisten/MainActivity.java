@@ -169,14 +169,26 @@ public void bukaVideo() {
     }
     // ===== Pintasan ikon aplikasi (tekan lama ikon): Scan layar, Tanya cepat =====
     private String aksiCepat = null;
+    private String tanyaTerminal = null;
     private void bacaAksiCepat(Intent i) { aksiCepat = (i == null) ? null : i.getStringExtra("aksi_cepat"); }
+    private void bacaTanyaTerminal(Intent i) {
+        if (i == null) return;
+        tanyaTerminal = i.getStringExtra("tanya_terminal");
+    }
+    private void kirimTanyaTerminal() {
+        if (tanyaTerminal == null) return;
+        String p = tanyaTerminal;
+        tanyaTerminal = null;
+        w.evaluateJavascript("try{box.value=" + org.json.JSONObject.quote(p) + ";fit();kirim(" + org.json.JSONObject.quote(p) + ",true,'terminal-ai');}catch(e){}",
+            null);
+    }
     private void jalankanAksiCepat() {
         final String a = aksiCepat;
         if (a == null) return;
         aksiCepat = null;
         w.evaluateJavascript("window.__aksiCepat&&window.__aksiCepat(" + org.json.JSONObject.quote(a) + ")", null);
     }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); bacaAksiCepat(i); jalankanAksiCepat(); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); bacaAksiCepat(i); jalankanAksiCepat(); bacaTanyaTerminal(i); kirimTanyaTerminal(); }
     @JavascriptInterface public String daftarSuara() { return SuaraBola.daftarSuara(); }
     @JavascriptInterface public void pilihSuara(String n) { SuaraBola.pilihSuara(n); }
     @JavascriptInterface public void tesSuara() { SuaraBola.bicara("Halo, aku NIKO. Suara ini sudah dipilih."); }
@@ -712,7 +724,7 @@ public void bukaVideo() {
 });
 w.setWebViewClient(new WebViewClient() {
                                                                                                                                                             @Override
-                                                                                                                                                                        public void onPageFinished(WebView v, String url) { jalankanAksiCepat(); }
+                                                                                                                                                                        public void onPageFinished(WebView v, String url) { jalankanAksiCepat(); kirimTanyaTerminal(); }
   @Override
   public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                                                                                                                                                                                         return loader.shouldInterceptRequest(r.getUrl());
@@ -804,6 +816,7 @@ public String simpanGambar(String data) {
             }
         });
         bacaAksiCepat(getIntent());
+        bacaTanyaTerminal(getIntent());
         w.loadUrl("https://appassets.androidplatform.net/assets/index.html");
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      }
 
