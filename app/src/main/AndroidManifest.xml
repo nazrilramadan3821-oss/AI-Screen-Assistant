@@ -23,7 +23,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <application android:name=".NikoApp" android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
-        android:label="AI Screen Assistant"
+        android:label="@string/app_name"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
         <activity
@@ -46,7 +46,7 @@
             android:launchMode="singleTop" /><activity
     android:name=".VideoDemoActivity"
     android:exported="true"
-    android:label="Tes Video"
+    android:label="@string/video_demo_name"
     android:screenOrientation="portrait">
     <intent-filter>
         <action android:name="android.intent.action.MAIN" />
@@ -68,7 +68,7 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/niko_accessibility" />
         </service>
-        <activity android:name="com.nazril.asisten.ShapeActivity" android:exported="true" android:label="Bentuk Robot" android:theme="@android:style/Theme.Translucent.NoTitleBar"></activity>
+        <activity android:name="com.nazril.asisten.ShapeActivity" android:exported="true" android:label="@string/robot_shape_name" android:theme="@android:style/Theme.Translucent.NoTitleBar"></activity>
         <activity android:name="com.nazril.asisten.MainkanGameActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name="com.nazril.asisten.Video2DActivity" android:exported="false" />
         <activity android:name="com.nazril.asisten.Video2DMakerActivity" android:exported="false" />
@@ -88,7 +88,7 @@
         android:foregroundServiceType="specialUse">
         <property
             android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-            android:value="Jendela web mengambang yang dibuka sendiri oleh pengguna" />
+            android:value="@string/floating_web_permission_description" />
     </service>
         <activity
         android:name="com.nazril.asisten.BerkasPilihActivity"

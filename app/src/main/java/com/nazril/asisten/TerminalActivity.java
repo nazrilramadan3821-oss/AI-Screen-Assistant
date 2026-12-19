@@ -25,9 +25,12 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Terminal di dalam aplikasi. Perintah diketik sendiri oleh pengguna dan jalan lewat /system/bin/sh di dalam ruang aplikasi
@@ -63,12 +66,17 @@ public class TerminalActivity extends Activity {
             int kode = hasil.getInt("exitCode", -1);
             stdoutTerakhir = out;
             stderrTerakhir = err;
-            String tampilan = TerminalBahasa.tampilkan(terakhir, out, err);
-            if (!tampilan.isEmpty()) tulis(tampilan);
+            if (!out.isEmpty()) {
+                tulis(getString(R.string.terminal_stdout_label));
+                tulis(TerminalBahasa.terjemahkanOutput(terakhir, out));
+            }
+            if (!err.isEmpty()) {
+                tulis(getString(R.string.terminal_stderr_label));
+                tulis(TerminalBahasa.terjemahkanGalat(err));
+            }
             tulis(getString(R.string.terminal_termux_finished, kode));
         }
     };
-    private static final int BATAS = 120000;      // karakter keluaran yang disimpan
     private static final int WAKTU_MAKS = 60;      // detik per perintah
 
     @Override protected void onCreate(Bundle b) {
@@ -186,8 +194,6 @@ public class TerminalActivity extends Activity {
     private void tulis(final String s) {
         runOnUiThread(() -> {
             keluar.append(s);
-            CharSequence c = keluar.getText();
-            if (c.length() > BATAS) keluar.setText(c.subSequence(c.length() - BATAS / 2, c.length()));
             gulir.post(() -> gulir.fullScroll(ScrollView.FOCUS_DOWN));
         });
     }
@@ -288,6 +294,32 @@ public class TerminalActivity extends Activity {
         startActivity(i);
     }
 
+    private Thread bacaAliran(InputStream aliran, StringBuilder simpan, int label,
+            AtomicBoolean labelDitampilkan, boolean tundaTampilan, String nama) {
+        return new Thread(() -> {
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(aliran, StandardCharsets.UTF_8))) {
+                char[] buf = new char[2048];
+                int n;
+                while ((n = r.read(buf)) > 0) {
+                    String bagian = new String(buf, 0, n);
+                    synchronized (simpan) { simpan.append(bagian); }
+                    if (!tundaTampilan) {
+                        if (labelDitampilkan.compareAndSet(false, true)) tulis(getString(label));
+                        tulis(bagian);
+                    }
+                }
+            } catch (IOException e) {
+                tulis(getString(R.string.terminal_stream_failed, e.getMessage()));
+            }
+        }, nama);
+    }
+
+    private void tampilkanAliran(int label, String teks) {
+        if (teks == null || teks.isEmpty()) return;
+        tulis(getString(label));
+        tulis(teks);
+    }
+
     private void jalankan() {
         final String cmd = masuk.getText().toString().trim();
         if (cmd.isEmpty()) return;
@@ -315,31 +347,39 @@ public class TerminalActivity extends Activity {
             try {
                 ProcessBuilder pb = new ProcessBuilder("/system/bin/sh", "-c", cmd);
                 pb.directory(folder);
-                pb.redirectErrorStream(true);
                 Map<String, String> env = pb.environment();
                 env.put("HOME", new File(getFilesDir(), "home").getAbsolutePath());
                 env.put("TERM", "dumb");
                 p = pb.start();
                 proses = p;
                 final Process pp = p;
+                StringBuilder hasilStdout = new StringBuilder();
+                StringBuilder hasilStderr = new StringBuilder();
+                AtomicBoolean labelStdout = new AtomicBoolean();
+                AtomicBoolean labelStderr = new AtomicBoolean();
+                Thread bacaStdout = bacaAliran(p.getInputStream(), hasilStdout,
+                    R.string.terminal_stdout_label, labelStdout, perintahInfo, "Terminal-stdout");
+                Thread bacaStderr = bacaAliran(p.getErrorStream(), hasilStderr,
+                    R.string.terminal_stderr_label, labelStderr, perintahInfo, "Terminal-stderr");
+                bacaStdout.start();
+                bacaStderr.start();
                 new Thread(() -> {
                     try { if (!pp.waitFor(WAKTU_MAKS, java.util.concurrent.TimeUnit.SECONDS)) { pp.destroyForcibly(); tulis(getString(R.string.terminal_timeout)); } }
                     catch (InterruptedException ignored) {}
                 }).start();
-                BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
-                char[] buf = new char[2048];
-                int n;
-                StringBuilder hasil = new StringBuilder();
-                while ((n = r.read(buf)) > 0) {
-                    String bagian = new String(buf, 0, n);
-                    hasil.append(bagian);
-                    if (!perintahInfo) tulis(bagian);
-                }
                 int kode = p.waitFor();
-                stdoutTerakhir = hasil.toString();
-                stderrTerakhir = "";
-                if (perintahInfo) tulis(TerminalBahasa.tampilkan(cmd, hasil.toString(), ""));
-                if (kode != 0) tulis(TerminalBahasa.catatanGalat(hasil.toString()));
+                bacaStdout.join();
+                bacaStderr.join();
+                stdoutTerakhir = hasilStdout.toString();
+                stderrTerakhir = hasilStderr.toString();
+                if (perintahInfo) {
+                    tampilkanAliran(R.string.terminal_stdout_label,
+                        TerminalBahasa.terjemahkanOutput(cmd, stdoutTerakhir));
+                    tampilkanAliran(R.string.terminal_stderr_label,
+                        TerminalBahasa.terjemahkanGalat(stderrTerakhir));
+                } else if (kode != 0) {
+                    tulis(TerminalBahasa.catatanGalat(stderrTerakhir));
+                }
                 tulis(getString(R.string.terminal_process_finished, kode));
             } catch (Exception e) {
                 tulis(getString(R.string.terminal_run_failed, e.getMessage()));
