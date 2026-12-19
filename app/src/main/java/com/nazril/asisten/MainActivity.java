@@ -160,7 +160,7 @@ public void bukaVideo() {
     /** Setelah game komunitas ditutup, beri tahu halaman supaya skornya bisa dikirim. */
     @Override protected void onResume() {
         super.onResume();
-        if (w != null) w.evaluateJavascript("try{window.__gameSelesai&&__gameSelesai()}catch(e){}", null);
+        if (w != null) w.evaluateJavascript("try{window.__gameSelesai&&__gameSelesai()}catch(e){}try{window.__cekGaleri&&__cekGaleri()}catch(e){}", null);
     }
     /** Salin teks ke papan klip. Mengembalikan true kalau berhasil. */
     @JavascriptInterface public boolean salin(String teks) {
