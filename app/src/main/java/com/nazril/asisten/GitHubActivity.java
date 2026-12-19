@@ -2,6 +2,8 @@ package com.nazril.asisten;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -22,6 +24,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.OutputStream;
@@ -327,6 +330,12 @@ public class GitHubActivity extends Activity {
             tombolDi(aksi, "+ File baru", this::fileBaru);
             if (p.isEmpty()) tombolDi(aksi, "🌐 GitHub Pages", this::pages);
             if (p.isEmpty()) {
+                // Untuk memposting game ke Galeri: salin kode HTML-nya (satu file index.html) atau link situsnya.
+                LinearLayout ak4 = baris();
+                tombolDi(ak4, "📋 Salin kode HTML game", this::salinHtmlGame);
+                tombolDi(ak4, "🔗 Salin link game", this::salinLinkGame);
+            }
+            if (p.isEmpty()) {
                 LinearLayout ak3 = baris();
                 tombolDi(ak3, "🔎 Cari file", this::cariFile);
                 tombolDi(ak3, "📖 README", this::readme);
@@ -599,12 +608,53 @@ public class GitHubActivity extends Activity {
             LinearLayout aksi = baris();
             tombolDi(aksi, "💡 Jelaskan", this::jelaskan);
             tombolDi(aksi, "✏️ Edit", () -> editor(fileIsi));
+            tombolDi(aksi, "📋 Salin", () -> salin(fileIsi, "Kode disalin (" + fileIsi.length() + " karakter)"));
             TextView v = teks(fileIsi.length() > 60000 ? fileIsi.substring(0, 60000) + "\n... (dipotong di tampilan)" : fileIsi, 12);
             v.setTypeface(Typeface.MONOSPACE);
             v.setTextIsSelectable(true);
             v.setPadding(dp(12), dp(12), dp(12), dp(12));
             v.setBackground(bentuk(Color.parseColor("#0b1220"), Color.parseColor("#334155"), 12));
             tombol("Hapus file ini", () -> pilihTujuan(null));
+        });
+    }
+
+    /** Salin teks ke papan klip dan beri tahu pengguna. */
+    private void salin(String teks, String kabarSalin) {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("NIKO", teks));
+            Toast.makeText(this, kabarSalin, Toast.LENGTH_LONG).show();
+        } catch (Exception e) { kabar("Gagal menyalin", "Papan klip tidak bisa dipakai saat ini."); }
+    }
+
+    /** Salin isi index.html di folder utama repo (game satu file) untuk ditempel di Galeri &gt; Posting. */
+    private void salinHtmlGame() {
+        kerja("Mengambil index.html...", () -> {
+            try {
+                JSONObject f = new JSONObject(GitHubAkun.api(this, "GET", api("/contents/index.html?ref=" + Uri.encode(cabang)), null));
+                if (!"base64".equals(f.optString("encoding"))) throw new Exception("index.html terlalu besar untuk disalin dari sini (lebih dari 1 MB)");
+                byte[] raw = Base64.decode(f.getString("content"), Base64.DEFAULT);
+                return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();
+            } catch (Exception e) {
+                if (String.valueOf(e.getMessage()).contains("(404)")) return null;
+                throw e;
+            }
+        }, t -> {
+            if (t == null) { kabar("Tidak ada index.html", "Di folder utama repo ini tidak ada file index.html. Game untuk Galeri harus satu file HTML lengkap bernama index.html. Kalau namanya lain, buka filenya dan ketuk \"📋 Salin\"."); return; }
+            salin(t, "Kode HTML game disalin (" + t.length() + " karakter)");
+            String peringatan = t.length() > 150000 ? "\n\nPerhatian: kode ini lebih dari 150 ribu karakter, melebihi batas Galeri." : "";
+            kabar("Kode HTML disalin", "Sekarang kembali ke aplikasi, ketuk + lalu Galeri, pilih Posting, dan ketuk Tempel dari papan klip." + peringatan);
+        });
+    }
+
+    /** Salin alamat situs GitHub Pages repo ini. */
+    private void salinLinkGame() {
+        kerja("Memeriksa GitHub Pages...", () -> {
+            try { return new JSONObject(GitHubAkun.api(this, "GET", api("/pages"), null)).optString("html_url"); }
+            catch (Exception e) { if (String.valueOf(e.getMessage()).contains("(404)")) return ""; throw e; }   // 404 = Pages belum aktif
+        }, url -> {
+            if (url.isEmpty()) { tawarkanPages(); return; }
+            salin(url, "Link game disalin");
         });
     }
 
@@ -1313,7 +1363,9 @@ mulaiAgen(q));
                 .setMessage("Alamat: " + url + "\nStatus: " + p.optString("status", "tidak diketahui")
                     + (src == null ? "" : "\nSumber: branch " + src.optString("branch") + ", folder " + src.optString("path"))
                     + "\n\nUntuk memperbaiki situsnya, buka file HTML, CSS, atau JS di repo ini lalu pakai Perbaiki dengan AI.")
-                .setPositiveButton("Buka situs", (d, i) -> buka(urlSegar(url))).setNegativeButton("Tutup", null).show();
+                .setPositiveButton("Buka situs", (d, i) -> buka(urlSegar(url)))
+                .setNeutralButton("Salin link", (d, i) -> salin(url, "Link game disalin"))
+                .setNegativeButton("Tutup", null).show();
         });
     }
 

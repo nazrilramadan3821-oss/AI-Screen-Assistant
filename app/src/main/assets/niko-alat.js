@@ -547,6 +547,7 @@ function yakin(teks,ya){
   });
 }
 var galeriLayar='daftar',galeriGenre='',galeriUrut='baru',galeriHal=0;
+var KODE_LINK=/^https?:\/\/\S+$/i;   // teks satu baris berupa link saja, bukan kode HTML
 function tabGaleri(h){
   var nav=el('div','alatRow');
   [['daftar','🌐 Jelajah'],['kirim','➕ Posting'],['saya','📁 Punyaku']].forEach(function(t){
@@ -617,7 +618,7 @@ function galeriDaftar(h){
   });
 }
 function galeriKirim(h){
-  h.appendChild(el('div','alatInfo','Game harus berupa SATU file HTML lengkap (seperti hasil 🚀 Buat game di GitHub). Game baru tampil di galeri setelah disetujui admin, biasanya butuh waktu.'));
+  h.appendChild(el('div','alatInfo','Game harus berupa SATU file HTML lengkap (seperti hasil 🚀 Buat game di GitHub). Cara termudah: buka repo game-nya di GitHub, ketuk 📋 Salin kode HTML game, lalu kembali ke sini dan ketuk Tempel dari papan klip. Game baru tampil di galeri setelah disetujui admin, biasanya butuh waktu.'));
   var judul=el('input','alatIn');judul.type='text';judul.maxLength=60;judul.placeholder='Judul game';judul.setAttribute('aria-label','Judul game');
   var desk=el('textarea','alatIn');desk.rows=2;desk.maxLength=300;desk.style.cssText='height:auto;padding:10px 12px';desk.placeholder='Deskripsi singkat (cara main, dll.)';desk.setAttribute('aria-label','Deskripsi');
   var nama=el('input','alatIn');nama.type='text';nama.maxLength=30;nama.placeholder='Nama penulis yang ditampilkan';nama.setAttribute('aria-label','Nama penulis');
@@ -631,13 +632,16 @@ function galeriKirim(h){
   var br=el('div','alatRow');
   var tempel=el('button','alatKecil','📋 Tempel dari papan klip');tempel.type='button';
   tempel.onclick=function(){
-    try{navigator.clipboard.readText().then(function(t){kode.value=t;info.textContent=t.length+' karakter ditempel.'}).catch(function(){info.textContent='Tahan lama di kotak kode lalu pilih Tempel.'})}
+    try{navigator.clipboard.readText().then(function(t){
+      if(KODE_LINK.test(t.trim())){info.textContent='Yang ada di papan klip adalah link, bukan kode HTML. Di GitHub ketuk 📋 Salin kode HTML game, lalu tempel lagi.';return}
+      kode.value=t;info.textContent=t.length+' karakter ditempel.'}).catch(function(){info.textContent='Tahan lama di kotak kode lalu pilih Tempel.'})}
     catch(e){info.textContent='Tahan lama di kotak kode lalu pilih Tempel.'}
   };
   var kirim=el('button','alatBtn','🚀 Kirim untuk ditinjau');kirim.type='button';
   kirim.onclick=function(){
     var j=judul.value.trim(),k=kode.value.trim();
     if(j.length<3){info.textContent='Judul minimal 3 huruf.';return}
+    if(KODE_LINK.test(k)){info.textContent='Yang kamu tempel adalah link, bukan kode HTML. Di GitHub ketuk 📋 Salin kode HTML game, lalu tempel di kotak kode.';return}
     if(k.length<200){info.textContent='Tempel dulu kode HTML game-nya.';return}
     if(k.length>150000){info.textContent='Kode terlalu besar (maks. 150 ribu karakter).';return}
     yakin('Kirim game ini ke galeri? Kodenya akan diperiksa admin dan hanya boleh berisi game, tanpa konten berbahaya atau tidak pantas.','Kirim').then(function(ya){
@@ -722,6 +726,9 @@ function lencana(){
 }
 var tombol=document.getElementById('btnAlat');
 if(tombol)tombol.onclick=function(){buka()};
+// Galeri game komunitas: tombol sendiri di menu +, langsung membuka tab Galeri
+var tombolGaleri=document.getElementById('btnGaleri');
+if(tombolGaleri)tombolGaleri.onclick=function(){galeriLayar='daftar';galeriHal=0;buka('Galeri')};
 lencana();
 setInterval(lencana,60000);
 })();
