@@ -11,6 +11,10 @@ const MAKS_PER_HARI = 5;        // kiriman per akun per 24 jam
 const MAKS_TOTAL = 30;          // game per akun
 const LAPOR_SEMBUNYI = 3;       // jumlah laporan yang menyembunyikan game sampai ditinjau lagi
 const HALAMAN = 20;
+const MAKS_KOMENTAR = 140;      // panjang komentar
+const MAKS_KOMENTAR_HARI = 30;  // komentar per orang per hari
+const MAKS_KOMENTAR_TAMPIL = 40;
+const JEDA_KOMENTAR = 5000;     // jeda antar komentar (ms)
 const MAKS_SKOR = 1000000000;   // batas wajar skor
 const TOP_SKOR = 10;            // jumlah baris papan skor
 export const GENRE = ["Petualangan", "Aksi", "Teka-teki", "Balapan", "Simulasi", "Edukasi", "Horor ringan", "Platformer", "Tembak-menembak", "Strategi", "Bertahan hidup", "Tower defense", "RPG", "Olahraga", "Musik / ritme", "Kartu / papan", "Mengingat (memory)", "Kuis", "Klik santai (idle)", "Arcade tanpa akhir", "Lainnya"];
@@ -28,7 +32,53 @@ export class Galeri extends DurableObject {
     // Skor tertinggi tiap pemain di tiap game (satu baris per pemain per game).
     this.sql.exec("CREATE TABLE IF NOT EXISTS skor (id TEXT NOT NULL, uid TEXT NOT NULL, nama TEXT, skor INTEGER NOT NULL, waktu INTEGER, PRIMARY KEY (id, uid))");
     this.sql.exec("CREATE INDEX IF NOT EXISTS skor_papan ON skor (id, skor DESC)");
+    // Komentar singkat. Pelapor dicatat di tabel aksi (jenis 'lapor-k') supaya satu orang hanya satu laporan.
+    this.sql.exec("CREATE TABLE IF NOT EXISTS komentar (id TEXT PRIMARY KEY, gid TEXT NOT NULL, uid TEXT NOT NULL, nama TEXT, teks TEXT NOT NULL, waktu INTEGER, lapor INTEGER DEFAULT 0)");
+    this.sql.exec("CREATE INDEX IF NOT EXISTS komentar_game ON komentar (gid, waktu DESC)");
   }
+
+  // ----- komentar -----
+  komentar(uid, gid) {
+    const g = this.sql.exec("SELECT id, uid, status FROM game WHERE id=?", String(gid)).toArray()[0];
+    if (!g || (g.status !== "disetujui" && g.uid !== uid)) return null;
+    const k = this.sql.exec("SELECT id, nama, teks, waktu, (uid=?) saya FROM komentar WHERE gid=? AND (lapor<? OR uid=?) ORDER BY waktu DESC LIMIT ?", uid, g.id, LAPOR_SEMBUNYI, uid, MAKS_KOMENTAR_TAMPIL).toArray();
+    return { komentar: k.map((x) => ({ ...x, saya: !!x.saya })), pemilik: g.uid === uid };
+  }
+
+  kirimKomentar(uid, d) {
+    const g = this.sql.exec("SELECT id, status, uid FROM game WHERE id=?", String(d.id)).toArray()[0];
+    if (!g || (g.status !== "disetujui" && g.uid !== uid)) return { error: "Game tidak ditemukan." };
+    const teks = bersih(d.teks, MAKS_KOMENTAR);
+    if (!teks) return { error: "Komentar kosong." };
+    const nama = bersih(d.nama, 30) || "Pemain";
+    const kini = Date.now();
+    const terakhir = this.sql.exec("SELECT MAX(waktu) w FROM komentar WHERE uid=?", uid).toArray()[0].w || 0;
+    if (kini - terakhir < JEDA_KOMENTAR) return { error: "Pelan-pelan dulu, tunggu beberapa detik." };
+    const hari = this.sql.exec("SELECT COUNT(*) n FROM komentar WHERE uid=? AND waktu>?", uid, kini - 86400000).toArray()[0].n;
+    if (hari >= MAKS_KOMENTAR_HARI) return { error: "Batas komentar hari ini sudah tercapai." };
+    const id = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+    this.sql.exec("INSERT INTO komentar (id, gid, uid, nama, teks, waktu) VALUES (?,?,?,?,?,?)", id, g.id, uid, nama, teks, kini);
+    return { ok: true, id };
+  }
+
+  hapusKomentar(uid, id) {
+    const k = this.sql.exec("SELECT k.id FROM komentar k JOIN game g ON g.id=k.gid WHERE k.id=? AND (k.uid=? OR g.uid=?)", String(id), uid, uid).toArray()[0];
+    if (!k) return { ok: false };
+    this.sql.exec("DELETE FROM komentar WHERE id=?", k.id);
+    this.sql.exec("DELETE FROM aksi WHERE id=? AND jenis='lapor-k'", k.id);
+    return { ok: true };
+  }
+
+  laporKomentar(uid, id) {
+    const k = this.sql.exec("SELECT id, uid FROM komentar WHERE id=?", String(id)).toArray()[0];
+    if (!k) return { error: "Komentar tidak ditemukan." };
+    if (k.uid === uid) return { error: "Ini komentar kamu sendiri." };
+    const baru = this.sql.exec("INSERT OR IGNORE INTO aksi (id, uid, jenis) VALUES (?,?,'lapor-k') RETURNING id", k.id, uid).toArray().length;
+    if (baru) this.sql.exec("UPDATE komentar SET lapor=lapor+1 WHERE id=?", k.id);
+    return { ok: true };
+  }
+
+  hapusKomentarGame(id) { this.sql.exec("DELETE FROM aksi WHERE jenis='lapor-k' AND id IN (SELECT id FROM komentar WHERE gid=?)", id); this.sql.exec("DELETE FROM komentar WHERE gid=?", id); }
 
   // Skor dikirim oleh game itu sendiri lewat aplikasi, jadi papan ini untuk seru-seruan, bukan bukti keaslian.
   kirimSkor(uid, d) {
@@ -81,13 +131,13 @@ export class Galeri extends DurableObject {
     const kond = ["status='disetujui'"], b = [];
     if (genre && GENRE.includes(genre)) { kond.push("genre=?"); b.push(genre); }
     const order = urut === "populer" ? "suka DESC, main DESC, dibuat DESC" : "dibuat DESC";
-    const baris = this.sql.exec("SELECT id, penulis, judul, deskripsi, genre, dibuat, suka, main, length(html) ukuran, (uid=?) milikku FROM game WHERE " + kond.join(" AND ") + " ORDER BY " + order + " LIMIT ? OFFSET ?", uid, ...b, HALAMAN + 1, h * HALAMAN).toArray();
+    const baris = this.sql.exec("SELECT id, penulis, judul, deskripsi, genre, dibuat, suka, main, length(html) ukuran, (uid=?) milikku, (SELECT COUNT(*) FROM komentar k WHERE k.gid=game.id AND k.lapor<" + LAPOR_SEMBUNYI + ") komentar FROM game WHERE " + kond.join(" AND ") + " ORDER BY " + order + " LIMIT ? OFFSET ?", uid, ...b, HALAMAN + 1, h * HALAMAN).toArray();
     const sukaku = new Set(this.sql.exec("SELECT id FROM aksi WHERE uid=? AND jenis='suka'", uid).toArray().map((x) => x.id));
     return { game: baris.slice(0, HALAMAN).map((g) => ({ ...g, milikku: !!g.milikku, sukaku: sukaku.has(g.id) })), lagi: baris.length > HALAMAN };
   }
 
   saya(uid) {
-    return { game: this.sql.exec("SELECT id, judul, genre, status, dibuat, suka, main, lapor FROM game WHERE uid=? ORDER BY dibuat DESC", uid).toArray() };
+    return { game: this.sql.exec("SELECT id, judul, genre, status, dibuat, suka, main, lapor, (SELECT COUNT(*) FROM komentar k WHERE k.gid=game.id AND k.lapor<" + LAPOR_SEMBUNYI + ") komentar FROM game WHERE uid=? ORDER BY dibuat DESC", uid).toArray() };
   }
 
   // Isi game untuk dimainkan. Hanya game yang disetujui, atau milik sendiri.
@@ -100,7 +150,7 @@ export class Galeri extends DurableObject {
 
   hapus(uid, id) {
     const n = this.sql.exec("DELETE FROM game WHERE id=? AND uid=? RETURNING id", String(id), uid).toArray().length;
-    if (n) { this.sql.exec("DELETE FROM aksi WHERE id=?", String(id)); this.sql.exec("DELETE FROM skor WHERE id=?", String(id)); }
+    if (n) { this.sql.exec("DELETE FROM aksi WHERE id=?", String(id)); this.sql.exec("DELETE FROM skor WHERE id=?", String(id)); this.hapusKomentarGame(String(id)); }
     return { ok: n > 0 };
   }
 
@@ -142,6 +192,7 @@ export class Galeri extends DurableObject {
     this.sql.exec("DELETE FROM game WHERE id=?", String(id));
     this.sql.exec("DELETE FROM aksi WHERE id=?", String(id));
     this.sql.exec("DELETE FROM skor WHERE id=?", String(id));
+    this.hapusKomentarGame(String(id));
     return { ok: true };
   }
   admRingkas() {
@@ -179,6 +230,10 @@ export async function galeriRute(req, env) {
     const x = await g.papan(uid, url.searchParams.get("id") || "");
     return x ? reply(x) : galat(404, "Game tidak ditemukan.", "TIDAK_ADA");
   }
+  if (p === "/api/game/komentar" && !post) {
+    const x = await g.komentar(uid, url.searchParams.get("id") || "");
+    return x ? reply(x) : galat(404, "Game tidak ditemukan.", "TIDAK_ADA");
+  }
   if (!post) return galat(405, "Metode tidak didukung.", "SALAH");
   const b = await bacaBadan(req, MAKS_HTML + 5000);
   if (!b) return galat(400, "Permintaan tidak sah atau terlalu besar.", "SALAH");
@@ -187,6 +242,9 @@ export async function galeriRute(req, env) {
     return x.error ? galat(400, x.error, "SALAH") : reply(x);
   }
   if (p === "/api/game/skor") { const x = await g.kirimSkor(uid, b); return x.error ? galat(400, x.error, "SALAH") : reply(x); }
+  if (p === "/api/game/komentar") { const x = await g.kirimKomentar(uid, b); return x.error ? galat(400, x.error, "SALAH") : reply(x); }
+  if (p === "/api/game/komentar/hapus") return reply(await g.hapusKomentar(uid, b.id));
+  if (p === "/api/game/komentar/lapor") { const x = await g.laporKomentar(uid, b.id); return x.error ? galat(400, x.error, "SALAH") : reply(x); }
   if (p === "/api/game/hapus") return reply(await g.hapus(uid, b.id));
   if (p === "/api/game/suka") { const x = await g.suka(uid, b.id); return x.error ? galat(404, x.error, "TIDAK_ADA") : reply(x); }
   if (p === "/api/game/lapor") { const x = await g.lapor(uid, b.id); return x.error ? galat(400, x.error, "SALAH") : reply(x); }
