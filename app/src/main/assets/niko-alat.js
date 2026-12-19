@@ -726,14 +726,14 @@ window.__gameSelesai=function(){
     if(!r.ok)return;
     galeriSkorBaru={id:g.id,skor:r.data.baru,rekor:!!r.data.rekor};
     galeriPapanGame={id:g.id,judul:g.judul};galeriLayar='papan';
-    buka('Galeri');
+    bukaGame('Galeri');
   });
 };
 // Dipanggil aplikasi setelah tombol "Posting ke Galeri" di layar GitHub: buka Posting dengan kode game terisi.
 window.bukaGaleriPosting=function(){
   var d=null;try{d=JSON.parse(Android.ambilKirimGaleri()||'null')}catch(e){}
   galeriDraf=d;galeriLayar='kirim';galeriHal=0;
-  buka('Galeri');
+  bukaGame('Galeri');
 };
 function galeriSaya(h){
   var info=el('div','alatInfo','Memuat...');h.appendChild(info);
@@ -768,6 +768,9 @@ var TAB_GAME=[['Game',tabGame],['Galeri',tabGaleri]];
 var tabAktif='Tugas',panel=null,isiEl=null;
 function tutup(){if(panel)panel.hidden=true}
 function render(){
+  // Game dan Galeri ada di panel sendiri. Fungsi Galeri memanggil render() setelah ganti tab, filter, halaman, atau papan skor,
+  // jadi kalau panel Game sedang terbuka, panel itu yang digambar ulang (bukan panel Alat).
+  if(panelGame&&!panelGame.hidden){renderGame();return}
   if(!panel)return;
   var tabs=panel.querySelectorAll('.alatTab');
   tabs.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.t===tabAktif))});
