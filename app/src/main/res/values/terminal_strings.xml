@@ -1,0 +1,33 @@
+<resources>
+    <string name="terminal_title">Terminal</string>
+    <string name="terminal_mode_app">Aplikasi</string>
+    <string name="terminal_mode_termux">Termux</string>
+    <string name="terminal_command_hint">Ketik perintah, misalnya pwd atau ls</string>
+    <string name="terminal_run">Jalankan</string>
+    <string name="terminal_stop">Hentikan</string>
+    <string name="terminal_clear">Bersihkan</string>
+    <string name="terminal_ask_ai">Tanya AI</string>
+    <string name="terminal_termux_guide">Panduan Termux</string>
+    <string name="terminal_start_message">Terminal aplikasi. Perintah dijalankan di ruang aplikasi ini, bukan di Termux.\nFolder: %1$s\nKetik help untuk melihat bantuan.\n\n</string>
+    <string name="terminal_termux_no_result">[Termux tidak mengirimkan data hasil.]\n</string>
+    <string name="terminal_termux_finished">[Termux selesai dengan kode %1$d]\n</string>
+    <string name="terminal_stopped">[Proses dihentikan]\n</string>
+    <string name="terminal_mode_termux_active">Mode Termux aktif. Perintah dijalankan di Termux setelah tombol Jalankan diketuk.\n</string>
+    <string name="terminal_mode_app_active">Mode Aplikasi aktif. Perintah dijalankan di ruang aplikasi ini.\n</string>
+    <string name="terminal_termux_permission_granted">Izin Termux aktif. Ketuk Jalankan untuk menjalankan perintah.\n</string>
+    <string name="terminal_termux_not_installed">Termux belum terpasang.\nPasang Termux dari F-Droid, bukan Google Play Store: https://f-droid.org/packages/com.termux/\n</string>
+    <string name="terminal_termux_not_ready">Izin Termux belum aktif atau Termux belum dikonfigurasi.\n</string>
+    <string name="terminal_termux_setup_command">Di Termux, jalankan perintah berikut:\necho \"allow-external-apps=true\" &gt;&gt; ~/.termux/termux.properties\n</string>
+    <string name="terminal_termux_restart">Lalu tutup Termux sepenuhnya, buka kembali, dan berikan izin yang diminta.\n</string>
+    <string name="terminal_termux_old_version">Versi Termux terlalu lama atau tidak dikenali. Perbarui Termux dari F-Droid ke versi 0.109 atau lebih baru agar hasil perintah dapat dikirim kembali.\n</string>
+    <string name="terminal_termux_waiting">[Menunggu hasil Termux]\n</string>
+    <string name="terminal_termux_send_failed">Gagal mengirim perintah ke Termux: %1$s\n</string>
+    <string name="terminal_process_running">Masih ada proses yang berjalan. Ketuk Hentikan terlebih dahulu.\n</string>
+    <string name="terminal_help">Contoh perintah: ls -la, pwd, cat berkas.txt, mkdir proyek, echo halo &gt; a.txt, grep -n kata a.txt, cd proyek\ncd mengubah folder kerja. clear membersihkan layar. Satu perintah berjalan paling lama %1$d detik.\nPerintah yang tersedia bergantung pada Android. Mode Aplikasi tidak menyediakan git, Python, atau Node.js.\n</string>
+    <string name="terminal_invalid_path">Alamat folder tidak sah.\n</string>
+    <string name="terminal_folder_missing">cd: folder tidak ditemukan.\n</string>
+    <string name="terminal_timeout">\n[Waktu proses habis]\n</string>
+    <string name="terminal_process_finished">\n[Proses selesai dengan kode %1$d]\n</string>
+    <string name="terminal_run_failed">Gagal menjalankan perintah: %1$s\n</string>
+    <string name="terminal_ai_prompt">Sarankan satu perintah yang aman untuk tujuan berikut. Jangan menjalankan apa pun dan jangan menyarankan perintah yang merusak data atau memerlukan akses root. Perintah terakhir: %1$s\nKeluaran standar terakhir:\n%2$s\nKeluaran kesalahan terakhir:\n%3$s</string>
+</resources>

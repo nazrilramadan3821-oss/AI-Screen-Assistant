@@ -40,22 +40,32 @@ public class TerminalActivity extends Activity {
     private File folder;
     private volatile Process proses;
     private String terakhir = "";
-    private String keluaranTerakhir = "";
+    private String stdoutTerakhir = "";
+    private String stderrTerakhir = "";
     private boolean modeTermux = false;
     private Button modeAplikasi, modeTermuxBtn;
     private static final int IZIN_TERMUX = 4401;
     private static final String AKSI_HASIL_TERMUX = "com.nazril.asisten.TERMUX_RESULT";
+    private static final String TERMUX_ACTION_RUN_COMMAND = "com.termux.RUN_COMMAND";
+    private static final String TERMUX_SERVICE_RUN_COMMAND = "com.termux.app.RunCommandService";
+    private static final String TERMUX_EXTRA_COMMAND_PATH = "com.termux.RUN_COMMAND_PATH";
+    private static final String TERMUX_EXTRA_ARGUMENTS = "com.termux.RUN_COMMAND_ARGUMENTS";
+    private static final String TERMUX_EXTRA_WORKDIR = "com.termux.RUN_COMMAND_WORKDIR";
+    private static final String TERMUX_EXTRA_BACKGROUND = "com.termux.RUN_COMMAND_BACKGROUND";
+    private static final String TERMUX_EXTRA_PENDING_INTENT = "com.termux.RUN_COMMAND_PENDING_INTENT";
+    private static final String TERMUX_EXTRA_RESULT = "result";
     private final BroadcastReceiver penerimaTermux = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
-            Bundle hasil = intent.getBundleExtra("result");
-            if (hasil == null) { tulis("[Termux] Tidak ada data hasil.\n"); return; }
+            Bundle hasil = intent.getBundleExtra(TERMUX_EXTRA_RESULT);
+            if (hasil == null) { tulis(getString(R.string.terminal_termux_no_result)); return; }
             String out = hasil.getString("stdout", "");
             String err = hasil.getString("stderr", "");
             int kode = hasil.getInt("exitCode", -1);
-            keluaranTerakhir = (out + (err.isEmpty() ? "" : "\n" + err)).trim();
-            if (!out.isEmpty()) tulis(out);
-            if (!err.isEmpty()) tulis(err);
-            tulis("[Termux selesai dengan kode " + kode + "]\n");
+            stdoutTerakhir = out;
+            stderrTerakhir = err;
+            String tampilan = TerminalBahasa.tampilkan(terakhir, out, err);
+            if (!tampilan.isEmpty()) tulis(tampilan);
+            tulis(getString(R.string.terminal_termux_finished, kode));
         }
     };
     private static final int BATAS = 120000;      // karakter keluaran yang disimpan
@@ -73,7 +83,7 @@ public class TerminalActivity extends Activity {
         akar.setPadding(dp(12), dp(16), dp(12), dp(8));
 
         TextView judul = new TextView(this);
-        judul.setText("Terminal");
+        judul.setText(R.string.terminal_title);
         judul.setTextSize(22);
         judul.setTypeface(Typeface.DEFAULT_BOLD);
         judul.setTextColor(Color.parseColor("#f1f5f9"));
@@ -81,8 +91,8 @@ public class TerminalActivity extends Activity {
 
         LinearLayout modeBar = new LinearLayout(this);
         modeBar.setOrientation(LinearLayout.HORIZONTAL);
-        modeAplikasi = tombol("Aplikasi", true, () -> pilihMode(false));
-        modeTermuxBtn = tombol("Termux", false, () -> pilihMode(true));
+        modeAplikasi = tombol(getString(R.string.terminal_mode_app), true, () -> pilihMode(false));
+        modeTermuxBtn = tombol(getString(R.string.terminal_mode_termux), false, () -> pilihMode(true));
         modeBar.addView(modeAplikasi, bobot());
         modeBar.addView(modeTermuxBtn, bobot());
         akar.addView(modeBar);
@@ -104,7 +114,7 @@ public class TerminalActivity extends Activity {
         masuk.setSingleLine(true);
         masuk.setTypeface(Typeface.MONOSPACE);
         masuk.setTextSize(14);
-        masuk.setHint("ketik perintah, mis. ls atau help");
+        masuk.setHint(R.string.terminal_command_hint);
         masuk.setHintTextColor(Color.parseColor("#64748b"));
         masuk.setTextColor(Color.WHITE);
         masuk.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
@@ -121,19 +131,19 @@ public class TerminalActivity extends Activity {
 
         LinearLayout baris = new LinearLayout(this);
         baris.setOrientation(LinearLayout.HORIZONTAL);
-        baris.addView(tombol("Jalankan", true, this::jalankan), bobot());
+        baris.addView(tombol(getString(R.string.terminal_run), true, this::jalankan), bobot());
         baris.addView(tombol("↑", false, () -> { masuk.setText(terakhir); masuk.setSelection(terakhir.length()); }), bobot());
-        baris.addView(tombol("Stop", false, this::hentikan), bobot());
-        baris.addView(tombol("Bersih", false, () -> keluar.setText("")), bobot());
+        baris.addView(tombol(getString(R.string.terminal_stop), false, this::hentikan), bobot());
+        baris.addView(tombol(getString(R.string.terminal_clear), false, () -> keluar.setText("")), bobot());
         akar.addView(baris);
         LinearLayout barisAi = new LinearLayout(this);
         barisAi.setOrientation(LinearLayout.HORIZONTAL);
-        barisAi.addView(tombol("Tanya AI", false, this::tanyaAi), bobot());
-        barisAi.addView(tombol("Panduan Termux", false, this::panduanTermux), bobot());
+        barisAi.addView(tombol(getString(R.string.terminal_ask_ai), false, this::tanyaAi), bobot());
+        barisAi.addView(tombol(getString(R.string.terminal_termux_guide), false, this::panduanTermux), bobot());
         akar.addView(barisAi);
         setContentView(akar);
 
-        tulis("Terminal aplikasi. Perintah jalan di dalam ruang aplikasi ini, tidak bisa menyentuh aplikasi lain.\nFolder: " + folder.getAbsolutePath() + "\nKetik help untuk bantuan.\n\n");
+        tulis(getString(R.string.terminal_start_message, folder.getAbsolutePath()));
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(penerimaTermux, new IntentFilter(AKSI_HASIL_TERMUX), Context.RECEIVER_NOT_EXPORTED);
         } else {
@@ -184,7 +194,7 @@ public class TerminalActivity extends Activity {
 
     private void hentikan() {
         Process p = proses;
-        if (p != null) { p.destroy(); tulis("\n[dihentikan]\n"); }
+        if (p != null) { p.destroy(); tulis(getString(R.string.terminal_stopped)); }
     }
 
     private void pilihMode(boolean termux) {
@@ -197,9 +207,9 @@ public class TerminalActivity extends Activity {
                 requestPermissions(new String[]{"com.termux.permission.RUN_COMMAND"}, IZIN_TERMUX);
                 return;
             }
-            tulis("Mode Termux aktif. Perintah jalan di Termux dan tetap perlu tombol Jalankan.\n");
+            tulis(getString(R.string.terminal_mode_termux_active));
         } else {
-            tulis("Mode Aplikasi aktif. Perintah jalan di ruang aplikasi ini.\n");
+            tulis(getString(R.string.terminal_mode_app_active));
         }
     }
 
@@ -208,7 +218,7 @@ public class TerminalActivity extends Activity {
         if (kode == IZIN_TERMUX) {
             boolean aktif = hasil.length > 0 && hasil[0] == PackageManager.PERMISSION_GRANTED;
             if (!aktif) { modeTermux = false; modeAplikasi.performClick(); panduanTermux(); }
-            else { tulis("Izin Termux aktif. Ketuk Jalankan untuk menjalankan perintah.\n"); }
+            else { tulis(getString(R.string.terminal_termux_permission_granted)); }
         }
     }
 
@@ -217,18 +227,33 @@ public class TerminalActivity extends Activity {
         catch (PackageManager.NameNotFoundException e) { return false; }
     }
 
+    private boolean termuxMendukungHasil() {
+        try {
+            String[] bagian = getPackageManager().getPackageInfo("com.termux", 0).versionName.split("\\.");
+            int mayor = Integer.parseInt(bagian[0]);
+            int minor = Integer.parseInt(bagian[1].replaceAll("[^0-9].*$", ""));
+            return mayor > 0 || minor >= 109;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void panduanTermux() {
         if (!termuxTerpasang()) {
-            tulis("Termux belum terpasang.\nPasang Termux dari F-Droid, bukan Google Play Store: https://f-droid.org/packages/com.termux/\n");
+            tulis(getString(R.string.terminal_termux_not_installed));
         } else {
-            tulis("Izin Termux belum aktif atau belum dikonfigurasi.\n");
+            tulis(getString(R.string.terminal_termux_not_ready));
         }
-        tulis("Di Termux jalankan:\necho \"allow-external-apps=true\" >> ~/.termux/termux.properties\n");
-        tulis("Lalu tutup Termux sepenuhnya, buka lagi, dan berikan izin yang diminta.\n");
+        tulis(getString(R.string.terminal_termux_setup_command));
+        tulis(getString(R.string.terminal_termux_restart));
     }
 
     private void jalankanTermux(String cmd) {
         if (!termuxTerpasang()) { panduanTermux(); return; }
+        if (!termuxMendukungHasil()) {
+            tulis(getString(R.string.terminal_termux_old_version));
+            return;
+        }
         if (checkSelfPermission("com.termux.permission.RUN_COMMAND") != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{"com.termux.permission.RUN_COMMAND"}, IZIN_TERMUX);
             return;
@@ -238,25 +263,25 @@ public class TerminalActivity extends Activity {
             hasil.setPackage(getPackageName());
             PendingIntent pending = PendingIntent.getBroadcast(this, (int) System.currentTimeMillis(), hasil,
                 PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
-            Intent i = new Intent("com.termux.RUN_COMMAND");
-            i.setComponent(new ComponentName("com.termux", "com.termux.app.RunCommandService"));
-            i.putExtra("RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash");
-            i.putExtra("RUN_COMMAND_ARGUMENTS", new String[]{"-lc", cmd});
-            i.putExtra("RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home");
-            i.putExtra("RUN_COMMAND_BACKGROUND", true);
-            i.putExtra("RUN_COMMAND_PENDING_INTENT", pending);
+            Intent i = new Intent(TERMUX_ACTION_RUN_COMMAND);
+            i.setComponent(new ComponentName("com.termux", TERMUX_SERVICE_RUN_COMMAND));
+            i.putExtra(TERMUX_EXTRA_COMMAND_PATH, "/data/data/com.termux/files/usr/bin/bash");
+            i.putExtra(TERMUX_EXTRA_ARGUMENTS, new String[]{"-lc", cmd});
+            i.putExtra(TERMUX_EXTRA_WORKDIR, "/data/data/com.termux/files/home");
+            i.putExtra(TERMUX_EXTRA_BACKGROUND, true);
+            i.putExtra(TERMUX_EXTRA_PENDING_INTENT, pending);
             startService(i);
-            tulis("[Menunggu hasil Termux]\n");
+            tulis(getString(R.string.terminal_termux_waiting));
         } catch (Exception e) {
-            tulis("Gagal mengirim perintah ke Termux: " + e.getMessage() + "\n");
+            tulis(getString(R.string.terminal_termux_send_failed, e.getMessage()));
         }
     }
 
     private void tanyaAi() {
-        String prompt = "Sarankan satu perintah yang aman untuk tujuan berikut. "
-            + "Jangan menjalankan apa pun. Jangan menyarankan perintah destruktif atau memerlukan root. "
-            + "Perintah terakhir: " + (terakhir.isEmpty() ? "(belum ada)" : terakhir)
-            + "\nKeluaran terakhir:\n" + (keluaranTerakhir.isEmpty() ? "(belum ada)" : keluaranTerakhir);
+        String prompt = getString(R.string.terminal_ai_prompt,
+            terakhir.isEmpty() ? "(belum ada)" : terakhir,
+            stdoutTerakhir.isEmpty() ? "(belum ada)" : stdoutTerakhir,
+            stderrTerakhir.isEmpty() ? "(belum ada)" : stderrTerakhir);
         Intent i = new Intent(this, MainActivity.class);
         i.putExtra("tanya_terminal", prompt);
         i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -266,26 +291,25 @@ public class TerminalActivity extends Activity {
     private void jalankan() {
         final String cmd = masuk.getText().toString().trim();
         if (cmd.isEmpty()) return;
-        if (proses != null) { tulis("Masih ada perintah berjalan. Ketuk Stop dulu.\n"); return; }
+        if (proses != null) { tulis(getString(R.string.terminal_process_running)); return; }
         masuk.setText("");
         terakhir = cmd;
         tulis("$ " + cmd + "\n");
         if (modeTermux) { jalankanTermux(cmd); return; }
         if (cmd.equals("clear")) { keluar.setText(""); return; }
         if (cmd.equals("help")) {
-            tulis("Contoh: ls -la, pwd, cat berkas.txt, mkdir proyek, echo halo > a.txt, grep -n kata a.txt, cd proyek\n"
-                + "cd mengubah folder kerja. clear membersihkan layar. Satu perintah maksimal " + WAKTU_MAKS + " detik.\n"
-                + "Yang tersedia hanya perintah bawaan Android (toybox). Tidak ada git, python, atau node di sini.\n");
+            tulis(getString(R.string.terminal_help, WAKTU_MAKS));
             return;
         }
         if (cmd.equals("cd") || cmd.startsWith("cd ")) {
             String t = cmd.length() <= 2 ? "" : cmd.substring(3).trim();
             File ke = t.isEmpty() || t.equals("~") ? new File(getFilesDir(), "home") : t.startsWith("/") ? new File(t) : new File(folder, t);
-            try { ke = ke.getCanonicalFile(); } catch (Exception e) { tulis("Alamat tidak sah\n"); return; }
+            try { ke = ke.getCanonicalFile(); } catch (Exception e) { tulis(getString(R.string.terminal_invalid_path)); return; }
             if (ke.isDirectory()) { folder = ke; tulis(ke.getAbsolutePath() + "\n"); }
-            else tulis("cd: tidak ada folder itu\n");
+            else tulis(getString(R.string.terminal_folder_missing));
             return;
         }
+        final boolean perintahInfo = TerminalBahasa.perintahInformasi(cmd);
         new Thread(() -> {
             Process p = null;
             try {
@@ -299,7 +323,7 @@ public class TerminalActivity extends Activity {
                 proses = p;
                 final Process pp = p;
                 new Thread(() -> {
-                    try { if (!pp.waitFor(WAKTU_MAKS, java.util.concurrent.TimeUnit.SECONDS)) { pp.destroyForcibly(); tulis("\n[waktu habis]\n"); } }
+                    try { if (!pp.waitFor(WAKTU_MAKS, java.util.concurrent.TimeUnit.SECONDS)) { pp.destroyForcibly(); tulis(getString(R.string.terminal_timeout)); } }
                     catch (InterruptedException ignored) {}
                 }).start();
                 BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
@@ -309,13 +333,16 @@ public class TerminalActivity extends Activity {
                 while ((n = r.read(buf)) > 0) {
                     String bagian = new String(buf, 0, n);
                     hasil.append(bagian);
-                    tulis(bagian);
+                    if (!perintahInfo) tulis(bagian);
                 }
                 int kode = p.waitFor();
-                keluaranTerakhir = hasil.toString().trim();
-                tulis(kode == 0 ? "" : "[selesai dengan kode " + kode + "]\n");
+                stdoutTerakhir = hasil.toString();
+                stderrTerakhir = "";
+                if (perintahInfo) tulis(TerminalBahasa.tampilkan(cmd, hasil.toString(), ""));
+                if (kode != 0) tulis(TerminalBahasa.catatanGalat(hasil.toString()));
+                tulis(getString(R.string.terminal_process_finished, kode));
             } catch (Exception e) {
-                tulis("Gagal menjalankan: " + e.getMessage() + "\n");
+                tulis(getString(R.string.terminal_run_failed, e.getMessage()));
             } finally {
                 proses = null;
             }
