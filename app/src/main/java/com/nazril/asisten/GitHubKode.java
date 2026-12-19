@@ -180,6 +180,26 @@ final class GitHubKode {
         return o.substring(0, Math.min(o.length(), maks));
     }
 
+    /** Ringkas log menjadi sekitar 150 baris di sekitar error atau FAILED. */
+    static String ringkasLog150(String log) {
+        if (log == null || log.isEmpty()) return "Log tidak tersedia.";
+        String[] b = log.split("\\n");
+        if (b.length <= 150) return log;
+        int pusat = -1;
+        Pattern p = Pattern.compile("(?i)(error|failed|exception|what went wrong)");
+        for (int i = 0; i < b.length; i++) {
+            if (p.matcher(b[i]).find()) { pusat = i; break; }
+        }
+        if (pusat < 0) pusat = b.length - 75;
+        int mulai = Math.max(0, pusat - 75);
+        int selesai = Math.min(b.length, mulai + 150);
+        if (selesai - mulai < 150) mulai = Math.max(0, selesai - 150);
+        StringBuilder o = new StringBuilder();
+        if (mulai > 0) o.append("... baris ").append(mulai + 1).append(" sampai ").append(selesai).append(" ...\n");
+        for (int i = mulai; i < selesai; i++) o.append(b[i]).append('\n');
+        return o.toString();
+    }
+
     /** File baru yang diusulkan AI lewat baris "BARU: jalur". Ditolak kalau sudah ada atau bukan file kode yang aman. */
     static List<String> fileBaru(String jawaban, java.util.Collection<String> sudahAda, int maks) {
         List<String> o = new ArrayList<>();
