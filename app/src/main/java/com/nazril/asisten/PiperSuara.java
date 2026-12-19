@@ -132,7 +132,7 @@ public final class PiperSuara {
                 if (!new File(folder(c), "id_ID-news_tts-medium.onnx").exists()) throw new Exception("Isi berkas model tidak lengkap");
                 new FileOutputStream(tanda(c)).close();
             } catch (Throwable t) {
-                galat = "Gagal mengunduh: " + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage());
+                galat = "Gagal mengunduh: " + Pesan.indo(t);
                 deleteRekursif(akar(c));
             } finally {
                 arsip.delete();
@@ -275,7 +275,7 @@ public final class PiperSuara {
                     while (saya == token && t.getPlaybackHeadPosition() < frame && System.currentTimeMillis() < batas) Thread.sleep(40);
                 }
             } catch (Throwable e) {
-                galat = "Suara Piper gagal: " + e.getMessage();
+                galat = "Suara Piper gagal: " + Pesan.indo(e);
                 // Gagal memuat model: kembalikan ke suara bawaan HP supaya robot tidak diam.
                 c.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putString("mesin_suara", "hp").apply();
                 if (saya == token) SuaraBola.bicara(teks);
@@ -359,7 +359,7 @@ public final class PiperSuara {
                     while (saya == token && t.getPlaybackHeadPosition() < frame && System.currentTimeMillis() < batas) Thread.sleep(40);
                 }
             } catch (Throwable e) {
-                galat = "Suara Piper gagal: " + e.getMessage();
+                galat = "Suara Piper gagal: " + Pesan.indo(e);
                 c.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putString("mesin_suara", "hp").apply();
             } finally {
                 if (t != null) { try { t.release(); } catch (Throwable e) {} if (trek == t) trek = null; }

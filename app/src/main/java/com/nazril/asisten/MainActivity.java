@@ -442,7 +442,7 @@ public void bukaVideo() {
                     jawaban = rj.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text");
                 }
             } catch (Exception e) {
-                jawaban = "Maaf, aku belum bisa membaca berkas itu sekarang. Coba lagi.\n(" + e.getMessage() + ")";
+                jawaban = "Maaf, aku belum bisa membaca berkas itu sekarang. Coba lagi.\n(" + Pesan.indo(e) + ")";
             }
             final String hasil = org.json.JSONObject.quote(jawaban);
             final String idq = org.json.JSONObject.quote(id);
@@ -468,7 +468,7 @@ public void bukaVideo() {
                 while (in != null && (n = in.read(buf)) > 0) bo.write(buf, 0, n);
                 hasil = kode < 400 ? bo.toString("UTF-8") : "GALAT " + kode;
             } catch (Exception e) {
-                hasil = "GALAT " + e.getMessage();
+                hasil = "GALAT " + Pesan.indo(e);
             }
             final String h = org.json.JSONObject.quote(hasil);
             final String idq = org.json.JSONObject.quote(id);
@@ -540,7 +540,7 @@ public void bukaVideo() {
                 while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
                 hasil = bo.toString("UTF-8");
             } catch (Exception e) {
-                hasil = "{\"galat\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}";
+                hasil = "{\"galat\":\"" + String.valueOf(Pesan.indo(e)).replace("\"", "'") + "\"}";
             }
             final String h = org.json.JSONObject.quote(hasil);
             final String idq = org.json.JSONObject.quote(id);
@@ -602,7 +602,7 @@ public void bukaVideo() {
                 while (in != null && (n = in.read(buf)) > 0) bo.write(buf, 0, n);
                 hasil = bo.toString("UTF-8");
             } catch (Exception e) {
-                hasil = "{\"galat\":\"" + String.valueOf(e.getMessage()).replace("\"", "'") + "\"}";
+                hasil = "{\"galat\":\"" + String.valueOf(Pesan.indo(e)).replace("\"", "'") + "\"}";
             }
             final String h = org.json.JSONObject.quote(hasil);
             final String idq = org.json.JSONObject.quote(id);
@@ -704,7 +704,7 @@ public void bukaVideo() {
                     return "Membuka " + nama + ".";
             }
         } catch (Exception e) {
-            return "Gagal menjalankan perintah: " + e.getMessage();
+            return "Gagal menjalankan perintah: " + Pesan.indo(e);
         }
     }
     @JavascriptInterface public void robotBersuara(boolean on) { SuaraBola.aktif = on; if (!on) SuaraBola.berhenti(); }
@@ -807,7 +807,7 @@ public String simpanGambar(String data) {
                     o.close();
                     return "OK";
                 } catch (Exception e) {
-                    return "Gagal: " + e.getMessage();
+                    return "Gagal: " + Pesan.indo(e);
                 }
             }
         }, "NikoSimpan");
@@ -828,7 +828,7 @@ public String simpanGambar(String data) {
                     ((android.app.DownloadManager) getSystemService(android.content.Context.DOWNLOAD_SERVICE)).enqueue(rq);
                     android.widget.Toast.makeText(MainActivity.this, "Mengunduh gambar ke galeri...", android.widget.Toast.LENGTH_SHORT).show();
                 } catch (Exception e) {
-                    android.widget.Toast.makeText(MainActivity.this, "Gagal menyimpan: " + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+                    android.widget.Toast.makeText(MainActivity.this, "Gagal menyimpan: " + Pesan.indo(e), android.widget.Toast.LENGTH_LONG).show();
                 }
             }
         });

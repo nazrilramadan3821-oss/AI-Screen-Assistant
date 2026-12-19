@@ -176,7 +176,7 @@ public class KoneksiActivity extends Activity {
                 final T hasil = k.jalan();
                 runOnUiThread(() -> { d.dismiss(); l.ok(hasil); });
             } catch (Throwable e) {
-                final String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                final String m = Pesan.indo(e);
                 runOnUiThread(() -> { d.dismiss(); kabar("Gagal", m); });
             }
         }, "Koneksi").start();

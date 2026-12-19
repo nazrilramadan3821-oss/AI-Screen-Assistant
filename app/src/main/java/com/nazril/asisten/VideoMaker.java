@@ -149,7 +149,7 @@ public class VideoMaker {
                 }
             } catch (Exception e) {
                 audioOk = false;
-                note = "Suara gagal (" + e.getMessage() + "). Video tanpa suara.";
+                note = "Suara gagal (" + Pesan.indo(e) + "). Video tanpa suara.";
             } finally {
                 shutdownTts(tts);
             }
@@ -192,7 +192,7 @@ public class VideoMaker {
                 merge(vOut, aOut, out);
             } catch (Exception e) {
                 copyFile(vOut, out);
-                note = "Suara gagal digabung (" + e.getMessage() + "). Video tanpa suara.";
+                note = "Suara gagal digabung (" + Pesan.indo(e) + "). Video tanpa suara.";
             }
             vOut.delete();
             aOut.delete();

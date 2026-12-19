@@ -210,7 +210,7 @@ public class ProyekActivity extends Activity {
     private void minta(String prompt, int saya, Lanjut l) {
         new Thread(() -> {
             String hasil = null, galat = null;
-            try { hasil = ai(prompt); } catch (Exception e) { galat = String.valueOf(e.getMessage()); }
+            try { hasil = ai(prompt); } catch (Exception e) { galat = String.valueOf(Pesan.indo(e)); }
             final String fh = hasil, fg = galat;
             h.post(() -> {
                 if (saya != sesi || isDestroyed()) return;
@@ -256,7 +256,7 @@ public class ProyekActivity extends Activity {
             try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(kode.getBytes(StandardCharsets.UTF_8)); }
             status.setText("Tersimpan di Download: " + nama);
         } catch (Exception e) {
-            new AlertDialog.Builder(this).setTitle("Gagal menyimpan").setMessage(String.valueOf(e.getMessage())).setPositiveButton("OK", null).show();
+            new AlertDialog.Builder(this).setTitle("Gagal menyimpan").setMessage(Pesan.indo(e)).setPositiveButton("OK", null).show();
         }
     }
 }

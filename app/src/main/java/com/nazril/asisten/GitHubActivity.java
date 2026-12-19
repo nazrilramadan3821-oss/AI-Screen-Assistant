@@ -187,7 +187,7 @@ public class GitHubActivity extends Activity {
                 sibuk = false;
                 if (isFinishing() || isDestroyed()) return;
                 d.dismiss();
-                if (hg != null) kabar("Gagal", String.valueOf(hg.getMessage()));
+                if (hg != null) kabar("Gagal", Pesan.indo(hg));
                 else l.terima(hv);
             });
         }).start();
@@ -492,7 +492,7 @@ public class GitHubActivity extends Activity {
                     .put("title", judul(q)).put("head", tujuan).put("base", cabang)
                     .put("body", "Disusun AI lewat AI Screen Assistant, disetujui pengguna di HP. Cek dulu sebelum di-merge."))).getString("html_url");
             } catch (Exception e) {
-                throw new Exception("Perubahan sudah tersimpan di branch " + tujuan + ", tapi Pull Request gagal dibuat: " + e.getMessage());
+                throw new Exception("Perubahan sudah tersimpan di branch " + tujuan + ", tapi Pull Request gagal dibuat: " + Pesan.indo(e));
             }
         }, url -> new AlertDialog.Builder(this).setTitle("Pull Request dibuat").setMessage(url)
             .setPositiveButton("Buka di browser", (d, i) -> buka(url)).setNegativeButton("Tutup", null).show());
@@ -551,7 +551,7 @@ public class GitHubActivity extends Activity {
                     GitHubAkun.api(this, "PATCH", api("/git/refs/heads/" + branch), new JSONObject().put("sha", sha));
                 }
             } catch (Exception e) {
-                akhir = String.valueOf(e.getMessage()) + (adaBranch ? "\nKodenya ada di branch " + branch + ". Build yang sudah dimulai bisa masih jalan di GitHub." : "");
+                akhir = Pesan.indo(e) + (adaBranch ? "\nKodenya ada di branch " + branch + ". Build yang sudah dimulai bisa masih jalan di GitHub." : "");
             }
             riwayat.append(akhir);
             final boolean ok = lulus;
@@ -811,7 +811,7 @@ public class GitHubActivity extends Activity {
             startActivity(new Intent(this, MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra("aksi_cepat", "galeri-posting"));
-        } catch (Exception e) { kabar("Gagal", "Tidak bisa menyiapkan game untuk diposting: " + e.getMessage()); }
+        } catch (Exception e) { kabar("Gagal", "Tidak bisa menyiapkan game untuk diposting: " + Pesan.indo(e)); }
     }
 
     /** Menu revisi cepat untuk repo game: pilihan siap pakai yang membuka dialog tugas AI (bisa diubah sebelum Mulai). */
@@ -969,7 +969,7 @@ public class GitHubActivity extends Activity {
                     .put("title", pesan).put("head", tujuan).put("base", cabang)
                     .put("body", "Diusulkan lewat AI Screen Assistant."))).getString("html_url");
             } catch (Exception e) {
-                throw new Exception("Perubahan sudah tersimpan di branch " + tujuan + ", tapi Pull Request gagal dibuat: " + e.getMessage());
+                throw new Exception("Perubahan sudah tersimpan di branch " + tujuan + ", tapi Pull Request gagal dibuat: " + Pesan.indo(e));
             }
         }, url -> new AlertDialog.Builder(this).setTitle(pr ? "Pull Request dibuat" : "Commit berhasil").setMessage(url)
             .setPositiveButton("Buka di browser", (d, i) -> { buka(url); layarFolder(jalur); })
@@ -1276,7 +1276,7 @@ public class GitHubActivity extends Activity {
         riwayat.add(new String[]{"user", q});
         kerja("AI membaca dan berpikir...", () -> {
             try { return obrolanAi(); }
-            catch (Exception x) { return new String[]{"ai", "⚠️ " + x.getMessage()}; }
+            catch (Exception x) { return new String[]{"ai", "⚠️ " + Pesan.indo(x)}; }
         }, r -> { riwayat.add(r); layarObrolan(); });
     }
 

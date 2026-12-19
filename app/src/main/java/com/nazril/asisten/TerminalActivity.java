@@ -273,7 +273,7 @@ public class TerminalActivity extends Activity {
             startService(i);
             tulis(getString(R.string.terminal_termux_waiting));
         } catch (Exception e) {
-            tulis(getString(R.string.terminal_termux_send_failed, e.getMessage()));
+            tulis(getString(R.string.terminal_termux_send_failed, Pesan.indo(e)));
         }
     }
 
@@ -342,7 +342,7 @@ public class TerminalActivity extends Activity {
                 if (kode != 0) tulis(TerminalBahasa.catatanGalat(hasil.toString()));
                 tulis(getString(R.string.terminal_process_finished, kode));
             } catch (Exception e) {
-                tulis(getString(R.string.terminal_run_failed, e.getMessage()));
+                tulis(getString(R.string.terminal_run_failed, Pesan.indo(e)));
             } finally {
                 proses = null;
             }

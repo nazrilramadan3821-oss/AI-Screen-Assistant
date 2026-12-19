@@ -691,7 +691,7 @@ public void showPanel(String text) {
         android.graphics.Canvas c = new android.graphics.Canvas(bmp);
         c.drawColor(Color.WHITE); c.translate(40, 40); sl.draw(c);
         hasil = new GeminiVisionClient(ctx).analyzeScreenshot(bmp);
-      } catch (Exception e) { hasil = "Gagal: " + e.getMessage(); }
+      } catch (Exception e) { hasil = "Gagal: " + Pesan.indo(e); }
       final String h = hasil;
       ui.post(new Runnable() { public void run() { showPanel(h); } });
     } }).start();

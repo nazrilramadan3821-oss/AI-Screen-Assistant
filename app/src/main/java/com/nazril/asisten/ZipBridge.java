@@ -52,7 +52,7 @@ public class ZipBridge {
             String nama = ZipUtil.bersihkanNamaZip(namaZip);
             return tulisKeDownload(nama, zip);
         } catch (IllegalArgumentException e) {
-            return gagal(e.getMessage());
+            return gagal(Pesan.indo(e));
         } catch (Exception e) {
             return gagal("Gagal membuat ZIP.");
         }
