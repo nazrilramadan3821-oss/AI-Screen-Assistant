@@ -438,10 +438,10 @@ final class AgenKode {
       String lapUji = UjiWeb.uji(c, gabungHtml(h, jalur, dasar));
       if (lapUji == null) return "TERHALANG: halaman tidak bisa dijalankan di WebView ini, jadi tidak ikut diuji.";
       String keras = UjiWeb.kesalahanKeras(lapUji);   // pasti rusak: tidak diserahkan ke penilaian AI
-      boolean pustakaLuar = dasar.toLowerCase().matches("(?s).*<script[^>]+src=[\"']https?:.*");   // uji berjalan tanpa internet, jadi pustaka luar pasti gagal dimuat
+      boolean pustakaLuar = UjiWeb.pustakaLuar(dasar);   // uji berjalan tanpa internet, jadi pustaka luar pasti gagal dimuat
       if (keras != null && !pustakaLuar) {
         if (putaran == 2) return "GAGAL (uji WebView): halaman masih punya error JavaScript:\n" + keras;
-        int n = perbaikiFile(h, "Halaman menghasilkan error JavaScript saat dijalankan. Perbaiki penyebabnya (mis. deklarasi const ganda, id elemen yang tidak cocok antara HTML dan JS, fungsi atau variabel yang tidak ada, kurung tidak seimbang) tanpa menghapus fitur:\n" + keras + "\nLaporan uji:\n" + lapUji);
+        int n = perbaikiFile(h, "Halaman menghasilkan error JavaScript atau masalah tampilan saat dijalankan (mis. layar awal/tombol Mulai tidak terlihat karena display:none atau kelas aktif hilang, tombol terpotong). Perbaiki penyebabnya (mis. deklarasi const ganda, id elemen yang tidak cocok antara HTML dan JS, fungsi atau variabel yang tidak ada, kurung tidak seimbang) tanpa menghapus fitur:\n" + keras + "\nLaporan uji:\n" + lapUji);
         if (n == 0) return "GAGAL (uji WebView): ada error JavaScript yang belum bisa diperbaiki:\n" + keras;
         continue;
       }
