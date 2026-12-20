@@ -454,13 +454,42 @@ function tabGame(h){
     r.appendChild(l);r.appendChild(s);h.appendChild(r);
     return s;
   }
+  // Cerita siap pakai untuk mesin 3D RPG: bisa langsung dipasang tanpa AI.
+  var CERITA=[
+    {id:'Penjaga Hutan',ide:'Pahlawan muda menjaga desa dari para goblin di hutan, lalu menantang Raja Goblin.',c:{judul:'Penjaga Hutan',deskripsi:'Goblin mengacau hutan. Lindungi desa dan kalahkan Raja Goblin!',peta:'hutan',pemain:{nama:'Penjaga',warna:'#3b82f6',kulit:'#f1c27d',senjata:'#e5e7eb',jenisSenjata:'pedang'},
+      musuh:[{nama:'Slime Hijau',warna:'#57cc99',hp:40,serangan:8,kecepatan:3.2,ukuran:1,bentuk:'slime',serang:'dekat'},{nama:'Prajurit Goblin',warna:'#9c6644',hp:60,serangan:12,kecepatan:3.8,ukuran:1,bentuk:'manusia',serang:'dekat'},{nama:'Penyihir Gelap',warna:'#7b2cbf',hp:45,serangan:14,kecepatan:2.8,ukuran:1,bentuk:'manusia',serang:'jauh'}],
+      bos:{nama:'Raja Goblin',warna:'#c1121f',hp:420,serangan:24,kecepatan:3.6,ukuran:2.2,bentuk:'manusia',serang:'dekat'},
+      npc:{nama:'Tetua Desa',warna:'#e9c46a',dialog:['Selamat datang, penjaga!','Para goblin mengacau hutan kami.','Kalahkan mereka, lalu hadapi rajanya.'],selesai:'Terima kasih! Hutan kami aman lagi.'},misi:{target:10,teks:'Usir goblin'},jumlahMusuh:6}},
+    {id:'Rahasia Piramida',ide:'Arkeolog dan petualang masuk piramida gurun yang dijaga mumi, lalu melawan Firaun Bayangan.',c:{judul:'Rahasia Piramida',deskripsi:'Badai pasir membuka piramida kuno. Hadapi mumi dan Firaun Bayangan!',peta:'gurun',pemain:{nama:'Petualang',warna:'#f59e0b',kulit:'#d9a066',senjata:'#fde68a',jenisSenjata:'tombak'},
+      musuh:[{nama:'Kalajengking Pasir',warna:'#b45309',hp:45,serangan:10,kecepatan:3.6,ukuran:0.9,bentuk:'slime',serang:'dekat'},{nama:'Mumi Penjaga',warna:'#e7e5e4',hp:70,serangan:13,kecepatan:3.2,ukuran:1.1,bentuk:'manusia',serang:'dekat'},{nama:'Penyihir Pasir',warna:'#0e7490',hp:45,serangan:14,kecepatan:2.8,ukuran:1,bentuk:'manusia',serang:'jauh'}],
+      bos:{nama:'Firaun Bayangan',warna:'#4c1d95',hp:480,serangan:26,kecepatan:3.5,ukuran:2.3,bentuk:'manusia',serang:'dekat'},
+      npc:{nama:'Dr. Arkeolog',warna:'#fbbf24',dialog:['Kamu datang tepat waktu!','Piramida ini terbuka karena badai pasir.','Mumi-mumi menjaganya. Kalahkan mereka, lalu hadapi Firaun Bayangan.'],selesai:'Luar biasa! Rahasia piramida tetap aman.'},misi:{target:10,teks:'Kalahkan penjaga piramida'},jumlahMusuh:6}},
+    {id:'Badai Salju',ide:'Pengembara menembus badai salju untuk menyelamatkan desa gunung dari Raksasa Es.',c:{judul:'Badai Salju',deskripsi:'Desa gunung membeku. Kalahkan makhluk es dan Raksasa Es!',peta:'salju',pemain:{nama:'Pengembara',warna:'#ef4444',kulit:'#f1c27d',senjata:'#cbd5e1',jenisSenjata:'palu'},
+      musuh:[{nama:'Slime Beku',warna:'#7dd3fc',hp:45,serangan:9,kecepatan:3,ukuran:1,bentuk:'slime',serang:'dekat'},{nama:'Serigala Es',warna:'#94a3b8',hp:60,serangan:13,kecepatan:4.2,ukuran:1,bentuk:'manusia',serang:'dekat'},{nama:'Penyihir Es',warna:'#38bdf8',hp:45,serangan:14,kecepatan:2.8,ukuran:1,bentuk:'manusia',serang:'jauh'}],
+      bos:{nama:'Raksasa Es',warna:'#0ea5e9',hp:560,serangan:28,kecepatan:3.2,ukuran:2.6,bentuk:'manusia',serang:'dekat'},
+      npc:{nama:'Nenek Gunung',warna:'#a78bfa',dialog:['Dinginnya sampai ke tulang...','Makhluk es turun dari puncak.','Kalahkan mereka, lalu hentikan Raksasa Es.'],selesai:'Salju mulai mencair. Terima kasih, pengembara!'},misi:{target:9,teks:'Usir makhluk es'},jumlahMusuh:6}},
+    {id:'Gua Kristal',ide:'Penambang pemberani masuk gua kristal yang dijaga Naga Batu.',c:{judul:'Gua Kristal',deskripsi:'Kristal ajaib bersinar di dalam gua. Singkirkan penjaganya dan Naga Batu!',peta:'gua',pemain:{nama:'Penambang',warna:'#22c55e',kulit:'#c68642',senjata:'#fcd34d',jenisSenjata:'busur'},
+      musuh:[{nama:'Slime Gua',warna:'#a78bfa',hp:40,serangan:9,kecepatan:3,ukuran:1,bentuk:'slime',serang:'dekat'},{nama:'Goblin Penambang',warna:'#a16207',hp:60,serangan:12,kecepatan:3.8,ukuran:1,bentuk:'manusia',serang:'dekat'},{nama:'Penyihir Kristal',warna:'#06b6d4',hp:45,serangan:14,kecepatan:2.8,ukuran:1,bentuk:'manusia',serang:'jauh'}],
+      bos:{nama:'Naga Batu',warna:'#57534e',hp:520,serangan:27,kecepatan:3.3,ukuran:2.4,bentuk:'manusia',serang:'dekat'},
+      npc:{nama:'Mandor Tambang',warna:'#fb923c',dialog:['Hati-hati, gua ini berbahaya!','Kristalnya menarik banyak monster.','Habisi mereka, lalu hadapi Naga Batu.'],selesai:'Gua kembali aman. Kristalnya milikmu!'},misi:{target:10,teks:'Bersihkan gua'},jumlahMusuh:6}},
+    {id:'Kastil Terkutuk',ide:'Ksatria memasuki kastil terkutuk untuk menumbangkan Raja Kegelapan.',c:{judul:'Kastil Terkutuk',deskripsi:'Kastil kuno dikuasai kegelapan. Patahkan kutukannya!',peta:'kastil',pemain:{nama:'Ksatria',warna:'#6366f1',kulit:'#f1c27d',senjata:'#e2e8f0',jenisSenjata:'pedang'},
+      musuh:[{nama:'Slime Hantu',warna:'#c4b5fd',hp:45,serangan:10,kecepatan:3,ukuran:1,bentuk:'slime',serang:'dekat'},{nama:'Prajurit Tulang',warna:'#d6d3d1',hp:70,serangan:14,kecepatan:3.6,ukuran:1.1,bentuk:'manusia',serang:'dekat'},{nama:'Penyihir Kegelapan',warna:'#7e22ce',hp:50,serangan:15,kecepatan:2.8,ukuran:1,bentuk:'manusia',serang:'jauh'}],
+      bos:{nama:'Raja Kegelapan',warna:'#1f2937',hp:600,serangan:30,kecepatan:3.6,ukuran:2.5,bentuk:'manusia',serang:'dekat'},
+      npc:{nama:'Penjaga Gerbang',warna:'#94a3b8',dialog:['Berhenti, ksatria.','Kastil ini dikutuk oleh Raja Kegelapan.','Kalahkan pasukannya, lalu hadapi dia di aula utama.'],selesai:'Kutukan terpatahkan. Kamu pahlawan kerajaan!'},misi:{target:12,teks:'Kalahkan pasukan kegelapan'},jumlahMusuh:7}},
+    {id:'Desa Diserang',ide:'Pemuda desa membela kampungnya dari perampok dan Ketua Bandit.',c:{judul:'Desa Diserang',deskripsi:'Perampok menyerbu desa. Pertahankan rumah-rumah dan kalahkan Ketua Bandit!',peta:'desa',pemain:{nama:'Pemuda Desa',warna:'#10b981',kulit:'#f1c27d',senjata:'#d1d5db',jenisSenjata:'pedang'},
+      musuh:[{nama:'Slime Liar',warna:'#84cc16',hp:40,serangan:8,kecepatan:3.2,ukuran:1,bentuk:'slime',serang:'dekat'},{nama:'Perampok',warna:'#7c2d12',hp:60,serangan:12,kecepatan:3.9,ukuran:1,bentuk:'manusia',serang:'dekat'},{nama:'Pemanah Bandit',warna:'#a16207',hp:42,serangan:12,kecepatan:3,ukuran:1,bentuk:'manusia',serang:'jauh'}],
+      bos:{nama:'Ketua Bandit',warna:'#991b1b',hp:400,serangan:24,kecepatan:3.8,ukuran:2.2,bentuk:'manusia',serang:'dekat'},
+      npc:{nama:'Kepala Desa',warna:'#facc15',dialog:['Tolong kami, nak!','Perampok menyerbu dari hutan.','Usir mereka, lalu kalahkan ketuanya.'],selesai:'Desa selamat! Kamu pahlawan kami.'},misi:{target:9,teks:'Usir perampok'},jumlahMusuh:6}}
+  ];
+  function teksCerita(c){return '// Cerita siap pakai dari AI Screen Assistant. Ubah file ini untuk mengganti cerita, musuh, tema, peta, dan misi.\n// peta: hutan, desa, gua, kastil, gurun, salju. pemain.jenisSenjata: pedang, tombak, palu, busur.\nwindow.GAME_CONFIG = '+JSON.stringify(c,null,2)+';\n'}
+  var cerita=pilih('Cerita',['Tulis sendiri (pakai AI)'].concat(CERITA.map(function(x){return x.id})),'Tulis sendiri (pakai AI)');
   var genre=pilih('Genre',['Bebas','Petualangan','Aksi','Teka-teki','Balapan','Simulasi','Edukasi','Horor ringan','Platformer','Tembak-menembak','Strategi','Bertahan hidup','Tower defense','RPG','Olahraga','Musik / ritme','Kartu / papan','Mengingat (memory)','Kuis','Klik santai (idle)','Arcade tanpa akhir'],'Bebas');
   var alat=pilih('Platform',['HP','PC','Web'],'HP');
   var umur=pilih('Pemain',['Semua umur','Anak-anak','Remaja','Dewasa'],'Semua umur');
   var lv=pilih('Level',['Tanpa level','1','3','5','8','10','15'],'5');
-  var mesin=pilih('Mesin',['2D Canvas','2D Platformer','2D Tembak atas-bawah','2D Puzzle','3D Three.js','3D dunia blok','3D RPG Aksi (musuh, NPC, bos)'],'2D Canvas');
+  var RPG3D='3D RPG Aksi (musuh, NPC, bos)';
+  var mesin=pilih('Mesin',['2D Canvas','2D Platformer','2D Tembak atas-bawah','2D Puzzle','3D Three.js','3D dunia blok',RPG3D],'2D Canvas');
   var MESIN3D='Pustaka luar satu-satunya: Three.js r128 dari https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js. Kalau Three.js gagal dimuat, tampilkan pesan yang jelas. Jaga tetap ringan di HP (pixelRatio maksimal 2, kurang dari 300 objek).';
-  var MESIN3D='3D RPG Aksi (musuh, NPC, bos)';
   var MESINTEKS={
     '2D Canvas':'Gambar dengan canvas 2D atau emoji.',
     '2D Platformer':'Platformer 2D samping (side-scroller) dengan canvas: gravitasi, lompat (makin lama ditekan makin tinggi), coyote time, peta level dari array teks (tile), kamera mengikuti pemain, koin, musuh berpatroli, duri, dan bendera tujuan. Kontrol: tombol kiri, kanan, dan lompat besar di bawah layar.',
@@ -485,6 +514,8 @@ function tabGame(h){
   }
   function lvTeks(){return lv.value==='Tanpa level'?'Tanpa level (sekali main atau tanpa akhir)':'Jumlah level: '+lv.value}
   var info=el('div','alatInfo','');
+  function ceritaPilihan(){for(var i=0;i<CERITA.length;i++)if(CERITA[i].id===cerita.value)return CERITA[i];return null}
+  cerita.onchange=function(){var c=ceritaPilihan();if(!c){info.textContent='';return}ide.value=c.ide;mesin.value=RPG3D;genre.value='RPG';info.textContent='Cerita siap pakai dipilih. Tekan ⚡ untuk memasangnya langsung tanpa AI, atau 🚀 supaya AI menyesuaikannya.'};
   var r=el('div','alatRow');
   var acak=el('button','alatBtn lembut','🎲 Ide acak');acak.type='button';
   acak.onclick=function(){ide.value=ideAcak(genre.value);info.textContent=''};
@@ -516,10 +547,10 @@ function tabGame(h){
     var lvl=lv.value==='Tanpa level'
       ?'Tanpa level: sekali main/tanpa akhir, kesulitan naik pelan, skor tertinggi di localStorage.'
       :lv.value+' level: ada layar pilih level, tiap level bernama dan bertujuan sendiri, kesulitan naik bertahap, level terbuka satu per satu, kemajuan di localStorage.';
-    if(mesin.value===MESIN3D){
+    if(mesin.value===RPG3D){
       var tg='Repo ini sudah berisi mesin game 3D RPG aksi (sudut pandang orang ketiga, musuh dengan AI, NPC, misi, level, bos). Tugasmu HANYA mengubah file game-config.js, jangan sentuh index.html atau niko-rpg.js. '
         +'Isi window.GAME_CONFIG dengan ide ini: '+potongIde(bersihIde(t)||t,400)+'. Genre: '+genre.value+'. Pemain: '+umur.value+'. '
-        +'Semua teks bahasa Indonesia. Ubah: judul (maks 40 huruf), deskripsi (maks 160), tema (warna hex #rrggbb untuk langit, kabut, tanah, tanah2, pohon, batang, batu: sesuaikan dunianya, mis. gurun, salju, hutan gelap, lava), '
+        +'Semua teks bahasa Indonesia. Ubah: judul (maks 40 huruf), deskripsi (maks 160), peta (satu dari "hutan", "desa", "gua", "kastil", "gurun", "salju": pilih yang paling cocok, warna dunia ikut peta), pemain.jenisSenjata ("pedang", "tombak", "palu" atau "busur"), tema (opsional, warna hex #rrggbb untuk langit, kabut, tanah, tanah2, pohon, batang, batu kalau ingin mengganti warna peta), '
         +'pemain {nama, warna, kulit, senjata}, musuh (3 sampai 5 jenis; tiap jenis: nama, warna, hp 30-120, serangan 6-20, kecepatan 2.5-4.5, ukuran 0.8-1.6, bentuk "slime" atau "manusia", serang "dekat" atau "jauh"; sertakan minimal satu penyerang jarak jauh), '
         +'bos {nama, warna, hp 300-800, serangan 18-35, kecepatan 3-4.2, ukuran 2-3, bentuk "manusia", serang "dekat"}, '
         +'npc {nama, warna, dialog (3 sampai 5 kalimat pendek yang menjelaskan cerita dan misi), selesai (kalimat terima kasih setelah bos kalah)}, misi {target 8-15, teks pendek}, jumlahMusuh 5-8. '
@@ -544,6 +575,15 @@ function tabGame(h){
     catch(e){info.textContent='Fitur ini hanya ada di aplikasi.'}
   };
   r2.appendChild(gh);h.appendChild(r2);
+  var r3=el('div','alatRow');
+  var langsung=el('button','alatBtn lembut','⚡ Pasang cerita siap pakai (tanpa AI)');langsung.type='button';
+  langsung.onclick=function(){
+    var c=ceritaPilihan();
+    if(!c){info.textContent='Pilih dulu satu cerita di bagian Cerita.';return}
+    try{Android.buatGameGithub3dCerita(c.c.judul,teksCerita(c.c));info.textContent='Membuka GitHub...'}
+    catch(e){info.textContent='Fitur ini hanya ada di aplikasi.'}
+  };
+  r3.appendChild(langsung);h.appendChild(r3);
   h.appendChild(info);
 }
 
