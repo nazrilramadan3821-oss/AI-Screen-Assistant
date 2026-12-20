@@ -141,6 +141,10 @@ public class TerminalActivity extends Activity {
         barisAi.addView(tombol(getString(R.string.terminal_ask_ai), false, this::tanyaAi), bobot());
         barisAi.addView(tombol(getString(R.string.terminal_termux_guide), false, this::panduanTermux), bobot());
         akar.addView(barisAi);
+        LinearLayout barisIndo = new LinearLayout(this);
+        barisIndo.setOrientation(LinearLayout.HORIZONTAL);
+        barisIndo.addView(tombol(getString(R.string.terminal_ai_command), true, this::perintahIndonesia), bobot());
+        akar.addView(barisIndo);
         setContentView(akar);
 
         tulis(getString(R.string.terminal_start_message, folder.getAbsolutePath()));
@@ -288,8 +292,72 @@ public class TerminalActivity extends Activity {
         startActivity(i);
     }
 
+    // ---- Perintah dengan bahasa Indonesia: AI hanya mengusulkan, pengguna yang menjalankan ----
+
+    private boolean aiSibuk = false;
+
+    private void perintahIndonesia() {
+        if (aiSibuk) { tulis(getString(R.string.terminal_ai_command_thinking) + "\n"); return; }
+        final EditText e = new EditText(this);
+        e.setHint(R.string.terminal_ai_command_hint);
+        e.setMinLines(2);
+        e.setMaxLines(5);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        e.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        TextView info = new TextView(this);
+        info.setText(R.string.terminal_ai_command_help);
+        info.setTextSize(13);
+        LinearLayout kotak = new LinearLayout(this);
+        kotak.setOrientation(LinearLayout.VERTICAL);
+        kotak.setPadding(dp(20), dp(4), dp(20), 0);
+        kotak.addView(info);
+        kotak.addView(e);
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.terminal_ai_command_title).setView(kotak)
+            .setPositiveButton(R.string.terminal_ai_command_ask, (d, i) -> mintaPerintah(e.getText().toString()))
+            .setNegativeButton(R.string.terminal_ai_command_cancel, null).show();
+    }
+
+    private void mintaPerintah(String teks) {
+        final String permintaan = PerintahAi.bukaAwalan(teks);
+        if (permintaan.isEmpty()) { tulis(getString(R.string.terminal_ai_command_empty) + "\n"); return; }
+        if (permintaan.length() > PerintahAi.MAKS_PERMINTAAN) { tulis(getString(R.string.terminal_ai_command_too_long, PerintahAi.MAKS_PERMINTAAN) + "\n"); return; }
+        aiSibuk = true;
+        tulis("🗣️ " + permintaan + "\n" + getString(R.string.terminal_ai_command_thinking) + "\n");
+        final String prompt = PerintahAi.prompt(permintaan, modeTermux, terakhir, stderrTerakhir);
+        new Thread(() -> {
+            try {
+                PerintahAi.Usulan u = PerintahAi.baca(AgenKode.ai(prompt));
+                runOnUiThread(() -> { aiSibuk = false; if (u == null) tulis(getString(R.string.terminal_ai_command_bad_reply) + "\n"); else tampilkanUsulan(u); });
+            } catch (Exception ex) {
+                runOnUiThread(() -> { aiSibuk = false; tulis(getString(R.string.terminal_ai_command_failed, Pesan.indo(ex)) + "\n"); });
+            }
+        }).start();
+    }
+
+    private void tampilkanUsulan(final PerintahAi.Usulan u) {
+        if (u.perintah.isEmpty()) { tulis("🤖 " + u.penjelasan + "\n"); return; }
+        TextView v = new TextView(this);
+        v.setPadding(dp(20), dp(8), dp(20), 0);
+        v.setTextSize(14);
+        v.setTextIsSelectable(true);
+        String isi = (u.penjelasan.isEmpty() ? "" : u.penjelasan + "\n\n") + u.perintah + (u.berbahaya ? "\n\n" + getString(R.string.terminal_ai_command_danger) : "");
+        android.text.SpannableString sp = new android.text.SpannableString(isi);
+        int a = u.penjelasan.isEmpty() ? 0 : u.penjelasan.length() + 2;
+        sp.setSpan(new android.text.style.TypefaceSpan("monospace"), a, a + u.perintah.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), a, a + u.perintah.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (u.berbahaya) {
+            int b = a + u.perintah.length() + 2;
+            sp.setSpan(new android.text.style.ForegroundColorSpan(Color.parseColor("#dc2626")), b, isi.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        v.setText(sp);
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.terminal_ai_command_title_result).setView(v)
+            .setPositiveButton(u.berbahaya ? R.string.terminal_ai_command_run_anyway : R.string.terminal_ai_command_run, (d, i) -> { masuk.setText(u.perintah); jalankan(); })
+            .setNeutralButton(R.string.terminal_ai_command_fill, (d, i) -> { masuk.setText(u.perintah); masuk.setSelection(u.perintah.length()); })
+            .setNegativeButton(R.string.terminal_ai_command_cancel, null).show();
+    }
+
     private void jalankan() {
-        final String cmd = masuk.getText().toString().trim();
+        final String cmd = PerintahAi.bukaAwalan(masuk.getText().toString());
         if (cmd.isEmpty()) return;
         if (proses != null) { tulis(getString(R.string.terminal_process_running)); return; }
         masuk.setText("");
