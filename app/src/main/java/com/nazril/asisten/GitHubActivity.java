@@ -225,6 +225,19 @@ public class GitHubActivity extends Activity {
         });
     }
 
+    private Button tombolRepo(final JSONObject r) {
+        Button b = new Button(this);
+        gaya(b, 3);
+        b.setText((r.optBoolean("private") ? "🔒 " : "📦 ") + r.optString("full_name"));
+        b.setOnClickListener(x -> {
+            if (sibuk) return;
+            repo = r.optString("full_name");
+            cabang = r.optString("default_branch", "main");
+            layarFolder("");
+        });
+        return b;
+    }
+
     private void layarRepo() {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         kerja("Memuat repositori...", () -> new JSONArray(GitHubAkun.api(this, "GET", "/user/repos?per_page=100&sort=pushed", null)), a -> {
@@ -239,24 +252,30 @@ public class GitHubActivity extends Activity {
             LinearLayout daftar = new LinearLayout(this);
             daftar.setOrientation(LinearLayout.VERTICAL);
             isi.addView(daftar);
+            final boolean[] bukaGame = {false};
+            final Runnable[] isiUlang = {null};
             Runnable isiDaftar = () -> {
                 daftar.removeAllViews();
                 String q = cari.getText().toString().trim().toLowerCase();
+                java.util.List<JSONObject> biasa = new java.util.ArrayList<>(), buatan = new java.util.ArrayList<>();
                 for (int i = 0; i < a.length(); i++) {
                     JSONObject r = a.optJSONObject(i);
                     if (r == null || !r.optString("full_name").toLowerCase().contains(q)) continue;
-                    Button b = new Button(this);
-                    gaya(b, 3);
-                    b.setText((r.optBoolean("private") ? "🔒 " : "📦 ") + r.optString("full_name"));
-                    b.setOnClickListener(x -> {
-                        if (sibuk) return;
-                        repo = r.optString("full_name");
-                        cabang = r.optString("default_branch", "main");
-                        layarFolder("");
-                    });
-                    daftar.addView(b, jarak(3, 3));
+                    // repo yang dibuat lewat tab Game aplikasi ini diberi deskripsi khusus saat dibuat
+                    if (r.optString("description", "").contains("AI Screen Assistant")) buatan.add(r); else biasa.add(r);
+                }
+                for (JSONObject r : biasa) daftar.addView(tombolRepo(r), jarak(3, 3));
+                if (!buatan.isEmpty()) {
+                    final boolean terbuka = bukaGame[0] || !q.isEmpty();
+                    Button kepala = new Button(this);
+                    gaya(kepala, 1);
+                    kepala.setText("🎮 Game buatan aplikasi (" + buatan.size() + ")  " + (terbuka ? "▲ tutup" : "▼ buka"));
+                    kepala.setOnClickListener(x -> { bukaGame[0] = !bukaGame[0]; isiUlang[0].run(); });
+                    daftar.addView(kepala, jarak(10, 3));
+                    if (terbuka) for (JSONObject r : buatan) daftar.addView(tombolRepo(r), jarak(3, 3));
                 }
             };
+            isiUlang[0] = isiDaftar;
             cari.addTextChangedListener(new android.text.TextWatcher() {
                 public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
                 public void onTextChanged(CharSequence s, int x, int y, int z) { isiDaftar.run(); }
