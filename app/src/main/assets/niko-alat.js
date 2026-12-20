@@ -458,8 +458,9 @@ function tabGame(h){
   var alat=pilih('Platform',['HP','PC','Web'],'HP');
   var umur=pilih('Pemain',['Semua umur','Anak-anak','Remaja','Dewasa'],'Semua umur');
   var lv=pilih('Level',['Tanpa level','1','3','5','8','10','15'],'5');
-  var mesin=pilih('Mesin',['2D Canvas','2D Platformer','2D Tembak atas-bawah','2D Puzzle','3D Three.js','3D dunia blok'],'2D Canvas');
+  var mesin=pilih('Mesin',['2D Canvas','2D Platformer','2D Tembak atas-bawah','2D Puzzle','3D Three.js','3D dunia blok','3D RPG Aksi (musuh, NPC, bos)'],'2D Canvas');
   var MESIN3D='Pustaka luar satu-satunya: Three.js r128 dari https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js. Kalau Three.js gagal dimuat, tampilkan pesan yang jelas. Jaga tetap ringan di HP (pixelRatio maksimal 2, kurang dari 300 objek).';
+  var MESIN3D='3D RPG Aksi (musuh, NPC, bos)';
   var MESINTEKS={
     '2D Canvas':'Gambar dengan canvas 2D atau emoji.',
     '2D Platformer':'Platformer 2D samping (side-scroller) dengan canvas: gravitasi, lompat (makin lama ditekan makin tinggi), coyote time, peta level dari array teks (tile), kamera mengikuti pemain, koin, musuh berpatroli, duri, dan bendera tujuan. Kontrol: tombol kiri, kanan, dan lompat besar di bawah layar.',
@@ -515,6 +516,18 @@ function tabGame(h){
     var lvl=lv.value==='Tanpa level'
       ?'Tanpa level: sekali main/tanpa akhir, kesulitan naik pelan, skor tertinggi di localStorage.'
       :lv.value+' level: ada layar pilih level, tiap level bernama dan bertujuan sendiri, kesulitan naik bertahap, level terbuka satu per satu, kemajuan di localStorage.';
+    if(mesin.value===MESIN3D){
+      var tg='Repo ini sudah berisi mesin game 3D RPG aksi (sudut pandang orang ketiga, musuh dengan AI, NPC, misi, level, bos). Tugasmu HANYA mengubah file game-config.js, jangan sentuh index.html atau niko-rpg.js. '
+        +'Isi window.GAME_CONFIG dengan ide ini: '+potongIde(bersihIde(t)||t,400)+'. Genre: '+genre.value+'. Pemain: '+umur.value+'. '
+        +'Semua teks bahasa Indonesia. Ubah: judul (maks 40 huruf), deskripsi (maks 160), tema (warna hex #rrggbb untuk langit, kabut, tanah, tanah2, pohon, batang, batu: sesuaikan dunianya, mis. gurun, salju, hutan gelap, lava), '
+        +'pemain {nama, warna, kulit, senjata}, musuh (3 sampai 5 jenis; tiap jenis: nama, warna, hp 30-120, serangan 6-20, kecepatan 2.5-4.5, ukuran 0.8-1.6, bentuk "slime" atau "manusia", serang "dekat" atau "jauh"; sertakan minimal satu penyerang jarak jauh), '
+        +'bos {nama, warna, hp 300-800, serangan 18-35, kecepatan 3-4.2, ukuran 2-3, bentuk "manusia", serang "dekat"}, '
+        +'npc {nama, warna, dialog (3 sampai 5 kalimat pendek yang menjelaskan cerita dan misi), selesai (kalimat terima kasih setelah bos kalah)}, misi {target 8-15, teks pendek}, jumlahMusuh 5-8. '
+        +'Pertahankan struktur dan nama kunci persis seperti file yang ada (hanya nilainya yang diganti), dan pastikan file tetap JavaScript yang valid.';
+      try{Android.buatGameGithub3d(t.slice(0,60),tg);info.textContent='Membuka GitHub...'}
+      catch(e){info.textContent='Fitur ini hanya ada di aplikasi.'}
+      return;
+    }
     var tugas='Buat game web lengkap sebagai SATU file index.html (HTML, CSS, JS di dalamnya, tanpa file gambar) plus README.md singkat. '+MESINTEKS[mesin.value]+' '
       +'Ide: '+potongIde(bersihIde(t)||t,350)+'. Genre: '+genre.value+'. Pemain: '+umur.value+'. '+lvl+' '
       +'Layar HP tegak 360x640, tetap rapi di layar besar, kontrol sentuh (ketuk/geser) dengan tombol besar. '

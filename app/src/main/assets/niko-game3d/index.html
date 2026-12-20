@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Game 3D</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+html,body{width:100%;height:100%;background:#0b0f19;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
+#game-container{position:relative;width:100%;height:100%;overflow:hidden}
+#kanvas3d{position:absolute;inset:0;width:100%;height:100%;display:block}
+#lapisan{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.bar-musuh{position:absolute;left:0;top:0;text-align:center;font-size:11px;text-shadow:0 1px 2px #000;white-space:nowrap}
+.bar-musuh .isi{width:54px;height:6px;margin:2px auto 0;background:rgba(0,0,0,.6);border-radius:3px;overflow:hidden}
+.bar-musuh .isi div{height:100%;background:#ef4444;width:100%}
+.dmg{position:absolute;left:0;top:0;font-weight:800;font-size:18px;color:#fff;text-shadow:0 2px 3px #000}
+.dmg.kritis{color:#ffd166;font-size:22px}.dmg.sakit{color:#ff6b6b}.dmg.sembuh{color:#7dffa1}
+#darah{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px rgba(255,0,0,.8);opacity:0;transition:opacity .12s}
+#hud{position:absolute;left:10px;top:10px;right:120px;pointer-events:none;font-size:12px;text-shadow:0 1px 2px #000}
+.bar{height:11px;border-radius:6px;background:rgba(0,0,0,.55);overflow:hidden;margin:3px 0;max-width:220px}
+.bar>div{height:100%;transition:width .12s}
+#hp-isi{background:linear-gradient(#ff6b6b,#d62828);width:100%}#en-isi{background:linear-gradient(#6ec6ff,#1d72d8);width:100%;height:100%}#xp-isi{background:linear-gradient(#ffe066,#f59f00);width:0}
+#xp-bar{height:6px}
+#misi{margin-top:6px;font-weight:700;color:#ffe08a}#skor{margin-top:2px}
+#atas-kanan{position:absolute;right:10px;top:10px;display:flex;gap:8px;z-index:6}
+.ikon{width:38px;height:38px;border-radius:50%;background:rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer}
+#joy{position:absolute;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);opacity:0;pointer-events:none;transition:opacity .1s}
+#joy.aktif{opacity:1}
+#joy-knob{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.6)}
+#joy-petunjuk{position:absolute;left:18px;bottom:26px;width:100px;height:100px;border-radius:50%;border:2px dashed rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-size:11px;color:rgba(255,255,255,.55);pointer-events:none;text-align:center}
+.tbl{position:absolute;border-radius:50%;border:3px solid rgba(255,255,255,.75);background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:24px;z-index:5;cursor:pointer}
+.tbl small{position:absolute;bottom:-17px;font-size:10px;text-shadow:0 1px 2px #000}
+.tbl.aktif{background:rgba(255,255,255,.55);transform:scale(.92)}
+.tbl.isi-cd{opacity:.4}
+#btn-serang{right:16px;bottom:34px;width:76px;height:76px;background:rgba(239,68,68,.45);border-color:#ffb4b4;font-size:30px}
+#btn-lompat{right:104px;bottom:26px;width:56px;height:56px;background:rgba(76,175,80,.4)}
+#btn-hindar{right:100px;bottom:100px;width:52px;height:52px;background:rgba(80,160,255,.4)}
+#btn-skill{right:22px;bottom:124px;width:58px;height:58px;background:rgba(255,193,7,.45)}
+#btn-bicara{right:170px;bottom:100px;width:52px;height:52px;background:rgba(255,255,255,.4)}
+#dialog{position:absolute;left:12px;right:12px;bottom:150px;padding:10px 14px;border-radius:12px;background:rgba(10,14,25,.85);border:1px solid rgba(255,255,255,.3);z-index:7;font-size:14px}
+#dialog b{color:#ffd166;display:block;margin-bottom:3px}
+.layar{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(5,8,16,.72);z-index:20;text-align:center;padding:24px}
+.layar h1{font-size:26px;color:#ffd166;text-shadow:0 2px 6px #000}.layar p{font-size:14px;max-width:320px;line-height:1.45}
+.sembunyi{display:none!important}
+.btn{padding:13px 30px;border-radius:12px;border:0;background:linear-gradient(#6366f1,#4338ca);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+#pesan-gagal{display:none;position:absolute;inset:0;z-index:30;background:#0b0f19;align-items:center;justify-content:center;text-align:center;padding:30px}
+</style>
+</head>
+<body>
+<div id="game-container">
+  <div id="lapisan"></div><div id="darah"></div>
+  <div id="hud">
+    <div><b id="lv">Lv 1</b> &nbsp; Nyawa</div><div class="bar"><div id="hp-isi"></div></div>
+    <div>Energi (untuk ✨)</div><div class="bar"><div id="en-isi"></div></div>
+    <div class="bar" id="xp-bar"><div id="xp-isi"></div></div>
+    <div id="misi"></div><div id="skor">Skor: 0</div>
+  </div>
+  <div id="atas-kanan"><div class="ikon" id="btn-suara">🔊</div><div class="ikon" id="btn-jeda">⏸</div></div>
+  <div id="joy"><div id="joy-knob"></div></div><div id="joy-petunjuk">Sentuh &amp; geser untuk jalan</div>
+  <div class="tbl" id="btn-serang">⚔<small>Serang</small></div>
+  <div class="tbl" id="btn-lompat">⬆<small>Lompat</small></div>
+  <div class="tbl" id="btn-hindar">💨<small>Hindar</small></div>
+  <div class="tbl" id="btn-skill">✨<small>Jurus</small></div>
+  <div class="tbl sembunyi" id="btn-bicara">💬<small>Bicara</small></div>
+  <div id="dialog" class="sembunyi"><b id="dialog-nama"></b><span id="dialog-teks"></span></div>
+  <div id="layar-judul" class="layar"><h1 id="judul-teks">Game 3D</h1><p id="deskripsi-teks"></p><p style="color:#9fb0d0;font-size:12px">Geser layar kanan untuk memutar kamera. Kalahkan monster, bicara dengan penduduk, tumbangkan bos.</p><button class="btn" id="btn-mulai">MULAI</button></div>
+  <div id="layar-jeda" class="layar sembunyi"><h1>DIJEDA</h1><button class="btn" id="btn-lanjut">LANJUTKAN</button></div>
+  <div id="layar-akhir" class="layar sembunyi"><h1 id="akhir-judul"></h1><p id="akhir-teks"></p><p id="akhir-rekor"></p><button class="btn" id="btn-ulang">MAIN LAGI</button></div>
+  <div id="pesan-gagal"><p>Perangkat ini tidak mendukung grafik 3D (WebGL). Coba di HP atau browser lain.</p></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="game-config.js"></script>
+<script src="niko-rpg.js"></script>
+</body>
+</html>

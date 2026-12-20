@@ -42,6 +42,7 @@ public class GitHubActivity extends Activity {
     private int layar = 0; // 0 daftar repo, 1 folder, 2 file
     private boolean sibuk = false;
     private String tugasTertunda;
+    private boolean game3d;   // repo baru memakai mesin 3D RPG bawaan aplikasi
     private String gameNama, gameTugas;   // dari tab Game: buat repo baru lalu AI menulis game-nya
     private ScrollView gulir;
     private final java.util.ArrayList<String[]> riwayat = new java.util.ArrayList<>();
@@ -66,6 +67,7 @@ public class GitHubActivity extends Activity {
         tugasTertunda = getIntent().getStringExtra("tugas");
         gameNama = getIntent().getStringExtra("gameNama");
         gameTugas = getIntent().getStringExtra("gameTugas");
+        game3d = getIntent().getBooleanExtra("game3d", false);
         if (GitHubAkun.token(this) == null) layarMasuk(); else layarRepo();
     }
 
@@ -281,7 +283,7 @@ public class GitHubActivity extends Activity {
         if (dasar.length() > 30) dasar = dasar.substring(0, 30).replaceAll("-+$", "");
         final String nama = "game-" + (dasar.isEmpty() ? "baru" : dasar) + "-" + (100 + new java.util.Random().nextInt(900));
         new AlertDialog.Builder(this).setTitle("Buat game di GitHub")
-            .setMessage("Aplikasi akan membuat repo baru \"" + nama + "\" di akunmu, lalu AI menulis game-nya sebagai usulan (Pull Request). Kamu meninjau dan menyetujui dulu sebelum game masuk ke repo.\n\nPublik: bisa dimainkan lewat GitHub Pages. Privat: hanya kamu yang melihat kodenya (GitHub Pages untuk repo privat butuh akun berbayar).")
+            .setMessage((game3d ? "Mesin game 3D RPG bawaan aplikasi dipasang otomatis; AI hanya mengisi game-config.js (cerita, musuh, tema, misi).\n\n" : "") + "Aplikasi akan membuat repo baru \"" + nama + "\" di akunmu, lalu AI menulis game-nya sebagai usulan (Pull Request). Kamu meninjau dan menyetujui dulu sebelum game masuk ke repo.\n\nPublik: bisa dimainkan lewat GitHub Pages. Privat: hanya kamu yang melihat kodenya (GitHub Pages untuk repo privat butuh akun berbayar).")
             .setPositiveButton("Buat publik", (d, i) -> buatRepoGameJalan(nama, tugas, false))
             .setNeutralButton("Buat privat", (d, i) -> buatRepoGameJalan(nama, tugas, true))
             .setNegativeButton("Batal", null).show();
@@ -292,9 +294,72 @@ public class GitHubActivity extends Activity {
             new JSONObject().put("name", nama).put("description", "Game dibuat dengan AI Screen Assistant").put("private", privat).put("auto_init", true))), r -> {
             repo = r.optString("full_name");
             cabang = r.optString("default_branch", "main");
+            if (game3d) { game3d = false; pasangMesin3d(tugas); return; }
             tugasTertunda = tugas;
             getSharedPreferences("gh_game", MODE_PRIVATE).edit().putString(repo, tugas).apply();   // tersimpan sampai tugasnya dikirim ke AI
             layarFolder("");
+        });
+    }
+
+    private static final String[] BERKAS_3D = {"index.html", "niko-rpg.js", "game-config.js"};
+
+    /** Menyimpan mesin 3D RPG bawaan aplikasi ke repo baru, lalu AI hanya mengisi game-config.js (cerita, musuh, tema, misi). */
+    private void pasangMesin3d(final String tugas) {
+        kerja("Memasang mesin game 3D...", () -> {
+            for (String nama : BERKAS_3D) {
+                byte[] isi;
+                try (java.io.InputStream in = getAssets().open("niko-game3d/" + nama)) {
+                    java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[8192]; int n;
+                    while ((n = in.read(b)) > 0) o.write(b, 0, n);
+                    isi = o.toByteArray();
+                }
+                GitHubAkun.api(this, "PUT", api("/contents/" + urlJalur(nama)), new JSONObject()
+                    .put("message", "Mesin game 3D RPG: " + nama).put("content", Base64.encodeToString(isi, Base64.NO_WRAP)).put("branch", cabang));
+            }
+            return "ok";
+        }, x -> {
+            tugasTertunda = tugas;
+            getSharedPreferences("gh_game", MODE_PRIVATE).edit().putString(repo, tugas).apply();
+            layarFolder("");
+        });
+    }
+
+    /** Mengganti file lokal (script, css) dalam index.html dengan isinya, supaya game multi-file jadi satu halaman. Panggil dari thread latar. */
+    private String inlineLokal(String htm) {
+        StringBuffer o = new StringBuffer();
+        java.util.regex.Matcher m = LOKAL_JS.matcher(htm);
+        int n = 0;
+        while (m.find() && n++ < 8) {
+            String js = ambilTeksRepo(m.group(2).replaceFirst("^\\./", ""));
+            m.appendReplacement(o, java.util.regex.Matcher.quoteReplacement(js == null ? m.group() : "<script>" + js.replace("</script", "<\\/script") + "</script>"));
+        }
+        m.appendTail(o);
+        htm = o.toString();
+        o = new StringBuffer();
+        m = LOKAL_CSS.matcher(htm);
+        while (m.find() && n++ < 12) {
+            String css = ambilTeksRepo(m.group(1).replaceFirst("^\\./", ""));
+            m.appendReplacement(o, java.util.regex.Matcher.quoteReplacement(css == null ? m.group() : "<style>" + css + "</style>"));
+        }
+        m.appendTail(o);
+        return o.toString();
+    }
+
+    /** Memainkan game repo ini langsung di aplikasi (bukan di browser), dengan Three.js dari aset aplikasi. */
+    private void mainkanDiAplikasi() {
+        kerja("Menyiapkan game...", () -> {
+            String htm = ambilTeksRepo("index.html");
+            if (htm == null) return null;
+            return inlineLokal(htm);
+        }, t -> {
+            if (t == null) { tanpaIndexHtml(); return; }
+            if (t.length() > 390000) { kabar("Terlalu besar", "Game ini lebih dari 390 ribu karakter setelah digabung, terlalu besar untuk dibuka di sini."); return; }
+            try {
+                String nama = "main-repo-" + System.currentTimeMillis() + ".html";
+                java.io.FileOutputStream f = new java.io.FileOutputStream(new java.io.File(getCacheDir(), nama));
+                f.write(t.getBytes(StandardCharsets.UTF_8)); f.close();
+                startActivity(new Intent(this, MainkanGameActivity.class).putExtra(MainkanGameActivity.EXTRA_BERKAS, nama).putExtra(MainkanGameActivity.EXTRA_JUDUL, judulDariRepo()));
+            } catch (Exception e) { kabar("Gagal membuka game", String.valueOf(e.getMessage())); }
         });
     }
 
@@ -326,6 +391,7 @@ public class GitHubActivity extends Activity {
             }
             if (p.isEmpty()) tombol("🔧 Cek build", this::cekBuildTerakhir);
             if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", () -> otomatis(null));
+            if (p.isEmpty() && repo.toLowerCase().contains("game")) tombol("▶ Mainkan di aplikasi (tanpa browser)", this::mainkanDiAplikasi);
             if (p.isEmpty() && repo.toLowerCase().contains("game")) tombol("🎮 Revisi game dengan AI (lebih mudah, tambah musuh, dll.)", this::revisiGame);
             if (p.isEmpty()) tombol("💬 Obrolan dengan AI tentang repo ini", this::layarObrolan);
             if (p.isEmpty()) {
@@ -771,7 +837,7 @@ public class GitHubActivity extends Activity {
                 JSONObject f = new JSONObject(GitHubAkun.api(this, "GET", api("/contents/index.html?ref=" + Uri.encode(cabang)), null));
                 if (!"base64".equals(f.optString("encoding"))) throw new Exception("index.html terlalu besar untuk dipakai dari sini (lebih dari 1 MB)");
                 byte[] raw = Base64.decode(f.getString("content"), Base64.DEFAULT);
-                return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();
+                return inlineLokal(StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString());   // game multi-file digabung jadi satu halaman
             } catch (Exception e) {
                 if (String.valueOf(e.getMessage()).contains("(404)")) return null;
                 throw e;
