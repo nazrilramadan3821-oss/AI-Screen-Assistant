@@ -97,6 +97,14 @@ public class MainkanGameActivity extends Activity {
     web.setWebViewClient(new WebViewClient() {
       // Game tidak boleh membawa pemain ke halaman lain.
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+      // Three.js disajikan dari aset aplikasi: game 3D jalan tanpa internet dan tidak bergantung pada CDN.
+      @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+        try {
+          if (java.util.regex.Pattern.compile("(?i)/three(\\.min)?\\.js([?#].*)?$").matcher(r.getUrl().toString()).find())
+            return new android.webkit.WebResourceResponse("application/javascript", "utf-8", getAssets().open("three.min.js"));
+        } catch (Exception ignored) { }
+        return null;
+      }
     });
     root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     setContentView(root);
