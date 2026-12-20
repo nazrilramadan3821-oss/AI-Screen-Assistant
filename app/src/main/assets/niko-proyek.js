@@ -119,8 +119,14 @@
     try{t=new TextDecoder('utf-8',{fatal:true}).decode(u8);}catch(e){dilewati++;return;}
     if(t.indexOf('\u0000')>=0||t.length>MAKS_PER){dilewati++;return;}
     if(!peta.has(p)&&(peta.size>=MAKS_BERKAS||jumlahKarakter(peta)+t.length>MAKS_TOTAL)){catat.batas=true;dilewati++;return;}
+    // File dengan nama sama sudah ada: beri tahu pengguna (sama persis diabaikan, beda isi diganti).
+    if(peta.has(p)){
+      if(peta.get(p)===t){(catat.sama=catat.sama||[]).push(p);return;}
+      (catat.ganti=catat.ganti||[]).push(p);
+    }
     peta.set(p,t);
   }
+  function daftarNama(l){return l.length>3?l.slice(0,3).join(', ')+' dan '+(l.length-3)+' lainnya':l.join(', ');}
 
   window.nikoBerkasSiap=async function(js){
     var o;try{o=JSON.parse(js);}catch(e){return;}
@@ -152,8 +158,10 @@
     var ringkas='Terbaca '+proyek.size+' berkas teks.';
     if(dilewati)ringkas+=' '+dilewati+' dilewati (biner, terlalu besar, atau folder build).';
     if(catat.batas)ringkas+=' Batas jumlah/ukuran tercapai.';
+    if(catat.sama)ringkas+=' ⚠️ Berkas yang sama sudah dilampirkan sebelumnya dan dilewati: '+daftarNama(catat.sama)+'.';
+    if(catat.ganti)ringkas+=' ⚠️ Nama berkas sudah ada, isinya diganti dengan versi baru: '+daftarNama(catat.ganti)+'.';
     if(galat.length)ringkas+=' '+galat.join(' ');
-    kabar(ringkas,galat.length||catat.batas?'#fbbf24':'#34d399');
+    kabar(ringkas,galat.length||catat.batas||catat.sama||catat.ganti?'#fbbf24':'#34d399');
   };
 
   // ------------------------------------------------------------------ strip di tab Programmer

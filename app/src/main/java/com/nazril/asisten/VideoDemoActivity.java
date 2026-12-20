@@ -161,7 +161,7 @@ public class VideoDemoActivity extends Activity {
             getContentResolver().update(uri, cv, null, null);
             return "Tersimpan di Galeri, album: AI Asisten";
         } catch (Exception e) {
-            return "Gagal menyimpan: " + e.getMessage();
+            return "Gagal menyimpan: " + Pesan.indo(e);
         }
     }
 }

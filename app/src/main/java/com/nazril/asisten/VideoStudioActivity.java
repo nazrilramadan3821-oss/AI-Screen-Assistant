@@ -658,7 +658,7 @@ public class VideoStudioActivity extends Activity {
       tampilkanDaftar();
     } catch (Throwable e) {
       merekam = false;
-      Toast.makeText(this, "Gagal merekam: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+      Toast.makeText(this, "Gagal merekam: " + Pesan.indo(e), Toast.LENGTH_SHORT).show();
     }
   }
 

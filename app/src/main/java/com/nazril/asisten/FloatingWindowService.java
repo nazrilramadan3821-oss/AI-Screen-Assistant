@@ -198,7 +198,7 @@ public class FloatingWindowService extends Service {
                     try {
                         bukaJendela(url, judul, intent.getBooleanExtra(EXTRA_DESKTOP, false), null);
                     } catch (Exception e) {
-                        toast("Gagal membuka jendela: " + e.getMessage());
+                        toast("Gagal membuka jendela: " + Pesan.indo(e));
                     }
                 }
             }
@@ -213,7 +213,7 @@ public class FloatingWindowService extends Service {
                 try {
                     bukaJendela("html:" + (idUrut + 1), judul == null ? "Pratinjau" : judul, false, html);
                 } catch (Exception e) {
-                    toast("Gagal membuka pratinjau: " + e.getMessage());
+                    toast("Gagal membuka pratinjau: " + Pesan.indo(e));
                 }
             }
         }

@@ -84,7 +84,7 @@ public class NikoLogin {
         GoogleSignInOptions o = opsi(a);
         if (o == null) { lapor("Konfigurasi Google belum ada di aplikasi ini."); return; }
         a.startActivityForResult(GoogleSignIn.getClient(a, o).getSignInIntent(), RC);
-      } catch (Throwable e) { lapor("Gagal memulai login: " + e.getMessage()); }
+      } catch (Throwable e) { lapor("Gagal memulai login: " + Pesan.indo(e)); }
     }});
   }
 
@@ -95,12 +95,12 @@ public class NikoLogin {
       AuthCredential cr = GoogleAuthProvider.getCredential(ak.getIdToken(), null);
       FirebaseAuth.getInstance().signInWithCredential(cr).addOnCompleteListener(t -> {
         if (t.isSuccessful()) sinkron(a, () -> js("nikoLoginUpdate(" + JSONObject.quote(info(a)) + ")"));
-        else lapor("Login ke Firebase gagal: " + (t.getException() == null ? "" : t.getException().getMessage()));
+        else lapor("Login ke Firebase gagal: " + (t.getException() == null ? "" : Pesan.indo(t.getException())));
       });
     } catch (ApiException e) {
       int s = e.getStatusCode();
       lapor(s == 12501 ? "Login dibatalkan." : s == 10 ? "Konfigurasi tidak cocok (kode 10): cek SHA-1 dan google-services.json." : "Login gagal (kode " + s + ").");
-    } catch (Throwable e) { lapor("Login gagal: " + e.getMessage()); }
+    } catch (Throwable e) { lapor("Login gagal: " + Pesan.indo(e)); }
   }
 
   public static void keluar(final Activity a, WebView w) {
@@ -127,9 +127,9 @@ public class NikoLogin {
         } else if (t.isSuccessful()) {
           unggah(sp, null);
         } else {
-          lapor("Gagal membaca data akun: " + (t.getException() == null ? "" : t.getException().getMessage()));
+          lapor("Gagal membaca data akun: " + (t.getException() == null ? "" : Pesan.indo(t.getException())));
         }
-      } catch (Throwable e) { lapor("Sinkron gagal: " + e.getMessage()); }
+      } catch (Throwable e) { lapor("Sinkron gagal: " + Pesan.indo(e)); }
       menerapkan = false;
       pasang(a);
       selesai.run();
