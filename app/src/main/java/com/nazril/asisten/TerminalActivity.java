@@ -329,7 +329,7 @@ public class TerminalActivity extends Activity {
                 PerintahAi.Usulan u = PerintahAi.baca(AgenKode.ai(prompt));
                 runOnUiThread(() -> { aiSibuk = false; if (u == null) tulis(getString(R.string.terminal_ai_command_bad_reply) + "\n"); else tampilkanUsulan(u); });
             } catch (Exception ex) {
-                runOnUiThread(() -> { aiSibuk = false; tulis(getString(R.string.terminal_ai_command_failed, Pesan.indo(ex)) + "\n"); });
+                runOnUiThread(() -> { aiSibuk = false; tulis(getString(R.string.terminal_ai_command_failed, String.valueOf(ex.getMessage())) + "\n"); });
             }
         }).start();
     }
