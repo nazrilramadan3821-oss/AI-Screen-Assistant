@@ -468,6 +468,20 @@ function tabGame(h){
     '3D Three.js':'Game 3D dengan Three.js. Model 3D (karakter, musuh, pohon, benda) dibangun dari bentuk dasar (kotak, bola, silinder) yang digabung dalam Group, dengan cahaya, bayangan sederhana, dan kamera orang ketiga yang mengikuti pemain. Kontrol: joystick virtual kiri bawah dan tombol aksi kanan bawah. '+MESIN3D,
     '3D dunia blok':'Game 3D dunia blok (voxel) dengan Three.js: dunia dari kubus (InstancedMesh) per potongan 16x16 dengan tinggi acak dan warna polos tanpa gambar, karakter dari kotak, kamera orang pertama atau ketiga. Kontrol: joystick virtual, tombol Lompat, Gali, dan Taruh yang tersusun tanpa tumpang tindih. '+MESIN3D
   };
+  // Ide sering ditempel dari jawaban AI sebelumnya: buang sapaan, penjelasan fitur, tanda markdown, dan rapikan spasi.
+  function bersihIde(t){
+    var x=String(t||'').replace(/[*#`_]{1,3}/g,' ');
+    x=x.replace(/^[\s\S]*?\bBerikut (?:adalah |ini )?(?:konsep|ide|rancangan)[^:\n]*:/i,'');
+    x=x.split(/(?<=[.!?])\s+|\n+/).filter(function(k){
+      return !/\b(Halo,? Boss|Hai,? Boss|Sebagai perancang game|PANEL GAME|fitur PEMROGRAMAN|aplikasi Niko)\b/i.test(k);
+    }).join(' ');
+    return x.replace(/\s+/g,' ').trim();
+  }
+  function potongIde(t,maks){
+    if(t.length<=maks)return t;
+    var p=t.slice(0,maks),i=p.lastIndexOf(' ');
+    return (i>maks*0.6?p.slice(0,i):p).replace(/[,;:\s]+$/,'');
+  }
   function lvTeks(){return lv.value==='Tanpa level'?'Tanpa level (sekali main atau tanpa akhir)':'Jumlah level: '+lv.value}
   var info=el('div','alatInfo','');
   var r=el('div','alatRow');
@@ -479,7 +493,7 @@ function tabGame(h){
     if(!t){info.textContent='Tulis idemu dulu, atau tekan Ide acak.';return}
     ls.simpan(K_GAME,t);
     var p='Kamu perancang game yang sabar dan suka mengajari pemula. Buatkan konsep game sederhana dari ideku.\n\n'
-      +'Ideku: '+t+'\n'
+      +'Ideku: '+(bersihIde(t)||t)+'\n'
       +'Mesin: '+mesin.value+'. Genre: '+genre.value+'. Platform: '+alat.value+'. Pemain: '+umur.value+'. '+lvTeks()+'.\n\n'
       +'Tulis dalam bahasa Indonesia dengan bagian berikut, tiap bagian diawali judul biasa (tanpa tanda bintang atau pagar):\n'
       +'1. Judul game dan satu kalimat pengantar.\n'
@@ -502,7 +516,7 @@ function tabGame(h){
       ?'Tanpa level: sekali main/tanpa akhir, kesulitan naik pelan, skor tertinggi di localStorage.'
       :lv.value+' level: ada layar pilih level, tiap level bernama dan bertujuan sendiri, kesulitan naik bertahap, level terbuka satu per satu, kemajuan di localStorage.';
     var tugas='Buat game web lengkap sebagai SATU file index.html (HTML, CSS, JS di dalamnya, tanpa file gambar) plus README.md singkat. '+MESINTEKS[mesin.value]+' '
-      +'Ide: '+t.slice(0,350)+'. Genre: '+genre.value+'. Pemain: '+umur.value+'. '+lvl+' '
+      +'Ide: '+potongIde(bersihIde(t)||t,350)+'. Genre: '+genre.value+'. Pemain: '+umur.value+'. '+lvl+' '
       +'Layar HP tegak 360x640, tetap rapi di layar besar, kontrol sentuh (ketuk/geser) dengan tombol besar. '
       +'Ada layar judul + tombol Mulai, skor/nyawa, tombol Jeda, layar Game Over + Main lagi. Semua teks bahasa Indonesia. '
       +'Kalau ideku singkat, lengkapi sendiri: nama game, tokoh, tujuan, rintangan/musuh, dan aturan menang-kalah tanpa bertanya balik. '
