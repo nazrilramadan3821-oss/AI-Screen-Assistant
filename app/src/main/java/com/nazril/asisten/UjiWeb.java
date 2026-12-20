@@ -39,6 +39,61 @@ final class UjiWeb {
     + "L.forEach(function(e){try{var h=e.getAttribute('href');if(e.tagName==='A'&&h&&h.charAt(0)!=='#')return;if(e.tagName==='INPUT'||e.tagName==='SELECT'||e.tagName==='TEXTAREA')return;e.click()}catch(x){o.err.push('klik \"'+nm(e)+'\": '+x.message)}});"
     + "o.sesudah=tx();return JSON.stringify(o)})()";
 
+  /** Sidik tampilan: canvas 2D terbesar diperkecil jadi 24x24 piksel, ditambah teks halaman. k = ok, webgl, tanpa-canvas, atau galat. */
+  private static final String JS_SIDIK = "(function(){try{var cs=[].slice.call(document.querySelectorAll('canvas')).filter(function(c){var r=c.getBoundingClientRect();return r.width>60&&r.height>60});"
+    + "var t=String(document.body?document.body.innerText:'').replace(/\\s+/g,' ').slice(0,200);"
+    + "if(!cs.length)return JSON.stringify({k:'tanpa-canvas',t:t});"
+    + "var c=cs.sort(function(a,b){return b.width*b.height-a.width*a.height})[0];if(!c.getContext('2d'))return JSON.stringify({k:'webgl',t:t});"
+    + "var m=document.createElement('canvas');m.width=m.height=24;var g=m.getContext('2d');g.drawImage(c,0,0,24,24);var d=g.getImageData(0,0,24,24).data,s=[];"
+    + "for(var i=0;i<d.length;i+=4)s.push(d[i]>>4,d[i+1]>>4,d[i+2]>>4);return JSON.stringify({k:'ok',s:s,t:t})}catch(e){return JSON.stringify({k:'galat',t:''})}})()";
+
+  /** Menekan tombol keyboard (panah, WASD, spasi) dan tombol layar bernama arah atau aksi, lalu menahannya. */
+  private static final String JS_TEKAN = "(function(){var n=0;window.__ujiTombol=[];"
+    + "var tk=[['ArrowRight','ArrowRight',39],['ArrowUp','ArrowUp',38],['d','KeyD',68],['w','KeyW',87],[' ','Space',32],['ArrowLeft','ArrowLeft',37],['a','KeyA',65]];"
+    + "var tgt=document.activeElement||document.body;"
+    + "tk.forEach(function(k){try{tgt.dispatchEvent(new KeyboardEvent('keydown',{key:k[0],code:k[1],keyCode:k[2],which:k[2],bubbles:true,cancelable:true}))}catch(e){}});"
+    + "var re=/^(\\u2190|\\u2192|\\u2191|\\u2193|\\u2B06|\\u2B07|\\u2B05|\\u27A1|kiri|kanan|atas|bawah|lompat|jump|left|right|up|down|serang|attack|tembak|fire|aksi|jalan|maju)/i;"
+    + "[].slice.call(document.querySelectorAll('button,[role=button],[id*=btn],[class*=btn],[class*=tbl],[class*=ctrl],[class*=control]')).slice(0,60).forEach(function(e){"
+    + "var r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)return;var t=String(e.innerText||e.id||e.getAttribute('aria-label')||'').replace(/\\s+/g,' ').trim();"
+    + "if(!re.test(t)&&!re.test(String(e.id)))return;window.__ujiTombol.push(e);n++;"
+    + "['pointerdown','touchstart','mousedown'].forEach(function(j){try{e.dispatchEvent(new Event(j,{bubbles:true,cancelable:true}))}catch(x){}})});"
+    + "return n})()";
+
+  private static final String JS_LEPAS = "(function(){var tk=[['ArrowRight','ArrowRight',39],['ArrowUp','ArrowUp',38],['d','KeyD',68],['w','KeyW',87],[' ','Space',32],['ArrowLeft','ArrowLeft',37],['a','KeyA',65]];"
+    + "var tgt=document.activeElement||document.body;tk.forEach(function(k){try{tgt.dispatchEvent(new KeyboardEvent('keyup',{key:k[0],code:k[1],keyCode:k[2],which:k[2],bubbles:true,cancelable:true}))}catch(e){}});"
+    + "(window.__ujiTombol||[]).forEach(function(e){['pointerup','touchend','mouseup'].forEach(function(j){try{e.dispatchEvent(new Event(j,{bubbles:true,cancelable:true}))}catch(x){}})});return 1})()";
+
+  private static JSONObject urai(String val) {
+    try { return new JSONObject(new JSONArray("[" + val + "]").getString(0)); } catch (Exception e) { return null; }
+  }
+
+  /** Jumlah kotak sidik yang berbeda (dari 576), atau -1 kalau tidak bisa dibandingkan. Perubahan teks dihitung sebagai 99 supaya terlihat. */
+  static int selisih(JSONObject a, JSONObject b) {
+    if (a == null || b == null || !"ok".equals(a.optString("k")) || !"ok".equals(b.optString("k"))) return -1;
+    JSONArray x = a.optJSONArray("s"), y = b.optJSONArray("s");
+    if (x == null || y == null || x.length() != y.length()) return -1;
+    int n = 0;
+    for (int i = 0; i < x.length(); i += 3)
+      if (x.optInt(i) != y.optInt(i) || x.optInt(i + 1) != y.optInt(i + 1) || x.optInt(i + 2) != y.optInt(i + 2)) n++;
+    return n;
+  }
+
+  /** Kalimat hasil uji kendali untuk laporan. Murni informasi untuk penilai, bukan error pasti. */
+  static String laporanKendali(JSONObject a0, JSONObject a1, JSONObject a2, int tombolDitekan) {
+    if (a0 == null || a1 == null || a2 == null) return "Uji kendali: dilewati (tidak bisa dibaca).\n";
+    String k = a0.optString("k");
+    if ("webgl".equals(k)) return "Uji kendali: dilewati karena game 3D (WebGL), isi gambarnya tidak bisa dibandingkan di sini.\n";
+    if (!"ok".equals(k)) return "Uji kendali: dilewati (tidak ada canvas 2D yang bisa dibandingkan).\n";
+    int diam = selisih(a0, a1), tekan = selisih(a1, a2);
+    boolean teks = !a1.optString("t").equals(a2.optString("t"));
+    if (diam < 0 || tekan < 0) return "Uji kendali: dilewati (sidik tampilan tidak bisa dibandingkan).\n";
+    String dasar = "Uji kendali (tombol arah/aksi ditekan: " + tombolDitekan + " di layar + keyboard): perubahan tampilan tanpa input " + diam + "/576 kotak, dengan input " + tekan + "/576 kotak" + (teks ? ", teks halaman ikut berubah" : "") + ". ";
+    if (diam <= 2 && tekan <= 2 && !teks)
+      return dasar + "PERHATIAN (bukan error pasti): tampilan tidak berubah sama sekali setelah input, kemungkinan tombol tidak terhubung ke gerakan atau game belum dimulai.\n";
+    if (diam > 2) return dasar + "Game bergerak sendiri, jadi respons input hanya bisa dinilai kasar dari selisih kedua angka itu.\n";
+    return dasar + "Tampilan merespons input.\n";
+  }
+
   /** Memeriksa sintaks JavaScript lewat WebView. "OK", pesan error, atau null kalau tidak bisa diperiksa. */
   static String sintaksJs(final Context c, final String src) {
     final String[] hasil = {null};
@@ -81,7 +136,7 @@ final class UjiWeb {
         else if (sisa.equals("tidak ada")) kumpul = false;
         continue;
       }
-      if (t.startsWith("Teks halaman") || t.startsWith("Viewport") || t.startsWith("Error saat") || t.startsWith("Tata letak")) { kumpul = false; continue; }
+      if (t.startsWith("Teks halaman") || t.startsWith("Viewport") || t.startsWith("Error saat") || t.startsWith("Tata letak") || t.startsWith("Uji kendali")) { kumpul = false; continue; }
       if (kumpul && !t.isEmpty()) {
         String k = t.toLowerCase();
         if (k.contains("failed to load resource") || k.contains("net::err") || k.contains("favicon") || k.contains("resizeobserver")) continue;
@@ -126,6 +181,9 @@ final class UjiWeb {
     final String[] hasil = {null};
     final CountDownLatch kunci = new CountDownLatch(1);
     final StringBuilder konsol = new StringBuilder();
+    final boolean[] abaikan = {false};
+    final String[] sidik = new String[3];
+    final int[] ditekan = {0};
     final Handler h = new Handler(Looper.getMainLooper());
     final WebView[] wv = {null};
     h.post(() -> {
@@ -143,7 +201,7 @@ final class UjiWeb {
         w.layout(0, 0, lw, lh);
         w.setWebChromeClient(new WebChromeClient() {
           @Override public boolean onConsoleMessage(ConsoleMessage m) {
-            if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR && konsol.length() < 1500)
+            if (!abaikan[0] && m.messageLevel() == ConsoleMessage.MessageLevel.ERROR && konsol.length() < 1500)
               konsol.append("baris ").append(m.lineNumber()).append(": ").append(m.message()).append('\n');
             return true;
           }
@@ -161,13 +219,21 @@ final class UjiWeb {
             return null;
           }
           @Override public void onPageFinished(final WebView v, String u) {
-            h.postDelayed(() -> v.evaluateJavascript(JS, val -> { hasil[0] = val; kunci.countDown(); }), 500);
+            h.postDelayed(() -> v.evaluateJavascript(JS, val -> {
+              hasil[0] = val;
+              // uji kendali: sidik tampilan, diam sebentar, sidik lagi, tekan tombol, sidik lagi. Error dari tahap ini tidak dihitung.
+              h.postDelayed(() -> v.evaluateJavascript(JS_SIDIK, a -> { sidik[0] = a;
+                h.postDelayed(() -> v.evaluateJavascript(JS_SIDIK, b -> { sidik[1] = b; abaikan[0] = true;
+                  v.evaluateJavascript(JS_TEKAN, t -> { try { ditekan[0] = Integer.parseInt(String.valueOf(t).trim()); } catch (Exception ignored) { }
+                    h.postDelayed(() -> v.evaluateJavascript(JS_SIDIK, d -> { sidik[2] = d;
+                      v.evaluateJavascript(JS_LEPAS, y -> { abaikan[0] = false; kunci.countDown(); }); }), 450); }); }), 350); }), 250);
+            }), 500);
           }
         });
         w.loadDataWithBaseURL("https://uji.invalid/", html, "text/html", "utf-8", null);
       } catch (Throwable e) { kunci.countDown(); }
     });
-    try { kunci.await(20, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+    try { kunci.await(25, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
     h.post(() -> { try { if (wv[0] != null) wv[0].destroy(); } catch (Throwable ignored) {} });
     if (hasil[0] == null || hasil[0].equals("null")) return null;
     try {
@@ -225,6 +291,7 @@ final class UjiWeb {
           if (b.length() > 0) r.append(b).append('\n');
         }
       }
+      if (sidik[0] != null && sidik[1] != null && sidik[2] != null) r.append(laporanKendali(urai(sidik[0]), urai(sidik[1]), urai(sidik[2]), ditekan[0]));
       return r.toString();
     } catch (Exception e) { return null; }
   }

@@ -20,6 +20,7 @@ import android.util.Base64;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -43,6 +44,7 @@ public class GitHubActivity extends Activity {
     private boolean sibuk = false;
     private String tugasTertunda;
     private boolean game3d;   // repo baru memakai mesin 3D RPG bawaan aplikasi
+    private String gameConfig;   // cerita siap pakai: isi game-config.js, dipasang tanpa AI
     private String gameNama, gameTugas;   // dari tab Game: buat repo baru lalu AI menulis game-nya
     private ScrollView gulir;
     private final java.util.ArrayList<String[]> riwayat = new java.util.ArrayList<>();
@@ -68,6 +70,8 @@ public class GitHubActivity extends Activity {
         gameNama = getIntent().getStringExtra("gameNama");
         gameTugas = getIntent().getStringExtra("gameTugas");
         game3d = getIntent().getBooleanExtra("game3d", false);
+        gameConfig = getIntent().getStringExtra("gameConfig");
+        if (gameConfig != null && gameTugas == null) gameTugas = "";
         if (GitHubAkun.token(this) == null) layarMasuk(); else layarRepo();
     }
 
@@ -221,6 +225,19 @@ public class GitHubActivity extends Activity {
         });
     }
 
+    private Button tombolRepo(final JSONObject r) {
+        Button b = new Button(this);
+        gaya(b, 3);
+        b.setText((r.optBoolean("private") ? "🔒 " : "📦 ") + r.optString("full_name"));
+        b.setOnClickListener(x -> {
+            if (sibuk) return;
+            repo = r.optString("full_name");
+            cabang = r.optString("default_branch", "main");
+            layarFolder("");
+        });
+        return b;
+    }
+
     private void layarRepo() {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         kerja("Memuat repositori...", () -> new JSONArray(GitHubAkun.api(this, "GET", "/user/repos?per_page=100&sort=pushed", null)), a -> {
@@ -235,24 +252,30 @@ public class GitHubActivity extends Activity {
             LinearLayout daftar = new LinearLayout(this);
             daftar.setOrientation(LinearLayout.VERTICAL);
             isi.addView(daftar);
+            final boolean[] bukaGame = {false};
+            final Runnable[] isiUlang = {null};
             Runnable isiDaftar = () -> {
                 daftar.removeAllViews();
                 String q = cari.getText().toString().trim().toLowerCase();
+                java.util.List<JSONObject> biasa = new java.util.ArrayList<>(), buatan = new java.util.ArrayList<>();
                 for (int i = 0; i < a.length(); i++) {
                     JSONObject r = a.optJSONObject(i);
                     if (r == null || !r.optString("full_name").toLowerCase().contains(q)) continue;
-                    Button b = new Button(this);
-                    gaya(b, 3);
-                    b.setText((r.optBoolean("private") ? "🔒 " : "📦 ") + r.optString("full_name"));
-                    b.setOnClickListener(x -> {
-                        if (sibuk) return;
-                        repo = r.optString("full_name");
-                        cabang = r.optString("default_branch", "main");
-                        layarFolder("");
-                    });
-                    daftar.addView(b, jarak(3, 3));
+                    // repo yang dibuat lewat tab Game aplikasi ini diberi deskripsi khusus saat dibuat
+                    if (r.optString("description", "").contains("AI Screen Assistant")) buatan.add(r); else biasa.add(r);
+                }
+                for (JSONObject r : biasa) daftar.addView(tombolRepo(r), jarak(3, 3));
+                if (!buatan.isEmpty()) {
+                    final boolean terbuka = bukaGame[0] || !q.isEmpty();
+                    Button kepala = new Button(this);
+                    gaya(kepala, 1);
+                    kepala.setText("🎮 Game buatan aplikasi (" + buatan.size() + ")  " + (terbuka ? "▲ tutup" : "▼ buka"));
+                    kepala.setOnClickListener(x -> { bukaGame[0] = !bukaGame[0]; isiUlang[0].run(); });
+                    daftar.addView(kepala, jarak(10, 3));
+                    if (terbuka) for (JSONObject r : buatan) daftar.addView(tombolRepo(r), jarak(3, 3));
                 }
             };
+            isiUlang[0] = isiDaftar;
             cari.addTextChangedListener(new android.text.TextWatcher() {
                 public void beforeTextChanged(CharSequence s, int x, int y, int z) {}
                 public void onTextChanged(CharSequence s, int x, int y, int z) { isiDaftar.run(); }
@@ -264,6 +287,7 @@ public class GitHubActivity extends Activity {
             if (gameTugas != null) { String n = gameNama, t = gameTugas; gameTugas = null; buatRepoGame(n, t); return; }
             if (tugasTertunda != null && daftar.getChildCount() == 1) { daftar.getChildAt(0).performClick(); return; }
             if (tugasTertunda != null && daftar.getChildCount() != 1) { tugasTertunda = null; kabar("Pilih repo", "Repo untuk tugas itu tidak ditemukan atau ada lebih dari satu yang cocok. Pilih repo yang benar di daftar, lalu ketuk \"✨ Suruh AI ngoding\"."); }
+            tombol("🧹 Bersihkan repo game percobaan", () -> layarBersih(a));
             tombol("Putuskan GitHub (hapus token dari HP)", () -> tanya("Putuskan GitHub", "Token akan dihapus dari HP ini.", "Hapus", () -> {
                 GitHubAkun.keluar(this);
                 layarMasuk();
@@ -276,6 +300,58 @@ public class GitHubActivity extends Activity {
         }
     }
 
+    /** Daftar repo "game-..." milikmu untuk dihapus sekaligus. Tidak ada yang terpilih dari awal, dan hapus butuh ketik HAPUS. */
+    private void layarBersih(final JSONArray semua) {
+        layar = 0;
+        isi.removeAllViews();
+        teks("Bersihkan repo game", 22);
+        teks("Hanya repo berawalan \"game-\" yang kamu miliki yang muncul. Centang yang mau dihapus. Repo yang dihapus TIDAK bisa dikembalikan. Token butuh izin Administration: Read and write.", 14);
+        final java.util.List<String> nama = new java.util.ArrayList<>();
+        final java.util.List<CheckBox> kotak = new java.util.ArrayList<>();
+        for (int i = 0; i < semua.length(); i++) {
+            JSONObject r = semua.optJSONObject(i);
+            if (r == null || !r.optString("name").startsWith("game-")) continue;
+            JSONObject izin = r.optJSONObject("permissions");
+            if (izin != null && !izin.optBoolean("admin", false)) continue;
+            CheckBox cb = new CheckBox(this);
+            String tgl = r.optString("pushed_at", "");
+            cb.setText(r.optString("full_name") + (r.optBoolean("private") ? "  🔒" : "") + (tgl.length() >= 10 ? "\nUpdate terakhir " + tgl.substring(0, 10) : ""));
+            cb.setTextColor(Color.WHITE);
+            nama.add(r.optString("full_name"));
+            kotak.add(cb);
+            isi.addView(cb, jarak(4, 4));
+        }
+        if (kotak.isEmpty()) teks("Tidak ada repo game yang bisa dihapus.", 14);
+        else tombol("Hapus yang dicentang", () -> {
+            final java.util.List<String> pilih = new java.util.ArrayList<>();
+            for (int i = 0; i < kotak.size(); i++) if (kotak.get(i).isChecked()) pilih.add(nama.get(i));
+            if (pilih.isEmpty()) { kabar("Belum ada yang dipilih", "Centang dulu repo yang mau dihapus."); return; }
+            final EditText ketik = new EditText(this);
+            ketik.setHint("Ketik HAPUS");
+            new AlertDialog.Builder(this).setTitle("Hapus " + pilih.size() + " repo?")
+                .setMessage(android.text.TextUtils.join("\n", pilih) + "\n\nIni permanen dan tidak bisa dibatalkan. Ketik HAPUS untuk melanjutkan.")
+                .setView(ketik)
+                .setPositiveButton("Hapus", (d, w) -> {
+                    if (!ketik.getText().toString().trim().equals("HAPUS")) { kabar("Dibatalkan", "Kata HAPUS tidak diketik, jadi tidak ada yang dihapus."); return; }
+                    kerja("Menghapus repo...", () -> {
+                        StringBuilder gagal = new StringBuilder();
+                        int ok = 0;
+                        for (String n : pilih) {
+                            try { GitHubAkun.api(this, "DELETE", "/repos/" + n, null); ok++; }
+                            catch (Exception e) { gagal.append(n).append(": ").append(Pesan.indo(e)).append('\n'); }
+                        }
+                        return ok + "\n" + gagal;
+                    }, hasil -> {
+                        String[] p = hasil.split("\n", 2);
+                        String g = p.length > 1 ? p[1].trim() : "";
+                        kabar("Selesai", p[0] + " repo dihapus." + (g.isEmpty() ? "" : "\n\nGagal:\n" + g + "\n\nKalau gagal karena izin, buka pengaturan token di github.com dan beri Administration: Read and write."));
+                        layarRepo();
+                    });
+                }).setNegativeButton("Batal", null).show();
+        });
+        tombol("Kembali", this::layarRepo);
+    }
+
     /** Dari tab Game: buat repo baru (setelah disetujui), lalu AI menulis game-nya lewat alur agen biasa (cabang + Pull Request). */
     private void buatRepoGame(final String ide, final String tugas) {
         String dasar = java.text.Normalizer.normalize(ide == null ? "" : ide, java.text.Normalizer.Form.NFD)
@@ -283,7 +359,7 @@ public class GitHubActivity extends Activity {
         if (dasar.length() > 30) dasar = dasar.substring(0, 30).replaceAll("-+$", "");
         final String nama = "game-" + (dasar.isEmpty() ? "baru" : dasar) + "-" + (100 + new java.util.Random().nextInt(900));
         new AlertDialog.Builder(this).setTitle("Buat game di GitHub")
-            .setMessage((game3d ? "Mesin game 3D RPG bawaan aplikasi dipasang otomatis; AI hanya mengisi game-config.js (cerita, musuh, tema, misi).\n\n" : "") + "Aplikasi akan membuat repo baru \"" + nama + "\" di akunmu, lalu AI menulis game-nya sebagai usulan (Pull Request). Kamu meninjau dan menyetujui dulu sebelum game masuk ke repo.\n\nPublik: bisa dimainkan lewat GitHub Pages. Privat: hanya kamu yang melihat kodenya (GitHub Pages untuk repo privat butuh akun berbayar).")
+            .setMessage(gameConfig != null ? "Aplikasi membuat repo baru \"" + nama + "\" di akunmu dan memasang mesin game 3D RPG beserta cerita siap pakai. Tanpa AI, jadi langsung selesai dan bisa dimainkan.\n\nPublik: bisa dimainkan lewat GitHub Pages. Privat: hanya kamu yang melihat kodenya (GitHub Pages untuk repo privat butuh akun berbayar)." : (game3d ? "Mesin game 3D RPG bawaan aplikasi dipasang otomatis; AI hanya mengisi game-config.js (cerita, musuh, tema, misi).\n\n" : "") + "Aplikasi akan membuat repo baru \"" + nama + "\" di akunmu, lalu AI menulis game-nya sebagai usulan (Pull Request). Kamu meninjau dan menyetujui dulu sebelum game masuk ke repo.\n\nPublik: bisa dimainkan lewat GitHub Pages. Privat: hanya kamu yang melihat kodenya (GitHub Pages untuk repo privat butuh akun berbayar).")
             .setPositiveButton("Buat publik", (d, i) -> buatRepoGameJalan(nama, tugas, false))
             .setNeutralButton("Buat privat", (d, i) -> buatRepoGameJalan(nama, tugas, true))
             .setNegativeButton("Batal", null).show();
@@ -308,7 +384,8 @@ public class GitHubActivity extends Activity {
         kerja("Memasang mesin game 3D...", () -> {
             for (String nama : BERKAS_3D) {
                 byte[] isi;
-                try (java.io.InputStream in = getAssets().open("niko-game3d/" + nama)) {
+                if (gameConfig != null && nama.equals("game-config.js")) isi = gameConfig.getBytes(StandardCharsets.UTF_8);
+                else try (java.io.InputStream in = getAssets().open("niko-game3d/" + nama)) {
                     java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[8192]; int n;
                     while ((n = in.read(b)) > 0) o.write(b, 0, n);
                     isi = o.toByteArray();
@@ -318,6 +395,12 @@ public class GitHubActivity extends Activity {
             }
             return "ok";
         }, x -> {
+            if (gameConfig != null) {   // cerita siap pakai: tidak ada tugas untuk AI
+                gameConfig = null;
+                kabar("Game siap", "Repo \"" + repo + "\" sudah berisi game 3D dengan cerita pilihanmu. Ketuk \"▶ Mainkan di aplikasi\" untuk memainkannya.");
+                layarFolder("");
+                return;
+            }
             tugasTertunda = tugas;
             getSharedPreferences("gh_game", MODE_PRIVATE).edit().putString(repo, tugas).apply();
             layarFolder("");

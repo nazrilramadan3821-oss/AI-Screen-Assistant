@@ -654,6 +654,10 @@ public void bukaVideo() {
     @JavascriptInterface public void buatGameGithub3d(String ide, String tugas) {
         startActivity(new android.content.Intent(this, GitHubActivity.class).putExtra("gameNama", ide).putExtra("gameTugas", tugas).putExtra("game3d", true));
     }
+    /** Cerita siap pakai: repo baru berisi mesin 3D RPG dan game-config.js dari cerita itu, tanpa AI. */
+    @JavascriptInterface public void buatGameGithub3dCerita(String judul, String isiConfig) {
+        startActivity(new android.content.Intent(this, GitHubActivity.class).putExtra("gameNama", judul).putExtra("gameConfig", isiConfig).putExtra("game3d", true));
+    }
     @JavascriptInterface public void bukaTerminal() {
         startActivity(new android.content.Intent(this, TerminalActivity.class));
     }
