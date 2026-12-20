@@ -807,7 +807,7 @@ public class GitHubActivity extends Activity {
      * Harus dipanggil dari thread latar (lewat kerja()).
      */
     private String ujiHtml(String t) {
-        if (t.toLowerCase().matches("(?s).*<script[^>]+src=[\"']https?:.*")) return "LUAR";
+        if (UjiWeb.pustakaLuar(t)) return "LUAR";
         String lap = UjiWeb.uji(this, t);
         if (lap == null) return "TERHALANG";
         String keras = UjiWeb.kesalahanKeras(lap);
@@ -1506,7 +1506,7 @@ mulaiAgen(q));
         kerja("Memeriksa situs hasil perubahan...", () -> {
             String htm = ambilTeksRepo("index.html");
             if (htm == null) return "TIDAK ADA";
-            if (htm.toLowerCase().matches("(?s).*<script[^>]+src=[\"']https?:.*")) return "LUAR";
+            if (UjiWeb.pustakaLuar(htm)) return "LUAR";
             StringBuffer o = new StringBuffer();
             java.util.regex.Matcher m = LOKAL_JS.matcher(htm);
             int n = 0;

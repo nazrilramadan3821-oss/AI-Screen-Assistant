@@ -148,7 +148,7 @@ public void bukaVideo() {
         new Thread(() -> {
             String hasil = "{\"bisa\":false,\"error\":\"\",\"luar\":false}";
             try {
-                boolean luar = html != null && html.toLowerCase().matches("(?s).*<script[^>]+src=[\"']https?:.*");
+                boolean luar = UjiWeb.pustakaLuar(html);
                 String lap = (html == null || html.length() > 200000) ? null : UjiWeb.uji(this, html);
                 String keras = UjiWeb.kesalahanKeras(lap);
                 hasil = new org.json.JSONObject().put("bisa", lap != null).put("error", keras == null ? "" : keras).put("luar", luar).toString();

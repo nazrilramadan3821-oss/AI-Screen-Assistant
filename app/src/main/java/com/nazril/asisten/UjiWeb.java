@@ -9,6 +9,7 @@ import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -29,10 +30,11 @@ final class UjiWeb {
   private UjiWeb() {}
 
   private static final String JS = "(function(){var o={err:[],el:[],w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight};"
-    + "var L=[].slice.call(document.querySelectorAll('button,a,input,select,textarea,[onclick],[role=button]')).slice(0,80);"
+    + "var L=[].slice.call(document.querySelectorAll('button,a,input,select,textarea,[onclick],[role=button],[id*=btn],[class*=btn]')).slice(0,80);"
     + "function nm(e){return String(e.innerText||e.value||e.id||e.getAttribute('aria-label')||e.tagName).replace(/\\s+/g,' ').trim().slice(0,14)}"
     + "L.forEach(function(e){var r=e.getBoundingClientRect();o.el.push([nm(e),Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)])});"
     + "function tx(){return String(document.body?document.body.innerText:'').replace(/\\s+/g,' ').slice(0,240)}"
+    + "o.vis=0;o.clip=[];o.sembunyi=[];o.tampak=[];var W=window.innerWidth;L.forEach(function(e){var r=e.getBoundingClientRect();if(r.width>0&&r.height>0){o.vis++;o.tampak.push(nm(e));if(r.left<-1||r.right>W+1)o.clip.push(nm(e)+'('+Math.round(r.left)+'..'+Math.round(r.right)+')')}else o.sembunyi.push(nm(e))});"
     + "o.sebelum=tx();"
     + "L.forEach(function(e){try{var h=e.getAttribute('href');if(e.tagName==='A'&&h&&h.charAt(0)!=='#')return;if(e.tagName==='INPUT'||e.tagName==='SELECT'||e.tagName==='TEXTAREA')return;e.click()}catch(x){o.err.push('klik \"'+nm(e)+'\": '+x.message)}});"
     + "o.sesudah=tx();return JSON.stringify(o)})()";
@@ -71,6 +73,7 @@ final class UjiWeb {
     boolean kumpul = false;
     for (String baris : laporan.split("\n")) {
       String t = baris.trim();
+      if (t.startsWith("MASALAH TAMPILAN:")) { r.append(t).append('\n'); kumpul = false; continue; }
       if (t.startsWith("Error JavaScript di konsol:") || t.startsWith("Error saat semua tombol diklik sekali:")) {
         kumpul = true;
         String sisa = t.substring(t.indexOf(':') + 1).trim();
@@ -78,7 +81,7 @@ final class UjiWeb {
         else if (sisa.equals("tidak ada")) kumpul = false;
         continue;
       }
-      if (t.startsWith("Teks halaman") || t.startsWith("Viewport") || t.startsWith("Error saat")) { kumpul = false; continue; }
+      if (t.startsWith("Teks halaman") || t.startsWith("Viewport") || t.startsWith("Error saat") || t.startsWith("Tata letak")) { kumpul = false; continue; }
       if (kumpul && !t.isEmpty()) {
         String k = t.toLowerCase();
         if (k.contains("failed to load resource") || k.contains("net::err") || k.contains("favicon") || k.contains("resizeobserver")) continue;
@@ -87,6 +90,36 @@ final class UjiWeb {
     }
     String hasil = r.toString().trim();
     return hasil.isEmpty() ? null : (hasil.length() > 1200 ? hasil.substring(0, 1200) : hasil);
+  }
+
+  private static final java.util.regex.Pattern SKRIP_LUAR = java.util.regex.Pattern.compile("<script[^>]+src=[\"'](https?:[^\"']+)[\"']", java.util.regex.Pattern.CASE_INSENSITIVE);
+  private static final java.util.regex.Pattern ADALAH_THREE = java.util.regex.Pattern.compile("(?i)/three(\\.min)?\\.js([?#].*)?$");
+
+  /** True kalau halaman memuat pustaka dari internet selain Three.js (Three.js disediakan dari aset aplikasi saat uji). */
+  static boolean pustakaLuar(String html) {
+    if (html == null) return false;
+    java.util.regex.Matcher m = SKRIP_LUAR.matcher(html);
+    while (m.find()) if (!ADALAH_THREE.matcher(m.group(1)).find()) return true;
+    return false;
+  }
+
+  private static final java.util.regex.Pattern MULAI = java.util.regex.Pattern.compile("(?i)(mulai|start|play)");
+  private static final java.util.regex.Pattern ULANG = java.util.regex.Pattern.compile("(?i)(lagi|again|restart|ulang|lanjut|resume)");
+
+  /** True kalau ada nama tombol berpola mulai/start/play yang bukan tombol ulang atau lanjut. */
+  private static boolean ada(JSONArray a, java.util.regex.Pattern p) {
+    for (int i = 0; a != null && i < a.length(); i++) {
+      String n = a.optString(i);
+      if (p.matcher(n).find() && !ULANG.matcher(n).find()) return true;
+    }
+    return false;
+  }
+
+  private static String gabung(JSONArray a, int maks) {
+    StringBuilder b = new StringBuilder();
+    for (int i = 0; i < a.length() && i < maks; i++) { if (i > 0) b.append(", "); b.append(a.optString(i)); }
+    if (a.length() > maks) b.append(" dan ").append(a.length() - maks).append(" lainnya");
+    return b.toString();
   }
 
   static String uji(final Context c, final String html) {
@@ -120,6 +153,13 @@ final class UjiWeb {
         });
         w.setWebViewClient(new WebViewClient() {
           @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+          @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            try {
+              if (ADALAH_THREE.matcher(r.getUrl().toString()).find())
+                return new WebResourceResponse("application/javascript", "utf-8", c.getAssets().open("three.min.js"));
+            } catch (Exception ignored) { }
+            return null;
+          }
           @Override public void onPageFinished(final WebView v, String u) {
             h.postDelayed(() -> v.evaluateJavascript(JS, val -> { hasil[0] = val; kunci.countDown(); }), 500);
           }
@@ -144,6 +184,19 @@ final class UjiWeb {
       r.append("Teks halaman sebelum klik: ").append(o.optString("sebelum")).append('\n');
       r.append("Teks halaman sesudah klik semua tombol: ").append(o.optString("sesudah")).append('\n');
       JSONArray el = o.optJSONArray("el");
+      int total = el == null ? 0 : el.length();
+      JSONArray sb = o.optJSONArray("sembunyi"), cl = o.optJSONArray("clip");
+      if (total > 0 && o.optInt("vis") == 0 && sb != null && sb.length() > 0)
+        r.append("MASALAH TAMPILAN: saat halaman dibuka tidak ada satu pun tombol yang terlihat, padahal ada ").append(sb.length())
+          .append(" tombol tersembunyi (").append(gabung(sb, 6)).append("). Kemungkinan layar awal atau menu mulai tidak ditampilkan (display:none, kelas aktif hilang, atau tertutup).\n");
+      else if (sb != null && ada(sb, MULAI) && !ada(o.optJSONArray("tampak"), MULAI)) {
+        String nama = "";
+        for (int i = 0; i < sb.length(); i++) if (MULAI.matcher(sb.optString(i)).find() && !ULANG.matcher(sb.optString(i)).find()) { nama = sb.optString(i); break; }
+        r.append("MASALAH TAMPILAN: tombol \"").append(nama).append("\" tidak terlihat saat halaman dibuka (tersembunyi atau berukuran 0), jadi pengguna tidak bisa memulai. ")
+          .append("Periksa layar awal: display:none, kelas penanda aktif (mis. active) yang hilang, atau tertutup elemen lain.\n");
+      }
+      if (cl != null && cl.length() > 0)
+        r.append("MASALAH TAMPILAN: tombol terpotong di tepi layar 360px: ").append(gabung(cl, 6)).append(". Kecilkan atau susun ulang supaya semua tombol muat.\n");
       if (el == null || el.length() == 0) r.append("Tidak ada tombol atau elemen interaktif.\n");
       else {
         boolean ukur = false;
