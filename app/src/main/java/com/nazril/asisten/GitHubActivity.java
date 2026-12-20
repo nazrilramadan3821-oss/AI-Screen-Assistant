@@ -44,6 +44,7 @@ public class GitHubActivity extends Activity {
     private boolean sibuk = false;
     private String tugasTertunda;
     private boolean game3d;   // repo baru memakai mesin 3D RPG bawaan aplikasi
+    private String akunSaya = "";   // pemilik terbanyak di daftar repo = akunmu
     private String gameConfig;   // cerita siap pakai: isi game-config.js, dipasang tanpa AI
     private String gameNama, gameTugas;   // dari tab Game: buat repo baru lalu AI menulis game-nya
     private ScrollView gulir;
@@ -225,10 +226,17 @@ public class GitHubActivity extends Activity {
         });
     }
 
+    /** Nama repo untuk ditampilkan: tanpa nama akun kalau repo itu milikmu sendiri (milik orang lain tetap lengkap). */
+    private String namaTampil(JSONObject r) {
+        JSONObject pemilik = r.optJSONObject("owner");
+        String login = pemilik == null ? "" : pemilik.optString("login");
+        return (!akunSaya.isEmpty() && akunSaya.equalsIgnoreCase(login)) ? r.optString("name") : r.optString("full_name");
+    }
+
     private Button tombolRepo(final JSONObject r) {
         Button b = new Button(this);
         gaya(b, 3);
-        b.setText((r.optBoolean("private") ? "🔒 " : "📦 ") + r.optString("full_name"));
+        b.setText((r.optBoolean("private") ? "🔒 " : "📦 ") + namaTampil(r));
         b.setOnClickListener(x -> {
             if (sibuk) return;
             repo = r.optString("full_name");
@@ -241,6 +249,15 @@ public class GitHubActivity extends Activity {
     private void layarRepo() {
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         kerja("Memuat repositori...", () -> new JSONArray(GitHubAkun.api(this, "GET", "/user/repos?per_page=100&sort=pushed", null)), a -> {
+            java.util.Map<String, Integer> hitung = new java.util.HashMap<>();
+            int terbanyak = 0;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject ro = a.optJSONObject(i), ow = ro == null ? null : ro.optJSONObject("owner");
+                if (ow == null) continue;
+                String lg = ow.optString("login"); int n = hitung.containsKey(lg) ? hitung.get(lg) + 1 : 1;
+                hitung.put(lg, n);
+                if (n > terbanyak) { terbanyak = n; akunSaya = lg; }
+            }
             layar = 0;
             isi.removeAllViews();
             teks("Repositori", 22);
@@ -315,7 +332,7 @@ public class GitHubActivity extends Activity {
             if (izin != null && !izin.optBoolean("admin", false)) continue;
             CheckBox cb = new CheckBox(this);
             String tgl = r.optString("pushed_at", "");
-            cb.setText(r.optString("full_name") + (r.optBoolean("private") ? "  🔒" : "") + (tgl.length() >= 10 ? "\nUpdate terakhir " + tgl.substring(0, 10) : ""));
+            cb.setText(namaTampil(r) + (r.optBoolean("private") ? "  🔒" : "") + (tgl.length() >= 10 ? "\nUpdate terakhir " + tgl.substring(0, 10) : ""));
             cb.setTextColor(Color.WHITE);
             nama.add(r.optString("full_name"));
             kotak.add(cb);
