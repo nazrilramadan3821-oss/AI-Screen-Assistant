@@ -25,6 +25,9 @@ st.textContent=
 '.alatRow>.alatIn{width:auto;flex:1}'+
 '.alatBtn{padding:10px 16px;border-radius:12px;background:linear-gradient(135deg,#3b82f6,#7c5cff);border:0;color:#fff;font:700 13.5px system-ui}'+
 '.alatBtn.lembut{background:var(--panel);border:1px solid var(--line);color:var(--tx);font-weight:600}'+
+'.gJudul{font:800 17px system-ui;margin:2px 0 4px}.gLangkah{font:700 13.5px system-ui;margin:12px 0 6px}.gChips{display:flex;flex-wrap:wrap;gap:8px}'+
+'.gChip{padding:9px 13px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);color:var(--tx);font:600 13.5px system-ui}.gChip.on{border-color:#7c5cff;background:rgba(124,92,255,.22);color:var(--tx)}'+
+'.gBesar{width:100%;padding:15px;font-size:16px;margin-top:14px;border-radius:14px}.gLanjut{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:4px 12px;background:var(--panel)}.gLanjut summary{padding:10px 0;font:600 13.5px system-ui;cursor:pointer}'+
 '.alatKecil{padding:6px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);color:var(--tx);font-size:12.5px}'+
 '.alatHasil{font-size:22px;font-weight:700;margin:10px 2px;word-break:break-word}'+
 '.alatInfo{font-size:12.5px;color:var(--mut);margin:6px 2px}'+
@@ -437,14 +440,13 @@ function ideAcak(g){
   }
   return daftar[Math.floor(Math.random()*daftar.length)];
 }
-function tabGame(h){
-  h.appendChild(el('div','alatInfo','Ceritakan idemu singkat saja. Pilih 🎮 Buat konsep untuk alur cerita dan aturan, atau 🚀 untuk langsung dibuatkan game yang bisa dimainkan di GitHub (kamu tetap menyetujui dulu sebelum ada yang dibuat).'));
+function tabGame(root){
+  var h=el('div');   // isi 'pengaturan lanjutan' (terlipat); tampilan utama dibuat di bagian bawah fungsi
   var ide=el('textarea','alatIn');
-  ide.rows=4;ide.maxLength=600;ide.style.height='auto';ide.style.padding='10px 12px';
+  ide.rows=3;ide.maxLength=600;ide.style.height='auto';ide.style.padding='10px 12px';
   ide.placeholder='Contoh: kucing penjaga perpustakaan yang berpetualang di dunia buku';
   ide.setAttribute('aria-label','Ide game');
   ide.value=ls.ambil(K_GAME,'');
-  h.appendChild(ide);
   function pilih(label,opsi,awal){
     var r=el('div','alatRow');
     var l=el('span','alatInfo',label);l.style.cssText='width:78px;margin:0;flex:none';
@@ -518,7 +520,7 @@ function tabGame(h){
   function lvTeks(){return lv.value==='Tanpa level'?'Tanpa level (sekali main atau tanpa akhir)':'Jumlah level: '+lv.value}
   var info=el('div','alatInfo','');
   function ceritaPilihan(){for(var i=0;i<CERITA.length;i++)if(CERITA[i].id===cerita.value)return CERITA[i];return null}
-  cerita.onchange=function(){var c=ceritaPilihan();if(!c){info.textContent='';return}ide.value=c.ide;mesin.value=RPG3D;genre.value='RPG';info.textContent='Cerita siap pakai dipilih. Tekan ⚡ untuk memasangnya langsung tanpa AI, atau 🚀 supaya AI menyesuaikannya.'};
+  cerita.onchange=function(){var c=ceritaPilihan();if(!c){info.textContent='';return}ide.value=c.ide;mesin.value=RPG3D;genre.value='RPG';info.textContent=''};
   var r=el('div','alatRow');
   var acak=el('button','alatBtn lembut','🎲 Ide acak');acak.type='button';
   acak.onclick=function(){ide.value=ideAcak(genre.value);info.textContent=''};
@@ -540,7 +542,7 @@ function tabGame(h){
       +'Pakai bahasa sederhana dan jangan bertele-tele.';
     if(!kirimAI(p,'🎮 Konsep game: '+t.slice(0,40)))info.textContent='AI masih menjawab, coba lagi sebentar lagi.';
   };
-  r.appendChild(acak);r.appendChild(buat);h.appendChild(r);
+  r.appendChild(acak);r.appendChild(buat);
   var r2=el('div','alatRow');
   var gh=el('button','alatBtn','🚀 Buat game langsung di GitHub');gh.type='button';
   gh.onclick=function(){
@@ -580,7 +582,7 @@ function tabGame(h){
     try{Android.buatGameGithub(t.slice(0,60),tugas);info.textContent='Membuka GitHub...'}
     catch(e){info.textContent='Fitur ini hanya ada di aplikasi.'}
   };
-  r2.appendChild(gh);h.appendChild(r2);
+  r2.appendChild(gh);
   var r3=el('div','alatRow');
   var langsung=el('button','alatBtn lembut','⚡ Pasang cerita siap pakai (tanpa AI)');langsung.type='button';
   langsung.onclick=function(){
@@ -589,8 +591,9 @@ function tabGame(h){
     try{Android.buatGameGithub3dCerita(c.c.judul,teksCerita(c.c));info.textContent='Membuka GitHub...'}
     catch(e){info.textContent='Fitur ini hanya ada di aplikasi.'}
   };
-  r3.appendChild(langsung);h.appendChild(r3);
+  r3.appendChild(langsung);
   // ----- skin & perlengkapan buatan pembuat game -----
+  var advH=h;h=el('div');
   h.appendChild(el('div','alatInfo','🎨 Skin senjata & perlengkapan (opsional). Tambahkan sendiri, nanti ikut masuk ke game (tombol ⚡ atau 🚀). Di dalam game, skin dijual di toko dan bos bisa menjatuhkannya, tiap barang menambah atribut.'));
   var sNama=el('input','alatIn');sNama.placeholder='Nama skin, mis. Pedang Naga';sNama.maxLength=24;h.appendChild(sNama);
   var sJenis=pilih('Jenis',['Skin senjata','Baju','Topi','Sepatu','Jimat'],'Skin senjata');
@@ -620,7 +623,51 @@ function tabGame(h){
     if(!x.harga&&!x.dropBos)x.dropBos=true;
     daftarSkin.push(x);ls.simpan(K_SKIN,daftarSkin);sNama.value='';gambarSkin();info.textContent='Skin "'+nm+'" ditambahkan. Dia ikut masuk ke game saat kamu memasang cerita atau membuat game 3D.'};
   var rt=el('div','alatRow');rt.appendChild(tambahBtn);h.appendChild(rt);h.appendChild(daftarEl);gambarSkin();
-  h.appendChild(info);
+  var skinB=h;h=advH;
+  // ===== tampilan utama untuk pemula: 3 langkah + satu tombol besar =====
+  root.appendChild(el('div','gJudul','🎮 Buat game kamu sendiri'));
+  root.appendChild(el('div','alatInfo','Ikuti 3 langkah. Yang lain tidak perlu diisi, sudah diatur otomatis.'));
+  root.appendChild(el('div','gLangkah','1. Pilih jenis game'));
+  var JENIS=[['⚔ Petualangan 3D',RPG3D,'RPG'],['🕹 Game 2D','2D Canvas','Bebas'],['🏃 Platformer','2D Platformer','Platformer'],['🧩 Puzzle','2D Puzzle','Teka-teki'],['🚀 Tembak-tembakan','2D Tembak atas-bawah','Tembak-menembak']];
+  var barisJ=el('div','gChips'),chipJ=[];
+  var langkah2=el('div','gLangkah','2. Pilih cerita (langsung jadi) atau tulis idemu sendiri'),barisC=el('div','gChips'),chipC=[];
+  var tulis=el('div'),deskC=el('div','alatInfo','');
+  function segarkan(){
+    var tiga=mesin.value===RPG3D,c=ceritaPilihan();
+    chipJ.forEach(function(x){x[0].classList[x[1]===mesin.value?'add':'remove']('on')});
+    langkah2.style.display=barisC.style.display=tiga?'':'none';
+    chipC.forEach(function(x){x[0].classList[x[1]===cerita.value?'add':'remove']('on')});
+    tulis.style.display=(tiga&&c)?'none':'';
+    deskC.style.display=(tiga&&c)?'':'none';deskC.textContent=c?c.ide:'';
+    mulai.textContent=(tiga&&c)?'🚀 Buat game sekarang (langsung jadi)':'🚀 Buat game dengan AI';
+    petunjuk.textContent=(tiga&&c)?'Game dibuat di akun GitHub-mu tanpa menunggu AI. Kamu tetap diminta setuju dulu.':'AI menulis kodenya lalu game bisa dimainkan lewat GitHub. Kamu tetap diminta setuju dulu.';
+  }
+  JENIS.forEach(function(j){
+    var b=el('button','gChip',j[0]);b.type='button';
+    b.onclick=function(){mesin.value=j[1];genre.value=j[2];if(j[1]!==RPG3D)cerita.value='Tulis sendiri (pakai AI)';else if(!ceritaPilihan()){cerita.value=CERITA[0].id;cerita.onchange()}info.textContent='';segarkan()};
+    barisJ.appendChild(b);chipJ.push([b,j[1]]);
+  });
+  CERITA.forEach(function(c){var b=el('button','gChip',c.id);b.type='button';b.onclick=function(){cerita.value=c.id;cerita.onchange();segarkan()};barisC.appendChild(b);chipC.push([b,c.id])});
+  var bs=el('button','gChip','✍ Tulis sendiri');bs.type='button';bs.onclick=function(){cerita.value='Tulis sendiri (pakai AI)';cerita.onchange();segarkan()};barisC.appendChild(bs);chipC.push([bs,'Tulis sendiri (pakai AI)']);
+  root.appendChild(barisJ);root.appendChild(langkah2);root.appendChild(barisC);root.appendChild(deskC);
+  tulis.appendChild(el('div','gLangkah','3. Ceritakan idemu (singkat saja)'));tulis.appendChild(ide);
+  buat.className='alatBtn lembut';buat.textContent='📝 Hanya konsep (tulisan)';var rAcak=el('div','alatRow');rAcak.appendChild(acak);rAcak.appendChild(buat);tulis.appendChild(rAcak);root.appendChild(tulis);
+  var mulai=el('button','alatBtn gBesar','🚀 Buat game');mulai.type='button';
+  var petunjuk=el('div','alatInfo','');
+  mulai.onclick=function(){
+    if(mesin.value===RPG3D&&ceritaPilihan()){langsung.onclick();return}
+    if(!ide.value.trim()){ide.value=ideAcak(genre.value);info.textContent='Idenya masih kosong, jadi saya isi contoh dulu. Ubah kalau mau, lalu tekan Buat game lagi.';return}
+    gh.onclick();
+  };
+  root.appendChild(mulai);root.appendChild(petunjuk);root.appendChild(info);
+  var d1=el('details','gLanjut'),s1=el('summary',null,'⚙ Pengaturan lanjutan (boleh dilewati)');d1.appendChild(s1);d1.appendChild(h);root.appendChild(d1);
+  var d2=el('details','gLanjut'),s2=el('summary',null,'🎨 Skin & perlengkapan buatan sendiri (opsional)');d2.appendChild(s2);d2.appendChild(skinB);root.appendChild(d2);
+  mesin.onchange=function(){segarkan()};
+  function kosongkanIdeCerita(){if(CERITA.some(function(c){return c.ide===ide.value}))ide.value=''}
+  var tulisLama=bs.onclick;bs.onclick=function(){kosongkanIdeCerita();tulisLama()};
+  JENIS.forEach(function(j,i){if(j[1]!==RPG3D){var lama=chipJ[i][0].onclick;chipJ[i][0].onclick=function(){kosongkanIdeCerita();lama()}}});
+  var simpanIde=ide.value;mesin.value=RPG3D;genre.value='RPG';cerita.value=CERITA[0].id;cerita.onchange();if(simpanIde&&!CERITA.some(function(c){return c.ide===simpanIde}))ide.dataset.lama=simpanIde;
+  segarkan();
 }
 
 // ---------- galeri game komunitas ----------
