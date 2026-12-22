@@ -13,6 +13,11 @@ class_name = "Kredit"
 name = "GALERI"
 class_name = "Galeri"
 
+# Ruang mabar (relai WebSocket)
+[[durable_objects.bindings]]
+name = "RUANG"
+class_name = "Ruang"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Kredit"]
@@ -20,6 +25,10 @@ new_sqlite_classes = ["Kredit"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Galeri"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Ruang"]
 
 [placement]
 region = "aws:us-east-1"

@@ -12,6 +12,8 @@ import { keFormatPesan, cadanganLuar } from "./cadangan2.js";
 export { Kredit } from "./kredit.js";
 import { galeriRute } from "./galeri.js";
 export { Galeri } from "./galeri.js";
+import { ruangRute } from "./ruang.js";
+export { Ruang } from "./ruang.js";
 
 // Hanya model ini yang boleh dipakai lewat chat dan pindai layar.
 const MODEL_CHAT = ["gemini-3.6-flash", "gemini-flash-lite-latest"];
@@ -40,6 +42,8 @@ async function bacaIsi(req, maks) {
 async function rute(req, env) {
   const url = new URL(req.url);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  const rg = await ruangRute(req, env);
+  if (rg) return rg;
   const gl = await galeriRute(req, env);
   if (gl) return gl;
   if (url.pathname === "/api/kredit") {
