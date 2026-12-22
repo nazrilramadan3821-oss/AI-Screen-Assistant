@@ -954,7 +954,7 @@ public class GitHubActivity extends Activity {
         ambilIndexHtml(t -> {
             if (t == null) { tanpaIndexHtml(); return; }
             salin(t, "Kode HTML game disalin (" + t.length() + " karakter)");
-            String peringatan = t.length() > 150000 ? "\n\nPerhatian: kode ini lebih dari 150 ribu karakter, melebihi batas Galeri." : "";
+            String peringatan = t.length() > 400000 ? "\n\nPerhatian: kode ini lebih dari 400 ribu karakter, melebihi batas Galeri." : "";
             kabar("Kode HTML disalin", "Sekarang kembali ke aplikasi, ketuk + lalu Galeri, pilih Posting, dan ketuk Tempel dari papan klip." + peringatan);
         });
     }
@@ -988,7 +988,7 @@ public class GitHubActivity extends Activity {
     private void postingGaleri() {
         ambilIndexHtml(t -> {
             if (t == null) { tanpaIndexHtml(); return; }
-            if (t.length() > 150000) { kabar("Terlalu besar", "index.html berukuran " + t.length() + " karakter, melebihi batas Galeri (150 ribu karakter). Perkecil gamenya dulu."); return; }
+            if (t.length() > 400000) { kabar("Terlalu besar", "index.html berukuran " + t.length() + " karakter, melebihi batas Galeri (400 ribu karakter). Perkecil gamenya dulu."); return; }
             kerja("Menguji game sebelum diposting...", () -> ujiHtml(t), hasil -> {
                 if (hasil.startsWith("ADA\n")) {
                     final String err = hasil.substring(4);

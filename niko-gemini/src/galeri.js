@@ -5,7 +5,7 @@ import { belumMasuk } from "./potong.js";
 
 // Galeri game komunitas. Game dikirim pengguna sebagai satu file HTML,
 // baru tampil di galeri setelah admin menyetujuinya.
-const MAKS_HTML = 150000;       // karakter
+const MAKS_HTML = 400000;       // karakter (mesin game 3D saja sekitar 215 ribu)
 const MAKS_MENUNGGU = 3;        // antrean per akun
 const MAKS_PER_HARI = 5;        // kiriman per akun per 24 jam
 const MAKS_TOTAL = 30;          // game per akun
@@ -235,7 +235,7 @@ export async function galeriRute(req, env) {
     return x ? reply(x) : galat(404, "Game tidak ditemukan.", "TIDAK_ADA");
   }
   if (!post) return galat(405, "Metode tidak didukung.", "SALAH");
-  const b = await bacaBadan(req, MAKS_HTML + 5000);
+  const b = await bacaBadan(req, MAKS_HTML * 2);
   if (!b) return galat(400, "Permintaan tidak sah atau terlalu besar.", "SALAH");
   if (p === "/api/game/kirim") {
     const x = await g.kirim(uid, b);
