@@ -319,6 +319,7 @@ window.getToken=window.getToken||function(){try{return Android.token()}catch(e){
       try{Android.bukaVideo();return}catch(e){}
       document.getElementById('hero').hidden=true;tambah('ai','Generator video belum tersambung ke aplikasi.');return;
     }
+    if(n==='Riwayat'){panelRiwayat();return}
     if(inp[n]){inp[n].click();return}
     if(n==='Layar'){
       try{ if(window.Android&&Android.startScreenCapture){Android.startScreenCapture();return} }catch(e){}
@@ -615,6 +616,32 @@ function panelCari(){
   }
   ov.hidden=false;
   const i=ov.querySelector('#cariIn');i.value='';isiCari();setTimeout(()=>i.focus(),60);
+}
+// --- Panel Riwayat: tanya jawab yang tersimpan di HP ini untuk akun yang sedang masuk ---
+function panelRiwayat(){
+  let ov=document.getElementById('riwPanel');if(ov)ov.remove();
+  ov=elBaru('div','panelCari');ov.id='riwPanel';
+  const box=elBaru('div','pcBox'),H=elBaru('div'),kepala=elBaru('div','aksiMsg'),r=elBaru('div','aksiMsg');
+  box.setAttribute('role','dialog');box.setAttribute('aria-label','Riwayat obrolan');
+  box.appendChild(elBaru('h2','pcJudul','Riwayat obrolan'));
+  tombolMsg(kepala,'','Tutup',()=>ov.remove());
+  let yakinHapus=false;
+  if(riwayat.length)tombolMsg(kepala,'','Hapus semua',(b,sp)=>{if(!yakinHapus){yakinHapus=true;sp.textContent='Ketuk lagi untuk hapus';return}hapusObrolan();ov.remove()});
+  box.appendChild(kepala);
+  if(cfg.riwayat===false)H.appendChild(elBaru('div','pcKosong','"Simpan riwayat" sedang mati di Pengaturan.'));
+  else if(!riwayat.length)H.appendChild(elBaru('div','pcKosong','Belum ada riwayat.'));
+  riwayat.slice().reverse().forEach(x=>{
+    const k=elBaru('div','pcKartu');
+    k.appendChild(elBaru('b','',ringkas(x.u,'',90)||'(tanpa pertanyaan)'));
+    const p=elBaru('p','',ringkas(x.a,'',220));k.appendChild(p);
+    let penuh=false;p.onclick=()=>{penuh=!penuh;p.textContent=penuh?x.a:ringkas(x.a,'',220);p.style.whiteSpace=penuh?'pre-wrap':''};
+    const a=elBaru('div','aksiMsg');
+    tombolMsg(a,IKON.salin,'Salin',(b,sp)=>kedipLabel(sp,salinTeks(x.a)?'Tersalin ✓':'Gagal','Salin'));
+    tombolMsg(a,IKON.bagi,'Bagikan',()=>{bagikanTeks(x.a,cfg.nama||'AI Asisten')});
+    k.appendChild(a);H.appendChild(k);
+  });
+  box.appendChild(H);ov.appendChild(box);document.body.appendChild(ov);
+  ov.onclick=e=>{if(e.target===ov)ov.remove()};
 }
 $('#mCari').onclick=e=>{e.stopPropagation();sheet.hidden=true;panelCari()};
 
@@ -1548,6 +1575,12 @@ window.akunInfo={masuk:false};
 window.nikoLoginUpdate=function(j){
   try{
     const o=typeof j==='string'?JSON.parse(j):j;
+    // akun berganti: simpan data akun lama, pasang data akun baru, lalu muat ulang
+    if(window.Android&&Android.tukarData){
+      const semua={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);semua[k]=localStorage.getItem(k)}
+      const baru=Android.tukarData(JSON.stringify(semua));
+      if(baru){const d=JSON.parse(baru);localStorage.clear();for(const k in d){try{localStorage.setItem(k,d[k])}catch(e){}}location.reload();return}
+    }
     window.akunInfo=o||{masuk:false};
     cfg.akun=(o&&o.masuk&&o.nama)?o.nama:'Belum masuk';
     simpan();apply();isiAkun();

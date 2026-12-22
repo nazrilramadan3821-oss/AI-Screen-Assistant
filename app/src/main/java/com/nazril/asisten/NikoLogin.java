@@ -47,7 +47,7 @@ public class NikoLogin {
 
   public static String akun(Context c, WebView w) {
     halaman = new WeakReference<WebView>(w);
-    try { pasang(c); return info(c); } catch (Throwable e) { return "{\"masuk\":false}"; }
+    try { gantiData(c); pasang(c); return info(c); } catch (Throwable e) { return "{\"masuk\":false}"; }
   }
 
   static String info(Context c) {
@@ -94,6 +94,7 @@ public class NikoLogin {
       GoogleSignInAccount ak = GoogleSignIn.getSignedInAccountFromIntent(d).getResult(ApiException.class);
       AuthCredential cr = GoogleAuthProvider.getCredential(ak.getIdToken(), null);
       FirebaseAuth.getInstance().signInWithCredential(cr).addOnCompleteListener(t -> {
+        if (t.isSuccessful()) gantiData(a);
         if (t.isSuccessful()) sinkron(a, () -> js("nikoLoginUpdate(" + JSONObject.quote(info(a)) + ")"));
         else lapor("Login ke Firebase gagal: " + (t.getException() == null ? "" : Pesan.indo(t.getException())));
       });
@@ -107,9 +108,19 @@ public class NikoLogin {
     halaman = new WeakReference<WebView>(w);
     try { FirebaseAuth.getInstance().signOut(); } catch (Throwable e) { }
     a.runOnUiThread(new Runnable() { public void run() {
+      gantiData(a);
       try { GoogleSignInOptions o = opsi(a); if (o != null) GoogleSignIn.getClient(a, o).signOut(); } catch (Throwable e) { }
       js("nikoLoginUpdate(" + JSONObject.quote("{\"masuk\":false}") + ")");
     }});
+  }
+
+  // Pasang data milik akun yang sekarang. Pemantau dilepas dulu supaya data akun lain tidak terunggah.
+  private static synchronized void gantiData(Context c) {
+    if (pantau != null) {
+      c.getApplicationContext().getSharedPreferences("p", Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(pantau);
+      pantau = null;
+    }
+    DataAkun.selaraskan(c);
   }
 
   private static void sinkron(final Activity a, final Runnable selesai) {
@@ -136,7 +147,7 @@ public class NikoLogin {
     });
   }
 
-  private static void pasang(Context c) {
+  private static synchronized void pasang(Context c) {
     if (pantau != null) return;
     SharedPreferences sp = c.getApplicationContext().getSharedPreferences("p", Context.MODE_PRIVATE);
     pantau = (s, k) -> {
