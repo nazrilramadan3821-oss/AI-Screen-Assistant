@@ -216,7 +216,7 @@
       dekat = ox === 0 && oz === 0;   // chunk awal berisi kota
       var wx = ox + x + (geser ? geser.x : 0), wz = oz + z + (geser ? geser.z : 0), gy = dekat ? 0 : tinggiDi(wx, wz);
       if (!dekat && sarangKini && Math.hypot(wx - sarangKini.x, wz - sarangKini.z) < sarangKini.r + 2) dekat = true;   // kosongkan area sarang
-      if (!dekat && pemukimanKini && Math.max(Math.abs(wx - pemukimanKini.x), Math.abs(wz - pemukimanKini.z)) < pemukimanKini.r + 3) dekat = true;
+      if (!dekat && pemukimanMuat(wx, wz, 3)) dekat = true;
       if (!dekat && gy > 14 && g !== CG.batu) dekat = true;
       if (!dekat && o.maxH && gy > o.maxH) dekat = true;   // puncak gunung hanya berbatu
       if (dekat) m.makeScale(0, 0, 0); else m.makeScale(o.x, o.y, o.z);
@@ -291,6 +291,7 @@
       if (h < 280) {
         var jn = h < 70 ? 'goa' : 'sarang', h2 = hash2(cx * 19 + 5, cz * 23 + 11), x = cx * UC + ((h2 % 15) - 7), z = cz * UC + (((h2 >>> 8) % 15) - 7);
         r = { jenis: jn, x: x, z: z, r: jn === 'goa' ? 10 : 7, idx: (h2 >>> 16) % 10, key: cx + ',' + cz, cx: cx, cz: cz, k: (h2 >>> 4) % 4, h: tinggiDasar(x, z), n: 3 + (h2 >>> 12) % 3, leash: jn === 'goa' ? 24 : 20 };
+        if (pemukimanDi(cx, cz).some(function (q) { return Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) < q.r + r.r + 4; })) r = null;
       }
     }
     return (SARANG[k] = r);
@@ -610,10 +611,10 @@
       var x = cx * UC, z = cz * UC; l.push({ jenis: jenisP, cx: cx, cz: cz, x: x, z: z, r: r, nama: nama, batu: batu, h: Math.min(3, tinggiDasar(x, z)) });
     }
     var az = (h % 3) - 1, awal = rx === 0 && rz === 0;
-    buat('desa', 5 * rx - 1 - (awal ? 1 : 0), 5 * rz + az, 17, 'Desa ' + NAMA_DESA[(h >>> 4) % NAMA_DESA.length], ((h >>> 9) & 1) === 1);
+    buat('desa', 5 * rx - 1 - (awal ? 1 : 0), 5 * rz + az, 28, 'Desa ' + NAMA_DESA[(h >>> 4) % NAMA_DESA.length], ((h >>> 9) & 1) === 1);
     if (!awal && ((h >>> 11) % 100) < 55) {
       var besar = ((h >>> 19) & 1) === 1;
-      buat(besar ? 'kerajaan' : 'kastil', 5 * rx + 1, 5 * rz + ((h >>> 21) % 3) - 1, besar ? 23 : 13, (besar ? 'Kerajaan ' : 'Kastil ') + NAMA_RAJA[(h >>> 24) % NAMA_RAJA.length], true);
+      buat(besar ? 'kerajaan' : 'kastil', 5 * rx + 1, 5 * rz + ((h >>> 21) % 3) - 1, besar ? 40 : 24, (besar ? 'Kerajaan ' : 'Kastil ') + NAMA_RAJA[(h >>> 24) % NAMA_RAJA.length], true);
     }
     return (WIL[k] = l);
   }
@@ -621,7 +622,7 @@
   function pemukimanChunk(cx, cz) { var l = pemukimanDi(cx, cz); for (var i = 0; i < l.length; i++) if (l[i].cx === cx && l[i].cz === cz) return l[i]; return null; }
   function warnaPemukiman(wx, wz) {
     var q = pemukimanMuat(wx, wz, 0); if (!q) return null;
-    var par = (Math.floor(wx / GRID) + Math.floor(wz / GRID)) & 1, jalan = Math.abs(wx - q.x) < 2.6 || Math.abs(wz - q.z) < 2.6, batuL = q.jenis !== 'desa';
+    var par = (Math.floor(wx / GRID) + Math.floor(wz / GRID)) & 1, jalan = Math.abs(wx - q.x) < 3.6 || Math.abs(wz - q.z) < 3.6, batuL = q.jenis !== 'desa';
     if (!jalan && !batuL) return null;
     var k = 'pm' + (jalan ? 'j' : 'b') + par;
     return CW[k] || (CW[k] = new THREE.Color(jalan ? (par ? '#b3a077' : '#bda981') : (par ? '#8a8680' : '#979289')));
@@ -644,46 +645,48 @@
         [0.6, 1.15].forEach(function (ty) { K(datar ? p : 0.14, 0.18, datar ? 0.14 : p, 0x9a6b3a, x, ty, z); });
         for (var u = -p / 2; u <= p / 2 + 0.01; u += p / Math.round(p / 2)) K(0.28, 1.6, 0.28, 0x7c5230, x + (datar ? u : 0), 0.8, z + (datar ? 0 : u));
       };
-      [-r, r].forEach(function (t) { sisi('x', t, 3.2, pagar); sisi('z', t, 3.2, pagar); });
+      [-r, r].forEach(function (t) { sisi('x', t, 4.5, pagar); sisi('z', t, 4.5, pagar); });
       var dinding = [0xe7d3a8, 0xdcc9a0, 0xd8b48a, 0xc9d3b0], genteng = [0xb5532f, 0x8b3a2a, 0x6b7f3a, 0x7a4a2a];
-      [[-10, -10], [10, -10], [-10, 10], [10, 10]].forEach(function (p, i) {
+      [[-11, -11], [11, -11], [-11, 11], [11, 11], [-21, -21], [21, -21], [-21, 21], [21, 21], [-21, -10], [21, -10], [-21, 10], [21, 10]].forEach(function (p, i) {
         var w = 5 + Math.floor(acak() * 2), hh = 3.2 + acak(), ip = Math.floor(acak() * 4), depan = p[1] < 0 ? 1 : -1;
         K(w, hh, 5, dinding[(ip + i) % 4], p[0], hh / 2, p[1], true); atap(p[0], hh + 1.2, p[1], w * 1.25, 2.4, 6.2, genteng[ip]);
         K(1.3, 2.2, 0.15, 0x5a3a1a, p[0], 1.1, p[1] + depan * 2.56); K(0.9, 0.9, 0.12, 0xfde68a, p[0] + 1.8, 2, p[1] + depan * 2.55);
       });
       K(2.2, 0.9, 2.2, 0x8d877c, 4.6, 0.45, 4.6, true); K(1.5, 0.1, 1.5, 0x38bdf8, 4.6, 0.92, 4.6); [-0.9, 0.9].forEach(function (u) { K(0.15, 2, 0.15, 0x5b3a1e, 4.6 + u, 1.6, 4.6); }); atap(4.6, 3.1, 4.6, 2.8, 1, 2.8, 0x7a4a2a);
-      [[-3.6, -3.6], [3.6, -13], [-3.6, 13]].forEach(function (p) { K(0.15, 2.8, 0.15, 0x444444, p[0], 1.4, p[1]); K(0.45, 0.45, 0.45, 0xfde047, p[0], 3, p[1]); });
+      [[-4.6, -4.6], [4.6, -20], [-4.6, 20], [20, 4.6], [-20, -4.6]].forEach(function (p) { K(0.15, 2.8, 0.15, 0x444444, p[0], 1.4, p[1]); K(0.45, 0.45, 0.45, 0xfde047, p[0], 3, p[1]); });
     } else {
       var besar = q.jenis === 'kerajaan', tg = besar ? 6 : 4, wd = besar ? 0xcfc8ba : 0xb8b2a6, wa = [0x3b5bdb, 0xb91c1c, 0x7c3aed, 0x15803d][Math.floor(acak() * 4)];
       var tembok = function (x, z, p, datar) {
         K(datar ? p : 1.8, tg, datar ? 1.8 : p, wd, x, tg / 2, z, true);
         for (var u = -p / 2 + 1; u < p / 2; u += 3) K(1.3, 0.9, 1.3, 0xa8a296, x + (datar ? u : 0), tg + 0.45, z + (datar ? 0 : u));
       };
-      sisi('x', r - 1, besar ? 4 : 3, tembok); sisi('x', -r + 1, 0, tembok); sisi('z', r - 1, 0, tembok); sisi('z', -r + 1, 0, tembok);
+      sisi('x', r - 1, besar ? 6 : 4.5, tembok); sisi('x', -r + 1, 0, tembok); sisi('z', r - 1, 0, tembok); sisi('z', -r + 1, 0, tembok);
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (p) { var m = r - 1, l = besar ? 4.6 : 3.2; K(l, tg + 4, l, wd, p[0] * m, (tg + 4) / 2, p[1] * m, true); atap(p[0] * m, tg + 5.8, p[1] * m, l * 1.3, 3.6, l * 1.3, wa); });
-      var iw = besar ? 18 : 9, ih = besar ? 9 : 6, iz = besar ? -12 : -6, id = besar ? 8 : 6;
+      var iw = besar ? 30 : 17, ih = besar ? 11 : 7.5, iz = besar ? -22 : -12, id = besar ? 13 : 9;
       K(iw, ih, id, 0xd6d0c4, 0, ih / 2, iz, true); atap(0, ih + 2, iz, iw * 1.1, 4, id * 1.2, wa);
-      K(3, 3.6, 0.2, 0x4a2f1b, 0, 1.8, iz + id / 2 + 0.05); [-1, 1].forEach(function (u) { K(1, 3, 0.1, 0xdc2626, u * iw * 0.3, ih * 0.6, iz + id / 2 + 0.06); });
+      K(besar ? 5 : 3.6, besar ? 5 : 4, 0.2, 0x4a2f1b, 0, besar ? 2.5 : 2, iz + id / 2 + 0.05); [-1, 1].forEach(function (u) { K(1, 3, 0.1, 0xdc2626, u * iw * 0.3, ih * 0.6, iz + id / 2 + 0.06); });
+      var rumah = function (p, i) { K(5.6, 3.6, 5, 0xe7d3a8, p[0], 1.8, p[1], true); atap(p[0], 4.8, p[1], 7, 2.3, 6.2, i % 2 ? 0xb5532f : 0x8b3a2a); K(1.3, 2.2, 0.15, 0x5a3a1a, p[0], 1.1, p[1] + 2.56); };
       if (besar) {
-        [-1, 1].forEach(function (u) { K(3.4, 15, 3.4, 0xd6d0c4, u * 9.5, 7.5, iz, true); atap(u * 9.5, 17.2, iz, 4.6, 4.6, 4.6, wa); });
-        K(7, 6, 5, 0xcfc8ba, 0, 14, iz); atap(0, 19.5, iz, 8.4, 5, 6.4, wa);
-        [[-13, 4], [13, 4], [-13, 13], [13, 13]].forEach(function (p, i) { K(5, 3.4, 4.6, 0xe7d3a8, p[0], 1.7, p[1], true); atap(p[0], 4.5, p[1], 6.2, 2.2, 5.8, i % 2 ? 0xb5532f : 0x8b3a2a); });
-      }
+        [-1, 1].forEach(function (u) { K(5, 19, 5, 0xd6d0c4, u * 16, 9.5, iz, true); atap(u * 16, 22, iz, 6.6, 6, 6.6, wa); });
+        K(11, 8, 8, 0xcfc8ba, 0, 17, iz); atap(0, 24, iz, 13, 6.5, 10, wa);
+        [[-27, -6], [27, -6], [-27, 6], [27, 6], [-27, 18], [27, 18], [-27, 29], [27, 29], [-15, 12], [15, 12], [-15, 27], [15, 27]].forEach(rumah);
+        K(5, 1, 5, 0x8d877c, 0, 0.5, 9, true); K(3.8, 0.1, 3.8, 0x38bdf8, 0, 1.02, 9); K(0.8, 3, 0.8, 0xd6d0c4, 0, 2, 9);
+      } else [[-15, 2], [15, 2], [-15, 14], [15, 14]].forEach(rumah);
     }
     gabungStatis(st);
-    var papan = labelSarang(q.nama, q.jenis === 'desa' ? '#86efac' : '#ffd166'); papan.position.set(X, Y + (q.jenis === 'desa' ? 4.6 : (q.jenis === 'kerajaan' ? 12 : 8.5)), Z + r); g.add(papan);
+    var papan = labelSarang(q.nama, q.jenis === 'desa' ? '#86efac' : '#ffd166'); papan.position.set(X, Y + (q.jenis === 'desa' ? 4.6 : (q.jenis === 'kerajaan' ? 13 : 9.5)), Z + r); g.add(papan);
     function orang(o) { o.induk = s; o.k = kunci; o.y = Y; o.x += X; o.z += Z; if (o.zona) o.zona = { x0: X + o.zona.x0, x1: X + o.zona.x1, z0: Z + o.zona.z0, z1: Z + o.zona.z1 }; return tambahWarga(o); }
     var BJ = ['#ef4444', '#3b82f6', '#22c55e', '#a855f7', '#f59e0b', '#14b8a6'], bj = function () { return BJ[Math.floor(acak() * BJ.length)]; };
     if (q.jenis === 'desa') {
       orang({ nama: 'Kepala Desa', x: 0, z: -4, baju: '#e9c46a', peran: 'diam', dialog: ['Selamat datang di ' + q.nama + '!', 'Di dalam pagar ini monster tidak bisa masuk.', 'Istirahatlah sebentar, petualang.'] });
-      [['Petani', 'Panen tahun ini lumayan, asal monster tidak mengganggu.'], ['Penduduk', 'Kabarnya ada kerajaan di sekitar sini.'], ['Anak Desa', 'Kak, ajari aku jadi petualang!'], ['Ibu Desa', 'Sudah makan? Jangan bertarung dengan perut kosong.']].forEach(function (a, i) {
-        orang({ nama: a[0], x: i % 2 ? 2 : -2, z: i < 2 ? -2 : 2, baju: bj(), ukuran: i === 2 ? 0.75 : 1, peran: 'jalan', zona: i % 2 ? { x0: -5, x1: 5, z0: -15, z1: -3 } : { x0: -15, x1: 3, z0: -3, z1: 3 }, dialog: [a[1]] });
+      [['Petani', 'Panen tahun ini lumayan, asal monster tidak mengganggu.'], ['Pedagang', 'Desa kami makin luas sekarang.'], ['Peternak', 'Pagar ini sudah diperkuat, tenang saja.'], ['Pemuda Desa', 'Aku sedang latihan jadi penjaga.'], ['Nenek', 'Hati-hati di luar pagar, Nak.'], ['Penduduk', 'Kabarnya ada kerajaan di sekitar sini.'], ['Anak Desa', 'Kak, ajari aku jadi petualang!'], ['Ibu Desa', 'Sudah makan? Jangan bertarung dengan perut kosong.']].forEach(function (a, i) {
+        orang({ nama: a[0], x: i % 2 ? 2 : -2, z: i < 2 ? -2 : 2, baju: bj(), ukuran: i === 2 ? 0.75 : 1, peran: 'jalan', zona: i % 2 ? { x0: -3, x1: 3, z0: -24, z1: -3 } : { x0: -24, x1: 3, z0: -3, z1: 3 }, dialog: [a[1]] });
       });
     } else {
       var gz = r + 0.6, penjaga = { baju: '#475569', topi: '#9ca3af', senjata: '#d1d5db', celana: '#334155', peran: 'jaga' };
-      [-1, 1].forEach(function (u) { var o = {}, k; for (k in penjaga) o[k] = penjaga[k]; o.nama = 'Penjaga ' + q.nama; o.x = u * (q.jenis === 'kerajaan' ? 3.2 : 2.2); o.z = gz; o.dialog = ['Selamat datang di ' + q.nama + '.']; orang(o); });
-      orang({ nama: q.jenis === 'kerajaan' ? 'Raja ' + q.nama.slice(9) : 'Tuan Kastil', x: 0, z: q.jenis === 'kerajaan' ? -5 : -1.5, baju: '#b91c1c', topi: '#facc15', peran: 'diam', dialog: ['Kerajaan kami terbuka untuk para pahlawan.'] });
-      for (var n = 0; n < (q.jenis === 'kerajaan' ? 4 : 2); n++) orang({ nama: 'Warga', x: n % 2 ? 3 : -3, z: 2 + n, baju: bj(), peran: 'jalan', zona: { x0: -8, x1: 8, z0: 0, z1: q.jenis === 'kerajaan' ? 18 : 9 }, dialog: ['Temboknya kokoh, kami aman di sini.'] });
+      [-1, 1].forEach(function (u) { var o = {}, k; for (k in penjaga) o[k] = penjaga[k]; o.nama = 'Penjaga ' + q.nama; o.x = u * (q.jenis === 'kerajaan' ? 5 : 3.6); o.z = gz; o.dialog = ['Selamat datang di ' + q.nama + '.']; orang(o); });
+      orang({ nama: q.jenis === 'kerajaan' ? 'Raja ' + q.nama.slice(9) : 'Tuan Kastil', x: 0, z: q.jenis === 'kerajaan' ? -12 : -5, baju: '#b91c1c', topi: '#facc15', peran: 'diam', dialog: ['Kerajaan kami terbuka untuk para pahlawan.'] });
+      for (var n = 0; n < (q.jenis === 'kerajaan' ? 8 : 4); n++) orang({ nama: 'Warga', x: n % 2 ? 4 : -4, z: 1 + n, baju: bj(), peran: 'jalan', zona: q.jenis === 'kerajaan' ? { x0: -9, x1: 9, z0: -8, z1: 4 } : { x0: -10, x1: 10, z0: -4, z1: 18 }, dialog: ['Temboknya kokoh, kami aman di sini.'] });
     }
   }
   // ---------- peta mini (ketuk untuk memperbesar) ----------
