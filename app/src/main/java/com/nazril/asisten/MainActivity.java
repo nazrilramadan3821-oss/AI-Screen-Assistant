@@ -661,6 +661,9 @@ public void bukaVideo() {
     @JavascriptInterface public void bukaGameSaya() {
         startActivity(new android.content.Intent(this, GameSayaActivity.class));
     }
+    @JavascriptInterface public void bukaClaude() {
+        startActivity(new android.content.Intent(this, ClaudeKeyActivity.class));
+    }
     @JavascriptInterface public void bukaTerminal() {
         startActivity(new android.content.Intent(this, TerminalActivity.class));
     }

@@ -5,7 +5,7 @@ import { belumMasuk } from "./potong.js";
 
 // Galeri game komunitas. Game dikirim pengguna sebagai satu file HTML,
 // baru tampil di galeri setelah admin menyetujuinya.
-const MAKS_HTML = 150000;       // karakter
+const MAKS_HTML = 1900000;      // byte UTF-8; batas satu baris penyimpanan Cloudflare 2 MB
 const MAKS_MENUNGGU = 3;        // antrean per akun
 const MAKS_PER_HARI = 5;        // kiriman per akun per 24 jam
 const MAKS_TOTAL = 30;          // game per akun
@@ -110,7 +110,7 @@ export class Galeri extends DurableObject {
     const html = typeof d.html === "string" ? d.html.replace(/^\uFEFF/, "") : "";
     if (judul.length < 3) return { error: "Judul minimal 3 huruf." };
     if (html.length < 200) return { error: "Kode game terlalu pendek. Pastikan isinya satu file HTML lengkap." };
-    if (html.length > MAKS_HTML) return { error: "Kode game terlalu besar (maks. " + Math.round(MAKS_HTML / 1000) + " ribu karakter)." };
+    if (new TextEncoder().encode(html).length > MAKS_HTML) return { error: "Kode game terlalu besar (maks. sekitar 1,9 MB)." };
     if (!/<(html|body|canvas|script)/i.test(html)) return { error: "Ini bukan file HTML game yang sah." };
     const baris = (q, ...b) => this.sql.exec(q, ...b).toArray();
     const menunggu = baris("SELECT COUNT(*) n FROM game WHERE uid=? AND status IN ('menunggu','dilaporkan')", uid)[0].n;
@@ -235,7 +235,7 @@ export async function galeriRute(req, env) {
     return x ? reply(x) : galat(404, "Game tidak ditemukan.", "TIDAK_ADA");
   }
   if (!post) return galat(405, "Metode tidak didukung.", "SALAH");
-  const b = await bacaBadan(req, MAKS_HTML + 5000);
+  const b = await bacaBadan(req, MAKS_HTML * 2);
   if (!b) return galat(400, "Permintaan tidak sah atau terlalu besar.", "SALAH");
   if (p === "/api/game/kirim") {
     const x = await g.kirim(uid, b);
