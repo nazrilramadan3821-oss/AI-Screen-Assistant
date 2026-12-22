@@ -109,7 +109,7 @@ public void bukaVideo() {
     /** Mainkan game kiriman komunitas di jendela terpisah (tanpa akses ke jembatan Android). */
     @JavascriptInterface public boolean mainkanGame(String judul, String html) {
         try {
-            if (html == null || html.length() < 50 || html.length() > 200000) return false;
+            if (html == null || html.length() < 50 || html.length() > 1900000) return false;   // sama dengan batas Galeri
             String nama = "game-main-" + System.currentTimeMillis() + ".html";
             java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(getCacheDir(), nama));
             o.write(html.getBytes("UTF-8")); o.close();
@@ -130,7 +130,7 @@ public void bukaVideo() {
     @JavascriptInterface public String ambilKirimGaleri() {
         try {
             java.io.File f = new java.io.File(getCacheDir(), "galeri-kirim.json");
-            if (!f.isFile() || f.length() > 400000) { f.delete(); return ""; }
+            if (!f.isFile() || f.length() > 6000000) { f.delete(); return ""; }
             java.io.FileInputStream in = new java.io.FileInputStream(f);
             java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[8192]; int n;
@@ -149,7 +149,7 @@ public void bukaVideo() {
             String hasil = "{\"bisa\":false,\"error\":\"\",\"luar\":false}";
             try {
                 boolean luar = UjiWeb.pustakaLuar(html);
-                String lap = (html == null || html.length() > 200000) ? null : UjiWeb.uji(this, html);
+                String lap = (html == null || html.length() > 1900000) ? null : UjiWeb.uji(this, html);
                 String keras = UjiWeb.kesalahanKeras(lap);
                 hasil = new org.json.JSONObject().put("bisa", lap != null).put("error", keras == null ? "" : keras).put("luar", luar).toString();
             } catch (Throwable e) { }
