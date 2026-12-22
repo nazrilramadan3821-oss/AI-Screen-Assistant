@@ -16,6 +16,7 @@ html,body{width:100%;height:100%;background:#0b0f19;overflow:hidden;font-family:
 .dmg{position:absolute;left:0;top:0;font-weight:800;font-size:18px;color:#fff;text-shadow:0 2px 3px #000}
 .dmg.kritis{color:#ffd166;font-size:22px}.dmg.sakit{color:#ff6b6b}.dmg.sembuh{color:#7dffa1}
 #darah{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px rgba(255,0,0,.8);opacity:0;transition:opacity .12s}
+#bar-bawah{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:min(250px,30vw);pointer-events:none;z-index:5}#bar-bawah .bb{display:flex;align-items:center;gap:4px}#bar-bawah .bb i{font-style:normal;font-size:11px;width:14px;text-align:center}#bar-bawah .bar{flex:1;max-width:none;margin:2px 0}
 #hud{position:absolute;left:10px;top:10px;right:120px;pointer-events:none;font-size:12px;text-shadow:0 1px 2px #000}
 .bar{height:11px;border-radius:6px;background:rgba(0,0,0,.55);overflow:hidden;margin:3px 0;max-width:220px}
 .bar>div{height:100%;transition:width .12s}
@@ -50,11 +51,14 @@ html,body{width:100%;height:100%;background:#0b0f19;overflow:hidden;font-family:
 <div id="game-container">
   <div id="lapisan"></div><div id="darah"></div>
   <div id="hud">
-    <div><b id="lv">Lv 1</b> &nbsp; Nyawa</div><div class="bar"><div id="hp-isi"></div></div>
-    <div>Energi (untuk ✨)</div><div class="bar"><div id="en-isi"></div></div>
-    <div>Stamina (serang, hindar, lompat)</div><div class="bar"><div id="st-isi"></div></div>
-    <div class="bar" id="xp-bar"><div id="xp-isi"></div></div>
+    <div><b id="lv">Lv 1</b></div>
     <div id="misi"></div><div id="skor">Skor: 0</div>
+  </div>
+  <div id="bar-bawah">
+    <div class="bb"><i>❤</i><div class="bar"><div id="hp-isi"></div></div></div>
+    <div class="bb"><i>⚡</i><div class="bar"><div id="en-isi"></div></div></div>
+    <div class="bb"><i>💨</i><div class="bar"><div id="st-isi"></div></div></div>
+    <div class="bb"><i>⭐</i><div class="bar" id="xp-bar"><div id="xp-isi"></div></div></div>
   </div>
   <div id="atas-kanan"><div class="ikon" id="btn-suara">🔊</div><div class="ikon" id="btn-jeda">⏸</div></div>
   <div id="joy"><div id="joy-knob"></div></div><div id="joy-petunjuk">Sentuh &amp; geser untuk jalan</div>
