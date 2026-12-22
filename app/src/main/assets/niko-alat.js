@@ -494,6 +494,8 @@ function tabGame(root){
   var lv=pilih('Level',['Tanpa level','1','3','5','8','10','15'],'5');
   var RPG3D='3D RPG Aksi (musuh, NPC, bos)';
   var mesin=pilih('Mesin',['2D Canvas','2D Platformer','2D Tembak atas-bawah','2D Puzzle','3D Three.js','3D dunia blok',RPG3D],'2D Canvas');
+  var templat=pilih('Template',['Tanpa template'].concat(Object.keys(window.NIKO_TEMPLAT||{})),'Tanpa template');
+  var papan=pilih('Papan skor',['Skor tertinggi saja','Top 5 di HP'],'Skor tertinggi saja');
   var MESIN3D='Pustaka luar satu-satunya: Three.js r128 dari https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js. Kalau Three.js gagal dimuat, tampilkan pesan yang jelas. Jaga tetap ringan di HP (pixelRatio maksimal 2, kurang dari 300 objek).';
   var MESINTEKS={
     '2D Canvas':'Gambar dengan canvas 2D atau emoji.',
@@ -579,6 +581,12 @@ function tabGame(root){
       +'Papan skor: tiap skor bertambah dan saat Game Over, cetak console.log("NIKO_SKOR:"+Math.floor(skor)) (angka bulat, makin tinggi makin baik, tanpa teks lain di baris itu). '
       +'Sebelum selesai, telusuri kode sekali lagi untuk mencari bug (variabel tak terdefinisi, tombol yang tidak berfungsi, game yang tidak bisa dimulai ulang) dan perbaiki. '
       +'README.md berisi cara main, kontrol, dan cara melihat game lewat GitHub Pages.';
+    if(papan.value!=='Skor tertinggi saja')tugas+=' Papan skor: simpan 5 skor terbaik di localStorage (kunci "papan", dibungkus try/catch), tampilkan di layar judul dan layar Game Over lengkap dengan urutan 1 sampai 5; skor baru yang masuk 5 besar diberi tanda.';
+    var TP=window.NIKO_TEMPLAT&&window.NIKO_TEMPLAT[templat.value];
+    if(TP){
+      if(mesin.value!=='2D Canvas'){info.textContent='Template hanya untuk mesin 2D Canvas. Ganti Mesin atau pilih Tanpa template.';return}
+      tugas+=' TEMPLAT: mulai dari kerangka index.html berikut yang SUDAH BERJALAN. Pertahankan mekanik intinya (loop, kontrol, nyawa, skor, jeda, game over), tetapi ganti judul, tema, warna, bentuk, dan teks sesuai ideku, lalu kembangkan dengan syarat-syarat di atas. Kerangka:\n'+TP.kode;
+    }
     try{Android.buatGameGithub(t.slice(0,60),tugas);info.textContent='Membuka GitHub...'}
     catch(e){info.textContent='Fitur ini hanya ada di aplikasi.'}
   };
@@ -660,6 +668,9 @@ function tabGame(root){
     gh.onclick();
   };
   root.appendChild(mulai);root.appendChild(petunjuk);root.appendChild(info);
+  var saya=el('button','alatBtn lembut','📂 Game saya');saya.type='button';
+  saya.onclick=function(){try{Android.bukaGameSaya()}catch(e){info.textContent='Fitur ini hanya ada di aplikasi.'}};
+  var rSaya=el('div','alatRow');rSaya.appendChild(saya);root.appendChild(rSaya);
   var d1=el('details','gLanjut'),s1=el('summary',null,'⚙ Pengaturan lanjutan (boleh dilewati)');d1.appendChild(s1);d1.appendChild(h);root.appendChild(d1);
   var d2=el('details','gLanjut'),s2=el('summary',null,'🎨 Skin & perlengkapan buatan sendiri (opsional)');d2.appendChild(s2);d2.appendChild(skinB);root.appendChild(d2);
   mesin.onchange=function(){segarkan()};
