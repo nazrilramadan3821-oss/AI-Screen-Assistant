@@ -985,6 +985,8 @@ runOnUiThread(() -> RobotBodyView.aksiGlobal(aksi, teks));
     @android.webkit.JavascriptInterface
     public void loginGoogle() { NikoLogin.mulai(MainActivity.this, MainActivity.this.w); }
     @android.webkit.JavascriptInterface
+    public String tukarData(String isi) { return DataAkun.tukarWeb(MainActivity.this, isi); }
+    @android.webkit.JavascriptInterface
     public void logoutGoogle() { NikoLogin.keluar(MainActivity.this, MainActivity.this.w); }
     @android.webkit.JavascriptInterface
     public String akun() { return NikoLogin.akun(MainActivity.this, MainActivity.this.w); }
