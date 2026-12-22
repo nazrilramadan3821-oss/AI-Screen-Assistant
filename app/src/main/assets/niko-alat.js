@@ -765,6 +765,14 @@ function galeriMain(id,judul,info){
     info.textContent=ok?'':'Game hanya bisa dimainkan di aplikasi.';
   });
 }
+function galeriPasang(id,judul,info){
+  info.textContent='Menyiapkan game...';
+  galeriApi('GET','/api/game/ambil?id='+encodeURIComponent(id)).then(function(r){
+    if(!r.ok){info.textContent=r.pesan;return}
+    var ok='';try{ok=Android.pasangGameDiHp(r.data.judul||judul,r.data.html)}catch(e){ok='gagal'}
+    info.textContent=ok==='ok'?'Konfirmasi di layar HP: ketuk "Tambah" supaya ikon game muncul di layar utama. Gamenya tersimpan, jalan tanpa internet.':ok==='tidak-didukung'?'Peluncur HP-mu tidak mendukung pintasan. Coba lewat peluncur lain.':'Gagal memasang game.';
+  });
+}
 function galeriDaftar(h){
   var r1=el('div','alatRow');
   var g=el('select','alatSel');
@@ -798,7 +806,8 @@ function galeriDaftar(h){
       skorB.onclick=function(){galeriPapanGame={id:x.id,judul:x.judul};galeriLayar='papan';render()};
       var kom=el('button','alatKecil','💬 '+(x.komentar||0));kom.type='button';
       kom.onclick=function(){galeriKomGame={id:x.id,judul:x.judul,asal:'daftar'};galeriLayar='komentar';render()};
-      br.appendChild(main);br.appendChild(suka);br.appendChild(skorB);br.appendChild(kom);
+      var pasang=el('button','alatKecil','📲 Pasang');pasang.type='button';pasang.onclick=function(){galeriPasang(x.id,x.judul,info)};
+      br.appendChild(main);br.appendChild(pasang);br.appendChild(suka);br.appendChild(skorB);br.appendChild(kom);
       if(!x.milikku){
         var lp=el('button','alatKecil','🚩 Lapor');lp.type='button';
         lp.onclick=function(){
@@ -958,7 +967,7 @@ function galeriPapan(h){
   var nav=el('div','alatRow');
   var kb=el('button','alatKecil','← Kembali');kb.type='button';kb.onclick=function(){galeriLayar='daftar';render()};
   var mb=el('button','alatKecil','▶ Main');mb.type='button';
-  nav.appendChild(kb);nav.appendChild(mb);h.appendChild(nav);
+  var pb2=el('button','alatKecil','📲 Pasang');pb2.type='button';nav.appendChild(kb);nav.appendChild(mb);nav.appendChild(pb2);h.appendChild(nav);
   var jd=el('b',null,'🏆 '+g.judul);jd.style.cssText='display:block;font-size:16px;margin:6px 2px';h.appendChild(jd);
   var baru=galeriSkorBaru;galeriSkorBaru=null;
   if(baru&&baru.id===g.id){
@@ -967,6 +976,7 @@ function galeriPapan(h){
   var kotak=el('div');h.appendChild(kotak);
   var info=el('div','alatInfo','Memuat papan skor...');h.appendChild(info);
   mb.onclick=function(){galeriMain(g.id,g.judul,info)};
+  pb2.onclick=function(){galeriPasang(g.id,g.judul,info)};
   galeriApi('GET','/api/game/papan?id='+encodeURIComponent(g.id)).then(function(r){
     if(!r.ok){info.textContent=r.pesan;return}
     var d=r.data,p=d.papan||[];

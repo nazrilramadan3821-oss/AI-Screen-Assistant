@@ -120,6 +120,30 @@ public void bukaVideo() {
             return true;
         } catch (Exception e) { return false; }
     }
+    /** Pasang game komunitas ke layar utama HP: disimpan permanen, dibuka lewat ikon pintasan (jalan offline). Hasil: "ok", "tidak-didukung", atau "gagal". */
+    @JavascriptInterface public String pasangGameDiHp(String judul, String html) {
+        try {
+            if (html == null || html.length() < 50 || html.length() > 1900000) return "gagal";
+            String nama = "g" + Integer.toHexString(html.hashCode()) + ".html";
+            java.io.File dir = new java.io.File(getFilesDir(), "game-terpasang");
+            if (!dir.isDirectory() && !dir.mkdirs()) return "gagal";
+            java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, nama));
+            o.write(html.getBytes("UTF-8")); o.close();
+            android.content.pm.ShortcutManager sm = (android.content.pm.ShortcutManager) getSystemService(android.content.pm.ShortcutManager.class);
+            if (sm == null || !sm.isRequestPinShortcutSupported()) return "tidak-didukung";
+            String label = (judul == null || judul.trim().isEmpty()) ? "Game NIKO" : judul.trim();
+            if (label.length() > 24) label = label.substring(0, 24);
+            Intent i = new Intent(this, MainkanGameActivity.class).setAction(Intent.ACTION_VIEW);
+            i.putExtra(MainkanGameActivity.EXTRA_BERKAS, nama);
+            i.putExtra(MainkanGameActivity.EXTRA_JUDUL, label);
+            i.putExtra(MainkanGameActivity.EXTRA_TETAP, true);
+            android.content.pm.ShortcutInfo info = new android.content.pm.ShortcutInfo.Builder(this, "game-" + nama)
+                .setShortLabel(label).setLongLabel(label)
+                .setIcon(android.graphics.drawable.Icon.createWithResource(this, getApplicationInfo().icon))
+                .setIntent(i).build();
+            return sm.requestPinShortcut(info, null) ? "ok" : "gagal";
+        } catch (Exception e) { return "gagal"; }
+    }
     /** Skor tertinggi dari game komunitas yang baru ditutup, sebagai teks angka. Kosong kalau tidak ada. Dibaca sekali lalu dihapus. */
     @JavascriptInterface public String skorGameTerakhir() {
         long n = MainkanGameActivity.skorTerbaik;

@@ -33,6 +33,8 @@ import java.io.InputStream;
 public class MainkanGameActivity extends Activity {
   static final String EXTRA_BERKAS = "berkas";
   static final String EXTRA_JUDUL = "judul";
+  /** true: berkas ada di penyimpanan tetap (game yang dipasang ke layar utama) dan tidak dihapus setelah dibuka. */
+  static final String EXTRA_TETAP = "tetap";
   /** Skor tertinggi yang dilaporkan game pada sesi bermain terakhir; -1 kalau tidak ada. */
   static volatile long skorTerbaik = -1;
   private static final java.util.regex.Pattern POLA_SKOR = java.util.regex.Pattern.compile("^NIKO_SKOR:(\\d{1,10})$");
@@ -114,14 +116,15 @@ public class MainkanGameActivity extends Activity {
   private String baca(String nama) {
     if (nama == null || nama.contains("/") || nama.contains("..")) return null;
     try {
-      File f = new File(getCacheDir(), nama);
+      boolean tetap = getIntent().getBooleanExtra(EXTRA_TETAP, false);
+      File f = tetap ? new File(new File(getFilesDir(), "game-terpasang"), nama) : new File(getCacheDir(), nama);
       if (!f.isFile() || f.length() > 6000000) return null;   // 1,9 juta karakter bisa sampai ~5,7 MB UTF-8
       InputStream in = new FileInputStream(f);
       ByteArrayOutputStream o = new ByteArrayOutputStream();
       byte[] buf = new byte[8192]; int n;
       while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
       in.close();
-      f.delete();
+      if (!tetap) f.delete();
       return o.toString("UTF-8");
     } catch (Exception e) { return null; }
   }
