@@ -4,4 +4,5 @@
     <string name="sc_scan_panjang">Scan layar sekarang</string>
     <string name="sc_tanya_pendek">Tanya cepat</string>
     <string name="sc_tanya_panjang">Tanya AI sekarang</string>
+    <string name="tile_scan_label">Scan layar</string>
 </resources>

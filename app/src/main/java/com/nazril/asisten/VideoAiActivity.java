@@ -58,14 +58,29 @@ public class VideoAiActivity extends Activity {
   private static final String[] TEMPO = {"tenang", "sedang", "cepat"};
   private static final String[] SUASANA = {"", "hujan", "ombak", "angin", "hutan", "malam", "kota", "keramaian"};
 
+  // ---- Template video. Satu indeks = satu template; urutannya harus sama dengan chip cGenre di onCreate.
+  //      Template mengatur nada naskah (genre), gaya visual, rasio, durasi, suara narator, dan pilihan suara/kartu.
+  //      Durasi sengaja pendek (30 dtk = sekitar 5 adegan = 5 kredit gambar) supaya jatah gambar harian tidak cepat habis.
+  private static final String[] TPL_NAMA = {"Bebas", "Edukasi", "Cerita pendek", "Promosi", "Berita", "Motivasi",
+      "Fakta unik", "Tips cepat", "Kisah sejarah"};
+  private static final String[] TPL_NILAI = {"umum", "edukasi", "cerita", "promosi", "berita", "motivasi",
+      "fakta", "tips", "sejarah"};
   private static final String[] CONTOH = {
       "Contoh topik: sehari di pasar tradisional Makassar saat pagi",
       "Contoh topik: cara kerja panel surya untuk pemula",
       "Contoh topik: nelayan tua dan ikan terakhir di perairan Selayar",
       "Contoh topik: promosi kopi susu gula aren dari kedai lokal",
       "Contoh topik: festival layang-layang di pantai Losari",
-      "Contoh topik: bangkit setelah gagal ujian, mulai lagi hari ini"};
-  private static final int[] GAYA_TEMPLATE = {-1, 1, 0, 3, 1, 0};   // indeks chip gaya; -1 = tidak diubah
+      "Contoh topik: bangkit setelah gagal ujian, mulai lagi hari ini",
+      "Contoh topik: 5 fakta unik tentang gurita yang jarang diketahui",
+      "Contoh topik: 3 tips hemat listrik di rumah tanpa alat mahal",
+      "Contoh topik: kisah Pelabuhan Sunda Kelapa dari masa kerajaan sampai sekarang"};
+  private static final int[] GAYA_TEMPLATE = {-1, 1, 0, 3, 1, 0, 4, 3, 2};   // indeks chip gaya; -1 = tidak diubah
+  private static final String[] TPL_ASPEK = {null, "16:9", "16:9", "9:16", "16:9", "9:16", "9:16", "9:16", "16:9"};
+  private static final String[] TPL_DURASI = {null, "30", "60", "30", "30", "30", "30", "30", "60"};   // nilai chip cDur
+  private static final String[] TPL_SUARA = {null, "wanita", "auto", "ceria", "pria", "berat", "ceria", "wanita", "berat"};
+  // Huruf = pilihan yang DINYALAKAN: m musik latar, a suara suasana, k kartu judul/penutup, s subtitel. null = tidak diubah.
+  private static final String[] TPL_OPSI = {null, "mks", "maks", "mks", "ks", "mks", "ms", "ms", "maks"};
 
   // proyek dan hasil terakhir bertahan selama proses aplikasi hidup (layar boleh dibuat ulang)
   private static VideoAi.Proyek proyekAktif;
@@ -124,9 +139,7 @@ public class VideoAiActivity extends Activity {
     btnProyek.setBackgroundColor(CHIP);
     btnProyek.setTextColor(TXT);
 
-    cGenre = chips(root, "Template (mengatur nada naskah dan gaya)",
-        new String[]{"Bebas", "Edukasi", "Cerita pendek", "Promosi", "Berita", "Motivasi"},
-        new String[]{"umum", "edukasi", "cerita", "promosi", "berita", "motivasi"}, 0);
+    cGenre = chips(root, "Template (mengatur nada naskah, gaya, rasio, durasi, dan suara)", TPL_NAMA, TPL_NILAI, 0);
 
     input = new EditText(this);
     input.setHint(CONTOH[0]);
@@ -139,6 +152,17 @@ public class VideoAiActivity extends Activity {
     input.setBackgroundColor(PANEL);
     input.setPadding(dp(14), dp(14), dp(14), dp(14));
     root.addView(input, lp(-1, -2, 12, 0));
+
+    // Tombol kecil: isi kotak topik dengan contoh dari template yang sedang dipilih (boleh disunting).
+    TextView btnContoh = text("ISI CONTOH TOPIK", 13, true, TXT);
+    btnContoh.setGravity(Gravity.CENTER);
+    btnContoh.setBackgroundColor(CHIP);
+    btnContoh.setOnClickListener(v -> {
+      String c = CONTOH[Math.max(0, Math.min(cGenre.sel, CONTOH.length - 1))];
+      input.setText(c.replaceFirst("^Contoh topik:\\s*", ""));
+      input.setSelection(input.getText().length());
+    });
+    root.addView(btnContoh, lp(-1, dp(44), 8, 0));
 
     cbAi = check(root, "Lengkapi & rapikan dengan AI (matikan: tiap baris dipakai persis)", true);
     cbSuara = check(root, "Suara narasi", true);
@@ -315,11 +339,27 @@ public class VideoAiActivity extends Activity {
     return 0;
   }
 
-  /** Template: ganti contoh topik dan (jika ada) gaya visual yang cocok. */
+  /**
+   * Template: ganti contoh topik, lalu terapkan paketnya (gaya visual, rasio, durasi, suara narator, pilihan suara/kartu).
+   * Hanya dipanggil saat pengguna mengetuk chip; membuka proyek lama tidak menimpa pengaturannya.
+   * Isi kotak topik yang sudah diketik tidak disentuh, hanya petunjuknya.
+   */
   private void terapkanTemplate() {
     int i = cGenre.sel;
+    if (i < 0 || i >= CONTOH.length) return;
     input.setHint(CONTOH[i]);
     if (GAYA_TEMPLATE[i] >= 0) cGaya.select(GAYA_TEMPLATE[i], false);
+    if (TPL_ASPEK[i] != null) cAsp.pilihNilai(TPL_ASPEK[i]);
+    if (TPL_DURASI[i] != null) cDur.pilihNilai(TPL_DURASI[i]);
+    if (TPL_SUARA[i] != null) cVoice.pilihNilai(TPL_SUARA[i]);
+    String o = TPL_OPSI[i];
+    if (o != null) {
+      cbMusik.setChecked(o.indexOf('m') >= 0);
+      cbAmbien.setChecked(o.indexOf('a') >= 0);
+      cbKartu.setChecked(o.indexOf('k') >= 0);
+      cbSub.setChecked(o.indexOf('s') >= 0);
+    }
+    perbaruiDukungan();   // rasio berubah: segarkan resolusi yang didukung
   }
 
   private void perbaruiDukungan() {
