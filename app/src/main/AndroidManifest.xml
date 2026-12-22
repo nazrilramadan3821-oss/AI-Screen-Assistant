@@ -95,6 +95,15 @@
     <activity android:name=".GitHubActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
     <activity android:name=".GameSayaActivity" android:exported="false" />
     <activity android:name=".PratinjauGameActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <activity
+            android:name=".ClaudeKeyActivity"
+            android:exported="true"
+            android:label="Pengaturan Claude">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <service android:name=".VideoAiService" android:exported="false" android:foregroundServiceType="dataSync"/>
         <service
         android:name="com.nazril.asisten.FloatingWindowService"
