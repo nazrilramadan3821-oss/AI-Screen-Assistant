@@ -2,7 +2,7 @@
     <string name="terminal_title">Terminal</string>
     <string name="terminal_mode_app">Aplikasi</string>
     <string name="terminal_mode_termux">Termux</string>
-    <string name="terminal_command_hint">Ketik perintah, misalnya pwd atau ls</string>
+    <string name="terminal_command_hint">Masukkan perintah, misalnya pwd atau ls</string>
     <string name="terminal_run">Jalankan</string>
     <string name="terminal_stop">Hentikan</string>
     <string name="terminal_clear">Bersihkan</string>
@@ -23,8 +23,11 @@
     <string name="terminal_ai_command_cancel">Batal</string>
     <string name="terminal_ai_command_empty">Tulis dulu apa yang mau dilakukan.</string>
     <string name="terminal_ai_command_too_long">Permintaan terlalu panjang (maksimal %1$d karakter).</string>
-    <string name="terminal_termux_guide">Panduan Termux</string>
-    <string name="terminal_start_message">Terminal aplikasi. Perintah dijalankan di ruang aplikasi ini, bukan di Termux.\nFolder: %1$s\nKetik help untuk melihat bantuan.\n\n</string>
+    <string name="terminal_termux_guide">Panduan Terminal dan Termux</string>
+    <string name="terminal_start_message">Terminal aplikasi. Perintah dijalankan di ruang aplikasi ini, bukan di Termux.\nDirektori: %1$s\nKetik perintah help untuk melihat bantuan.\n\n</string>
+    <string name="terminal_stdout_label">Keluaran standar:\n</string>
+    <string name="terminal_stderr_label">Keluaran kesalahan:\n</string>
+    <string name="terminal_stream_failed">Gagal membaca keluaran perintah: %1$s\n</string>
     <string name="terminal_termux_no_result">[Termux tidak mengirimkan data hasil.]\n</string>
     <string name="terminal_termux_finished">[Termux selesai dengan kode %1$d]\n</string>
     <string name="terminal_stopped">[Proses dihentikan]\n</string>
