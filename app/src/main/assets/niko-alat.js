@@ -866,7 +866,7 @@ function galeriKirim(h){
     if(KODE_LINK.test(k)){info.textContent='Yang kamu tempel adalah link, bukan kode HTML. Di GitHub ketuk 📋 Salin kode HTML game, lalu tempel di kotak kode.';return}
     if(k.length<200){info.textContent='Tempel dulu kode HTML game-nya.';return}
     if(fileLuar(k)){info.textContent=catatanKode(k);return}
-    if(k.length>400000){info.textContent='Kode terlalu besar (maks. 400 ribu karakter).';return}
+    if(k.length>1900000){info.textContent='Kode terlalu besar (maks. sekitar 1,9 MB).';return}
     yakin('Kirim game ini ke galeri? Kodenya akan diperiksa admin dan hanya boleh berisi game, tanpa konten berbahaya atau tidak pantas.','Kirim').then(function(ya){
       if(!ya)return;
       ls.simpan(K_GALERI_NAMA,nama.value.trim());
@@ -885,7 +885,7 @@ function galeriKirim(h){
     var k=kode.value.trim();
     var sudah=!!(draf&&draf.teruji)&&k===String(draf.html||'').trim();
     // Kalau ada yang salah di formulir, proses kirim biasa yang menampilkan pesannya.
-    if(sudah||judul.value.trim().length<3||k.length<200||KODE_LINK.test(k)||fileLuar(k)||k.length>400000)return prosesKirim();
+    if(sudah||judul.value.trim().length<3||k.length<200||KODE_LINK.test(k)||fileLuar(k)||k.length>1900000)return prosesKirim();
     kirim.disabled=true;info.textContent='Menguji game... (butuh beberapa detik)';
     ujiGame(k).then(function(u){
       kirim.disabled=false;

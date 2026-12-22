@@ -762,7 +762,8 @@ const SEK=[
  ['terminal','Terminal',[
   {t:'Buka terminal di dalam aplikasi…',type:'btn',run:()=>{try{Android.bukaTerminal()}catch(e){}}}]],
  ['koneksi','Koneksi',[
-  {t:'Sambungkan GitHub, Netlify, dan baca halaman web…',type:'btn',run:()=>{try{Android.bukaKoneksi()}catch(e){}}}]],
+  {t:'Sambungkan GitHub, Netlify, dan baca halaman web…',type:'btn',run:()=>{try{Android.bukaKoneksi()}catch(e){}}},
+  {t:'Pengaturan Claude (otak asisten layar)…',type:'btn',run:()=>{try{Android.bukaClaude()}catch(e){}}}]],
  ['github','GitHub',[
   {t:'Buka GitHub: repo, kode, dan Pages…',type:'btn',run:()=>{try{Android.bukaGithub()}catch(e){}}}]],
   ['privasi','Mode Privasi',[
