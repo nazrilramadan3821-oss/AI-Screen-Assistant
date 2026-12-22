@@ -11,5 +11,6 @@ Dibuat dengan AI Screen Assistant. Sudut pandang orang ketiga, musuh dengan kece
 Edit `game-config.js` (judul, cerita, musuh, tema, misi). Mesinnya ada di `niko-rpg.js`.
 
 ## Judul menentukan permainan
-- Judul menyebut tempat (gurun, salju, hutan, desa, gua, kastil, rawa): seluruh peta memakai tempat itu.
+- Judul menyebut tempat (gurun, salju, hutan, gua, kastil, rawa): seluruh peta memakai tempat itu.
 - Judul memuat "lari", "dikejar", "kejaran", atau "kabur": mode lari (satu jalan, kadang bercabang, penuh rintangan). Atau set `mode: 'lari'` / `mode: 'rpg'` di `game-config.js`.
+- Tiap wilayah bioma punya desa berpagar; sebagian punya kerajaan besar atau kastil kecil. Peta mini ada di kanan atas (ketuk untuk memperbesar).
