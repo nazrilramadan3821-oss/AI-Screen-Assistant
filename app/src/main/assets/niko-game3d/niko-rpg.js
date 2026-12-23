@@ -277,6 +277,10 @@
       var rw = new THREE.Color(warna(tb.tanah, '#5a9a44')).multiplyScalar(0.92).getHex(), rw2 = new THREE.Color(warna(tb.tanah2, '#5a9a44')).multiplyScalar(1.12).getHex();
       L('rumput', function () { return new THREE.ConeGeometry(0.3, 0.5, 5); }, rw, 110, function (s) { return { x: s, y: s * 0.8, z: s, h: 0.2 * s, maxH: 9 }; });
       L('rumput2', function () { return new THREE.ConeGeometry(0.22, 0.35, 5); }, rw2, 90, function (s) { return { x: s, y: s * 0.8, z: s, h: 0.14 * s, maxH: 9 }; });
+    } else if (bm === 'salju') {
+      L('rumputSalju', function () { return new THREE.ConeGeometry(0.26, 0.55, 5); }, 0x7fb0dc, 90, function (s) { return { x: s, y: s * 0.8, z: s, h: 0.22 * s, maxH: 9 }; });
+    } else if (bm === 'gurun') {
+      L('semakGurun', function () { return new THREE.ConeGeometry(0.28, 0.45, 5); }, 0x9c8a4a, 40, function (s) { return { x: s, y: s * 0.8, z: s, h: 0.18 * s, maxH: 9 }; });
     }
     rng = simpan; sarangKini = null; pemukimanKini = null; dunia.add(g);
     if (pk) bangunPemukiman(g, pk);
@@ -605,18 +609,70 @@
     if (g.userData.pemukiman) { g.userData.pemukiman.traverse(function (o) { if (o.isMesh && o.geometry !== geoKotak && (o.userData.milik || (o.geometry.type === 'BufferGeometry' || o.geometry.type === 'CircleGeometry'))) o.geometry.dispose(); }); warga = warga.filter(function (w) { if (w.k !== g.userData.key) return true; if (w.gelEl) w.gelEl.remove(); return false; }); }
     PENGHALANG = PENGHALANG.filter(function (q) { return q.k !== g.userData.key; }); dunia.remove(g);
   }
+  // ---------- tekstur tanah: rumput + bercak tanah, gurun, salju (rumput biru + batu kecil), batu halus; atlas 2x2 tanpa sambungan ----------
+  var TILE_BIOM = { hutan: 0, desa: 0, rawa: 0, gurun: 1, salju: 2, gua: 3, kastil: 3 }, TILE_K = [1.25, 1.12, 1.08, 1.12], atlasTex = null;
+  function buatAtlas() {
+    var TS = 192, PAD = 32, CS = 256, atlas = document.createElement('canvas'), ac, sd = 7, tl;
+    atlas.width = atlas.height = CS * 2; ac = atlas.getContext('2d');
+    function ac1() { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }
+    function lat(seed, ix, iy, per) { ix = ((ix % per) + per) % per; iy = ((iy % per) + per) % per; var h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+    function nz(seed, x, y, per) {
+      var x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, a, b, c, d; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      a = lat(seed, x0, y0, per); b = lat(seed, x0 + 1, y0, per); c = lat(seed, x0, y0 + 1, per); d = lat(seed, x0 + 1, y0 + 1, per);
+      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    }
+    function fb(seed, u, v, per, oct) { var s = 0, a = 1, n = 0, f = 1, i; for (i = 0; i < oct; i++) { s += nz(seed + i * 7, u * f, v * f, per * f) * a; n += a; a *= 0.5; f *= 2; } return s / n; }
+    function ulang(c, fn) { for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) fn(dx * TS, dy * TS); }
+    function dasar(fnLum) {
+      var c = document.createElement('canvas'); c.width = c.height = TS; var x = c.getContext('2d'), im = x.createImageData(TS, TS), px, py, l, i;
+      for (py = 0; py < TS; py++) for (px = 0; px < TS; px++) { l = fnLum(px / TS * 4, py / TS * 4); i = (py * TS + px) * 4; im.data[i] = Math.min(255, l[0]); im.data[i + 1] = Math.min(255, l[1]); im.data[i + 2] = Math.min(255, l[2]); im.data[i + 3] = 255; }
+      x.putImageData(im, 0, 0); return [c, x];
+    }
+    function goresan(c, x, n, pj, warna, lw) { for (var i = 0; i < n; i++) { var px = ac1() * TS, py = ac1() * TS, l = pj[0] + ac1() * pj[1], dx = (ac1() - 0.5) * 3; x.strokeStyle = warna(); x.lineWidth = lw + ac1() * 0.6; ulang(c, function (ox, oy) { x.beginPath(); x.moveTo(px + ox, py + oy); x.lineTo(px + ox + dx, py + oy - l); x.stroke(); }); } }
+    function bercak(c, x, n, rmin, rmax, rgb, a0) { for (var i = 0; i < n; i++) { var px = ac1() * TS, py = ac1() * TS, r = rmin + ac1() * (rmax - rmin); ulang(c, function (ox, oy) { var g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r); g.addColorStop(0, 'rgba(' + rgb + ',' + a0 + ')'); g.addColorStop(0.7, 'rgba(' + rgb + ',' + (a0 * 0.5) + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); x.fillStyle = g; x.fillRect(px + ox - r, py + oy - r, r * 2, r * 2); }); } }
+    var tiles = [], t;
+    // 0 rumput: lapisan hijau berbintik, helai daun, bercak tanah cokelat
+    t = dasar(function (u, v) { var b = fb(11, u, v, 4, 4) * 0.75 + fb(23, u * 3, v * 3, 12, 3) * 0.25, l = (0.58 + b * 0.5) * 255; return [l * 0.97, l, l * 0.9]; });
+    bercak(t[0], t[1], 5, 14, 30, '235,105,55', 0.8); bercak(t[0], t[1], 7, 5, 11, '200,90,50', 0.7);
+    goresan(t[0], t[1], 900, [2, 5], function () { var s = ac1(); return s < 0.5 ? 'rgba(255,255,230,' + (0.25 + ac1() * 0.3) + ')' : 'rgba(40,70,30,' + (0.25 + ac1() * 0.3) + ')'; }, 0.8);
+    tiles.push(t[0]);
+    // 1 gurun: riak pasir, butir, kerikil
+    t = dasar(function (u, v) { var rp = Math.sin((u / 4 * 5 + fb(31, u * 0.5, v * 0.5, 2, 3) * 0.35) * 6.2832) * 0.5 + 0.5, l = (0.68 + fb(47, u, v, 4, 4) * 0.2 + rp * 0.16) * 255; return [l, l * 0.98, l * 0.94]; });
+    for (var k = 0; k < 1400; k++) { t[1].fillStyle = ac1() < 0.5 ? 'rgba(120,90,50,0.3)' : 'rgba(255,245,215,0.4)'; t[1].fillRect(ac1() * TS, ac1() * TS, 1, 1); }
+    for (k = 0; k < 26; k++) { var qx = ac1() * TS, qy = ac1() * TS, qr = 1 + ac1() * 2.2; ulang(t[0], function (ox, oy) { t[1].fillStyle = 'rgba(110,85,55,0.55)'; t[1].beginPath(); t[1].ellipse(qx + ox, qy + oy, qr * 1.3, qr, 0, 0, 6.3); t[1].fill(); t[1].fillStyle = 'rgba(255,240,210,0.35)'; t[1].fillRect(qx + ox - qr * 0.6, qy + oy - qr, qr, 1); }); }
+    tiles.push(t[0]);
+    // 2 salju: putih kebiruan, rumput biru, batu kecil
+    t = dasar(function (u, v) { var l = (0.82 + fb(61, u, v, 4, 5) * 0.2 + fb(73, u * 4, v * 4, 16, 2) * 0.08) * 255; return [l * 0.96, l * 0.99, l]; });
+    bercak(t[0], t[1], 10, 10, 26, '120,165,230', 0.45);
+    goresan(t[0], t[1], 260, [3, 6], function () { return 'rgba(' + (60 + ((ac1() * 40) | 0)) + ',' + (120 + ((ac1() * 50) | 0)) + ',215,' + (0.45 + ac1() * 0.3) + ')'; }, 1.1);
+    for (k = 0; k < 7; k++) { var sx = ac1() * TS, sy = ac1() * TS, sr = 3 + ac1() * 4; ulang(t[0], function (ox, oy) { t[1].fillStyle = 'rgba(90,96,110,0.85)'; t[1].beginPath(); t[1].ellipse(sx + ox, sy + oy, sr * 1.3, sr, 0, 0, 6.3); t[1].fill(); t[1].fillStyle = 'rgba(210,218,232,0.8)'; t[1].beginPath(); t[1].ellipse(sx + ox - sr * 0.2, sy + oy - sr * 0.3, sr * 0.8, sr * 0.45, 0, 0, 6.3); t[1].fill(); }); }
+    for (k = 0; k < 160; k++) { t[1].fillStyle = 'rgba(255,255,255,0.9)'; t[1].fillRect(ac1() * TS, ac1() * TS, 1.3, 1.3); }
+    tiles.push(t[0]);
+    // 3 batu halus (gua, kastil, jalan kota, lereng terjal): retakan tipis
+    t = dasar(function (u, v) { var l = (0.74 + fb(89, u, v, 4, 4) * 0.28) * 255; return [l, l * 0.98, l * 0.95]; });
+    t[1].strokeStyle = 'rgba(30,30,35,0.4)'; t[1].lineWidth = 1;
+    for (k = 0; k < 14; k++) { var cx = ac1() * TS, cy = ac1() * TS, seg = []; for (var j = 0; j < 6; j++) { cx += (ac1() - 0.5) * 40; cy += (ac1() - 0.5) * 40; seg.push([cx, cy]); } (function (sg) { ulang(t[0], function (ox, oy) { t[1].beginPath(); t[1].moveTo(sg[0][0] + ox, sg[0][1] + oy); for (var q = 1; q < sg.length; q++) t[1].lineTo(sg[q][0] + ox, sg[q][1] + oy); t[1].stroke(); }); })(seg); }
+    tiles.push(t[0]);
+    for (var n = 0; n < 4; n++) {
+      var tx = n % 2, ty = n >> 1; ac.save(); ac.beginPath(); ac.rect(tx * CS, ty * CS, CS, CS); ac.clip();
+      for (var ox = -1; ox <= 1; ox++) for (var oy = -1; oy <= 1; oy++) ac.drawImage(tiles[n], tx * CS + PAD + ox * TS, ty * CS + PAD + oy * TS);
+      ac.restore();
+    }
+    var tex = new THREE.CanvasTexture(atlas); tex.anisotropy = 4; return tex;
+  }
   function buatTanah() {
     var n = SPAN * SPAN * 6, gm = new THREE.BufferGeometry();
     gm.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     gm.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     gm.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    tanahMesh = new THREE.Mesh(gm, new THREE.MeshLambertMaterial({ vertexColors: true })); tanahMesh.frustumCulled = false; scene.add(tanahMesh);
+    gm.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); atlasTex = atlasTex || buatAtlas();
+    tanahMesh = new THREE.Mesh(gm, new THREE.MeshLambertMaterial({ vertexColors: true, map: atlasTex })); tanahMesh.frustumCulled = false; scene.add(tanahMesh);
   }
   var HG = new Float32Array((SPAN + 1) * (SPAN + 1));
   function warnaiTanah(px, pz) {
     var sx = Math.round(px / GRID), sz = Math.round(pz / GRID); if (sx === tcx && sz === tcz) return; tcx = sx; tcz = sz;
     tanahMesh.position.set(sx * GRID, 0, sz * GRID);
-    var pos = tanahMesh.geometry.attributes.position, pa = pos.array, col = tanahMesh.geometry.attributes.color, arr = col.array, half = SPAN * GRID / 2, W = SPAN + 1, ix, iz, wx, wz, c, q = 0, p = 0;
+    var uvA = tanahMesh.geometry.attributes.uv, ua = uvA.array, uq = 0, pos = tanahMesh.geometry.attributes.position, pa = pos.array, col = tanahMesh.geometry.attributes.color, arr = col.array, half = SPAN * GRID / 2, W = SPAN + 1, ix, iz, wx, wz, c, q = 0, p = 0;
     for (iz = 0; iz <= SPAN; iz++) for (ix = 0; ix <= SPAN; ix++) HG[iz * W + ix] = tinggiDi(sx * GRID - half + ix * GRID, sz * GRID - half + iz * GRID);
     function titik(a, b) { pa[p++] = -half + a * GRID; pa[p++] = HG[b * W + a]; pa[p++] = -half + b * GRID; }
     for (iz = 0; iz < SPAN; iz++) for (ix = 0; ix < SPAN; ix++) {
@@ -636,9 +692,16 @@
         r += (0.46 - r) * tr; g += (0.45 - g) * tr; b += (0.48 - b) * tr;
         r += (0.95 - r) * tsal; g += (0.97 - g) * tsal; b += (1 - b) * tsal;
       }
-      for (var v = 0; v < 6; v++) { arr[q++] = r; arr[q++] = g; arr[q++] = b; }
+      var tl = kt ? 3 : (TILE_BIOM[bmC] || 0), tk, pi_ = gi & 1, pj_ = gj & 1, fu = nilai2(gi >> 1, (gj >> 1) + 5000) < 0.5, fv = nilai2((gi >> 1) + 9000, gj >> 1) < 0.5, cn = [0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1], su, sv, w6;
+      if (!kt) { if (tsal > 0.5) tl = 2; else if (tr > 0.6) tl = 3; }
+      tk = TILE_K[tl]; r *= tk; g *= tk; b *= tk;
+      for (var v = 0; v < 6; v++) {
+        arr[q++] = r; arr[q++] = g; arr[q++] = b;
+        su = (pi_ + cn[v * 2]) / 2; sv = (pj_ + cn[v * 2 + 1]) / 2; if (fu) su = 1 - su; if (fv) sv = 1 - sv;
+        ua[uq++] = ((tl & 1) * 256 + 32 + 192 * su) / 512; ua[uq++] = 1 - ((tl >> 1) * 256 + 32 + 192 * sv) / 512;
+      }
     }
-    pos.needsUpdate = true; col.needsUpdate = true; tanahMesh.geometry.computeVertexNormals();
+    uvA.needsUpdate = true; pos.needsUpdate = true; col.needsUpdate = true; tanahMesh.geometry.computeVertexNormals();
   }
   function perbaruiDunia(paksa) {
     if (dg) return;
