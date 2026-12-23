@@ -83,7 +83,6 @@
   }
   // ---------- 10 bos besar: model 3D rinci, dibuat ringan untuk HP ----------
   var BOS_BARU = [
-    { nama: 'Naga Api', warna: '#b91c1c', bentuk: 'naga', pola: 'tembak', ukuran: 2.7, kecepatan: 3.4, anak: ['Anak Naga', '#dc2626', 'naga', 'api'] },
     { nama: 'Raja Kraken', warna: '#6b21a8', bentuk: 'ular', pola: 'panggil', ukuran: 2.6, kecepatan: 3.0, anak: ['Tentakel Liar', '#7e22ce', 'ular', ''] },
     { nama: 'Raksasa Golem', warna: '#78716c', bentuk: 'golem', pola: 'banting', ukuran: 2.6, kecepatan: 2.7, anak: ['Golem Kerikil', '#8a827a', 'golem', ''] },
     { nama: 'Raja Iblis', warna: '#9f1239', bentuk: 'manusia', pola: 'terjang', ukuran: 2.6, kecepatan: 3.8, anak: ['Prajurit Iblis', '#be123c', 'manusia', 'tanduk'] },
@@ -92,7 +91,16 @@
     { nama: 'Ratu Laba-laba', warna: '#4a0d2e', bentuk: 'laba', pola: 'panggil', ukuran: 2.3, kecepatan: 4.1, anak: ['Anak Laba-laba', '#581c3c', 'laba', ''] },
     { nama: 'Titan Es', warna: '#7dd3fc', bentuk: 'golem', pola: 'tembak', ukuran: 2.7, kecepatan: 2.9, anak: ['Serpihan Es', '#9ec5e6', 'golem', 'es'] },
     { nama: 'Monster Lava', warna: '#c2410c', bentuk: 'golem', pola: 'banting', ukuran: 2.7, kecepatan: 2.8, anak: ['Bara Hidup', '#ea580c', 'slime', 'api'] },
-    { nama: 'Penguasa Bayangan', warna: '#7e22ce', bentuk: 'hantu', pola: 'tembak', ukuran: 2.7, kecepatan: 3.3, anak: ['Bayangan Kecil', '#4c1d95', 'hantu', ''] }
+    { nama: 'Penguasa Bayangan', warna: '#7e22ce', bentuk: 'hantu', pola: 'tembak', ukuran: 2.7, kecepatan: 3.3, anak: ['Bayangan Kecil', '#4c1d95', 'hantu', ''] },
+    { nama: 'Naga Blok', warna: '#aa2222', bentuk: 'naga', pola: 'tembak', ukuran: 2.7, kecepatan: 3.4, anak: ['Anak Naga', '#dc2626', 'naga', 'api'] },
+    { nama: 'Kimera', warna: '#cc8822', bentuk: 'golem', pola: 'terjang', ukuran: 2.6, kecepatan: 3.9, anak: ['Anak Kimera', '#a16207', 'serigala', ''] },
+    { nama: 'Griffin', warna: '#ddddcc', bentuk: 'golem', pola: 'terjang', ukuran: 2.6, kecepatan: 4.0, anak: ['Elang Muda', '#a8a29e', 'kelelawar', ''] },
+    { nama: 'Hydra', warna: '#228844', bentuk: 'golem', pola: 'tembak', ukuran: 2.7, kecepatan: 3.0, anak: ['Ular Rawa', '#15803d', 'ular', ''] },
+    { nama: 'Raja Tengkorak', warna: '#eeeedd', bentuk: 'manusia', pola: 'panggil', ukuran: 2.6, kecepatan: 3.2, anak: ['Prajurit Tulang', '#d6d3c4', 'manusia', 'tulang'] },
+    { nama: 'Lich', warna: '#aa44ff', bentuk: 'hantu', pola: 'tembak', ukuran: 2.6, kecepatan: 3.2, anak: ['Hantu Pelayan', '#a78bfa', 'hantu', ''] },
+    { nama: 'Cyclops', warna: '#88aa44', bentuk: 'golem', pola: 'banting', ukuran: 2.7, kecepatan: 2.9, anak: ['Goblin Pengawal', '#65a30d', 'manusia', 'goblin'] },
+    { nama: 'Minotaur', warna: '#4a2a1a', bentuk: 'manusia', pola: 'terjang', ukuran: 2.6, kecepatan: 3.8, anak: ['Prajurit Banteng', '#7c2d12', 'manusia', 'tanduk'] },
+    { nama: 'Manusia Serigala', warna: '#4a2a1a', bentuk: 'serigala', pola: 'terjang', ukuran: 2.6, kecepatan: 4.2, anak: ['Serigala Buas', '#44403c', 'serigala', ''] }
   ];
   var rakitBos = (function (T) {
     var gudang = {}, bahanIni = {}, X = {}, k;
@@ -729,7 +737,572 @@
       };
       return g;
     }
-    return [buildDragon, buildKraken, buildGolem, buildDemon, buildReaper, buildSlime, buildSpider, buildIce, buildLava, buildShadow];
+    // ----- 10 model bos blok (dari demo pengguna): hanya kotak, ringan -----
+    function box(p, w, h, d, m, x, y, z, rx, ry, rz) { var q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); p.add(q); return q; }
+    function blok(fn) { return function () { var g = fn(); if (!g.userData.animate) g.userData.animate = function () {}; return g; }; }
+    function bBlokNaga() {
+      var g = new THREE.Group();
+      var scaleM = mat(0xaa2222, { roughness: 0.6 });
+      var darkM = mat(0x440000);
+      var bellyM = mat(0xffaa44);
+      var glowM = glow(0xffdd00, 2.5);
+      var fireM = glow(0xff5500, 3);
+    
+      box(g, 1.4, 1.2, 2, scaleM, 0, 1, 0);
+      box(g, 1, 0.4, 1.8, bellyM, 0, 0.4, 0);
+      box(g, 0.9, 0.8, 0.9, scaleM, 0, 2, 0.9);
+      box(g, 0.9, 0.8, 0.7, scaleM, 0, 2.6, 1.5);
+      box(g, 1, 0.8, 1, scaleM, 0, 3.1, 2.1);
+      box(g, 0.7, 0.5, 0.7, scaleM, 0, 3, 2.8);
+      box(g, 0.15, 0.15, 0.15, fireM, -0.2, 3.1, 3.15);
+      box(g, 0.15, 0.15, 0.15, fireM, 0.2, 3.1, 3.15);
+      box(g, 0.2, 0.15, 0.05, glowM, -0.3, 3.3, 2.65);
+      box(g, 0.2, 0.15, 0.05, glowM, 0.3, 3.3, 2.65);
+      box(g, 0.65, 0.2, 0.65, darkM, 0, 2.75, 2.75);
+      for (var i = 0; i < 3; i++) {
+        box(g, 0.08, 0.15, 0.08, mat(0xffffff), -0.2 + i * 0.2, 2.8, 3.05);
+      }
+      for (var s of [-1, 1]) {
+        box(g, 0.15, 0.3, 0.15, darkM, s * 0.35, 3.6, 2.2, 0, 0, -s * 0.3);
+        box(g, 0.12, 0.3, 0.12, darkM, s * 0.5, 3.85, 2.1, 0, 0, -s * 0.5);
+        box(g, 0.1, 0.25, 0.1, darkM, s * 0.6, 4.1, 2.0, 0, 0, -s * 0.7);
+      }
+      for (var s of [-1, 1]) {
+        box(g, 1.5, 0.15, 0.9, darkM, s * 1.1, 1.8, 0);
+        box(g, 1.2, 0.15, 0.6, darkM, s * 1.9, 1.5, -0.3);
+        box(g, 0.8, 0.15, 0.5, darkM, s * 2.5, 1.2, -0.5);
+      }
+      box(g, 0.9, 0.9, 0.8, scaleM, 0, 0.9, -1.4);
+      box(g, 0.7, 0.7, 0.7, scaleM, 0, 0.7, -2.2);
+      box(g, 0.55, 0.55, 0.6, scaleM, 0, 0.5, -2.9);
+      box(g, 0.4, 0.4, 0.5, scaleM, 0, 0.3, -3.5);
+      box(g, 0.3, 0.3, 0.6, darkM, 0, 0.2, -4.1, 0.5);
+      for (var i = 0; i < 5; i++) {
+        box(g, 0.15, 0.35, 0.15, darkM, 0, 1.65 + (i % 2) * 0.1, 0.6 - i * 0.5, 0, 0, 0.4);
+      }
+      var legPos = [[-0.7, 0.5, 0.5], [0.7, 0.5, 0.5], [-0.7, 0.5, -0.7], [0.7, 0.5, -0.7]];
+      for (var [x, y, z] of legPos) {
+        box(g, 0.5, 0.6, 0.5, scaleM, x, -0.1, z);
+        box(g, 0.4, 0.5, 0.5, darkM, x, -0.6, z + 0.1);
+        box(g, 0.5, 0.25, 0.7, darkM, x, -1, z + 0.2);
+        for (var c = -1; c <= 1; c++) {
+          box(g, 0.08, 0.15, 0.2, mat(0x0a0a0a), x + c * 0.15, -1.1, z + 0.55);
+        }
+      }
+      return g;
+    }
+    function bBlokKimera() {
+      var g = new THREE.Group();
+      var lionM = mat(0xcc8822, { roughness: 0.85 });
+      var lionD = mat(0x885511, { roughness: 0.9 });
+      var goatM = mat(0xddddcc, { roughness: 0.8 });
+      var snakeM = mat(0x22aa22, { roughness: 0.5, emissive: 0x002200, emissiveIntensity: 0.4 });
+      var hornM = mat(0x1a1a1a);
+      var maneM = mat(0x552200);
+      var eyeM = glow(0xffdd00, 2.5);
+      var glowM = glow(0xff8800, 3);
+      var darkM = mat(0x0a0a0a);
+      var whiteM = mat(0xffffff);
+    
+      box(g, 1.4, 1.2, 2.5, lionM, 0, 0, 0);
+      box(g, 1.2, 0.9, 2, lionD, 0, -0.2, -0.2);
+    
+      for (var i = 0; i < 8; i++) {
+        var a = (i / 8) * Math.PI * 2;
+        box(g, 0.35, 0.35, 0.35, maneM, Math.cos(a) * 0.75, 0.4 + Math.sin(a) * 0.55, 1.35);
+      }
+    
+      box(g, 1, 0.9, 0.9, lionM, 0, 0.3, 1.6);
+      box(g, 0.6, 0.5, 0.5, lionM, 0, 0.2, 2.2);
+      box(g, 0.3, 0.2, 0.15, darkM, 0, 0.4, 2.4);
+      box(g, 0.15, 0.1, 0.1, eyeM, -0.25, 0.5, 2.05);
+      box(g, 0.15, 0.1, 0.1, eyeM, 0.25, 0.5, 2.05);
+      box(g, 0.1, 0.15, 0.1, whiteM, -0.15, 0.05, 2.4);
+      box(g, 0.1, 0.15, 0.1, whiteM, 0.15, 0.05, 2.4);
+      box(g, 0.3, 0.3, 0.2, lionM, -0.5, 0.8, 1.3);
+      box(g, 0.3, 0.3, 0.2, lionM, 0.5, 0.8, 1.3);
+    
+      // Goat head on back
+      box(g, 0.5, 0.6, 0.5, goatM, 0, 1.4, 0.3);
+      box(g, 0.6, 0.5, 0.7, goatM, 0, 1.9, 0.3);
+      box(g, 0.4, 0.3, 0.4, goatM, 0, 1.85, 0.75);
+      box(g, 0.15, 0.15, 0.1, darkM, -0.1, 2.0, 0.6);
+      box(g, 0.15, 0.15, 0.1, darkM, 0.1, 2.0, 0.6);
+      box(g, 0.15, 0.4, 0.15, hornM, -0.25, 2.3, 0.3, 0, 0, 0.4);
+      box(g, 0.12, 0.35, 0.12, hornM, -0.4, 2.55, 0.3, 0, 0, 0.7);
+      box(g, 0.1, 0.3, 0.1, hornM, -0.5, 2.8, 0.3, 0, 0, 1.0);
+      box(g, 0.15, 0.4, 0.15, hornM, 0.25, 2.3, 0.3, 0, 0, -0.4);
+      box(g, 0.12, 0.35, 0.12, hornM, 0.4, 2.55, 0.3, 0, 0, -0.7);
+      box(g, 0.1, 0.3, 0.1, hornM, 0.5, 2.8, 0.3, 0, 0, -1.0);
+      box(g, 0.2, 0.3, 0.15, goatM, 0, 1.55, 0.9);
+    
+      // Snake tail
+      box(g, 0.5, 0.5, 0.5, snakeM, 0, 0.2, -1.4);
+      box(g, 0.45, 0.45, 0.45, snakeM, 0.2, 0.4, -1.9);
+      box(g, 0.4, 0.4, 0.4, snakeM, 0.3, 0.7, -2.3);
+      box(g, 0.35, 0.35, 0.35, snakeM, 0.2, 1.0, -2.7);
+      box(g, 0.4, 0.4, 0.5, snakeM, 0, 1.3, -3.0);
+      box(g, 0.15, 0.1, 0.1, glowM, -0.15, 1.4, -2.7);
+      box(g, 0.15, 0.1, 0.1, glowM, 0.15, 1.4, -2.7);
+      box(g, 0.08, 0.08, 0.25, darkM, 0, 1.15, -2.55);
+      box(g, 0.08, 0.08, 0.25, darkM, -0.12, 1.1, -2.45);
+      box(g, 0.08, 0.08, 0.25, darkM, 0.12, 1.1, -2.45);
+    
+      var legPos = [[-0.7, 0.5], [0.7, 0.5], [-0.7, -0.8], [0.7, -0.8]];
+      for (var [x, z] of legPos) {
+        box(g, 0.5, 0.9, 0.5, lionM, x, -1.0, z);
+        box(g, 0.55, 0.25, 0.7, lionD, x, -1.5, z + 0.1);
+        for (var c = -1; c <= 1; c++) {
+          box(g, 0.1, 0.15, 0.2, whiteM, x + c * 0.15, -1.65, z + 0.4);
+        }
+      }
+      return g;
+    }
+    function bBlokGriffin() {
+      var g = new THREE.Group();
+      var lionM = mat(0xcc9933, { roughness: 0.85 });
+      var lionD = mat(0x885511, { roughness: 0.9 });
+      var eagleM = mat(0xddddcc, { roughness: 0.6 });
+      var eagleD = mat(0x886633);
+      var beakM = mat(0xffaa00, { roughness: 0.4, metalness: 0.5 });
+      var wingM = mat(0x442200, { roughness: 0.85 });
+      var wingM2 = mat(0x663300, { roughness: 0.85 });
+      var darkM = mat(0x0a0a0a);
+      var eyeM = glow(0xffaa00, 2.5);
+      var whiteM = mat(0xffffff);
+    
+      box(g, 1.3, 1.1, 2.4, lionM, 0, 0, 0);
+      box(g, 1.1, 0.8, 1.9, lionD, 0, -0.2, -0.2);
+    
+      box(g, 0.7, 0.7, 0.7, eagleM, 0, 0.9, 1.3);
+      box(g, 0.55, 0.55, 0.55, eagleM, 0, 1.5, 1.3);
+      box(g, 0.45, 0.45, 0.45, eagleM, 0, 2.0, 1.3);
+      box(g, 0.3, 0.25, 0.4, beakM, 0, 1.85, 1.65);
+      box(g, 0.25, 0.2, 0.35, beakM, 0, 1.65, 1.75);
+      box(g, 0.15, 0.15, 0.15, beakM, 0, 1.5, 1.85);
+      box(g, 0.15, 0.15, 0.1, eyeM, -0.25, 2.05, 1.55);
+      box(g, 0.15, 0.15, 0.1, eyeM, 0.25, 2.05, 1.55);
+      box(g, 0.2, 0.1, 0.05, darkM, -0.25, 2.15, 1.55);
+      box(g, 0.2, 0.1, 0.05, darkM, 0.25, 2.15, 1.55);
+      box(g, 0.2, 0.4, 0.15, eagleD, -0.35, 2.35, 1.2, 0, 0, 0.3);
+      box(g, 0.2, 0.4, 0.15, eagleD, 0.35, 2.35, 1.2, 0, 0, -0.3);
+      box(g, 0.6, 0.25, 0.3, eagleD, 0, 2.35, 1.3);
+    
+      for (var s of [-1, 1]) {
+        box(g, 0.3, 0.4, 2.5, wingM, s * 0.7, 1.2, 0.2);
+        box(g, 0.3, 0.4, 2.5, wingM2, s * 0.7, 1.6, 0.2);
+        box(g, 1.5, 0.15, 0.6, wingM, s * 1.4, 1.4, 0.6);
+        box(g, 1.5, 0.15, 0.6, wingM, s * 1.4, 1.4, 0);
+        box(g, 1.5, 0.15, 0.6, wingM, s * 1.4, 1.4, -0.6);
+        box(g, 1.2, 0.15, 0.4, wingM2, s * 2.2, 1.3, 0.5);
+        box(g, 1.2, 0.15, 0.4, wingM2, s * 2.2, 1.3, -0.1);
+        box(g, 1.2, 0.15, 0.4, wingM2, s * 2.2, 1.3, -0.7);
+      }
+    
+      for (var s of [-1, 1]) {
+        box(g, 0.4, 0.9, 0.4, eagleM, s * 0.6, -1.0, 0.9);
+        box(g, 0.45, 0.5, 0.45, eagleD, s * 0.6, -1.6, 0.9);
+        box(g, 0.4, 0.2, 0.5, beakM, s * 0.6, -1.9, 1.0);
+        for (var c = -1; c <= 1; c++) {
+          box(g, 0.1, 0.25, 0.1, beakM, s * 0.6 + c * 0.15, -2.0, 1.3);
+        }
+      }
+      for (var s of [-1, 1]) {
+        box(g, 0.5, 1.0, 0.5, lionM, s * 0.7, -1.0, -0.9);
+        box(g, 0.55, 0.3, 0.7, lionD, s * 0.7, -1.6, -0.8);
+        for (var c = -1; c <= 1; c++) {
+          box(g, 0.12, 0.18, 0.25, whiteM, s * 0.7 + c * 0.15, -1.75, -0.5);
+        }
+      }
+    
+      box(g, 0.4, 0.4, 0.5, lionM, 0, 0.2, -1.5);
+      box(g, 0.35, 0.35, 0.4, lionM, 0, 0.4, -2.0);
+      box(g, 0.3, 0.3, 0.4, lionD, 0, 0.7, -2.4);
+      box(g, 0.4, 0.5, 0.4, lionD, 0, 1.1, -2.6);
+      return g;
+    }
+    function bBlokHydra() {
+      var g = new THREE.Group();
+      var scaleM = mat(0x228844, { roughness: 0.5, metalness: 0.3 });
+      var scaleD = mat(0x114422, { roughness: 0.6 });
+      var bellyM = mat(0xccdd88, { roughness: 0.7 });
+      var darkM = mat(0x0a1a0a);
+      var eyeM = glow(0xffff00, 3);
+      var teethM = mat(0xffffff);
+    
+      box(g, 2, 1.2, 2.5, scaleM, 0, -0.5, 0);
+      box(g, 1.6, 0.5, 2, bellyM, 0, -1.1, 0);
+    
+      var legPos = [[-0.9, 0.8], [0.9, 0.8], [-0.9, -0.8], [0.9, -0.8]];
+      for (var [x, z] of legPos) {
+        box(g, 0.6, 1.0, 0.6, scaleM, x, -1.5, z);
+        box(g, 0.7, 0.3, 0.8, scaleD, x, -2.0, z + 0.1);
+        for (var c = -1; c <= 1; c++) {
+          box(g, 0.1, 0.15, 0.15, darkM, x + c * 0.15, -2.15, z + 0.5);
+        }
+      }
+    
+      box(g, 0.7, 0.6, 0.6, scaleM, 0, -0.3, -1.5);
+      box(g, 0.6, 0.5, 0.6, scaleM, 0.1, -0.1, -2.0);
+      box(g, 0.5, 0.45, 0.5, scaleM, 0.2, 0.2, -2.4);
+      box(g, 0.4, 0.4, 0.5, scaleD, 0.2, 0.5, -2.8);
+      box(g, 0.3, 0.3, 0.6, scaleD, 0.1, 0.7, -3.2, 0.4);
+    
+      var neckPositions = [-0.7, 0, 0.7];
+      neckPositions.forEach((nx, idx) => {
+        var tiltDir = idx === 0 ? -1 : (idx === 2 ? 1 : 0);
+        box(g, 0.55, 0.7, 0.55, scaleM, nx, 0.2, 0.6, 0, 0, tiltDir * 0.3);
+        box(g, 0.5, 0.6, 0.5, scaleM, nx + tiltDir * 0.25, 0.8, 0.85, 0, 0, tiltDir * 0.2);
+        box(g, 0.45, 0.6, 0.45, scaleM, nx + tiltDir * 0.45, 1.45, 1.15, 0, 0, tiltDir * 0.1);
+        var hx = nx + tiltDir * 0.55;
+        var hy = 1.85;
+        var hz = 1.45;
+        box(g, 0.55, 0.5, 0.7, scaleM, hx, hy, hz);
+        box(g, 0.45, 0.35, 0.5, scaleM, hx, hy - 0.15, hz + 0.5);
+        box(g, 0.4, 0.25, 0.6, darkM, hx, hy - 0.5, hz + 0.1);
+        for (var i = 0; i < 3; i++) {
+          box(g, 0.08, 0.15, 0.08, teethM, hx - 0.12 + i * 0.12, hy - 0.25, hz + 0.65);
+          box(g, 0.08, 0.15, 0.08, teethM, hx - 0.12 + i * 0.12, hy - 0.45, hz + 0.65, 0, 0, 3.14);
+        }
+        box(g, 0.12, 0.12, 0.1, eyeM, hx - 0.2, hy + 0.1, hz + 0.35);
+        box(g, 0.12, 0.12, 0.1, eyeM, hx + 0.2, hy + 0.1, hz + 0.35);
+        box(g, 0.12, 0.4, 0.12, darkM, hx - 0.15, hy + 0.35, hz - 0.1, 0, 0, 0.3);
+        box(g, 0.12, 0.4, 0.12, darkM, hx + 0.15, hy + 0.35, hz - 0.1, 0, 0, -0.3);
+      });
+    
+      for (var i = 0; i < 4; i++) {
+        box(g, 0.15, 0.4, 0.15, darkM, 0, 0.3 + (i % 2) * 0.1, 0.8 - i * 0.5, 0, 0, 0.3);
+      }
+      return g;
+    }
+    function bBlokGolem() {
+      var g = new THREE.Group();
+      var stoneM = mat(0x666666, { roughness: 0.95 });
+      var stoneD = mat(0x333333, { roughness: 0.95 });
+      var mossM = mat(0x2a5a2a, { roughness: 0.9 });
+      var glowM = glow(0xffaa00, 3);
+    
+      box(g, 2.5, 2, 1.5, stoneM, 0, 0.5, 0);
+      box(g, 1.2, 0.8, 0.05, stoneD, -0.6, 1.1, 0.75);
+      box(g, 1.2, 0.8, 0.05, stoneD, 0.6, 1.1, 0.75);
+      box(g, 1.2, 0.8, 0.05, stoneD, -0.6, 0.2, 0.75);
+      box(g, 1.2, 0.8, 0.05, stoneD, 0.6, 0.2, 0.75);
+      box(g, 1.8, 0.15, 0.05, mossM, 0, 1.6, 0.8);
+      box(g, 0.6, 0.15, 1.7, mossM, -1, 1.6, 0);
+      box(g, 1.5, 1.2, 1.3, stoneM, 0, 2.3, 0);
+      box(g, 0.3, 0.15, 0.05, glowM, -0.4, 2.5, 0.68);
+      box(g, 0.3, 0.15, 0.05, glowM, 0.4, 2.5, 0.68);
+      box(g, 0.8, 0.1, 0.05, glowM, 0, 2.0, 0.68);
+      for (var s of [-1, 1]) {
+        box(g, 0.9, 1.2, 0.9, stoneM, s * 1.9, 1.3, 0);
+        box(g, 0.8, 1, 0.8, stoneD, s * 2, 0.2, 0.2);
+        box(g, 1.1, 0.9, 1.1, stoneM, s * 2.1, -0.9, 0.3);
+        box(g, 0.06, 0.6, 0.06, glowM, s * 2.1, -0.8, 0.85);
+      }
+      box(g, 1, 1.3, 1, stoneM, -0.6, -1.3, 0);
+      box(g, 1, 1.3, 1, stoneM, 0.6, -1.3, 0);
+      box(g, 1.1, 0.4, 1.3, stoneD, -0.6, -2.3, 0.1);
+      box(g, 1.1, 0.4, 1.3, stoneD, 0.6, -2.3, 0.1);
+      return g;
+    }
+    function bBlokRajaTulang() {
+      var g = new THREE.Group();
+      var boneM = mat(0xeeeedd, { roughness: 0.7 });
+      var boneD = mat(0xccbba0, { roughness: 0.8 });
+      var darkM = mat(0x0a0a0a);
+      var goldM = mat(0xffcc00, { metalness: 1, roughness: 0.2 });
+      var jewelM = glow(0xff1144, 3);
+      var capeM = mat(0x330000, { roughness: 0.9 });
+      var glowM = glow(0xff2200, 3);
+    
+      box(g, 3, 4, 0.2, capeM, 0, 0.5, -0.9);
+      box(g, 1.8, 2, 1, boneM, 0, 0.5, 0);
+      for (var i = 0; i < 4; i++) {
+        box(g, 1.8, 0.08, 1.05, boneD, 0, 1.2 - i * 0.4, 0);
+      }
+      box(g, 0.2, 2.2, 0.2, boneD, 0, 0.5, -0.55);
+      for (var s of [-1, 1]) {
+        box(g, 0.5, 1.5, 0.5, boneM, s * 0.5, -1.3, 0);
+        box(g, 0.7, 0.3, 0.9, boneD, s * 0.5, -2.1, 0.15);
+      }
+      for (var s of [-1, 1]) {
+        box(g, 0.4, 1.2, 0.4, boneM, s * 1.1, 0.8, 0);
+        box(g, 0.35, 1, 0.35, boneM, s * 1.3, -0.3, 0.3, 0, 0, s * 0.3);
+        box(g, 0.5, 0.4, 0.6, boneD, s * 1.5, -0.9, 0.6);
+      }
+      box(g, 1.6, 1.5, 1.3, boneM, 0, 2.9, 0);
+      box(g, 1.4, 0.4, 1, boneM, 0, 2.05, 0.1);
+      box(g, 0.4, 0.5, 0.1, darkM, -0.4, 3.1, 0.68);
+      box(g, 0.4, 0.5, 0.1, darkM, 0.4, 3.1, 0.68);
+      box(g, 0.2, 0.25, 0.05, glowM, -0.4, 3.1, 0.75);
+      box(g, 0.2, 0.25, 0.05, glowM, 0.4, 3.1, 0.75);
+      box(g, 0.15, 0.25, 0.1, darkM, 0, 2.8, 0.68);
+      for (var i = 0; i < 5; i++) {
+        box(g, 0.15, 0.25, 0.1, boneM, -0.4 + i * 0.2, 2.25, 0.65);
+      }
+      box(g, 1.6, 0.15, 1.4, goldM, 0, 3.55, 0);
+      for (var i = 0; i < 5; i++) {
+        var a = (i - 2) * 0.4;
+        box(g, 0.2, 0.5, 0.2, goldM, Math.sin(a) * 0.6, 3.75, 0);
+        box(g, 0.1, 0.15, 0.1, jewelM, Math.sin(a) * 0.6, 4.05, 0);
+      }
+      return g;
+    }
+    function bBlokLich() {
+      var g = new THREE.Group();
+      var robeM = mat(0x0a0a1a, { roughness: 0.9, emissive: 0x100020, emissiveIntensity: 0.4 });
+      var robeD = mat(0x1a1a2a);
+      var boneM = mat(0xeeeedd, { roughness: 0.7 });
+      var darkM = mat(0x0a0a0a);
+      var glowM = glow(0x44ff88, 3);
+      var orbM = glow(0xaa44ff, 4);
+      var goldM = mat(0xffcc00, { metalness: 1, roughness: 0.2 });
+      var woodM = mat(0x2a1a0a, { roughness: 0.9 });
+      var jewelM = glow(0x00ff88, 3);
+      var ringM = mat(0xaa8844, { metalness: 0.9, roughness: 0.3 });
+    
+      // Robe base (tapered stack)
+      box(g, 2, 0.4, 1.5, robeM, 0, -3.2, 0);
+      box(g, 1.7, 0.6, 1.3, robeM, 0, -2.7, 0);
+      box(g, 1.5, 0.8, 1.2, robeM, 0, -2.0, 0);
+      box(g, 1.3, 0.8, 1.1, robeM, 0, -1.2, 0);
+      box(g, 1.2, 0.8, 1.0, robeM, 0, -0.4, 0);
+      box(g, 1.1, 0.7, 0.9, robeM, 0, 0.3, 0);
+      box(g, 1.4, 0.15, 1.2, robeD, 0, -2.9, 0);
+      box(g, 1.2, 0.15, 1.05, robeD, 0, -1.6, 0);
+      for (var i = 0; i < 5; i++) {
+        box(g, 0.3, 0.4, 0.3, robeM, -0.8 + i * 0.4, -3.5, 0.4);
+      }
+    
+      // Skull head
+      box(g, 1, 1.1, 0.9, boneM, 0, 1.2, 0);
+      box(g, 0.9, 0.4, 0.85, boneM, 0, 0.55, 0.05);
+      box(g, 0.25, 0.35, 0.15, darkM, -0.3, 1.3, 0.45);
+      box(g, 0.25, 0.35, 0.15, darkM, 0.3, 1.3, 0.45);
+      box(g, 0.15, 0.25, 0.1, glowM, -0.3, 1.3, 0.55);
+      box(g, 0.15, 0.25, 0.1, glowM, 0.3, 1.3, 0.55);
+      box(g, 0.15, 0.2, 0.15, darkM, 0, 1.15, 0.47);
+      for (var i = 0; i < 5; i++) {
+        box(g, 0.12, 0.2, 0.1, boneM, -0.35 + i * 0.17, 0.55, 0.5);
+      }
+    
+      // Crown
+      box(g, 1.1, 0.15, 1, goldM, 0, 1.85, 0);
+      for (var i = 0; i < 5; i++) {
+        var a = (i - 2) * 0.4;
+        box(g, 0.15, 0.5, 0.15, goldM, Math.sin(a) * 0.5, 2.1, Math.cos(a) * 0.4);
+        box(g, 0.1, 0.15, 0.1, jewelM, Math.sin(a) * 0.5, 2.4, Math.cos(a) * 0.4);
+      }
+    
+      // Arms
+      for (var s of [-1, 1]) {
+        box(g, 0.5, 0.4, 0.6, robeM, s * 0.9, 0.2, 0);
+        box(g, 0.45, 0.5, 0.5, robeM, s * 1.2, -0.3, 0.2);
+        box(g, 0.35, 0.4, 0.4, robeM, s * 1.4, -0.9, 0.4);
+        box(g, 0.4, 0.3, 0.35, boneM, s * 1.5, -1.3, 0.5);
+        for (var f = -1; f <= 1; f++) {
+          box(g, 0.08, 0.3, 0.08, boneM, s * 1.5 + f * 0.1, -1.55, 0.65);
+        }
+      }
+    
+      // Staff
+      box(g, 0.15, 3.5, 0.15, woodM, -1.5, -0.5, 0.6);
+      box(g, 0.5, 0.3, 0.5, ringM, -1.5, 1.4, 0.6);
+      box(g, 0.35, 0.35, 0.35, orbM, -1.5, 1.75, 0.6);
+      box(g, 0.6, 0.15, 0.15, ringM, -1.5, 1.4, 0.6, 0, 0, 0.7);
+      box(g, 0.6, 0.15, 0.15, ringM, -1.5, 1.4, 0.6, 0, 0, -0.7);
+    
+      // Floating orbs
+      var orb1 = box(g, 0.35, 0.35, 0.35, orbM, 1.5, 0.8, 0.5);
+      var orb2 = box(g, 0.3, 0.3, 0.3, orbM, 1.8, 1.5, 0.3);
+      var orb3 = box(g, 0.25, 0.25, 0.25, orbM, 1.3, 2.0, 0.7);
+    
+      g.userData.animate = (t) => {
+        orb1.position.y = 0.8 + Math.sin(t * 2) * 0.2;
+        orb2.position.y = 1.5 + Math.sin(t * 2.5 + 1) * 0.2;
+        orb3.position.y = 2.0 + Math.sin(t * 3 + 2) * 0.2;
+        orb1.rotation.y = t;
+        orb2.rotation.y = t * 1.3;
+        orb3.rotation.y = t * 1.6;
+      };
+      return g;
+    }
+    function bBlokCyclops() {
+      var g = new THREE.Group();
+      var skinM = mat(0x88aa44, { roughness: 0.7 });
+      var skinD = mat(0x556622, { roughness: 0.8 });
+      var brownM = mat(0x553311, { roughness: 0.85 });
+      var whiteM = mat(0xffffff);
+      var darkM = mat(0x0a0a0a);
+      var woodM = mat(0x442200, { roughness: 0.9 });
+      var leatherM = mat(0x662200);
+      var steelM = mat(0xcccccc, { metalness: 0.9, roughness: 0.2 });
+    
+      for (var s of [-1, 1]) {
+        box(g, 1, 1.5, 1, skinM, s * 0.7, -2, 0);
+        box(g, 1.2, 0.5, 1.4, skinD, s * 0.7, -3, 0.2);
+        for (var t = -1; t <= 1; t++) {
+          box(g, 0.3, 0.2, 0.3, skinD, s * 0.7 + t * 0.35, -3.3, 0.9);
+        }
+      }
+      box(g, 2.2, 0.8, 1.4, leatherM, 0, -0.7, 0);
+      box(g, 2.4, 0.25, 1.5, brownM, 0, -0.3, 0);
+      box(g, 0.4, 0.4, 0.1, steelM, 0, -0.3, 0.78);
+      box(g, 2.4, 2, 1.6, skinM, 0, 0.9, 0);
+      box(g, 1.6, 1, 0.1, skinD, 0, 1.2, 0.8);
+      for (var i = 0; i < 3; i++) {
+        box(g, 0.8, 0.3, 0.05, skinD, 0, 1.35 - i * 0.4, 0.81);
+      }
+      for (var s of [-1, 1]) {
+        box(g, 0.9, 1.5, 0.9, skinM, s * 1.85, 1, 0);
+        box(g, 0.8, 1.2, 0.8, skinM, s * 1.95, -0.3, 0.3);
+        box(g, 1, 0.7, 1, skinD, s * 2, -1.2, 0.5);
+      }
+      box(g, 1.6, 1.4, 1.4, skinM, 0, 2.9, 0);
+      box(g, 1.7, 0.3, 1.45, skinD, 0, 3.45, 0);
+      box(g, 0.8, 0.7, 0.3, whiteM, 0, 3.05, 0.65);
+      box(g, 0.35, 0.35, 0.15, darkM, 0, 3.05, 0.8);
+      box(g, 0.9, 0.3, 0.15, darkM, 0, 2.4, 0.65);
+      box(g, 0.15, 0.35, 0.15, whiteM, -0.4, 2.5, 0.7);
+      box(g, 0.15, 0.35, 0.15, whiteM, 0.4, 2.5, 0.7);
+      box(g, 0.15, 0.2, 0.1, whiteM, -0.2, 2.4, 0.7);
+      box(g, 0.15, 0.2, 0.1, whiteM, 0.2, 2.4, 0.7);
+      box(g, 0.3, 0.5, 0.15, skinM, -0.9, 3, 0);
+      box(g, 0.3, 0.5, 0.15, skinM, 0.9, 3, 0);
+      box(g, 0.3, 0.5, 0.3, woodM, 2.1, -1.3, 0.7);
+      box(g, 0.4, 1.2, 0.4, woodM, 2.1, -0.7, 0.7);
+      box(g, 0.6, 1.4, 0.6, brownM, 2.1, 0.6, 0.7);
+      for (var i = 0; i < 4; i++) {
+        var a = (i / 4) * Math.PI * 2;
+        box(g, 0.2, 0.3, 0.2, darkM, 2.1 + Math.cos(a) * 0.35, 0.6, 0.7 + Math.sin(a) * 0.35);
+      }
+      return g;
+    }
+    function bBlokMinotaur() {
+      var g = new THREE.Group();
+      var furM = mat(0x4a2a1a, { roughness: 0.85 });
+      var furD = mat(0x2a1a0a, { roughness: 0.9 });
+      var hornM = mat(0xeeeedd, { roughness: 0.5 });
+      var skinM = mat(0x8a5a3a, { roughness: 0.7 });
+      var goldM = mat(0xffcc00, { metalness: 1, roughness: 0.2 });
+      var woodM = mat(0x3a1a0a, { roughness: 0.9 });
+      var steelM = mat(0xcccccc, { metalness: 0.9, roughness: 0.15 });
+      var darkM = mat(0x0a0a0a);
+      var glowM = glow(0xff2200, 3);
+      var whiteM = mat(0xffffff, { metalness: 0.95, roughness: 0.1 });
+    
+      for (var s of [-1, 1]) {
+        box(g, 1, 1.3, 1, furM, s * 0.8, -2, 0);
+        box(g, 0.9, 1, 0.9, furM, s * 0.8, -3, 0);
+        box(g, 1, 0.4, 1.2, darkM, s * 0.8, -3.6, 0.1);
+      }
+      box(g, 2.4, 0.6, 1.6, furD, 0, -1.2, 0);
+      box(g, 2.5, 0.2, 1.7, goldM, 0, -0.9, 0);
+      box(g, 0.4, 0.4, 0.1, glowM, 0, -0.9, 0.86);
+      box(g, 2.4, 2, 1.6, furM, 0, 0.5, 0);
+      box(g, 2, 1, 0.15, skinM, 0, 0.9, 0.75);
+      for (var i = 0; i < 3; i++) {
+        box(g, 0.8, 0.35, 0.1, skinM, 0, 0.5 - i * 0.4, 0.72);
+      }
+      for (var s of [-1, 1]) {
+        box(g, 0.9, 1.5, 0.9, furM, s * 1.85, 0.8, 0);
+        box(g, 0.8, 1.2, 0.8, furM, s * 1.95, -0.5, 0.3);
+        box(g, 1, 0.7, 1, furD, s * 2, -1.4, 0.5);
+      }
+      box(g, 1.4, 1.4, 1.5, furM, 0, 2.5, 0.1);
+      box(g, 1.1, 0.7, 0.7, skinM, 0, 2.2, 0.85);
+      box(g, 0.2, 0.15, 0.15, darkM, -0.25, 2.15, 1.2);
+      box(g, 0.2, 0.15, 0.15, darkM, 0.25, 2.15, 1.2);
+      box(g, 0.6, 0.1, 0.15, darkM, 0, 2.02, 1.2);
+      box(g, 0.25, 0.15, 0.1, glowM, -0.4, 2.8, 0.85);
+      box(g, 0.25, 0.15, 0.1, glowM, 0.4, 2.8, 0.85);
+      box(g, 0.4, 0.15, 0.15, furD, -0.4, 2.9, 0.85, 0, 0, -0.3);
+      box(g, 0.4, 0.15, 0.15, furD, 0.4, 2.9, 0.85, 0, 0, 0.3);
+      for (var s of [-1, 1]) {
+        box(g, 0.3, 0.4, 0.3, hornM, s * 0.7, 3.3, 0.1, 0, 0, s * 0.5);
+        box(g, 0.25, 0.35, 0.25, hornM, s * 1.0, 3.55, 0.1, 0, 0, s * 0.9);
+        box(g, 0.2, 0.3, 0.2, hornM, s * 1.15, 3.85, 0.1, 0, 0, s * 1.3);
+        box(g, 0.15, 0.25, 0.15, hornM, s * 1.1, 4.1, 0.1, 0, 0, s * 1.8);
+      }
+      box(g, 0.3, 0.08, 0.08, goldM, 0, 2.15, 1.25);
+      box(g, 0.08, 0.3, 0.08, goldM, -0.15, 2.15, 1.25);
+      box(g, 0.08, 0.3, 0.08, goldM, 0.15, 2.15, 1.25);
+      box(g, 0.4, 0.25, 0.15, furM, -0.85, 2.7, 0.1);
+      box(g, 0.4, 0.25, 0.15, furM, 0.85, 2.7, 0.1);
+      box(g, 0.15, 2.5, 0.15, woodM, 2.2, -0.5, 0.7, 0, 0, 0.1);
+      box(g, 1.2, 0.8, 0.15, steelM, 2.2, 0.9, 0.7);
+      box(g, 0.3, 0.5, 0.3, goldM, 2.2, 0.9, 0.7);
+      box(g, 0.2, 0.9, 0.1, whiteM, 1.6, 0.9, 0.7);
+      box(g, 0.2, 0.9, 0.1, whiteM, 2.8, 0.9, 0.7);
+      box(g, 0.3, 0.15, 0.15, goldM, 2.2, -1.8, 0.7);
+      return g;
+    }
+    function bBlokSerigala() {
+      var g = new THREE.Group();
+      var furM = mat(0x4a2a1a, { roughness: 0.9 });
+      var furD = mat(0x2a1a0a, { roughness: 0.95 });
+      var furL = mat(0x6a4a2a, { roughness: 0.9 });
+      var eyeM = glow(0xffaa00, 3);
+      var fangM = mat(0xffffff);
+      var clawM = mat(0x1a1a1a, { metalness: 0.4 });
+      var darkM = mat(0x0a0a0a);
+    
+      for (var s of [-1, 1]) {
+        box(g, 1, 1.2, 1, furM, s * 0.9, -1.8, 0.1);
+        box(g, 0.7, 1.3, 0.7, furM, s * 0.9, -2.7, 0.4, 0.3, 0, 0);
+        box(g, 0.8, 0.4, 1.4, furD, s * 0.9, -3.3, 0.7);
+        for (var c = -1; c <= 1; c++) {
+          box(g, 0.15, 0.15, 0.3, clawM, s * 0.9 + c * 0.25, -3.4, 1.5);
+        }
+      }
+      box(g, 1.8, 0.8, 1.2, furM, 0, -1.0, 0);
+      box(g, 2, 1.8, 1.4, furM, 0, 0.3, 0);
+      box(g, 1.7, 1.2, 1.2, furL, 0, 0.5, 0.1);
+      for (var i = 0; i < 3; i++) {
+        box(g, 0.35, 0.3, 0.1, furD, -0.22, -0.1 - i * 0.35, 0.7);
+        box(g, 0.35, 0.3, 0.1, furD, 0.22, -0.1 - i * 0.35, 0.7);
+      }
+      for (var s of [-1, 1]) {
+        box(g, 1, 0.9, 1.1, furL, s * 1.2, 1.0, 0);
+        box(g, 0.7, 1.2, 0.7, furM, s * 1.5, 0.2, 0.2);
+        box(g, 0.65, 1.2, 0.65, furM, s * 1.7, -0.8, 0.5, -0.2, 0, 0);
+        box(g, 0.7, 0.5, 0.6, furD, s * 1.8, -1.5, 0.8);
+        for (var c = -1; c <= 1; c++) {
+          box(g, 0.12, 0.4, 0.12, clawM, s * 1.8 + c * 0.18, -1.85, 1.0, 0.3, 0, 0);
+        }
+      }
+      box(g, 0.9, 0.5, 0.9, furM, 0, 1.6, 0.1);
+      box(g, 1, 0.9, 1, furM, 0, 2.2, 0.3);
+      box(g, 0.8, 0.6, 0.9, furM, 0, 2.15, 0.9);
+      box(g, 0.6, 0.4, 0.5, furD, 0, 2.05, 1.4);
+      box(g, 0.25, 0.15, 0.15, darkM, 0, 2.25, 1.65);
+      box(g, 0.2, 0.15, 0.1, eyeM, -0.28, 2.35, 0.85);
+      box(g, 0.2, 0.15, 0.1, eyeM, 0.28, 2.35, 0.85);
+      box(g, 0.3, 0.1, 0.15, furD, -0.3, 2.45, 0.85, 0, 0, -0.3);
+      box(g, 0.3, 0.1, 0.15, furD, 0.3, 2.45, 0.85, 0, 0, 0.3);
+      box(g, 0.65, 0.25, 0.7, furD, 0, 1.85, 1.1);
+      for (var i = -1; i <= 1; i++) {
+        box(g, 0.1, 0.25, 0.1, fangM, i * 0.2, 1.95, 1.3);
+      }
+      box(g, 0.12, 0.35, 0.12, fangM, -0.2, 1.9, 1.4);
+      box(g, 0.12, 0.35, 0.12, fangM, 0.2, 1.9, 1.4);
+      box(g, 0.3, 0.5, 0.25, furM, -0.35, 2.7, 0.1, 0, 0, 0.3);
+      box(g, 0.25, 0.4, 0.2, furD, -0.4, 2.9, 0.1, 0, 0, 0.3);
+      box(g, 0.3, 0.5, 0.25, furM, 0.35, 2.7, 0.1, 0, 0, -0.3);
+      box(g, 0.25, 0.4, 0.2, furD, 0.4, 2.9, 0.1, 0, 0, -0.3);
+      for (var i = 0; i < 6; i++) {
+        var a = (i / 6) * Math.PI * 2;
+        box(g, 0.2, 0.4, 0.2, furL, Math.cos(a) * 0.5, 1.7, 0.2 + Math.sin(a) * 0.3);
+      }
+      box(g, 0.8, 0.3, 0.3, furD, 0, 2.55, 0.4);
+      box(g, 0.5, 0.6, 0.6, furM, 0, -0.6, -0.7);
+      box(g, 0.45, 0.55, 0.55, furM, 0.1, -0.3, -1.2, -0.3, 0, 0);
+      box(g, 0.4, 0.5, 0.5, furM, 0.2, 0.2, -1.6, -0.5, 0, 0);
+      box(g, 0.35, 0.45, 0.45, furD, 0.25, 0.7, -1.8, -0.7, 0, 0);
+      box(g, 0.3, 0.4, 0.4, furD, 0.25, 1.1, -1.9, -0.8, 0, 0);
+      return g;
+    }
+    return [buildKraken, buildGolem, buildDemon, buildReaper, buildSlime, buildSpider, buildIce, buildLava, buildShadow, blok(bBlokNaga), blok(bBlokKimera), blok(bBlokGriffin), blok(bBlokHydra), blok(bBlokRajaTulang), blok(bBlokLich), blok(bBlokCyclops), blok(bBlokMinotaur), blok(bBlokSerigala)];
     })(X);
     // gabungkan semua bagian diam yang berbahan sama jadi satu mesh, supaya ringan digambar
     function cap(o) { return [o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z].join(); }
@@ -4102,5 +4675,5 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
 
   if (MODE_LARI) { modeLari(); return; }
   bangunDunia(); reset(); buatPetaMini(); requestAnimationFrame(putaran);
-  window.NikoRPG = { skn: SKN, guild: masukGuild, matiMusuh: matiMusuh, P: function () { return P; }, musuh: function () { return musuh; }, wilayah: isiWilayah, pindah: function (x, z) { P.x = x; P.z = z; perbaruiDunia(); }, warga: function () { return warga.length; }, barang: { KAT: KAT, DAFTAR: DAFTAR, S: function () { return S; }, tambahTas: tambahTas, pakaiBarang: pakaiBarang, lepasBarang: lepasBarang, pakaiRamuan: pakaiRamuan, jatuhOrb: jatuhOrb, jatuhanMusuh: jatuhanMusuh, pilihJatuhan: pilihJatuhan, bukaTas: bukaTas, bukaToko: bukaToko, dapatKoin: dapatKoin, simpan: simpanProgres, jmlRamuan: jmlRamuan }, keadaan: function () { return { tahap: tahap, chunk: Object.keys(chunks).length, biom: biomDi(P.x, P.z), status: status, hp: P.hp, lv: P.lv, kill: kill, skor: skor, x: P.x, z: P.z, y: P.y, musuh: musuh.length, bos: bosMuncul, misi: misiMulai, orb: orbs.length }; }, uji: { semuaPem: semuaPemukiman, warga: function () { return warga; }, setJam: function (j) { jam = j; }, status: function () { return status; }, bangkit: function () { bangkitDariKuburan(); }, pulangCd: function (v) { pulangCd = v; }, petaTitik: function () { return petaTitik; }, dg: function () { return dg; }, masukDg: masukDungeon, keluarDg: keluarDungeon, tierDungeon: tierDungeon, mabar: function () { return mabar; }, siar: siar, jmlPemain: jmlPemain, JUMLAH: JUMLAH, jurusBos: jurusBos, JR: JR, JURUS: JURUS, keahlian: keahlian, lahirkan: lahirkan, tinggiDi: tinggiDi, infoSarang: infoSarang, roster: roster, biomChunk: biomChunk, chunks: function () { return chunks; }, TIPE: TIPE, jenis: jenis, dalamKota: dalamKota, warga: function () { return warga; }, kota: function () { return kota; }, biomDi: biomDi, setTahap: function (n) { tahap = n; }, bosTahap: bosTahap, peluru: function () { return peluru; }, tahapBerikut: tahapBerikut, musuh: function () { return musuh; }, P: function () { return P; }, kamera: kamera, lukai: lukai, muncul: munculMusuh, dapatXp: dapatXp, anak: function () { return anak; }, partikel: function () { return partikelAktif.length; }, peta: function () { return petaAktif; }, senjata: function () { return senjataAktif; }, mode: function () { return modeAktif; }, harian: infoHarian } };
+  window.NikoRPG = { rakitBos: rakitBos, skn: SKN, guild: masukGuild, matiMusuh: matiMusuh, P: function () { return P; }, musuh: function () { return musuh; }, wilayah: isiWilayah, pindah: function (x, z) { P.x = x; P.z = z; perbaruiDunia(); }, warga: function () { return warga.length; }, barang: { KAT: KAT, DAFTAR: DAFTAR, S: function () { return S; }, tambahTas: tambahTas, pakaiBarang: pakaiBarang, lepasBarang: lepasBarang, pakaiRamuan: pakaiRamuan, jatuhOrb: jatuhOrb, jatuhanMusuh: jatuhanMusuh, pilihJatuhan: pilihJatuhan, bukaTas: bukaTas, bukaToko: bukaToko, dapatKoin: dapatKoin, simpan: simpanProgres, jmlRamuan: jmlRamuan }, keadaan: function () { return { tahap: tahap, chunk: Object.keys(chunks).length, biom: biomDi(P.x, P.z), status: status, hp: P.hp, lv: P.lv, kill: kill, skor: skor, x: P.x, z: P.z, y: P.y, musuh: musuh.length, bos: bosMuncul, misi: misiMulai, orb: orbs.length }; }, uji: { semuaPem: semuaPemukiman, warga: function () { return warga; }, setJam: function (j) { jam = j; }, status: function () { return status; }, bangkit: function () { bangkitDariKuburan(); }, pulangCd: function (v) { pulangCd = v; }, petaTitik: function () { return petaTitik; }, dg: function () { return dg; }, masukDg: masukDungeon, keluarDg: keluarDungeon, tierDungeon: tierDungeon, mabar: function () { return mabar; }, siar: siar, jmlPemain: jmlPemain, JUMLAH: JUMLAH, jurusBos: jurusBos, JR: JR, JURUS: JURUS, keahlian: keahlian, lahirkan: lahirkan, tinggiDi: tinggiDi, infoSarang: infoSarang, roster: roster, biomChunk: biomChunk, chunks: function () { return chunks; }, TIPE: TIPE, jenis: jenis, dalamKota: dalamKota, warga: function () { return warga; }, kota: function () { return kota; }, biomDi: biomDi, setTahap: function (n) { tahap = n; }, bosTahap: bosTahap, peluru: function () { return peluru; }, tahapBerikut: tahapBerikut, musuh: function () { return musuh; }, P: function () { return P; }, kamera: kamera, lukai: lukai, muncul: munculMusuh, dapatXp: dapatXp, anak: function () { return anak; }, partikel: function () { return partikelAktif.length; }, peta: function () { return petaAktif; }, senjata: function () { return senjataAktif; }, mode: function () { return modeAktif; }, harian: infoHarian } };
 })();
