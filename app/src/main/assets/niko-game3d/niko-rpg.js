@@ -218,6 +218,7 @@
       var wx = ox + x + (geser ? geser.x : 0), wz = oz + z + (geser ? geser.z : 0), gy = dekat ? 0 : tinggiDi(wx, wz);
       if (!dekat && sarangKini && Math.hypot(wx - sarangKini.x, wz - sarangKini.z) < sarangKini.r + 2) dekat = true;   // kosongkan area sarang
       if (!dekat && pemukimanMuat(wx, wz, 3)) dekat = true;
+      if (!dekat && diJalan(wx, wz, 1.5)) dekat = true;   // jalan bebas pohon dan batu
       if (!dekat && gy > 14 && g !== CG.batu) dekat = true;
       if (!dekat && o.maxH && gy > o.maxH) dekat = true;   // puncak gunung hanya berbatu
       if (dekat) m.makeScale(0, 0, 0); else m.makeScale(o.x, o.y, o.z);
@@ -293,6 +294,7 @@
         var jn = h < 70 ? 'goa' : 'sarang', h2 = hash2(cx * 19 + 5, cz * 23 + 11), x = cx * UC + ((h2 % 15) - 7), z = cz * UC + (((h2 >>> 8) % 15) - 7);
         r = { jenis: jn, x: x, z: z, r: jn === 'goa' ? 10 : 7, idx: (h2 >>> 16) % 10, key: cx + ',' + cz, cx: cx, cz: cz, k: (h2 >>> 4) % 4, h: tinggiDasar(x, z), n: 3 + (h2 >>> 12) % 3, leash: jn === 'goa' ? 24 : 20 };
         if (pemukimanDi(cx, cz).some(function (q) { return Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) < q.r + r.r + 4; })) r = null;
+        if (r && diJalan(x, z, r.r + 3)) r = null;   // goa/sarang tidak menutup jalan
       }
     }
     return (SARANG[k] = r);
@@ -550,7 +552,7 @@
   function rankIdx() { var n = (P && P.misiSelesai) || 0, r = 0; RANK.forEach(function (q, i) { if (n >= q[1]) r = i; }); return r; }
   function rankNama() { return RANK[rankIdx()][0]; }
   function semuaPemukiman() {
-    var rx0 = Math.floor((chunkDari(P.x) + 2) / 5), rz0 = Math.floor((chunkDari(P.z) + 2) / 5), l = [], a, b;
+    var rx0 = wilDari(chunkDari(P.x)), rz0 = wilDari(chunkDari(P.z)), l = [], a, b;
     for (a = rx0 - 3; a <= rx0 + 3; a++) for (b = rz0 - 3; b <= rz0 + 3; b++) isiWilayah(a, b).forEach(function (q) { l.push(q); });
     return l;
   }
@@ -660,28 +662,54 @@
   }
 
   // ---------- desa & kerajaan: tiap wilayah bioma punya satu desa, sebagian juga punya kerajaan (besar atau kecil) ----------
-  var WIL = {}, wilBenih = null, pemukimanKini = null;
+  var WIL = {}, JAL = {}, wilBenih = null, pemukimanKini = null, WP = 7, JALAN_MAKS = 250;   // wilayah 7x7 chunk; lebih dekat dari JALAN_MAKS = disambung jalan
   var NAMA_DESA = ['Sukamaju', 'Mekarsari', 'Tirta Jaya', 'Harapan', 'Sumber Rejo', 'Karang Asri', 'Sindang Sari', 'Lembah Hijau', 'Wanasari', 'Batu Ampar'];
   var NAMA_RAJA = ['Arunika', 'Cakrawala', 'Nirwana', 'Garuda', 'Mandala', 'Surya', 'Candra', 'Bhumi'];
   function isiWilayah(rx, rz) {
-    if (wilBenih !== dunSeed) { WIL = {}; wilBenih = dunSeed; }
+    if (wilBenih !== dunSeed) { WIL = {}; JAL = {}; wilBenih = dunSeed; }
     var k = rx + ',' + rz; if (WIL[k]) return WIL[k];
     var h = hash2(rx * 41 + 13, rz * 43 + 29), l = [];
     function buat(jenisP, cx, cz, r, nama, batu) {
       var x = cx * UC, z = cz * UC; l.push({ jenis: jenisP, cx: cx, cz: cz, x: x, z: z, r: r, nama: nama, batu: batu, h: Math.min(3, tinggiDasar(x, z)) });
     }
-    var az = (h % 3) - 1, awal = rx === 0 && rz === 0;
-    buat('desa', 5 * rx - 1 - (awal ? 1 : 0), 5 * rz + az, 28, 'Desa ' + NAMA_DESA[(h >>> 4) % NAMA_DESA.length], ((h >>> 9) & 1) === 1);
-    if (!awal && ((h >>> 11) % 100) < 55) {
+    // posisi diacak di dalam wilayah, jadi jarak antar pemukiman ada yang lumayan dekat, ada yang sangat jauh (minimal 3 chunk)
+    var awal = rx === 0 && rz === 0, ada = !awal && ((h >>> 11) % 100) < 55;
+    var dx = awal ? -2 : ada ? -2 + (h % 2) : ((h % 5) - 2), dz = ((h >>> 1) % 5) - 2;
+    buat('desa', WP * rx + dx, WP * rz + dz, 28, 'Desa ' + NAMA_DESA[(h >>> 4) % NAMA_DESA.length], ((h >>> 9) & 1) === 1);
+    if (ada) {
       var besar = ((h >>> 19) & 1) === 1;
-      buat(besar ? 'kerajaan' : 'kastil', 5 * rx + 1, 5 * rz + ((h >>> 21) % 3) - 1, besar ? 40 : 24, (besar ? 'Kerajaan ' : 'Kastil ') + NAMA_RAJA[(h >>> 24) % NAMA_RAJA.length], true);
+      buat(besar ? 'kerajaan' : 'kastil', WP * rx + Math.max(dx + 3, 1 + ((h >>> 15) % 2)), WP * rz + ((h >>> 21) % 5) - 2, besar ? 40 : 24, (besar ? 'Kerajaan ' : 'Kastil ') + NAMA_RAJA[(h >>> 24) % NAMA_RAJA.length], true);
     }
     return (WIL[k] = l);
   }
-  function pemukimanDi(cx, cz) { return isiWilayah(Math.floor((cx + 2) / 5), Math.floor((cz + 2) / 5)); }
+  function wilDari(c) { return Math.floor((c + 3) / WP); }
+  function pemukimanDi(cx, cz) { return isiWilayah(wilDari(cx), wilDari(cz)); }
+  // ---------- jalan antar pemukiman yang berdekatan ----------
+  function jalanWilayah(rx, rz) {
+    isiWilayah(rx, rz); var k = rx + ',' + rz; if (JAL[k]) return JAL[k];
+    var semua = [], ruas = [], a, b, i, j;
+    for (a = rx - 2; a <= rx + 2; a++) for (b = rz - 2; b <= rz + 2; b++) isiWilayah(a, b).forEach(function (q) { semua.push(q); });
+    function ujung(q) { return q.jenis === 'desa' ? q.z : q.z + q.r + 8; }   // kastil hanya punya gerbang di sisi +z
+    for (i = 0; i < semua.length; i++) for (j = i + 1; j < semua.length; j++) {
+      var p = semua[i], q = semua[j]; if (Math.hypot(p.x - q.x, p.z - q.z) > JALAN_MAKS) continue;
+      var pz = ujung(p), qz = ujung(q), mx = Math.abs(p.x - q.x) >= 110 ? (p.x + q.x) / 2 : Math.max(p.x, q.x) + 55;
+      var jl = [[p.x, p.z], [p.x, pz], [mx, pz], [mx, qz], [q.x, qz], [q.x, q.z]], baru = [];
+      for (var n = 1; n < jl.length; n++) baru.push({ x0: Math.min(jl[n - 1][0], jl[n][0]), x1: Math.max(jl[n - 1][0], jl[n][0]), z0: Math.min(jl[n - 1][1], jl[n][1]), z1: Math.max(jl[n - 1][1], jl[n][1]), a: jl[n - 1], b: jl[n] });
+      // jangan menembus pemukiman lain
+      if (semua.some(function (o) { return o !== p && o !== q && baru.some(function (s) { return s.x0 < o.x + o.r + 3 && s.x1 > o.x - o.r - 3 && s.z0 < o.z + o.r + 3 && s.z1 > o.z - o.r - 3; }); })) continue;
+      ruas.push.apply(ruas, baru);
+    }
+    return (JAL[k] = ruas);
+  }
+  function diJalan(x, z, lebih) {
+    var l = jalanWilayah(wilDari(chunkDari(x)), wilDari(chunkDari(z))), w = 3.4 + (lebih || 0), i;
+    for (i = 0; i < l.length; i++) if (x > l[i].x0 - w && x < l[i].x1 + w && z > l[i].z0 - w && z < l[i].z1 + w) return true;
+    return false;
+  }
   function pemukimanChunk(cx, cz) { var l = pemukimanDi(cx, cz); for (var i = 0; i < l.length; i++) if (l[i].cx === cx && l[i].cz === cz) return l[i]; return null; }
   function warnaPemukiman(wx, wz) {
-    var q = pemukimanMuat(wx, wz, 0); if (!q) return null;
+    var q = pemukimanMuat(wx, wz, 0);
+    if (!q) { if (!diJalan(wx, wz)) return null; var kj = 'pmj' + ((Math.floor(wx / GRID) + Math.floor(wz / GRID)) & 1); return CW[kj] || (CW[kj] = new THREE.Color(kj === 'pmj1' ? '#b3a077' : '#bda981')); }
     var par = (Math.floor(wx / GRID) + Math.floor(wz / GRID)) & 1, jalan = Math.abs(wx - q.x) < 3.6 || Math.abs(wz - q.z) < 3.6, batuL = q.jenis !== 'desa';
     if (!jalan && !batuL) return null;
     var k = 'pm' + (jalan ? 'j' : 'b') + par;
@@ -822,6 +850,10 @@
     for (i = 0; i < 22; i++) for (j = 0; j < 22; j++) { x = P.x + (i + 0.5 - 11) * kz; z = P.z + (j + 0.5 - 11) * kz; c.fillStyle = '#' + warnaPetak(biomDi(x, z), 0).getHexString(); c.fillRect(i * 10, j * 10, 10, 10); }
     function titik(wx, wz) { return [Math.max(9, Math.min(N - 9, tengah + (wx - P.x) * sk)), Math.max(9, Math.min(N - 9, tengah + (wz - P.z) * sk))]; }
     function tanda(wx, wz, ikon, ukuran, redup) { var t = titik(wx, wz); c.globalAlpha = redup ? 0.45 : 1; c.font = ukuran + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ikon, t[0], t[1]); c.globalAlpha = 1; return t; }
+    var rw = wilDari(chunkDari(P.x)), rh = wilDari(chunkDari(P.z)), u, v;
+    c.strokeStyle = '#e9d8a6'; c.lineWidth = 3; c.beginPath();
+    for (u = rw - (petaBesar ? 2 : 0); u <= rw + (petaBesar ? 2 : 0); u++) for (v = rh - (petaBesar ? 2 : 0); v <= rh + (petaBesar ? 2 : 0); v++) jalanWilayah(u, v).forEach(function (s) { c.moveTo(tengah + (s.a[0] - P.x) * sk, tengah + (s.a[1] - P.z) * sk); c.lineTo(tengah + (s.b[0] - P.x) * sk, tengah + (s.b[1] - P.z) * sk); });
+    c.stroke();
     petaTitik = [];
     daftarSemua().forEach(function (q) {
       if (Math.abs(q.x - P.x) > jangkau || Math.abs(q.z - P.z) > jangkau) return; var tuju = P.kunj && P.kunj[kunciPem(q)] || q.jenis === 'kota';
