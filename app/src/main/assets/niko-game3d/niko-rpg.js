@@ -1569,12 +1569,17 @@
     if (dash) { L.kk = 0.9; L.kn = -0.5; L.lkx = 0.9; L.rkx = 0.8; L.bx = 0.75; L.bz = 0.25; L.bpy = 0; }
     else if (P.terjun) { L.kk = 0.1; L.kn = 0.1; L.lkx = -2.9; L.rkx = -2.9; L.bx = 0.2; L.sx = -0.4; L.bpy = 0; }
     else if (air) { var naik = P.vy > 0; L.kk = naik ? -0.7 : 0.5; L.kn = naik ? 0.3 : -0.6; L.lkx = naik ? -2.4 : -0.6; L.lkz = naik ? -0.3 : -0.9; L.rkx = naik ? -2.2 : -0.5; L.rkz = naik ? 0.3 : 0.9; L.bx = naik ? -0.05 : 0.12; L.bpy = 0; }
+    if (!dash && !P.terjun && senjataAktif !== 'busur') {   // diam & jalan: senjata jarak dekat dipegang tegak
+      var tegak = { pedang: 0.2, palu: 0.12, tombak: 0.04 }[senjataAktif];
+      if (tegak !== undefined) { if (!air) L.rkx = -0.35 + ay * 0.2 + napas * 0.02; L.rkz += senjataAktif === 'palu' ? 0.2 : 0.06; L.sx = tegak - L.rkx - (M.sjRX === undefined ? 1.25 : M.sjRX); }
+    }
     var F = L, kf, A = null, bl = 0;
     if (P.ayun > 0 && !P.terjun) {
       var u = 1 - P.ayun / (P.ayunDur || 0.28); bl = Math.min(1, (1 - u) / 0.22);
       var kar = P.ayunJenis === 'k' && P.sk && P.sk.k === senjataAktif;
       if (kar) bl = Math.min(1, u / 0.1, (1 - u) / 0.14);
       A = kar ? poseJurusKar(u * P.ayunDur) : P.ayunJenis === 'skill' ? poseSkill(u) : poseSerang(u, senjataAktif, P.combo || 1, L);
+      if (A.sx === undefined) A.sx = 0;   // ayunan biasa tetap seperti semula, tidak ikut sudut pegang
       F = {}; for (kf in L) F[kf] = L[kf]; for (kf in A) F[kf] = L[kf] + (A[kf] - L[kf]) * bl;
       if (kar) F.by = A.by;   // putaran penuh tidak boleh diputar balik saat memudar
     }
