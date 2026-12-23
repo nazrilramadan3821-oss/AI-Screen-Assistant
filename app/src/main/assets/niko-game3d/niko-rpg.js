@@ -2639,12 +2639,15 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     return { tgl: tgl, seed: h, peta: pk[Math.floor(r() * pk.length)], senjata: sk[Math.floor(r() * sk.length)] };
   }
   // ---------- alur permainan ----------
+  // tiap karakter hanya memegang jenis senjatanya sendiri, di semua mode (Pahlawan bebas memilih saat mulai)
+  function kunciSenjataKarakter() { var w = KARAKTER[karAktif] && KARAKTER[karAktif].w; if (w) senjataAktif = senjataDasar = w.senjata; }
   function mulai(mode) {
     modeAktif = (typeof mode === 'string') ? mode : 'baru'; multMusuh = 1; multBos = 1;
     var sv = modeAktif === 'lanjut' ? muatProgres() : null; if (modeAktif === 'lanjut' && !sv) modeAktif = 'baru';
     if (modeAktif === 'harian') { var h = infoHarian(); tanggal = h.tgl; rng = benih(h.seed); petaAktif = petaKunci || h.peta; senjataAktif = h.senjata; multMusuh = 1.2; multBos = 1.3; }
     else { rng = Math.random; petaAktif = petaKunci || (sv && PETA_PILIH[sv.peta] ? sv.peta : pilihPeta); senjataAktif = sv && SENJATA[sv.senjata] ? sv.senjata : pilihSenjata; }
     senjataDasar = senjataAktif; karAktif = sv ? idKar(sv.kar) : pilihKar;
+    kunciSenjataKarakter();
     dunSeed = modeAktif === 'harian' ? infoHarian().seed : ((Math.random() * 1e9) | 0);
     reset(); bangunDunia();
     if (sv) {
@@ -3141,7 +3144,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   }
   function mulaiMabar(seed, peta) {
     if (!mabar) return;
-    modeAktif = 'mabar'; multMusuh = 1; multBos = 1; rng = Math.random; petaAktif = PETA[peta] ? peta : DASAR_PETA; senjataAktif = pilihSenjata; senjataDasar = senjataAktif; dunSeed = seed | 0;
+    modeAktif = 'mabar'; multMusuh = 1; multBos = 1; rng = Math.random; petaAktif = PETA[peta] ? peta : DASAR_PETA; senjataAktif = pilihSenjata; senjataDasar = senjataAktif; kunciSenjataKarakter(); dunSeed = seed | 0;
     mabar.jalan = true; mabar.logika = {}; mabar.hantu = {}; mabar.tKirim = mabar.tSn = mabar.tMisi = mabar.tLog = 0; mabar.minta = {}; mabar.misiTeks = '';
     for (var k in mabar.pemain) { avatarLepas(mabar.pemain[k]); mabar.pemain[k].jalan = false; }
     reset(); bangunDunia(); misiMulai = true;
@@ -3213,9 +3216,15 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     chips(bk, 'Karakter:', KARAKTER, function () { return pilihKar; }, function (k) {
       pilihKar = karAktif = k; var w = KARAKTER[k].w;
       if (w) { pilihSenjata = senjataAktif = senjataDasar = w.senjata; var urut = Object.keys(SENJATA).indexOf(w.senjata); Array.prototype.forEach.call(bs.querySelectorAll('.chip'), function (x, i) { x.classList.toggle('on', i === urut); }); }
-      reset();
+      kunciChipSenjata(); reset();
     });
     chips(bs, 'Senjata:', SENJATA, function () { return pilihSenjata; }, function (k) { pilihSenjata = k; senjataAktif = k; senjataDasar = k; reset(); });
+    function kunciChipSenjata() {   // senjata milik karakter lain tidak bisa diketuk
+      var w = KARAKTER[pilihKar] && KARAKTER[pilihKar].w, urut = Object.keys(SENJATA);
+      if (w) pilihSenjata = senjataAktif = senjataDasar = w.senjata;
+      Array.prototype.forEach.call(bs.querySelectorAll('.chip'), function (x, i) { x.disabled = !!w && urut[i] !== w.senjata; x.style.opacity = x.disabled ? '0.3' : ''; if (w) x.classList.toggle('on', urut[i] === w.senjata); });
+    }
+    kunciChipSenjata();
     var bo = dom('div', 'pilih'), MODE = { online: { ikon: '📶', nama: 'Online' }, offline: { ikon: '✈', nama: 'Offline' } };
     chips(bo, 'Mode:', MODE, function () { return online ? 'online' : 'offline'; }, function (k) { online = k === 'online'; try { localStorage.setItem('niko-rpg-online', online ? '1' : '0'); } catch (e) { } });
     var bg = dom('div', 'pilih'); chips(bg, 'Grafik:', GRAFIK, function () { return grafik; }, function (k) { grafik = k; try { localStorage.setItem('niko-rpg-grafik', k); } catch (e) { } pasangGrafik(); });
@@ -3243,7 +3252,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       '#layar-judul.rapi .baris{gap:6px;max-width:380px}#layar-judul.rapi .btn{margin:0;padding:11px 8px;font-size:14px}#layar-judul.rapi .btn3{grid-column:1/-1}',
       '@media (orientation:landscape){#layar-judul.rapi{flex-direction:row;flex-wrap:wrap;align-content:safe center;align-items:stretch}#layar-judul.rapi>h1,#layar-judul.rapi>p{width:100%;max-width:none}#layar-judul.rapi .pilih{width:calc(50% - 6px);align-content:start}#layar-judul.rapi .baris{max-width:none;width:100%;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}#layar-judul.rapi .baris .btn{grid-column:auto!important;font-size:12px}}'
     ].join(''); document.head.appendChild(gaya);
-    kecil.textContent = 'Hari ini: peta ' + PETA[petaKunci || hari.peta].nama + ', senjata ' + SENJATA[hari.senjata].nama + ' (musuh lebih kuat, bos lebih tebal).'; j.appendChild(kecil);
+    kecil.textContent = 'Hari ini: peta ' + PETA[petaKunci || hari.peta].nama + ', senjata ' + SENJATA[hari.senjata].nama + ' (karakter berwarna tetap memakai senjatanya; musuh lebih kuat, bos lebih tebal).'; j.appendChild(kecil);
   })();
 
   // ---------- MODE LARI: satu jalan lurus, kadang bercabang, penuh rintangan, monster mengejar ----------
