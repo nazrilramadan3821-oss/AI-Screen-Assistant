@@ -380,12 +380,13 @@
     tries = 0; while (ruang.length < n && tries++ < 800) { var asal = 1 + Math.floor(rng() * (ruang.length - 1)), nw2 = tambah(asal, Math.floor(rng() * 4)); }
     return ruang;
   }
+  function kunciDg(si) { return petaAktif + ':' + si.key; }
+  function muatJeda(j) { var h = {}, k, maks = Date.now() + DG_JEDA; for (k in j || {}) if (+j[k] > Date.now()) h[k] = Math.min(+j[k], maks); return h; }
   function masukDungeon(o) {
     if (dg || status !== 'MAIN') return;
     if (mabar) { angkaDamage(P.x, 3, P.z, 'Dungeon belum tersedia saat mabar', 'sakit'); return; }
-    var sisa = Math.ceil((P.dgSiap - Date.now()) / 1000);
+    var sisa = Math.ceil(((P.dgJeda && P.dgJeda[kunciDg(o.si)] || 0) - Date.now()) / 1000);
     if (sisa > 0) { angkaDamage(P.x, 3, P.z, '⏳ Dungeon jeda ' + Math.floor(sisa / 60) + ':' + ('0' + sisa % 60).slice(-2), 'sakit'); return; }
-    P.dgSiap = Date.now() + DG_JEDA; simpanProgres();
     var si = o.si, tier = o.tier, ros = roster(o.bm), n = 5 + tier * 2, i, grup = new THREE.Group();
     var tb = temaBiom(o.bm), wd = new THREE.Color(warna(tb.batu, '#777')).multiplyScalar(0.5).getHex(), lt = new THREE.Color(warna(tb.tanah, '#555')).multiplyScalar(0.38).getHex(), lt2 = new THREE.Color(warna(tb.tanah2, '#555')).multiplyScalar(0.3).getHex();
     var peta = dgBuatPeta(n, tier); n = peta.length;
@@ -474,6 +475,7 @@
   }
   function dgSelesai() {
     var d = dg, tier = d.tier, i, ps = d.posBos || { x: d.ruang[d.akhir].cx, z: d.ruang[d.akhir].cz }; d.selesai = true;
+    (P.dgJeda || (P.dgJeda = {}))[kunciDg(d.si)] = Date.now() + DG_JEDA; simpanProgres();   // jeda hanya untuk dungeon ini
     sarangPulih[d.si.key] = waktu; angkaDamage(ps.x, 4.8, ps.z, '🏆 DUNGEON ' + DG_NAMA[tier].toUpperCase() + ' TAKLUK!', 'kritis'); sfx('naik'); gelombang(ps.x, ps.z, 10, DG_HEX[tier]); partikel(ps.x, 1.5, ps.z, 30, DG_HEX[tier]);
     var it = pilihJatuhan(Math.max(tier, tahap - 1)); if (it) jatuhOrb(ps.x, ps.z - 2, 'barang', 0, it.id);
     if (tier >= 3) { var it2 = pilihJatuhan(Math.max(tier, tahap - 1)); if (it2) jatuhOrb(ps.x + 1.5, ps.z - 2, 'barang', 0, it2.id); }
@@ -487,7 +489,6 @@
     musuh.forEach(function (e) { scene.remove(e.m.akar); if (e.bar) e.bar.remove(); }); peluru.forEach(function (q) { scene.remove(q.mesh); }); peluru = []; zona.forEach(function (q) { scene.remove(q.mesh); }); zona = []; jadwal = [];
     scene.remove(d.grup); d.grup.traverse(function (o) { if (o.userData && o.userData.tekstur) { o.userData.tekstur.dispose(); o.material.dispose(); } });
     musuh = d.simpan; musuh.forEach(function (e) { e.m.akar.visible = true; }); PENGHALANG = d.simpanPeng; dg = null;
-    if (!d.guild) { P.dgSiap = Date.now() + DG_JEDA; simpanProgres(); }
     dunia.visible = true; tanahMesh.visible = true; kota.visible = true; npcObj.m.akar.visible = true; tcx = tcz = null;
     if (d.guild) warga = warga.filter(function (w) { if (w.k !== 'guild') return true; if (w.gelEl) w.gelEl.remove(); return false; });
     if (kalah) { P.x = 0; P.z = 33; P.mati = 0; P.hp = P.hpMax; P.en = 100; P.sta = 100; P.m.akar.rotation.x = 0; P.kebal = 3; }
@@ -1534,7 +1535,7 @@
     var pm = C.pemain, kr = KARAKTER[karAktif].w, m = kr ? buatKarakter(karAktif) : buatManusia(warnaHex(warna(pm.warna, '#3b82f6')), warnaHex(warna(pm.kulit, '#f1c27d')), 0x374151, warnaHex(warna(pm.senjata, '#e5e7eb')), 1, false);
     pasangSenjata(m, senjataAktif, warnaHex(warna(pm.senjata, '#e5e7eb'))); if (!kr) rambut(m, 0x3b2a1a, 0xb91c1c); scene.add(m.akar);
     P = { m: m, x: 0, y: 0, z: 6, vy: 0, vx: 0, vz: 0, hadap: Math.PI, hp: 100, hpMax: 100, en: 100, lv: 1, xp: 0, xpNext: 40, dmg: 16, serangCd: 0, combo: 0, comboT: 0, ayun: 0, hindarT: 0, hindarCd: 0, kebal: 0, skillCd: 0, tanah: true, mati: 0, langkah: 0, terjun: false, sjn: SENJATA[senjataAktif], koin: 0, tas: [], pakai: {}, dmgD: 16, hpD: 100, kuat: 0, pose: null, ayunDur: 0.28, ayunJenis: 'serang', efekT: 0, efekCombo: 1, kilau: null };
-    m.akar.position.set(P.x, 0, P.z); P.jurusBeli = {}; P.misi = []; P.dgSiap = 0; P.misiSelesai = 0; P.kunj = {}; P.kuburan = null; hapusKuburan(); P.sta = 100; P.staT = 0; P.staKosong = 0; hitungStat(); pasangPenampilan(); P.hp = P.hpMax;
+    m.akar.position.set(P.x, 0, P.z); P.jurusBeli = {}; P.misi = []; P.dgJeda = {}; P.misiSelesai = 0; P.kunj = {}; P.kuburan = null; hapusKuburan(); P.sta = 100; P.staT = 0; P.staKosong = 0; hitungStat(); pasangPenampilan(); P.hp = P.hpMax;
     if (npcObj) scene.remove(npcObj.m.akar);
     var n = C.npc || D.npc, nm = buatManusia(warnaHex(warna(n.warna, '#e9c46a')), 0xf1c27d, 0x6b4f2a, 0x8b5a2b, 1, false);
     pasangSenjata(nm, 'tongkat', 0xffd166); rambut(nm, 0xe5e7eb, null); nm.akar.position.set(-4, 0, -2); nm.akar.rotation.y = 0.8; scene.add(nm.akar);
@@ -2069,7 +2070,7 @@
   function muatProgres() { try { var v = JSON.parse(localStorage.getItem(kunciSimpan()) || 'null'); return v && v.lv > 0 ? v : null; } catch (e) { return null; } }
   function simpanProgres() {
     if (modeAktif === 'harian' || modeAktif === 'mabar' || !P) return;
-    try { localStorage.setItem(kunciSimpan(), JSON.stringify({ lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpMax: P.hpD, dmg: P.dmgD, hpD: P.hpD, dmgD: P.dmgD, peta: petaAktif, senjata: senjataDasar, kar: karAktif, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, misi: P.misi, dgSiap: P.dgSiap, misiSelesai: P.misiSelesai, kunj: P.kunj, kuburan: P.kuburan })); } catch (e) { }
+    try { localStorage.setItem(kunciSimpan(), JSON.stringify({ lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpMax: P.hpD, dmg: P.dmgD, hpD: P.hpD, dmgD: P.dmgD, peta: petaAktif, senjata: senjataDasar, kar: karAktif, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, misi: P.misi, dgJeda: P.dgJeda, misiSelesai: P.misiSelesai, kunj: P.kunj, kuburan: P.kuburan })); } catch (e) { }
   }
   function infoHarian() {
     var d = new Date(), tgl = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), h = 0, i, str = tgl + C.judul;
@@ -2089,7 +2090,7 @@
     if (sv) {
       P.lv = sv.lv; P.xp = sv.xp || 0; P.xpNext = sv.xpNext || 40; P.hpD = sv.hpD || sv.hpMax || 100; P.dmgD = sv.dmgD || sv.dmg || 16; P.koin = Math.max(0, sv.koin | 0);
       (Array.isArray(sv.tas) ? sv.tas : []).forEach(function (x) { if (x && KAT[x.id] && P.tas.length < TAS_MAKS && adaTas(x.id) < 0) P.tas.push({ id: x.id, jml: KAT[x.id].jenis === 'ramuan' ? Math.max(1, Math.min(99, x.jml | 0)) : 1 }); });
-      P.misi = muatMisi(sv.misi); P.misiSelesai = sv.misiSelesai | 0; P.kunj = sv.kunj && typeof sv.kunj === 'object' ? sv.kunj : {}; P.kuburan = sv.kuburan && sv.kuburan.x !== undefined ? sv.kuburan : null; pasangKuburan(); P.dgSiap = Math.min(+sv.dgSiap || 0, Date.now() + DG_JEDA);
+      P.misi = muatMisi(sv.misi); P.misiSelesai = sv.misiSelesai | 0; P.kunj = sv.kunj && typeof sv.kunj === 'object' ? sv.kunj : {}; P.kuburan = sv.kuburan && sv.kuburan.x !== undefined ? sv.kuburan : null; pasangKuburan(); P.dgJeda = muatJeda(sv.dgJeda);
       if (sv.jurus) Object.keys(JURUS).forEach(function (k) { if (sv.jurus[k]) P.jurusBeli[k] = true; });
       var pk = sv.pakai || {}; URUT_SLOT.forEach(function (sl) { var b = KAT[pk[sl]]; if (b && b.jenis === sl && adaTas(b.id) < 0) P.pakai[sl] = b.id; });
       hitungStat(); P.hp = P.hpMax; pasangPenampilan(); musuh.forEach(function (e) { var k = 1 + (P.lv - 1) * 0.12; if (!e.t.bos) { e.hp = e.hpMax = e.t.hp * k; } }); perbaruiHud(); }
