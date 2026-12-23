@@ -78,11 +78,700 @@
     return (ROSTER[bm] = r);
   }
   function bosTahap() {
-    var v, lain = Array.isArray(C.bosLain) ? C.bosLain.slice(0, 6) : [], k = tahap - 1;
-    if (tahap <= 1) return BOS;
-    if (lain.length) v = jenis(lain[(tahap - 2) % lain.length], true);
-    else { var rb = roster(P ? biomDi(P.x, P.z) : petaAktif).b; v = jenis(rb[(tahap - 2) % rb.length], true); }
-    v.hp = Math.min(3000, v.hp * (1 + 0.3 * k)); v.serangan = Math.min(80, v.serangan * (1 + 0.08 * k)); return v;
+    var k = tahap - 1, v = tipeBos(k, Math.min(3000, BOS.hp * (1 + 0.06 * (k % 10)) * (1 + 0.3 * k)), Math.min(80, BOS.serangan * (1 + 0.08 * k)));
+    return v;
+  }
+  // ---------- 10 bos besar: model 3D rinci, dibuat ringan untuk HP ----------
+  var BOS_BARU = [
+    { nama: 'Naga Api', warna: '#b91c1c', bentuk: 'naga', pola: 'tembak', ukuran: 2.7, kecepatan: 3.4, anak: ['Anak Naga', '#dc2626', 'naga', 'api'] },
+    { nama: 'Raja Kraken', warna: '#6b21a8', bentuk: 'ular', pola: 'panggil', ukuran: 2.6, kecepatan: 3.0, anak: ['Tentakel Liar', '#7e22ce', 'ular', ''] },
+    { nama: 'Raksasa Golem', warna: '#78716c', bentuk: 'golem', pola: 'banting', ukuran: 2.6, kecepatan: 2.7, anak: ['Golem Kerikil', '#8a827a', 'golem', ''] },
+    { nama: 'Raja Iblis', warna: '#9f1239', bentuk: 'manusia', pola: 'terjang', ukuran: 2.6, kecepatan: 3.8, anak: ['Prajurit Iblis', '#be123c', 'manusia', 'tanduk'] },
+    { nama: 'Malaikat Maut', warna: '#1f2937', bentuk: 'hantu', pola: 'terjang', ukuran: 2.6, kecepatan: 3.6, anak: ['Arwah Tengkorak', '#d6d3c4', 'manusia', 'tulang'] },
+    { nama: 'Raja Slime', warna: '#22c55e', bentuk: 'slime', pola: 'banting', ukuran: 2.4, kecepatan: 2.7, anak: ['Slime Pengawal', '#4ade80', 'slime', ''] },
+    { nama: 'Ratu Laba-laba', warna: '#4a0d2e', bentuk: 'laba', pola: 'panggil', ukuran: 2.3, kecepatan: 4.1, anak: ['Anak Laba-laba', '#581c3c', 'laba', ''] },
+    { nama: 'Titan Es', warna: '#7dd3fc', bentuk: 'golem', pola: 'tembak', ukuran: 2.7, kecepatan: 2.9, anak: ['Serpihan Es', '#9ec5e6', 'golem', 'es'] },
+    { nama: 'Monster Lava', warna: '#c2410c', bentuk: 'golem', pola: 'banting', ukuran: 2.7, kecepatan: 2.8, anak: ['Bara Hidup', '#ea580c', 'slime', 'api'] },
+    { nama: 'Penguasa Bayangan', warna: '#7e22ce', bentuk: 'hantu', pola: 'tembak', ukuran: 2.7, kecepatan: 3.3, anak: ['Bayangan Kecil', '#4c1d95', 'hantu', ''] }
+  ];
+  var rakitBos = (function (T) {
+    var gudang = {}, bahanIni = {}, X = {}, k;
+    for (k in T) X[k] = T[k];
+    function hemat(nama, ubah) { X[nama] = function () { var a = [].slice.call(arguments); ubah(a); return new (Function.prototype.bind.apply(T[nama], [null].concat(a)))(); }; }
+    function sg(a, i, min) { if (a[i] !== undefined) a[i] = Math.max(min, Math.ceil(a[i] / 2)); }
+    hemat('SphereGeometry', function (a) { sg(a, 1, 8); sg(a, 2, 6); });
+    hemat('TorusGeometry', function (a) { sg(a, 2, 5); sg(a, 3, 8); });
+    hemat('LatheGeometry', function (a) { sg(a, 1, 10); });
+    hemat('DodecahedronGeometry', function (a) { a[1] = 0; });
+    X.MeshStandardMaterial = function (o) {
+      var p = { color: o.color, transparent: !!o.transparent, opacity: o.opacity === undefined ? 1 : o.opacity }; if (o.side !== undefined) p.side = o.side;
+      var m = new T.MeshLambertMaterial(p); if (o.emissive !== undefined) m.emissive.setHex(o.emissive).multiplyScalar(Math.min(1.5, o.emissiveIntensity === undefined ? 1 : o.emissiveIntensity)); return m;
+    };
+    X.PointLight = function () { var o = new T.Object3D(); o.intensity = 0; return o; };
+    var bangun = (function (THREE) {
+    function sama(o) { var kk = JSON.stringify(o); return bahanIni[kk] || (bahanIni[kk] = o); }
+    function mat(color, opts) { var o = { color: color, roughness: 0.6, metalness: 0.2 }, i; for (i in opts || {}) o[i] = opts[i]; var kk = 'm' + JSON.stringify(o); return bahanIni[kk] || (bahanIni[kk] = new THREE.MeshStandardMaterial(o)); }
+    function glow(color) { var kk = 'g' + color; return bahanIni[kk] || (bahanIni[kk] = new THREE.MeshBasicMaterial({ color: color })); }
+    function add(parent, geo, material, x, y, z) { var m = new THREE.Mesh(geo, material); m.position.set(x || 0, y || 0, z || 0); parent.add(m); return m; }
+    function tube(pts, r, seg) { return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); })), Math.ceil((seg || 16) / 2), r, 6, false); }
+    function buildDragon() {
+      const g = new THREE.Group();
+      const scaleM = mat(0x8a1515, { roughness: 0.45, metalness: 0.55, emissive: 0x2a0505, emissiveIntensity: 0.45 });
+      const darkM  = mat(0x2a0505, { roughness: 0.55, metalness: 0.45 });
+      const bellyM = mat(0xffaa44, { roughness: 0.3, metalness: 0.4, emissive: 0xff6600, emissiveIntensity: 0.55 });
+      const hornM  = mat(0x161616, { roughness: 0.28, metalness: 0.75 });
+      const clawM  = mat(0x0a0a0a, { roughness: 0.2, metalness: 0.9 });
+      const eyeM   = glow(0xffcc00, 3);
+      const nostM  = glow(0xff5500, 2.5);
+      const body = add(g, new THREE.SphereGeometry(1, 32, 24), scaleM, 0, 1.2, 0);
+      body.scale.set(1.2, 1.0, 1.9);
+      const belly = add(g, new THREE.SphereGeometry(0.9, 24, 16), bellyM, 0, 0.85, 0.15);
+      belly.scale.set(0.85, 0.7, 1.6);
+      add(g, tube([[0,2.0,0.8],[0,2.6,1.4],[0,3.0,2.1],[0,3.0,2.8]], 0.42, 24), scaleM);
+      const head = new THREE.Group();
+      head.position.set(0, 3.0, 2.8);
+      const skull = add(head, new THREE.SphereGeometry(0.5, 20, 16), scaleM);
+      skull.scale.set(1, 0.85, 1.2);
+      add(head, new THREE.BoxGeometry(0.55, 0.3, 0.9), scaleM, 0, 0.05, 0.75);
+      add(head, new THREE.BoxGeometry(0.4, 0.25, 0.3), scaleM, 0, 0.05, 1.25);
+      const jaw = add(head, new THREE.BoxGeometry(0.5, 0.2, 0.85), darkM, 0, -0.3, 0.7);
+      jaw.rotation.x = 0.15;
+      for (let i = 0; i < 4; i++) {
+        const t = add(head, new THREE.ConeGeometry(0.04, 0.15, 4), clawM, -0.15 + i * 0.1, -0.13, 0.85 + (i % 2 ? 0.15 : 0));
+        t.rotation.x = Math.PI;
+      }
+      for (const s of [-1, 1]) {
+        add(head, new THREE.SphereGeometry(0.09, 12, 10), eyeM, s * 0.28, 0.12, 0.4);
+        const brow = add(head, new THREE.BoxGeometry(0.24, 0.07, 0.14), darkM, s * 0.28, 0.22, 0.4);
+        brow.rotation.z = -s * 0.25;
+        add(head, new THREE.SphereGeometry(0.05, 8, 8), nostM, s * 0.12, 0.08, 1.35);
+        add(head, tube([[s*0.25,0.4,-0.1],[s*0.4,0.85,-0.3],[s*0.45,1.3,-0.6],[s*0.35,1.6,-1.0]], 0.09, 16), hornM);
+        const tip = add(head, new THREE.ConeGeometry(0.09, 0.25, 6), hornM, s * 0.35, 1.7, -1.1);
+        tip.rotation.x = -0.5;
+        const cheek = add(head, new THREE.ConeGeometry(0.07, 0.25, 4), hornM, s * 0.42, -0.1, 0.2);
+        cheek.rotation.z = -s * 1.3;
+      }
+      g.add(head);
+      function makeWing(side) {
+        const wg = new THREE.Group();
+        wg.position.set(side * 0.9, 2.0, 0.3);
+        const shape = new THREE.Shape();
+        shape.moveTo(0, 0);
+        shape.quadraticCurveTo(side * 1.2, -0.5, side * 2.8, -0.4);
+        shape.quadraticCurveTo(side * 2.2, -0.1, side * 2.5, 0.2);
+        shape.quadraticCurveTo(side * 1.9, 0.5, side * 2.0, 1.0);
+        shape.quadraticCurveTo(side * 1.3, 0.9, side * 1.2, 1.5);
+        shape.quadraticCurveTo(side * 0.6, 1.0, 0, 1.2);
+        shape.lineTo(0, 0);
+        const memMat = new THREE.MeshStandardMaterial({
+          color: 0x2a0505, roughness: 0.75, metalness: 0.2,
+          side: THREE.DoubleSide, emissive: 0x3a0808, emissiveIntensity: 0.5
+        });
+        const membrane = new THREE.Mesh(new THREE.ShapeGeometry(shape), memMat);
+        membrane.rotation.x = -Math.PI / 2;
+        wg.add(membrane);
+        const tips = [[side*2.8,-0.4],[side*2.5,0.2],[side*2.0,1.0],[side*1.2,1.5]];
+        tips.forEach(([tx, ty]) => {
+          const len = Math.hypot(tx, ty);
+          const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.06, len, 6), darkM);
+          bone.position.set(tx / 2, 0, -ty / 2);
+          bone.rotation.set(Math.PI / 2, Math.atan2(tx, -ty), 0);
+          wg.add(bone);
+        });
+        return wg;
+      }
+      const wingR = makeWing(1);  wingR.rotation.z = 0.4;  g.add(wingR);
+      const wingL = makeWing(-1); wingL.rotation.z = -0.4; g.add(wingL);
+      add(g, tube([[0,1.0,-1.6],[0,0.7,-2.5],[0.3,0.3,-3.4],[0.8,-0.2,-4.2],[1.3,-0.6,-4.8]], 0.28, 36), scaleM);
+      const spade = add(g, new THREE.ConeGeometry(0.35, 0.75, 4), darkM, 1.55, -0.75, -5.15);
+      spade.rotation.x = Math.PI / 2;
+      spade.rotation.z = 0.4;
+      spade.scale.set(1, 1, 0.6);
+      for (let i = 0; i < 7; i++) {
+        const t = i / 6;
+        const sp = add(g, new THREE.ConeGeometry(0.1, 0.32, 4), hornM, 0, 2.35 - t * 0.85, 0.55 - t * 1.6);
+        sp.rotation.x = -0.3;
+      }
+      const legDefs = [
+        [-0.75, 0.5, 0.7], [0.75, 0.5, 0.7],
+        [-0.75, 0.3, -0.9], [0.75, 0.3, -0.9]
+      ];
+      legDefs.forEach(([x, y, z]) => {
+        const upper = add(g, new THREE.CylinderGeometry(0.2, 0.16, 0.7, 8), scaleM, x, y, z);
+        upper.rotation.x = 0.35;
+        add(g, new THREE.SphereGeometry(0.16, 10, 8), darkM, x, y - 0.35, z + 0.18);
+        const lower = add(g, new THREE.CylinderGeometry(0.15, 0.11, 0.55, 8), scaleM, x, y - 0.6, z + 0.22);
+        lower.rotation.x = -0.15;
+        const foot = add(g, new THREE.SphereGeometry(0.16, 10, 8), darkM, x, y - 0.88, z + 0.28);
+        foot.scale.set(1, 0.6, 1.3);
+        for (let c = -1; c <= 1; c++) {
+          const claw = add(g, new THREE.ConeGeometry(0.04, 0.18, 4), clawM, x + c * 0.08, y - 0.95, z + 0.42);
+          claw.rotation.x = Math.PI / 2;
+        }
+      });
+      const fireBreath = new THREE.Mesh(
+        new THREE.ConeGeometry(0.35, 1.5, 10, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xff4400, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false })
+      );
+      fireBreath.position.set(0, 3.05, 4.8);
+      fireBreath.rotation.x = Math.PI / 2;
+      g.add(fireBreath);
+      const mouthGlow = new THREE.PointLight(0xff4400, 2.5, 8);
+      mouthGlow.position.set(0, 3.0, 3.5);
+      g.add(mouthGlow);
+      g.userData.animate = (t) => {
+        const flap = Math.sin(t * 1.5) * 0.15;
+        wingR.rotation.z = 0.4 + flap;
+        wingL.rotation.z = -(0.4 + flap);
+        const pulse = 0.5 + Math.sin(t * 4) * 0.5;
+        fireBreath.scale.set(0.8 + pulse * 0.5, 0.8 + pulse * 0.5, 1 + pulse * 0.4);
+        fireBreath.material.opacity = 0.35 + pulse * 0.45;
+        mouthGlow.intensity = 2 + pulse * 2.5;
+      };
+      return g;
+    }
+    function buildKraken() {
+      const g = new THREE.Group();
+      const purpleM = mat(0x4a1a66, { roughness: 0.4, metalness: 0.4, emissive: 0x110022, emissiveIntensity: 0.5 });
+      const darkM   = mat(0x1a0522, { roughness: 0.5, metalness: 0.4 });
+      const glowM   = glow(0x44ffaa, 2.5);
+      const eyeW    = mat(0xffffff, { emissive: 0x888888, emissiveIntensity: 0.5 });
+      const eyeB    = mat(0x000000);
+      const mantlePts = [
+        new THREE.Vector2(0, 0),
+        new THREE.Vector2(0.5, 0.1),
+        new THREE.Vector2(1.1, 0.5),
+        new THREE.Vector2(1.5, 1.3),
+        new THREE.Vector2(1.5, 2.3),
+        new THREE.Vector2(1.1, 3.2),
+        new THREE.Vector2(0.5, 3.7),
+        new THREE.Vector2(0, 3.85)
+      ];
+      const mantle = add(g, new THREE.LatheGeometry(mantlePts, 32), purpleM, 0, 0.8, 0);
+      for (const s of [-1, 1]) {
+        add(g, new THREE.SphereGeometry(0.32, 16, 12), eyeW, s * 0.55, 2.4, 1.0);
+        add(g, new THREE.SphereGeometry(0.16, 12, 10), eyeB, s * 0.55, 2.4, 1.25);
+      }
+      const beak = add(g, new THREE.ConeGeometry(0.3, 0.7, 6), darkM, 0, 1.0, 0);
+      beak.rotation.x = Math.PI;
+      beak.scale.set(1, 1, 0.7);
+      const tentacles = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const bx = Math.cos(a) * 0.9;
+        const bz = Math.sin(a) * 0.9;
+        const curvePts = [
+          [bx, 0.9, bz],
+          [bx * 1.5, 0.3, bz * 1.5],
+          [bx * 2.2, -0.7, bz * 2.2],
+          [bx * 2.5, -1.7, bz * 2.5],
+          [bx * 2.2, -2.4, bz * 2.2]
+        ];
+        const tent = add(g, tube(curvePts, 0.22, 30), purpleM);
+        tentacles.push(tent);
+        const curve = new THREE.CatmullRomCurve3(curvePts.map(p => new THREE.Vector3(...p)));
+        for (let j = 1; j < 6; j++) {
+          const p = curve.getPoint(j / 6);
+          add(g, new THREE.SphereGeometry(0.11, 8, 8), glowM, p.x, p.y, p.z);
+        }
+      }
+      g.userData.animate = (t) => {
+        tentacles.forEach((tent, i) => {
+          tent.rotation.y = Math.sin(t * 1.4 + i * 0.8) * 0.18;
+          tent.rotation.x = Math.sin(t * 1.1 + i * 0.6) * 0.12;
+        });
+      };
+      return g;
+    }
+    function buildGolem() {
+      const g = new THREE.Group();
+      const rockM  = mat(0x565666, { roughness: 0.95, metalness: 0.15 });
+      const rockD  = mat(0x2a2a35, { roughness: 0.95, metalness: 0.1 });
+      const lavaM  = glow(0xff7700, 3);
+      const crysM  = mat(0xff5522, { roughness: 0.2, metalness: 0.6, emissive: 0xff2200, emissiveIntensity: 1.5 });
+      const torso = add(g, new THREE.DodecahedronGeometry(1.7, 1), rockM, 0, 0.6, 0);
+      torso.scale.set(1.3, 1.1, 1.0);
+      for (let i = 0; i < 3; i++) {
+        add(g, new THREE.BoxGeometry(0.08, 0.7, 0.05), lavaM, -0.5 + i * 0.5, 0.7, 1.1);
+      }
+      const head = add(g, new THREE.DodecahedronGeometry(0.85, 1), rockD, 0, 2.4, 0.2);
+      head.scale.set(1.1, 0.95, 1);
+      for (const s of [-1, 1]) {
+        add(g, new THREE.BoxGeometry(0.24, 0.1, 0.08), lavaM, s * 0.28, 2.5, 0.95);
+      }
+      for (const s of [-1, 1]) {
+        add(g, new THREE.DodecahedronGeometry(0.9, 1), rockD, s * 1.7, 1.3, 0);
+        const c1 = add(g, new THREE.ConeGeometry(0.22, 0.9, 6), crysM, s * 1.7, 2.4, 0);
+        c1.rotation.z = s * 0.3;
+        const c2 = add(g, new THREE.ConeGeometry(0.16, 0.7, 6), crysM, s * 1.9, 2.1, 0.4);
+        c2.rotation.z = s * 0.5;
+      }
+      for (const s of [-1, 1]) {
+        const upper = add(g, new THREE.DodecahedronGeometry(0.7, 1), rockM, s * 2.0, 0.3, 0);
+        upper.rotation.z = s * 0.2;
+        const fore = add(g, new THREE.DodecahedronGeometry(0.85, 1), rockD, s * 2.5, -0.9, 0.3);
+        fore.scale.set(1.0, 1.2, 0.9);
+        for (let f = -1; f <= 1; f++) {
+          add(g, new THREE.DodecahedronGeometry(0.18, 0), rockM, s * 2.6 + f * 0.25, -1.9, 0.55);
+        }
+      }
+      for (const s of [-1, 1]) {
+        add(g, new THREE.DodecahedronGeometry(0.65, 1), rockM, s * 0.6, -1.0, 0);
+        add(g, new THREE.DodecahedronGeometry(0.75, 1), rockD, s * 0.7, -2.2, 0.2);
+      }
+      g.userData.animate = (t) => {
+        torso.rotation.z = Math.sin(t * 1.5) * 0.02;
+        head.position.y = 2.4 + Math.sin(t * 2) * 0.05;
+      };
+      return g;
+    }
+    function buildDemon() {
+      const g = new THREE.Group();
+      const skinM = mat(0xaa1818, { roughness: 0.45, metalness: 0.4, emissive: 0x220000, emissiveIntensity: 0.4 });
+      const darkM = mat(0x2a0202, { roughness: 0.6, metalness: 0.3 });
+      const hornM = mat(0x0a0a0a, { roughness: 0.25, metalness: 0.85 });
+      const glowM = glow(0xffcc00, 3);
+      const eyeM  = glow(0xff2200, 3.5);
+      const capeM = new THREE.MeshStandardMaterial({ color: 0x1a0000, roughness: 0.8, metalness: 0.2, side: THREE.DoubleSide, emissive: 0x220000, emissiveIntensity: 0.5 });
+      const torso = add(g, new THREE.SphereGeometry(1.0, 24, 18), skinM, 0, 0.7, 0);
+      torso.scale.set(1.15, 1.4, 0.85);
+      add(g, new THREE.SphereGeometry(0.25, 12, 10), glowM, 0, 1.0, 0.8);
+      for (let i = 0; i < 3; i++) {
+        add(g, new THREE.SphereGeometry(0.18, 10, 8), darkM, -0.2, 0.3 - i * 0.28, 0.85);
+        add(g, new THREE.SphereGeometry(0.18, 10, 8), darkM, 0.2, 0.3 - i * 0.28, 0.85);
+      }
+      const head = add(g, new THREE.SphereGeometry(0.6, 20, 16), skinM, 0, 2.4, 0.05);
+      head.scale.set(1, 1.1, 1);
+      for (const s of [-1, 1]) {
+        add(g, new THREE.SphereGeometry(0.1, 10, 8), eyeM, s * 0.22, 2.5, 0.55);
+        const brow = add(g, new THREE.BoxGeometry(0.28, 0.09, 0.14), darkM, s * 0.22, 2.62, 0.55);
+        brow.rotation.z = -s * 0.4;
+      }
+      const mouth = add(g, new THREE.TorusGeometry(0.22, 0.04, 8, 16, Math.PI), darkM, 0, 2.25, 0.55);
+      mouth.rotation.x = Math.PI;
+      mouth.rotation.z = Math.PI;
+      for (const s of [-1, 1]) {
+        add(g, tube([[s*0.3,2.9,0.1],[s*0.5,3.4,0],[s*0.55,3.9,-0.3],[s*0.4,4.3,-0.7]], 0.1, 16), hornM);
+        const tip = add(g, new THREE.ConeGeometry(0.1, 0.3, 6), hornM, s * 0.4, 4.45, -0.8);
+        tip.rotation.x = -0.5;
+      }
+      const capeShape = new THREE.Shape();
+      capeShape.moveTo(-1.2, 0);
+      capeShape.quadraticCurveTo(-1.6, -1.5, -1.0, -3);
+      capeShape.lineTo(0, -3.3);
+      capeShape.lineTo(1.0, -3);
+      capeShape.quadraticCurveTo(1.6, -1.5, 1.2, 0);
+      capeShape.lineTo(0, 0.3);
+      capeShape.lineTo(-1.2, 0);
+      const cape = add(g, new THREE.ExtrudeGeometry(capeShape, { depth: 0.1, bevelEnabled: false }), capeM, 0, 1.5, -1.1);
+      cape.rotation.x = -0.1;
+      for (const s of [-1, 1]) {
+        add(g, tube([[s*1.1,1.4,0],[s*1.5,0.7,0.2],[s*1.7,0.0,0.3]], 0.24, 12), skinM);
+        for (let c = -1; c <= 1; c++) {
+          const claw = add(g, new THREE.ConeGeometry(0.07, 0.3, 4), hornM, s * 1.8 + c * 0.1, -0.4, 0.5);
+          claw.rotation.x = 0.5;
+        }
+      }
+      for (const s of [-1, 1]) {
+        add(g, tube([[s*0.5,-0.3,0],[s*0.55,-1.5,0.1],[s*0.6,-2.4,0.2]], 0.3, 12), skinM);
+        const hoof = add(g, new THREE.CylinderGeometry(0.35, 0.4, 0.4, 8), darkM, s * 0.6, -2.7, 0.2);
+      }
+      add(g, tube([[0,-0.3,-0.5],[0,-0.8,-1.3],[-0.3,-1.3,-2.0],[-0.7,-1.6,-2.4]], 0.18, 16), skinM);
+      const tailTip = add(g, new THREE.ConeGeometry(0.25, 0.5, 4), darkM, -0.85, -1.75, -2.55);
+      tailTip.rotation.x = 1.2;
+      g.userData.animate = (t) => {
+        torso.scale.y = 1.4 + Math.sin(t * 2) * 0.03;
+        cape.rotation.x = -0.1 + Math.sin(t * 1.5) * 0.05;
+      };
+      return g;
+    }
+    function buildReaper() {
+      const g = new THREE.Group();
+      const cloakM = mat(0x0d0d1a, { roughness: 0.9, metalness: 0.15, emissive: 0x080820, emissiveIntensity: 0.3 });
+      const cloakL = mat(0x1a1a2e, { roughness: 0.85, metalness: 0.2 });
+      const boneM  = mat(0xddddcc, { roughness: 0.65, metalness: 0.15 });
+      const glowM  = glow(0x66ff99, 3);
+      const steelM = mat(0xcccccc, { roughness: 0.15, metalness: 0.95 });
+      const woodM  = mat(0x3a2000, { roughness: 0.85, metalness: 0.1 });
+      const robePts = [
+        new THREE.Vector2(1.5, 0),
+        new THREE.Vector2(1.4, 0.5),
+        new THREE.Vector2(1.2, 1.5),
+        new THREE.Vector2(1.0, 2.5),
+        new THREE.Vector2(0.85, 3.2),
+        new THREE.Vector2(0.6, 3.5)
+      ];
+      add(g, new THREE.LatheGeometry(robePts, 32), cloakM, 0, -0.5, 0);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        add(g, new THREE.ConeGeometry(0.15, 2.5, 4), cloakL, Math.cos(a) * 1.2, 0.7, Math.sin(a) * 1.2);
+      }
+      const hoodPts = [
+        new THREE.Vector2(0.9, 0),
+        new THREE.Vector2(0.85, 0.5),
+        new THREE.Vector2(0.7, 1.0),
+        new THREE.Vector2(0.4, 1.35),
+        new THREE.Vector2(0, 1.5)
+      ];
+      add(g, new THREE.LatheGeometry(hoodPts, 24), cloakM, 0, 2.7, 0);
+      add(g, new THREE.SphereGeometry(0.5, 20, 16), boneM, 0, 3.5, 0.25);
+      add(g, new THREE.BoxGeometry(0.4, 0.15, 0.3), boneM, 0, 3.1, 0.35);
+      for (const s of [-1, 1]) {
+        add(g, new THREE.SphereGeometry(0.12, 12, 10), glowM, s * 0.18, 3.55, 0.6);
+      }
+      for (const s of [-1, 1]) {
+        add(g, tube([[s*1.1,2.8,0],[s*1.4,2.0,0.2],[s*1.5,1.2,0.4]], 0.08, 12), boneM);
+        for (let f = -1; f <= 1; f++) {
+          add(g, new THREE.CylinderGeometry(0.03, 0.03, 0.35, 6), boneM, s * 1.5 + f * 0.1, 0.9, 0.5);
+        }
+      }
+      const staff = add(g, new THREE.CylinderGeometry(0.07, 0.09, 5, 8), woodM, 1.7, 1.3, 0.4);
+      staff.rotation.z = 0.25;
+      const bladeShape = new THREE.Shape();
+      bladeShape.moveTo(0, 0);
+      bladeShape.quadraticCurveTo(1.0, 0.6, 1.8, 0.2);
+      bladeShape.quadraticCurveTo(0.9, 0.15, 0.2, -0.25);
+      bladeShape.lineTo(0, 0);
+      const blade = add(g, new THREE.ExtrudeGeometry(bladeShape, { depth: 0.06, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02 }), steelM, 2.05, 3.4, 0.35);
+      blade.rotation.z = -0.4;
+      blade.rotation.y = -0.3;
+      g.userData.animate = (t) => {
+        g.children[0].rotation.y = Math.sin(t * 1.2) * 0.02;
+      };
+      return g;
+    }
+    function buildSlime() {
+      const g = new THREE.Group();
+      const slimeM = new THREE.MeshStandardMaterial({
+        color: 0x33cc55, roughness: 0.1, metalness: 0.15,
+        transparent: true, opacity: 0.82,
+        emissive: 0x22aa22, emissiveIntensity: 0.5
+      });
+      const innerM = new THREE.MeshStandardMaterial({
+        color: 0x66ff88, roughness: 0.05, metalness: 0.2,
+        transparent: true, opacity: 0.6, emissive: 0x44dd66, emissiveIntensity: 1
+      });
+      const goldM  = mat(0xffcc00, { metalness: 1, roughness: 0.15, emissive: 0x553300, emissiveIntensity: 0.6 });
+      const darkM  = mat(0x113311);
+      const whiteM = mat(0xffffff);
+      const body = add(g, new THREE.SphereGeometry(1.7, 32, 24), slimeM, 0, -0.3, 0);
+      body.scale.set(1.25, 0.9, 1.25);
+      body.castShadow = false;
+      for (let i = 0; i < 6; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.random() * 0.8;
+        add(g, new THREE.SphereGeometry(0.15 + Math.random() * 0.15, 10, 8), innerM,
+            Math.cos(a) * r, -0.3 + Math.random() * 0.8, Math.sin(a) * r);
+      }
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const c = add(g, new THREE.ConeGeometry(0.2, 0.65, 6), goldM, Math.cos(a) * 0.7, 1.3, Math.sin(a) * 0.7);
+        c.rotation.z = Math.cos(a) * 0.3;
+        c.rotation.x = Math.sin(a) * 0.3;
+        add(g, new THREE.SphereGeometry(0.08, 10, 8), mat(0xff1144, { metalness: 1, roughness: 0.1, emissive: 0xaa0022, emissiveIntensity: 1.5 }), Math.cos(a) * 0.7, 1.7, Math.sin(a) * 0.7);
+      }
+      for (const s of [-1, 1]) {
+        add(g, new THREE.SphereGeometry(0.28, 16, 12), whiteM, s * 0.5, 0.4, 1.3);
+        add(g, new THREE.SphereGeometry(0.14, 12, 10), darkM, s * 0.5, 0.4, 1.55);
+      }
+      const mouth = add(g, new THREE.TorusGeometry(0.28, 0.05, 8, 16, Math.PI), darkM, 0, -0.15, 1.35);
+      mouth.rotation.x = Math.PI;
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + 0.5;
+        const sm = add(g, new THREE.SphereGeometry(0.45, 16, 12), slimeM, Math.cos(a) * 2.5, -1.5, Math.sin(a) * 2.5);
+        sm.scale.set(1.2, 0.75, 1.2);
+        sm.castShadow = false;
+        add(g, new THREE.SphereGeometry(0.08, 8, 8), darkM, Math.cos(a) * 2.5 - 0.15, -1.3, Math.sin(a) * 2.5 + 0.25);
+        add(g, new THREE.SphereGeometry(0.08, 8, 8), darkM, Math.cos(a) * 2.5 + 0.15, -1.3, Math.sin(a) * 2.5 + 0.25);
+      }
+      g.userData.animate = (t) => {
+        body.scale.y = 0.9 + Math.sin(t * 3) * 0.05;
+        body.scale.x = 1.25 - Math.sin(t * 3) * 0.03;
+        body.scale.z = 1.25 - Math.sin(t * 3) * 0.03;
+      };
+      return g;
+    }
+    function buildSpider() {
+      const g = new THREE.Group();
+      const darkM = mat(0x1a0a1a, { roughness: 0.55, metalness: 0.5, emissive: 0x110011, emissiveIntensity: 0.5 });
+      const redM  = mat(0x660000, { roughness: 0.5, metalness: 0.4, emissive: 0x330000, emissiveIntensity: 0.6 });
+      const eyeM  = glow(0xff2222, 3);
+      const fangM = mat(0xeeeedd, { roughness: 0.3, metalness: 0.6 });
+      const hairM = mat(0x2a001a);
+      const abdomen = add(g, new THREE.SphereGeometry(1.5, 24, 18), darkM, 0, 0.7, -1.8);
+      abdomen.scale.set(1.05, 0.95, 1.2);
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        const r = 1.5;
+        const sp = add(g, new THREE.ConeGeometry(0.08, 0.4, 4), hairM,
+            Math.cos(a) * r * 0.9, 0.7 + Math.sin(i) * 0.6, -1.8 + Math.sin(a) * r * 0.9);
+        sp.rotation.x = Math.sin(a) * 0.6;
+        sp.rotation.z = Math.cos(a) * 0.6;
+      }
+      for (let i = 0; i < 2; i++) {
+        add(g, new THREE.SphereGeometry(0.25, 12, 10), redM, 0, 0.7 + (i === 0 ? 0.3 : -0.3), -1.8);
+      }
+      add(g, new THREE.SphereGeometry(0.9, 20, 14), darkM, 0, 0.4, 0.3);
+      const head = add(g, new THREE.SphereGeometry(0.65, 20, 14), darkM, 0, 0.1, 1.3);
+      head.scale.set(1.1, 0.9, 1);
+      for (const s of [-1, 1]) {
+        add(g, new THREE.SphereGeometry(0.12, 12, 10), eyeM, s * 0.25, 0.25, 1.85);
+      }
+      for (const [x, y] of [[-0.4,0.15],[0.4,0.15],[-0.15,0.15],[0.15,0.15],[-0.3,0.05],[0.3,0.05]]) {
+        add(g, new THREE.SphereGeometry(0.06, 8, 8), eyeM, x, y, 1.85);
+      }
+      for (const s of [-1, 1]) {
+        const f = add(g, new THREE.ConeGeometry(0.1, 0.45, 5), fangM, s * 0.15, -0.25, 1.85);
+        f.rotation.x = Math.PI;
+        f.rotation.z = -s * 0.1;
+      }
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          const zOffset = -0.7 + i * 0.65;
+          const angleSpread = 0.3 + (i * 0.15);
+          const up = add(g, new THREE.CylinderGeometry(0.1, 0.14, 1.3, 6), darkM,
+              s * 1.2, 0.8, zOffset);
+          up.rotation.z = s * 1.1;
+          up.rotation.x = -angleSpread;
+          add(g, new THREE.SphereGeometry(0.16, 10, 8), redM,
+              s * 2.1, 1.35, zOffset + angleSpread * 0.4);
+          const lo = add(g, new THREE.CylinderGeometry(0.07, 0.11, 1.6, 6), darkM,
+              s * 2.7, 0.55, zOffset + angleSpread * 0.8);
+          lo.rotation.z = s * 0.35;
+          const tip = add(g, new THREE.ConeGeometry(0.09, 0.4, 5), darkM,
+              s * 3.0, -0.45, zOffset + angleSpread * 1.1);
+          tip.rotation.x = Math.PI;
+        }
+      }
+      g.userData.animate = (t) => {
+        abdomen.rotation.x = Math.sin(t * 1.5) * 0.03;
+        head.position.y = 0.1 + Math.sin(t * 2) * 0.03;
+      };
+      return g;
+    }
+    function buildIce() {
+      const g = new THREE.Group();
+      const iceM  = new THREE.MeshStandardMaterial({
+        color: 0x88ddff, roughness: 0.08, metalness: 0.35,
+        transparent: true, opacity: 0.86,
+        emissive: 0x2266aa, emissiveIntensity: 0.7
+      });
+      const iceD  = mat(0x336699, { roughness: 0.15, metalness: 0.55 });
+      const glowM = glow(0xaaffff, 3);
+      const coreM = glow(0x66eeff, 4);
+      const core = add(g, new THREE.OctahedronGeometry(1.6), iceM, 0, 0.3, 0);
+      core.scale.set(0.95, 1.5, 0.95);
+      add(g, new THREE.OctahedronGeometry(0.45), coreM, 0, 0.5, 0);
+      const head = add(g, new THREE.OctahedronGeometry(0.75), iceD, 0, 2.6, 0);
+      head.scale.set(0.95, 1.3, 0.95);
+      for (const s of [-1, 1]) {
+        add(g, new THREE.SphereGeometry(0.12, 10, 8), glowM, s * 0.28, 2.7, 0.55);
+      }
+      for (const s of [-1, 1]) {
+        add(g, new THREE.OctahedronGeometry(0.7), iceM, s * 1.7, 1.6, 0);
+        for (let i = 0; i < 3; i++) {
+          const sp = add(g, new THREE.ConeGeometry(0.12, 0.9, 5), glowM,
+              s * (1.7 + i * 0.15), 2.4, -0.3 + i * 0.3);
+          sp.rotation.z = s * (0.2 + i * 0.15);
+        }
+      }
+      for (const s of [-1, 1]) {
+        add(g, tube([[s*1.5,1.2,0],[s*2.2,0.4,0.2],[s*2.5,-0.5,0.3]], 0.28, 14), iceM);
+        for (let f = -1; f <= 1; f++) {
+          const ic = add(g, new THREE.ConeGeometry(0.09, 0.7, 4), glowM,
+              s * 2.6 + f * 0.15, -1.0, 0.45);
+          ic.rotation.x = Math.PI;
+        }
+      }
+      for (const s of [-1, 1]) {
+        add(g, new THREE.ConeGeometry(0.55, 1.8, 6), iceD, s * 0.55, -1.6, 0);
+      }
+      const floatingShards = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const shard = add(g, new THREE.OctahedronGeometry(0.25), glowM,
+            Math.cos(a) * 2.5, 0.5 + Math.sin(i * 1.7) * 0.8, Math.sin(a) * 2.5);
+        shard.scale.set(0.8, 1.6, 0.8);
+        floatingShards.push({ mesh: shard, baseY: shard.position.y, offset: i });
+      }
+      g.userData.animate = (t) => {
+        floatingShards.forEach(({ mesh, baseY, offset }) => {
+          mesh.position.y = baseY + Math.sin(t * 1.5 + offset) * 0.25;
+          mesh.rotation.y = t * 0.8 + offset;
+        });
+        core.rotation.y = Math.sin(t * 0.5) * 0.08;
+      };
+      return g;
+    }
+    function buildLava() {
+      const g = new THREE.Group();
+      const rockM = mat(0x1a0a00, { roughness: 0.95, metalness: 0.1 });
+      const rockD = mat(0x0a0500, { roughness: 0.98, metalness: 0.05 });
+      const lavaM = glow(0xff4400, 3.5);
+      const lavaH = glow(0xffaa00, 2.5);
+      const body = add(g, new THREE.DodecahedronGeometry(1.7, 1), rockM, 0, 0.6, 0);
+      body.scale.set(1.2, 1.05, 1.1);
+      const cracks = [
+        [[0.9,0.9,0.6], [0.1,1.0,0.05], [0,0]],
+        [[-0.9,0.9,0.6], [0.1,0.9,0.05], [0,-0.1]],
+        [[0.5,0.3,1.2], [0.4,0.06,0.06], [0,0]],
+        [[-0.6,0.5,1.15], [0.35,0.06,0.06], [0,0.2]],
+        [[0,1.5,0.4], [0.06,0.6,0.06], [0,0]],
+        [[0.3,-0.2,1.2], [0.05,0.4,0.06], [0.2,0]]
+      ];
+      cracks.forEach(([pos, size, rot]) => {
+        const c = add(g, new THREE.BoxGeometry(...size), lavaM, ...pos);
+        c.rotation.y = rot[0];
+        c.rotation.z = rot[1];
+      });
+      const head = add(g, new THREE.DodecahedronGeometry(0.9, 1), rockD, 0, 2.3, 0.3);
+      for (const s of [-1, 1]) {
+        add(g, new THREE.SphereGeometry(0.13, 10, 8), lavaH, s * 0.3, 2.4, 1.05);
+      }
+      const mouth = add(g, new THREE.BoxGeometry(0.5, 0.08, 0.1), lavaM, 0, 2.05, 1.1);
+      for (const s of [-1, 1]) {
+        add(g, tube([[s*0.35,2.9,0.2],[s*0.5,3.4,0.1],[s*0.55,3.8,-0.2],[s*0.4,4.1,-0.6]], 0.09, 14), lavaM);
+        const tip = add(g, new THREE.ConeGeometry(0.09, 0.3, 6), lavaM, s * 0.4, 4.25, -0.7);
+        tip.rotation.x = -0.5;
+      }
+      for (const s of [-1, 1]) {
+        add(g, new THREE.DodecahedronGeometry(0.8, 1), rockM, s * 2.0, 0.5, 0);
+        add(g, new THREE.BoxGeometry(0.5, 0.06, 0.06), lavaM, s * 2.0, 0.6, 0.75);
+        const fist = add(g, new THREE.DodecahedronGeometry(0.85, 1), rockD, s * 2.3, -0.7, 0.3);
+        for (let f = -1; f <= 1; f++) {
+          add(g, new THREE.SphereGeometry(0.1, 8, 8), lavaM, s * 2.3 + f * 0.25, -1.2, 0.7);
+        }
+      }
+      for (const s of [-1, 1]) {
+        add(g, new THREE.DodecahedronGeometry(0.7, 1), rockM, s * 0.6, -1.2, 0);
+        add(g, new THREE.DodecahedronGeometry(0.8, 1), rockD, s * 0.7, -2.2, 0.3);
+        add(g, new THREE.BoxGeometry(0.06, 0.6, 0.06), lavaM, s * 0.65, -1.5, 0.5);
+      }
+      const embers = [];
+      for (let i = 0; i < 8; i++) {
+        const e = add(g, new THREE.SphereGeometry(0.06, 6, 6), lavaH,
+            (Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3);
+        embers.push({ mesh: e, baseY: e.position.y, speed: 0.5 + Math.random() * 0.8, phase: Math.random() * 10 });
+      }
+      g.userData.animate = (t) => {
+        embers.forEach(e => {
+          e.mesh.position.y = e.baseY + ((t * e.speed + e.phase) % 3);
+          if (e.mesh.position.y > 4) e.mesh.position.y = 0.5;
+          e.mesh.rotation.x += 0.1;
+        });
+        mouth.scale.x = 1 + Math.sin(t * 5) * 0.15;
+      };
+      return g;
+    }
+    function buildShadow() {
+      const g = new THREE.Group();
+      const shadowM = mat(0x0a0a15, { roughness: 0.3, metalness: 0.6, emissive: 0x110022, emissiveIntensity: 0.6 });
+      const cloakM  = mat(0x050510, { roughness: 0.8, metalness: 0.3, emissive: 0x0a0018, emissiveIntensity: 0.5 });
+      const glowM   = glow(0xaa33ff, 3.5);
+      const orbM    = glow(0xcc44ff, 4);
+      const robePts = [
+        new THREE.Vector2(1.6, 0),
+        new THREE.Vector2(1.5, 0.6),
+        new THREE.Vector2(1.2, 1.5),
+        new THREE.Vector2(1.0, 2.4),
+        new THREE.Vector2(0.8, 3.2),
+        new THREE.Vector2(0.55, 3.6)
+      ];
+      add(g, new THREE.LatheGeometry(robePts, 32), cloakM, 0, -0.5, 0);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        add(g, new THREE.ConeGeometry(0.2, 0.8, 5), cloakM, Math.cos(a) * 1.4, -1.0, Math.sin(a) * 1.4);
+      }
+      const hoodPts = [
+        new THREE.Vector2(1.0, 0),
+        new THREE.Vector2(0.95, 0.5),
+        new THREE.Vector2(0.75, 1.0),
+        new THREE.Vector2(0.4, 1.35),
+        new THREE.Vector2(0, 1.5)
+      ];
+      add(g, new THREE.LatheGeometry(hoodPts, 24), shadowM, 0, 2.8, 0);
+      add(g, new THREE.SphereGeometry(0.55, 20, 16), mat(0x000000), 0, 3.5, 0.25);
+      for (const s of [-1, 1]) {
+        add(g, new THREE.SphereGeometry(0.12, 12, 10), glowM, s * 0.2, 3.55, 0.65);
+      }
+      const orbs = [];
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const orb = add(g, new THREE.SphereGeometry(0.25, 16, 12), orbM,
+            Math.cos(a) * 2.2, 1.0, Math.sin(a) * 2.2);
+        orbs.push({ mesh: orb, baseAngle: a, baseY: 1.0, i });
+      }
+      const mainOrb = add(g, new THREE.SphereGeometry(0.45, 20, 14), orbM, 0, 2.0, 1.2);
+      const mainOrbLight = new THREE.PointLight(0xaa33ff, 3, 6);
+      mainOrbLight.position.set(0, 2.0, 1.2);
+      g.add(mainOrbLight);
+      for (const s of [-1, 1]) {
+        add(g, tube([[s*1.0,2.6,0],[s*1.3,1.8,0.3],[s*1.5,1.0,0.7]], 0.18, 14), shadowM);
+        add(g, new THREE.ConeGeometry(0.15, 0.5, 5), cloakM, s * 1.55, 0.6, 0.85);
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const sp = add(g, new THREE.ConeGeometry(0.1, 0.7, 4), shadowM,
+            Math.cos(a) * 0.5, 4.4, Math.sin(a) * 0.5);
+        sp.rotation.z = Math.cos(a) * 0.4;
+        sp.rotation.x = Math.sin(a) * 0.4;
+      }
+      g.userData.animate = (t) => {
+        orbs.forEach(o => {
+          const a = o.baseAngle + t * 0.5;
+          o.mesh.position.x = Math.cos(a) * 2.2;
+          o.mesh.position.z = Math.sin(a) * 2.2;
+          o.mesh.position.y = o.baseY + Math.sin(t * 2 + o.i) * 0.3;
+        });
+        mainOrb.position.y = 2.0 + Math.sin(t * 1.5) * 0.15;
+        mainOrbLight.intensity = 2.5 + Math.sin(t * 4) * 1;
+        mainOrb.rotation.y = t * 0.8;
+      };
+      return g;
+    }
+    return [buildDragon, buildKraken, buildGolem, buildDemon, buildReaper, buildSlime, buildSpider, buildIce, buildLava, buildShadow];
+    })(X);
+    // gabungkan semua bagian diam yang berbahan sama jadi satu mesh, supaya ringan digambar
+    function cap(o) { return [o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z].join(); }
+    function gabung(g, id) {
+      var semua = [], awal, gerak = [];
+      g.userData.animate(0.3); g.traverse(function (o) { semua.push(o); }); awal = semua.map(cap);
+      [1.1, 2.9].forEach(function (t) { g.userData.animate(t); semua.forEach(function (o, i) { if (cap(o) !== awal[i]) gerak[i] = true; }); });
+      g.updateMatrixWorld(true);
+      var kelompok = [], diam = [];
+      semua.forEach(function (o, i) {
+        if (!o.isMesh) return;
+        for (var p = o; p && p !== g; p = p.parent) if (gerak[semua.indexOf(p)]) { var kd = id + ':d' + i; if (gudang[kd]) o.geometry = gudang[kd]; else gudang[kd] = o.geometry; return; }
+        var kl = kelompok.filter(function (q) { return q.bahan === o.material; })[0]; if (!kl) kelompok.push(kl = { bahan: o.material, isi: [] }); kl.isi.push(o); diam.push(o);
+      });
+      kelompok.forEach(function (kl, n) {
+        var kg = id + ':' + n;
+        if (!gudang[kg]) {
+          var pos = [], nor = [];
+          kl.isi.forEach(function (o) { var q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(o.matrixWorld); var a = q.attributes.position.array, b = q.attributes.normal.array, i; for (i = 0; i < a.length; i++) { pos.push(a[i]); nor.push(b[i]); } });
+          var bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); gudang[kg] = bg;
+        }
+        var m = new T.Mesh(gudang[kg], kl.bahan); m.userData.gabung = true; g.add(m);
+      });
+      diam.forEach(function (o) { if (o.parent) o.parent.remove(o); });
+    }
+    return function (i) { bahanIni = {}; var g = bangun[i](); gabung(g, i); return g; };
+  })(THREE);
+  function buatBosBaru(i, uk) {
+    var model = rakitBos(i), isi = new THREE.Group(), g = new THREE.Group(), b = new THREE.Group(), kotakM = new THREE.Box3().setFromObject(model), s = 2.5 / Math.max(1, kotakM.max.y - kotakM.min.y);
+    isi.add(model); isi.scale.setScalar(s); isi.position.y = -kotakM.min.y * s; b.add(isi); g.add(b);
+    return bungkus(g, b, uk, { khusus: model.userData.animate, tinggi: 2.5, topY: 2.5, bay: 1.5 });
+  }
+  // tipe bos ke-i; hp & serangan boleh diambil dari bos lain (dungeon) supaya kesulitannya tetap
+  function tipeBos(i, hp, serangan) {
+    var d = BOS_BARU[i % BOS_BARU.length], t = jenis({ nama: d.nama, warna: d.warna, bentuk: d.bentuk, pola: d.pola, ukuran: d.ukuran, kecepatan: d.kecepatan, hp: hp, serangan: serangan, serang: d.pola === 'tembak' ? 'jauh' : 'dekat' }, true);
+    t.model = i % BOS_BARU.length; return t;
+  }
+  // anak buah: muncul mengelilingi bosnya
+  function anakBuah(bos) {
+    var d = BOS_BARU[bos.t.model].anak, a = rng() * 6.283, x = bos.x + Math.cos(a) * rnd(4, 7), z = bos.z + Math.sin(a) * rnd(4, 7), tmp = { x: x, z: z }; luarKota(tmp);
+    var t = jenis({ nama: d[0], warna: d[1], bentuk: d[2], hias: d[3], hp: 45 + bos.t.model * 7, serangan: 7 + bos.t.model, kecepatan: KEC_M[d[2]], ukuran: UKR_M[d[2]] * 1.1, serang: 'dekat' }, false);
+    var e = lahirkan(t, tmp.x, tmp.z, false, false, null); e.anakBos = bos.id; return e;
   }
   // ---------- jenis senjata & peta ----------
   var SENJATA = {
@@ -444,7 +1133,7 @@
     var d = dg, tier = d.tier, ros = d.ros, si = d.si, j, t, elit, k = r.i, akhir = k === d.akhir, sk = { x: r.cx, z: r.cz, leash: 40, key: 'dg' + k }, daun = r.tetangga.length === 1 && k !== 0, bosSemua = tier === 5;
     r.lahir = true; r.musuh = [];
     function taruh(tp, bos, el, ops) { var u = lahirkan(tp, r.cx + rnd(-7.5, 7.5), r.cz + rnd(-7.5, 7.5), bos, el, ops); u.dg = true; u.dgR = k; u.keadaan = 'patroli'; r.musuh.push(u); return u; }
-    function jagoan(idxB, tierB, akh) { var tb = ros.b[idxB % 10]; if (!tb.jurus) buatJurus(tb, d.bm); var u = taruh(dgTipe(tb, tierB, false), true, false, { sarang: { x: r.cx, z: r.cz, leash: 40, key: 'dgB' + k }, lair: true }); if (akh) u.dgAkhir = true; else u.dgMini = true; return u; }
+    function jagoan(idxB, tierB, akh) { var tb = ros.b[idxB % 10]; if (akh) tb = tipeBos(idxB, tb.hp, tb.serangan); if (!tb.jurus) buatJurus(tb, d.bm); var u = taruh(dgTipe(tb, tierB, false), true, false, { sarang: { x: r.cx, z: r.cz, leash: 40, key: 'dgB' + k }, lair: true }); if (akh) u.dgAkhir = true; else u.dgMini = true; return u; }
     if (akhir) {
       var bs = jagoan(si.idx, tier, true); bs.x = r.cx; bs.z = r.cz + 5; bs.m.akar.position.set(bs.x, 0, bs.z);
       if (bosSemua) { jagoan(si.idx + 3, 4, false); jagoan(si.idx + 6, 4, false); }
@@ -1234,6 +1923,7 @@
   }
   function buatMonster(t, bos) { var m = buatMonsterDasar(t, bos); if (t.hias) hiasi(m, t.hias, warnaHex(t.warna)); return m; }
   function buatMonsterDasar(t, bos) {
+    if (t.model != null) return buatBosBaru(t.model, t.ukuran);
     var wr = warnaHex(t.warna), u = t.ukuran, m;
     switch (t.bentuk) {
       case 'slime': return buatSlime(wr, u);
@@ -1254,6 +1944,7 @@
   }
   // gerak tiap bentuk monster: berjalan, bersiap menyerang (bidik), menerjang
   function animMusuh(e, gerak, dt) {
+    if (e.m.khusus) { e.m.khusus(e.lompatT * 0.35 + e.id); e.m.badan.position.y = gerak ? Math.abs(Math.sin(e.lompatT * 0.6)) * 0.14 : 0; return; }
     var t = e.t, m = e.m, w = e.lompatT, b = t.bentuk, bid = e.keadaan === 'bidik', ser = e.keadaan === 'terjang', ay, i, s, k = Math.min(1, dt * 12);
     function ke(obj, sumbu, tujuan) { obj.rotation[sumbu] += (tujuan - obj.rotation[sumbu]) * k; }
     if (b === 'slime') {
@@ -1291,7 +1982,7 @@
       ke(m.badan, 'x', gerak ? (ser ? 0.35 : 0.1) : 0);
     }
   }
-  function semuaBahan(obj) { var l = []; obj.traverse(function (o) { if (o.isMesh && o.material && o.material.color && o.geometry === geoKotak || (o.isMesh && o.geometry && o.geometry.type === 'SphereGeometry')) l.push(o.material); }); return l; }
+  function semuaBahan(obj) { var l = []; obj.traverse(function (o) { if (o.isMesh && o.material && o.material.color && o.geometry === geoKotak || (o.isMesh && o.geometry && (o.geometry.type === 'SphereGeometry' || o.userData.gabung))) l.push(o.material); }); return l; }
   function kilat(model, warnaKilat) { model.kilatT = 0.18; model.kilatW = warnaKilat; }
   function terapkanKilat(model, dt) {
     if (!model.bahan.length) { model.bahan = semuaBahan(model.akar); model.asli = model.bahan.map(function (b) { return b.color.getHex(); }); }
@@ -1947,7 +2638,7 @@
     musuh.forEach(function (e) { scene.remove(e.m.akar); }); peluru.forEach(function (p) { scene.remove(p.mesh); }); orbs.forEach(function (o) { scene.remove(o.mesh); }); efek.forEach(function (f) { scene.remove(f.mesh); });
     if (P) scene.remove(P.m.akar); musuh.forEach(function (e) { if (e.bar) e.bar.remove(); });
     zona.forEach(function (q) { scene.remove(q.mesh); }); zona = []; jadwal = [];
-    tahap = 1; musuh = []; peluru = []; anak.forEach(function (q) { scene.remove(q.mesh); }); anak = []; orbs = []; efek = []; partikelAktif.forEach(function (q) { q.mesh.visible = false; kolam.push(q); }); partikelAktif = []; skor = 0; kill = 0; bosMuncul = false; bosKalah = false; misiMulai = false; npcBicara = 0;
+    tahap = 1; musuh = []; peluru = []; anak.forEach(function (q) { scene.remove(q.mesh); }); anak = []; orbs = []; efek = []; partikelAktif.forEach(function (q) { q.mesh.visible = false; kolam.push(q); }); partikelAktif = []; skor = 0; kill = 0; bosMuncul = false; bosKalah = false; tungguTahap = 0; misiMulai = false; npcBicara = 0;
     var pm = C.pemain, kr = KARAKTER[karAktif].w, m = kr ? buatKarakter(karAktif) : buatManusia(warnaHex(warna(pm.warna, '#3b82f6')), warnaHex(warna(pm.kulit, '#f1c27d')), 0x374151, warnaHex(warna(pm.senjata, '#e5e7eb')), 1, false);
     pasangSenjata(m, senjataAktif, warnaHex(warna(pm.senjata, '#e5e7eb'))); if (!kr) rambut(m, 0x3b2a1a, 0xb91c1c); scene.add(m.akar);
     P = { m: m, x: 0, y: 0, z: 6, vy: 0, vx: 0, vz: 0, hadap: Math.PI, hp: 100, hpMax: 100, en: 100, lv: 1, xp: 0, xpNext: 40, dmg: 16, serangCd: 0, combo: 0, comboT: 0, ayun: 0, hindarT: 0, hindarCd: 0, kebal: 0, skillCd: 0, tanah: true, mati: 0, langkah: 0, terjun: false, sjn: SENJATA[senjataAktif], koin: 0, tas: [], pakai: {}, dmgD: 16, hpD: 100, kuat: 0, pose: null, ayunDur: 0.28, ayunJenis: 'serang', efekT: 0, efekCombo: 1, kilau: null };
@@ -2336,8 +3027,8 @@
     jatuhanMusuh(e);
     if (e.sarang) sarangSelesai(e);
     if (e.lair) { /* bos goa: tidak memajukan tahap */ }
-    else if (e.t.bos) { bosKalah = true; setTimeout(function () { if (status !== 'MAIN') return; if (TAHAP_MAKS > 0 && tahap >= TAHAP_MAKS) akhir(true); else tahapBerikut(); }, 1800); }
-    else if (!e.dg && kill >= targetTahap() && !bosMuncul) { bosMuncul = true; var b = munculMusuh(true); b.x = P.x - Math.sin(kamera.yaw) * 22; b.z = P.z - Math.cos(kamera.yaw) * 22; luarKota(b); b.m.akar.position.set(b.x, 0, b.z); angkaDamage(P.x, 3, P.z, '⚠ ' + b.t.nama + ' muncul!', 'kritis'); sfx('skill'); }
+    else if (e.t.bos) { bosKalah = true; tungguTahap = 1.8; }
+    else if (!e.dg && kill >= targetTahap() && !bosMuncul) { bosMuncul = true; var b = munculMusuh(true); b.x = P.x - Math.sin(kamera.yaw) * 22; b.z = P.z - Math.cos(kamera.yaw) * 22; luarKota(b); b.m.akar.position.set(b.x, 0, b.z); angkaDamage(P.x, 3, P.z, '⚠ ' + b.t.nama + ' muncul!', 'kritis'); sfx('skill'); for (var a = 0; a < 4; a++) anakBuah(b); }
     perbaruiHud();
   }
   function sarangSelesai(e) {
@@ -2348,6 +3039,30 @@
       var it = pilihJatuhan(Math.max(0, tahap - 1)); if (it) { jatuhOrb(e.x, e.z - 1.5, 'barang', 0, it.id); }
       for (var i = 0; i < 6; i++) jatuhOrb(e.x + rnd(-2, 2), e.z + rnd(-2, 2), 'koin', Math.round(14 + e.t.hp * 0.05));
     } else if (!musuh.some(function (q) { return q !== e && !q.mati && q.sarang && q.sarang.key === sk.key; })) sarangPulih[sk.key] = waktu;
+  }
+  // monster harus selalu ada: diisi lagi berkala (juga saat melawan bos), sarang kosong terisi lagi, tahap tidak macet
+  var tungguTahap = 0, jedaLahir = 0, jedaSarang = 0;
+  function jagaMusuh(dt) {
+    if (tungguTahap > 0) { tungguTahap -= dt; if (tungguTahap <= 0) { if (TAHAP_MAKS > 0 && tahap >= TAHAP_MAKS) akhir(true); else tahapBerikut(); } }
+    if (dg || tamu()) return;
+    jedaLahir -= dt; if (jedaLahir <= 0) {
+      jedaLahir = 1.5;
+      var bos = musuh.filter(function (q) { return q.t.bos && !q.lair && !q.mati; })[0];
+      if (bosMuncul && !bosKalah && !bos) bosMuncul = false;
+      if (musuh.filter(function (q) { return !q.t.bos && !q.sarang && !q.mati; }).length < JUMLAH * jmlPemain()) {
+        if (bos && bos.t.model != null && musuh.filter(function (q) { return q.anakBos === bos.id && !q.mati; }).length < 4) anakBuah(bos);
+        else munculMusuh(false);
+      }
+      if (!bosMuncul && kill >= targetTahap()) { bosMuncul = true; var b = munculMusuh(true); angkaDamage(P.x, 3, P.z, '⚠ ' + b.t.nama + ' muncul!', 'kritis'); sfx('skill'); for (var a = 0; a < 4; a++) anakBuah(b); }
+    }
+    jedaSarang -= dt; if (jedaSarang <= 0) {
+      jedaSarang = 5;
+      for (var k in chunks) {
+        var g = chunks[k], p = k.split(','), si = infoSarang(+p[0], +p[1]);
+        if (!si || si.jenis !== 'sarang' || (g.userData.musuh || []).some(function (q) { return musuh.indexOf(q) >= 0; }) || jarak(P.x, P.z, si.x, si.z) < 30) continue;
+        g.userData.musuh = []; isiSarang(g, si, biomChunk(+p[0], +p[1]));
+      }
+    }
   }
   function tahapBerikut() {
     tahap++; kill = 0; bosMuncul = false; bosKalah = false; P.hp = Math.min(P.hpMax, P.hp + P.hpMax * 0.5); P.en = 100;
@@ -2435,7 +3150,7 @@
     // musuh
     for (var i = musuh.length - 1; i >= 0; i--) {
       var e = musuh[i], t = e.t;
-      if (e.mati) { e.mati += dt; e.m.akar.scale.setScalar(Math.max(0.01, 1 - e.mati * 1.6)); e.m.akar.rotation.y += dt * 8; if (e.mati > 0.65) { scene.remove(e.m.akar); e.bar.remove(); musuh.splice(i, 1); if (!e.hantu && !e.sarang && !bosMuncul && kill < targetTahap() + 3 && musuh.filter(function (q) { return !q.t.bos && !q.sarang; }).length < JUMLAH * jmlPemain()) munculMusuh(false); } continue; }
+      if (e.mati) { e.mati += dt; e.m.akar.scale.setScalar(Math.max(0.01, 1 - e.mati * 1.6)); e.m.akar.rotation.y += dt * 8; if (e.mati > 0.65) { scene.remove(e.m.akar); e.bar.remove(); musuh.splice(i, 1); } continue; }
       if (e.hantu) { hantuUpdate(e, dt); continue; }
       var TG = targetE(e); e.tgt = TG;
       var jr = jarak(e.x, e.z, TG.x, TG.z), kec = t.kecepatan;
@@ -2444,7 +3159,7 @@
       if (e.amuk > 0) { e.amuk -= dt; kec *= 1.6; if (((e.amuk * 4) | 0) % 2) kilat(e.m, 0xff4d4d); }
       if (e.perisai > 0) { e.perisai -= dt; if (((e.perisai * 4) | 0) % 2) kilat(e.m, 0x60a5fa); }
       if (e.bakar > 0) { e.bakar -= dt; e.bakarT -= dt; if (e.bakarT <= 0) { e.bakarT = 0.5; lukai(e, Math.max(1, P.dmg * 0.3), 0); partikel(e.x, 1.4, e.z, 3, 0xff7a2a); } }
-      if (!t.bos && !e.sarang && jr > 60) { var a3 = rng() * 6.283; e.x = TG.x + Math.cos(a3) * rnd(24, 34); e.z = TG.z + Math.sin(a3) * rnd(24, 34); e.tujuanX = e.x; e.tujuanZ = e.z; e.keadaan = 'patroli'; e.tunggu = 1; jr = jarak(e.x, e.z, TG.x, TG.z); }
+      if (!e.lair && !e.sarang && jr > 60) { var a3 = rng() * 6.283; e.x = TG.x + Math.cos(a3) * rnd(24, 34); e.z = TG.z + Math.sin(a3) * rnd(24, 34); e.tujuanX = e.x; e.tujuanZ = e.z; e.keadaan = 'patroli'; e.tunggu = 1; jr = jarak(e.x, e.z, TG.x, TG.z); }
       if (e.sarang && e.keadaan !== 'pulang' && jarak(e.x, e.z, e.sarang.x, e.sarang.z) > e.sarang.leash) e.keadaan = 'pulang';
       e.x += e.kx * dt; e.z += e.kz * dt; e.kx *= Math.max(0, 1 - dt * 7); e.kz *= Math.max(0, 1 - dt * 7);
       var langkahE = false;
@@ -2488,6 +3203,7 @@
       e.m.akar.position.y = 0; animMusuh(e, langkahE, dt); dorongKeluar(e, 0.7 + t.ukuran * 0.4); e.gy = tinggiDi(e.x, e.z); e.m.akar.position.y += e.gy;
       luarKota(e); e.m.akar.position.x = e.x; e.m.akar.position.z = e.z; e.m.akar.rotation.y = e.hadap + Math.PI; terapkanKilat(e.m, dt);
     }
+    jagaMusuh(dt);
     // panah pemain
     for (var ak = anak.length - 1; ak >= 0; ak--) {
       var an = anak[ak], hit = false; an.mesh.position.x += an.vx * dt; an.mesh.position.z += an.vz * dt; an.umur -= dt; an.mesh.position.y = tinggiDi(an.mesh.position.x, an.mesh.position.z) + an.h; if (an.api) partikel(an.mesh.position.x, an.h, an.mesh.position.z, 1, 0xff9a3c); if (an.gel) an.mesh.material.opacity = Math.min(0.85, an.umur * 2.5);
@@ -3037,7 +3753,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   // ----- musuh bayangan (di pemain tamu) -----
   function buatHantuJauh(d) {
     if (!d || !d.tp || mabar.hantu[d.id]) return;
-    var t = jenis(d.tp, !!d.tp.bos); t.elit = !!d.tp.elit; var m = buatMonster(t, !!t.bos); if (t.elit) mahkota(m);
+    var t = jenis(d.tp, !!d.tp.bos); t.elit = !!d.tp.elit; if (d.tp.model != null) t.model = d.tp.model % BOS_BARU.length; var m = buatMonster(t, !!t.bos); if (t.elit) mahkota(m);
     m.akar.position.set(d.x, 0, d.z); scene.add(m.akar);
     var e = { id: d.id, t: t, m: m, x: d.x, z: d.z, y: 0, vy: 0, hp: 1, hpMax: 1, keadaan: 'patroli', mati: 0, hadap: 0, lompatT: Math.random() * 6, bar: dom('div', 'bar-musuh'), gy: 0, hantu: true, tx: d.x, tz: d.z, th: 0, fl: 0, lair: !!d.lair, sarang: null, terakhir: waktu, aba: 0 };
     e.bar.innerHTML = '<span class="nama"></span><div class="isi"><div></div></div>'; e.bar.firstChild.textContent = t.nama + (t.bos ? ' ★' : ''); e.bar.style.display = 'none'; $('lapisan').appendChild(e.bar);
