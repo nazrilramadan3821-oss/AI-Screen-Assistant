@@ -1989,10 +1989,10 @@
           box(g, 0.8, 0.5, 1, armD, sg*0.45, -2.1, 0.15);
         }
         // Greatsword
-        box(g, 0.2, 3, 0.3, STEEL, 1.8, -0.5, 0.6);
-        box(g, 0.5, 0.2, 0.5, cr, 1.8, -2, 0.6);
-        box(g, 0.3, 0.5, 0.3, armD, 1.8, -2.4, 0.6);
-        box(g, 0.15, 0.3, 0.15, glowM, 1.8, 1, 0.6);
+        box(g, 0.2, 3, 0.3, STEEL, 1.8, -0.1, 0.6);
+        box(g, 0.5, 0.2, 0.5, cr, 1.8, -1.6, 0.6);
+        box(g, 0.3, 0.5, 0.3, armD, 1.8, -1.95, 0.6);
+        box(g, 0.15, 0.3, 0.15, glowM, 1.8, 1.4, 0.6);
         return g;
       }
       
@@ -2531,7 +2531,26 @@
       
       return { b: [buildBeholder, buildBasilisk, buildManticore, buildWyvern, buildTroll, buildOgre, buildSkeletonLord, buildGoblinKing, buildOrcWarchief, buildVampireLord, buildWraith, buildTreant, buildNagaQueen, buildPhoenix, buildCerberus, buildGiantSpider, buildFireElemental, buildIceGiant, buildDeathKnight, buildDragonTurtle], m: [buildGoblin, buildOrc, buildSkeleton, buildZombie, buildSlime, buildBat, buildWolf, buildRat, buildImp, buildKobold, buildBandit, buildCultist, buildGhoul, buildWisp, buildMushroomMan, buildScorpion, buildSnake, buildSpiderling, buildBeetle, buildCrow] };
     })();
-    return [buildKraken, buildGolem, buildDemon, buildReaper, buildSlime, buildSpider, buildIce, buildLava, buildShadow, blok(bBlokNaga), blok(bBlokKimera), blok(bBlokGriffin), blok(bBlokHydra), blok(bBlokRajaTulang), blok(bBlokLich), blok(bBlokCyclops), blok(bBlokMinotaur), blok(bBlokSerigala)].concat(B40.b.map(blok), B40.m.map(blok));
+    // tutup celah antar balok: bagian yang melayang digeser sampai menempel ke badan
+    function rapikan(g) {
+      g.updateMatrixWorld(true);
+      var an = g.children, b = an.map(function (o) { return new THREE.Box3().setFromObject(o); }), n = b.length, induk = [], i, j;
+      for (i = 0; i < n; i++) induk[i] = i;
+      function akar(x) { while (induk[x] !== x) x = induk[x] = induk[induk[x]]; return x; }
+      for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) if (b[i].clone().expandByScalar(0.02).intersectsBox(b[j])) induk[akar(i)] = akar(j);
+      var kel = {}; for (i = 0; i < n; i++) (kel[akar(i)] = kel[akar(i)] || []).push(i);
+      var l = Object.keys(kel).map(function (k) { return kel[k]; }).sort(function (p, q) { return q.length - p.length; }), utama = l.shift() || [];
+      function geser(x, y) { var d = []; ['x', 'y', 'z'].forEach(function (s) { d.push(x.min[s] > y.max[s] ? x.min[s] - y.max[s] + 0.03 : y.min[s] > x.max[s] ? x.max[s] - y.min[s] - 0.03 : 0); }); return d; }
+      while (l.length) {
+        var pilih = -1, gs = null, jr = 1e9;
+        l.forEach(function (c, ci) { c.forEach(function (q) { utama.forEach(function (u) { var d = geser(b[u], b[q]), r = Math.hypot(d[0], d[1], d[2]); if (r < jr) { jr = r; gs = d; pilih = ci; } }); }); });
+        var c = l.splice(pilih, 1)[0];
+        if (jr <= 0.7) { var v = new THREE.Vector3(gs[0], gs[1], gs[2]); c.forEach(function (q) { an[q].position.add(v); b[q].translate(v); }); utama = utama.concat(c); }
+      }
+      return g;
+    }
+    function rapi(fn) { return function () { var g = rapikan(fn()); g.userData.animate = function () {}; return g; }; }
+    return [buildKraken, buildGolem, buildDemon, buildReaper, buildSlime, buildSpider, buildIce, buildLava, buildShadow, blok(bBlokNaga), blok(bBlokKimera), blok(bBlokGriffin), blok(bBlokHydra), blok(bBlokRajaTulang), blok(bBlokLich), blok(bBlokCyclops), blok(bBlokMinotaur), blok(bBlokSerigala)].concat(B40.b.map(rapi), B40.m.map(function (fn, i) { return i === 13 ? blok(fn) : rapi(fn); }));   // 13 = Bola Cahaya, memang melayang
     })(X);
     // gabungkan semua bagian diam yang berbahan sama jadi satu mesh, supaya ringan digambar
     function cap(o) { return [o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z].join(); }
