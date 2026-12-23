@@ -1318,7 +1318,7 @@
       M(new T.BoxGeometry(0.8, 0.15, 0.22), s.mat(d[7], d[8], d[9]), 0, 0, 0, 0, 0, 0, g);
       M(new T.CylinderGeometry(0.08, 0.09, 1.2, 10), s.polos(d[10]), 0, -0.6, 0, 0, 0, 0, g);
       M(new T.SphereGeometry(0.14, 10, 8), s.mat(d[11], d[12], d[13]), 0, -1.3, 0, 0, 0, 0, g);
-      g.scale.setScalar(0.42); g.position.y = 0.25;
+      g.scale.setScalar(0.42); g.position.y = 0.25; g.rotation.y = Math.PI / 2;
       var o = new T.Group(); o.add(g); return selesai(s, o, PART[i]);
     }
 
@@ -1399,7 +1399,7 @@
       M(new T.BoxGeometry(1.44, 0.12, 0.79), trim, 0, 0.7, 0, 0, 0, 0, g); M(new T.BoxGeometry(1.44, 0.12, 0.79), trim, 0, 1.3, 0, 0, 0, 0, g);
       M(new T.ConeGeometry(0.14, 0.38, 6), trim, -0.88, 1.0, 0, 0, 0, Math.PI / 2, g); M(new T.ConeGeometry(0.14, 0.38, 6), trim, 0.88, 1.0, 0, 0, 0, -Math.PI / 2, g);
       M(new T.SphereGeometry(0.15, 8, 8), trim, 0, -1.55, 0, 0, 0, 0, g);
-      g.scale.setScalar(0.55); g.position.y = 0.7;
+      g.scale.setScalar(0.55); g.position.y = 0.7; g.rotation.y = Math.PI / 2;
       var o = new T.Group(); o.add(g);
       var ps = new T.Group(), body = s.mat(d[8], d[9], d[10]), tepi = s.mat(d[11], d[12], d[13]), boss = s.mat(d[14], d[15], d[16]);
       M(perisaiGeo(d[0]), [body, tepi], 0, 0, 0, 0, 0, 0, ps); var bq = M(new T.SphereGeometry(0.3, 12, 10), boss, 0, 0, 0.1, 0, 0, 0, ps); bq.scale.z = 0.5; ps.scale.setScalar(0.4);
@@ -1490,22 +1490,22 @@
       B(0.07, 2.5, 0.07, kayu, 0, 0.7, 0); B(0.14, 0.14, 0.14, 0xdc2626, 0, 1.6, 0);
       var tp = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.55, 4), new THREE.MeshLambertMaterial({ color: logam })); tp.position.set(0, 2.2, 0); w.add(tp);
     } else if (jenisS === 'palu') {
-      B(0.08, 1.4, 0.08, kayu, 0, 0.45, 0); B(0.75, 0.5, 0.5, skin ? logam : 0x6b7280, 0, 1.25, 0); B(0.8, 0.1, 0.55, emas, 0, 1.25, 0); B(0.12, 0.12, 0.12, emas, 0, -0.3, 0);
+      B(0.08, 1.4, 0.08, kayu, 0, 0.45, 0); B(0.5, 0.5, 0.75, skin ? logam : 0x6b7280, 0, 1.25, 0); B(0.55, 0.1, 0.8, emas, 0, 1.25, 0); B(0.12, 0.12, 0.12, emas, 0, -0.3, 0);
     } else if (jenisS === 'busur') {
       var bg = new THREE.TorusGeometry(0.75, 0.055, 6, 18, Math.PI); bg.rotateZ(-Math.PI / 2); bg.rotateY(-Math.PI / 2);
       var bm = new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ color: skin ? logam : 0x8b5a2b })); bm.position.set(0, 0.4, 0); w.add(bm); B(0.02, 1.5, 0.02, 0xf3f4f6, 0, 0.4, 0); B(0.1, 0.22, 0.1, 0x5b3a1e, 0, 0.4, 0.4);
     } else if (jenisS === 'tongkat') {
       B(0.08, 1.9, 0.08, 0x5b3a1e, 0, 0.5, 0); var ob = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: wr || 0xb388ff })); ob.position.set(0, 1.6, 0); w.add(ob); B(0.3, 0.08, 0.3, emas, 0, 1.35, 0);
     } else {   // pedang
-      B(0.14, 1.25, 0.05, logam, 0, 0.95, 0); B(0.1, 0.15, 0.04, logam, 0, 1.65, 0).rotation.z = 0.78; B(0.12, 1.1, 0.02, 0xffffff, 0, 0.95, 0.03);
-      B(0.6, 0.1, 0.16, emas, 0, 0.28, 0); B(0.1, 0.42, 0.1, 0x5b3a1e, 0, 0, 0); B(0.17, 0.17, 0.17, emas, 0, -0.27, 0);
+      B(0.05, 1.25, 0.14, logam, 0, 0.95, 0); B(0.04, 0.15, 0.1, logam, 0, 1.65, 0).rotation.x = 0.78; B(0.02, 1.1, 0.12, 0xffffff, 0.03, 0.95, 0);
+      B(0.16, 0.1, 0.6, emas, 0, 0.28, 0); B(0.1, 0.42, 0.1, 0x5b3a1e, 0, 0, 0); B(0.17, 0.17, 0.17, emas, 0, -0.27, 0);
     }
     if (kilau && !skm) {
       var gm = function (g, x, y, z) { var q = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: kilau, transparent: true, opacity: 0.38 })); q.position.set(x, y, z); w.add(q); return q; };
       if (jenisS === 'tombak') { gm(new THREE.BoxGeometry(0.2, 2.6, 0.2), 0, 0.75, 0); gm(new THREE.SphereGeometry(0.3, 8, 6), 0, 2.2, 0); }
-      else if (jenisS === 'palu') gm(new THREE.BoxGeometry(1.0, 0.75, 0.75), 0, 1.25, 0);
+      else if (jenisS === 'palu') gm(new THREE.BoxGeometry(0.75, 0.75, 1.0), 0, 1.25, 0);
       else if (jenisS === 'busur') { gm(new THREE.BoxGeometry(0.2, 1.6, 0.2), 0, 0.4, 0); gm(new THREE.SphereGeometry(0.22, 8, 6), 0, 0.4, 0.4); }
-      else gm(new THREE.BoxGeometry(0.28, 1.45, 0.14), 0, 0.95, 0);
+      else gm(new THREE.BoxGeometry(0.14, 1.45, 0.28), 0, 0.95, 0);
     }
     w.position.set(0, -0.85, 0.3); m.sjRX = jenisS === 'busur' ? 0.1 : 1.25; w.rotation.x = m.sjRX; m.rk.add(w); m.sj = w;
   }
