@@ -35,6 +35,7 @@ html,body{width:100%;height:100%;background:#0b0f19;overflow:hidden;font-family:
 .tbl.isi-cd{opacity:.4}
 #btn-serang{right:16px;bottom:34px;width:76px;height:76px;background:rgba(239,68,68,.45);border-color:#ffb4b4;font-size:30px}
 #btn-lompat{right:104px;bottom:26px;width:56px;height:56px;background:rgba(76,175,80,.4)}
+#btn-tahan{right:22px;bottom:196px;width:56px;height:56px;background:rgba(59,130,246,.45)}#tm-isi{background:linear-gradient(#93c5fd,#2563eb);width:100%;height:100%}.bar.pecah{outline:2px solid #ef4444}
 #btn-hindar{right:100px;bottom:100px;width:52px;height:52px;background:rgba(80,160,255,.4)}
 #btn-skill{right:22px;bottom:124px;width:58px;height:58px;background:rgba(255,193,7,.45)}
 #btn-bicara{right:170px;bottom:100px;width:52px;height:52px;background:rgba(255,255,255,.4)}
@@ -58,12 +59,14 @@ html,body{width:100%;height:100%;background:#0b0f19;overflow:hidden;font-family:
     <div class="bb"><i>❤</i><div class="bar"><div id="hp-isi"></div></div></div>
     <div class="bb"><i>⚡</i><div class="bar"><div id="en-isi"></div></div></div>
     <div class="bb"><i>💨</i><div class="bar"><div id="st-isi"></div></div></div>
+    <div class="bb" id="tm-bar" style="display:none"><i>🛡</i><div class="bar"><div id="tm-isi"></div></div></div>
     <div class="bb"><i>⭐</i><div class="bar" id="xp-bar"><div id="xp-isi"></div></div></div>
   </div>
   <div id="atas-kanan"><div class="ikon" id="btn-suara">🔊</div><div class="ikon" id="btn-jeda">⏸</div></div>
   <div id="joy"><div id="joy-knob"></div></div><div id="joy-petunjuk">Sentuh &amp; geser untuk jalan</div>
   <div class="tbl" id="btn-serang">⚔<small>Serang</small></div>
   <div class="tbl" id="btn-lompat">⬆<small>Lompat</small></div>
+  <div class="tbl" id="btn-tahan" style="display:none">🛡<small>Tahan</small></div>
   <div class="tbl" id="btn-hindar">💨<small>Hindar</small></div>
   <div class="tbl" id="btn-skill">✨<small>Jurus</small></div>
   <div class="tbl sembunyi" id="btn-bicara">💬<small>Bicara</small></div>
