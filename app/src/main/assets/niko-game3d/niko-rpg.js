@@ -2667,6 +2667,24 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     var sv = muatProgres();
     if (sv) { var bl = dom('button', 'btn btn3'); bl.textContent = '⏩ LANJUTKAN (Lv ' + sv.lv + ')'; bl.addEventListener('click', function () { mulai('lanjut'); }); br.insertBefore(bl, tombol); }
     var bh = dom('button', 'btn btn2'); bh.textContent = '📅 TANTANGAN HARIAN'; bh.addEventListener('click', function () { mulai('harian'); }); br.appendChild(bh); var bmb = dom('button', 'btn btn2'); bmb.textContent = '🌐 MABAR'; bmb.addEventListener('click', function () { sfx('klik'); panelMabar(''); }); br.appendChild(bmb);
+    // menu awal yang rapi: tiap pilihan jadi kotak berbaris teratur, tanpa geser ke samping
+    [[bk, 'k-karakter'], [bs, 'k-senjata'], [bp, 'k-peta'], [bo, 'k-mode'], [bg, 'k-grafik']].forEach(function (a) { a[0].classList.add(a[1]); });
+    Array.prototype.forEach.call(j.querySelectorAll('.pilih .label'), function (l) { l.textContent = l.textContent.replace(':', ''); });
+    bh.style.order = 1; bh.style.gridColumn = '1 / -1'; j.classList.add('rapi');
+    var gaya = dom('style'); gaya.textContent = [
+      '#layar-judul.rapi{background:rgba(7,10,20,.94);overflow-y:auto;justify-content:safe center;gap:8px;padding:12px;touch-action:pan-y}',
+      '#layar-judul.rapi h1{font-size:23px;margin:0}#layar-judul.rapi>p{margin:0;font-size:12px!important;max-width:380px}',
+      '#layar-judul.rapi .pilih{display:grid;gap:5px;width:100%;max-width:380px;overflow:visible;white-space:normal;padding:8px;box-sizing:border-box;border-radius:12px;background:rgba(255,255,255,.06);touch-action:pan-y}',
+      '#layar-judul.rapi .pilih .label{grid-column:1/-1;width:auto;text-align:left;font-weight:700;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#ffd166}',
+      '#layar-judul.rapi .chip{min-width:0;width:100%;padding:6px 2px;border-radius:9px;border-width:1.5px;font-size:11.5px;line-height:1.2;touch-action:pan-y}',
+      '#layar-judul.rapi .chip.on{border-color:#ffd166;background:rgba(255,209,102,.28);font-weight:700}',
+      '#layar-judul.rapi .k-karakter{grid-template-columns:repeat(4,1fr)}#layar-judul.rapi .k-karakter .label+.chip{grid-column:1/-1}',
+      '#layar-judul.rapi .k-senjata,#layar-judul.rapi .k-mode{grid-template-columns:repeat(2,1fr)}',
+      '#layar-judul.rapi .k-peta,#layar-judul.rapi .k-grafik{grid-template-columns:repeat(3,1fr)}',
+      '#layar-judul.rapi>p:nth-of-type(2){display:none}#layar-judul.rapi .baris{position:sticky;bottom:-12px;z-index:2;background:#070a14;padding:8px 0;margin-bottom:-4px}',
+      '#layar-judul.rapi .baris{gap:6px;max-width:380px}#layar-judul.rapi .btn{margin:0;padding:11px 8px;font-size:14px}#layar-judul.rapi .btn3{grid-column:1/-1}',
+      '@media (orientation:landscape){#layar-judul.rapi{flex-direction:row;flex-wrap:wrap;align-content:safe center;align-items:stretch}#layar-judul.rapi>h1,#layar-judul.rapi>p{width:100%;max-width:none}#layar-judul.rapi .pilih{width:calc(50% - 6px);align-content:start}#layar-judul.rapi .baris{max-width:none;width:100%;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}#layar-judul.rapi .baris .btn{grid-column:auto!important;font-size:12px}}'
+    ].join(''); document.head.appendChild(gaya);
     kecil.textContent = 'Hari ini: peta ' + PETA[petaKunci || hari.peta].nama + ', senjata ' + SENJATA[hari.senjata].nama + ' (musuh lebih kuat, bos lebih tebal).'; j.appendChild(kecil);
   })();
 
