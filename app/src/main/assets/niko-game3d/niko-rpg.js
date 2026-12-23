@@ -483,7 +483,7 @@
     if (tier >= 3) { var it2 = pilihJatuhan(Math.max(tier, tahap - 1)); if (it2) jatuhOrb(ps.x + 1.5, ps.z - 2, 'barang', 0, it2.id); }
     for (i = 0; i < 8 + tier * 3; i++) jatuhOrb(ps.x + rnd(-3, 3), ps.z + rnd(-3, 3), 'koin', Math.round(18 * tier + 20));
     for (i = 0; i < 6; i++) jatuhOrb(ps.x + rnd(-3, 3), ps.z + rnd(-3, 3), i % 2 ? 'hp' : 'xp', 40 * tier);
-    dapatXp(60 * tier * tier); skor += 800 * tier;
+    dapatXp(60 * tier * tier); skor += 50;
     var ak = d.ruang[d.akhir], pa = dgPortal(d.grup, ak.cx + 7, ak.cz - 7, 0xffd166, 'Keluar (dungeon selesai)', 'keluarDg'); d.objs.push(pa); perbaruiHud();
   }
   function keluarDungeon(kalah) {
@@ -1813,7 +1813,7 @@
   }
   function matiMusuh(e) {
     catatMisi(e);
-    e.mati = 0.001; e.keadaan = 'mati'; e.m.akar.visible = true; if (tuan()) siarMati(e); if (!e.lair && !e.dg) kill++; skor += e.t.bos ? 500 * tahap : (10 + e.t.hp) * (e.t.elit ? 2 : 1); sfx('mati'); partikel(e.x, 1, e.z, e.t.bos ? 30 : 14, e.t.bos ? 0xffd166 : warnaHex(e.t.warna));
+    e.mati = 0.001; e.keadaan = 'mati'; e.m.akar.visible = true; if (tuan()) siarMati(e); if (!e.lair && !e.dg) kill++; skor += e.t.bos ? 50 : 10; sfx('mati'); partikel(e.x, 1, e.z, e.t.bos ? 30 : 14, e.t.bos ? 0xffd166 : warnaHex(e.t.warna));
     var n = e.t.bos ? 8 : (e.t.elit ? 5 : 2); for (var i = 0; i < n; i++) jatuhOrb(e.x + rnd(-1, 1), e.z + rnd(-1, 1), i % 3 === 0 ? 'hp' : 'xp', e.t.bos ? 30 : 10 + e.t.hp * 0.2);
     jatuhanMusuh(e);
     if (e.sarang) sarangSelesai(e);
@@ -1849,7 +1849,7 @@
     orbs.push({ mesh: m, x: x, z: z, jenis: jenisOrb, nilai: nilai, id: idB, umur: umur, t: rng() * 6 });
   }
   function dapatXp(n) {
-    P.xp += n; skor += Math.round(n);
+    P.xp += n;
     while (P.xp >= P.xpNext) { P.xp -= P.xpNext; P.lv++; P.xpNext = Math.round(P.xpNext * 1.45); P.hpD += 20; P.dmgD += 4; hitungStat(); P.hp = P.hpMax; sfx('naik'); angkaDamage(P.x, 3.2, P.z, 'NAIK LEVEL ' + P.lv + '!', 'kritis'); gelombang(P.x, P.z, 5, 0x9dff9d); partikel(P.x, 1.5, P.z, 20, 0x9dff9d); kirimSkor(); simpanProgres(); }
   }
   function terluka(dmg) {
@@ -2431,7 +2431,7 @@
     angkaDamage(e.x, e.m.tinggi + 0.6, e.z, '' + dmg, ''); partikel(e.x, 1.2, e.z, 4, warnaHex(e.t.warna)); if (e.hp <= 0) matiMusuh(e);
   }
   function hadiahHantu(e) {
-    sfx('mati'); partikel(e.x, 1, e.z, e.t.bos ? 30 : 14, e.t.bos ? 0xffd166 : warnaHex(e.t.warna)); skor += e.t.bos ? 500 : (10 + e.t.hp) * (e.t.elit ? 2 : 1);
+    sfx('mati'); partikel(e.x, 1, e.z, e.t.bos ? 30 : 14, e.t.bos ? 0xffd166 : warnaHex(e.t.warna)); skor += e.t.bos ? 50 : 10;
     var n = e.t.bos ? 8 : (e.t.elit ? 5 : 2); for (var i = 0; i < n; i++) jatuhOrb(e.x + rnd(-1, 1), e.z + rnd(-1, 1), i % 3 === 0 ? 'hp' : 'xp', e.t.bos ? 30 : 10 + e.t.hp * 0.2);
     jatuhanMusuh(e); if (e.lair) angkaDamage(e.x, 4.6, e.z, '🏆 Goa ' + e.t.nama + ' ditaklukkan!', 'kritis'); perbaruiHud();
   }
