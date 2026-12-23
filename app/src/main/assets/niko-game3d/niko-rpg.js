@@ -77,8 +77,10 @@
     d.b.forEach(function (a, i) { var p = URUT_B[i]; r.b.push(jenis({ nama: a[0], warna: a[1], hias: a[2], bentuk: p[0], pola: p[1], hp: 520 + i * 95, serangan: 16 + i * 2.4, kecepatan: KEC_B[p[0]], ukuran: p[2] }, true)); buatJurus(r.b[i], bm); });
     return (ROSTER[bm] = r);
   }
+  // bos lama dan baru muncul bergantian, supaya yang baru tidak menunggu sampai tahap 19
+  function urutBos(k) { k %= BOS_BARU.length; return k < 36 ? (k % 2 ? 18 + (k - 1) / 2 : k / 2) : k; }
   function bosTahap() {
-    var k = tahap - 1, v = tipeBos(k, Math.min(3000, BOS.hp * (1 + 0.06 * (k % 10)) * (1 + 0.3 * k)), Math.min(80, BOS.serangan * (1 + 0.08 * k)));
+    var k = tahap - 1, v = tipeBos(urutBos(k), Math.min(3000, BOS.hp * (1 + 0.06 * (k % 10)) * (1 + 0.3 * k)), Math.min(80, BOS.serangan * (1 + 0.08 * k)));
     return v;
   }
   // ---------- 10 bos besar: model 3D rinci, dibuat ringan untuk HP ----------
@@ -100,7 +102,27 @@
     { nama: 'Lich', warna: '#aa44ff', bentuk: 'hantu', pola: 'tembak', ukuran: 2.6, kecepatan: 3.2, anak: ['Hantu Pelayan', '#a78bfa', 'hantu', ''] },
     { nama: 'Cyclops', warna: '#88aa44', bentuk: 'golem', pola: 'banting', ukuran: 2.7, kecepatan: 2.9, anak: ['Goblin Pengawal', '#65a30d', 'manusia', 'goblin'] },
     { nama: 'Minotaur', warna: '#4a2a1a', bentuk: 'manusia', pola: 'terjang', ukuran: 2.6, kecepatan: 3.8, anak: ['Prajurit Banteng', '#7c2d12', 'manusia', 'tanduk'] },
-    { nama: 'Manusia Serigala', warna: '#4a2a1a', bentuk: 'serigala', pola: 'terjang', ukuran: 2.6, kecepatan: 4.2, anak: ['Serigala Buas', '#44403c', 'serigala', ''] }
+    { nama: 'Manusia Serigala', warna: '#4a2a1a', bentuk: 'serigala', pola: 'terjang', ukuran: 2.6, kecepatan: 4.2, anak: ['Serigala Buas', '#44403c', 'serigala', ''] },
+    { nama: 'Beholder', warna: '#8833aa', bentuk: 'hantu', pola: 'tembak', ukuran: 2.6, kecepatan: 3.2, anak: ['Mata Kecil', '#aa44ff', 'hantu', '', 13] },
+    { nama: 'Basilisk', warna: '#338833', bentuk: 'ular', pola: 'banting', ukuran: 2.6, kecepatan: 2.8, anak: ['Ular Pengawal', '#44aa44', 'ular', '', 16] },
+    { nama: 'Manticore', warna: '#cc8822', bentuk: 'serigala', pola: 'terjang', ukuran: 2.6, kecepatan: 3.8, anak: ['Kalajengking Pengawal', '#aa6633', 'laba', '', 15] },
+    { nama: 'Wyvern', warna: '#552288', bentuk: 'naga', pola: 'tembak', ukuran: 2.6, kecepatan: 3.2, anak: ['Kelelawar Pengawal', '#4a2a4a', 'kelelawar', '', 5] },
+    { nama: 'Troll', warna: '#669944', bentuk: 'golem', pola: 'banting', ukuran: 2.6, kecepatan: 2.8, anak: ['Orc Pengawal', '#447744', 'manusia', '', 1] },
+    { nama: 'Ogre', warna: '#aa8855', bentuk: 'golem', pola: 'banting', ukuran: 2.6, kecepatan: 2.8, anak: ['Kobold Pengawal', '#aa6633', 'manusia', '', 9] },
+    { nama: 'Skeleton Lord', warna: '#eeeedd', bentuk: 'manusia', pola: 'panggil', ukuran: 2.6, kecepatan: 3.2, anak: ['Tengkorak Pengawal', '#eeeedd', 'manusia', '', 2] },
+    { nama: 'Goblin King', warna: '#66aa44', bentuk: 'manusia', pola: 'panggil', ukuran: 2.6, kecepatan: 3.2, anak: ['Goblin Pengawal', '#66aa44', 'manusia', '', 0] },
+    { nama: 'Orc Warchief', warna: '#447744', bentuk: 'manusia', pola: 'terjang', ukuran: 2.6, kecepatan: 3.8, anak: ['Orc Prajurit', '#447744', 'manusia', '', 1] },
+    { nama: 'Vampire Lord', warna: '#880022', bentuk: 'manusia', pola: 'terjang', ukuran: 2.6, kecepatan: 3.8, anak: ['Kelelawar Darah', '#4a2a4a', 'kelelawar', '', 5] },
+    { nama: 'Wraith', warna: '#220044', bentuk: 'hantu', pola: 'tembak', ukuran: 2.6, kecepatan: 3.2, anak: ['Wisp Arwah', '#44ffaa', 'hantu', '', 13] },
+    { nama: 'Treant', warna: '#553311', bentuk: 'golem', pola: 'banting', ukuran: 2.6, kecepatan: 2.8, anak: ['Jamur Pengawal', '#cc2222', 'jamur', '', 14] },
+    { nama: 'Naga Queen', warna: '#22aa44', bentuk: 'ular', pola: 'tembak', ukuran: 2.6, kecepatan: 3.2, anak: ['Ular Pelayan', '#44aa44', 'ular', '', 16] },
+    { nama: 'Phoenix', warna: '#dd2200', bentuk: 'naga', pola: 'tembak', ukuran: 2.6, kecepatan: 3.2, anak: ['Imp Api', '#aa2222', 'manusia', '', 8] },
+    { nama: 'Cerberus', warna: '#2a1a1a', bentuk: 'serigala', pola: 'terjang', ukuran: 2.6, kecepatan: 3.8, anak: ['Serigala Pengawal', '#666666', 'serigala', '', 6] },
+    { nama: 'Giant Spider', warna: '#1a0a1a', bentuk: 'laba', pola: 'panggil', ukuran: 2.6, kecepatan: 3.2, anak: ['Spiderling', '#880000', 'laba', '', 17] },
+    { nama: 'Fire Elemental', warna: '#ff3300', bentuk: 'golem', pola: 'tembak', ukuran: 2.6, kecepatan: 3.2, anak: ['Imp Bara', '#aa2222', 'manusia', '', 8] },
+    { nama: 'Ice Giant', warna: '#88ddff', bentuk: 'golem', pola: 'banting', ukuran: 2.6, kecepatan: 2.8, anak: ['Serigala Es', '#888888', 'serigala', '', 6] },
+    { nama: 'Death Knight', warna: '#1a1a22', bentuk: 'manusia', pola: 'terjang', ukuran: 2.6, kecepatan: 3.8, anak: ['Ghoul Pengawal', '#8899aa', 'manusia', '', 12] },
+    { nama: 'Dragon Turtle', warna: '#2a5a2a', bentuk: 'naga', pola: 'tembak', ukuran: 2.6, kecepatan: 3.2, anak: ['Kumbang Pengawal', '#884422', 'laba', '', 18] }
   ];
   var rakitBos = (function (T) {
     var gudang = {}, bahanIni = {}, X = {}, k;
@@ -1302,7 +1324,1243 @@
       box(g, 0.3, 0.4, 0.4, furD, 0.25, 1.1, -1.9, -0.8, 0, 0);
       return g;
     }
-    return [buildKraken, buildGolem, buildDemon, buildReaper, buildSlime, buildSpider, buildIce, buildLava, buildShadow, blok(bBlokNaga), blok(bBlokKimera), blok(bBlokGriffin), blok(bBlokHydra), blok(bBlokRajaTulang), blok(bBlokLich), blok(bBlokCyclops), blok(bBlokMinotaur), blok(bBlokSerigala)];
+    // ---------- 20 bos + 20 monster kecil (model balok) ----------
+    var paket = (function () {
+      function mat(c, o) { var q = { color: c, roughness: 0.6, metalness: 0.25 }, i; for (i in o || {}) q[i] = o[i]; var kk = 'pm' + JSON.stringify(q); return bahanIni[kk] || (bahanIni[kk] = new THREE.MeshStandardMaterial(q)); }
+      function glow(c) { var kk = 'pg' + c; return bahanIni[kk] || (bahanIni[kk] = new THREE.MeshBasicMaterial({ color: c })); }
+      function box(p, w, h, d, m, x, y, z, rx, ry, rz) { var q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); p.add(q); return q; }
+// tutup celah antar balok: bagian yang melayang digeser sampai menempel ke badan
+function rapikan(g) {
+  g.updateMatrixWorld(true);
+  var an = g.children, b = an.map(function (o) { return new THREE.Box3().setFromObject(o); }), n = b.length, induk = [], i, j;
+  for (i = 0; i < n; i++) induk[i] = i;
+  function akar(x) { while (induk[x] !== x) x = induk[x] = induk[induk[x]]; return x; }
+  for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) if (b[i].clone().expandByScalar(0.02).intersectsBox(b[j])) induk[akar(i)] = akar(j);
+  var kel = {}; for (i = 0; i < n; i++) (kel[akar(i)] = kel[akar(i)] || []).push(i);
+  var l = Object.keys(kel).map(function (k) { return kel[k]; }).sort(function (p, q) { return q.length - p.length; }), utama = l.shift() || [];
+  function geser(x, y) { var d = []; ['x', 'y', 'z'].forEach(function (s) { d.push(x.min[s] > y.max[s] ? x.min[s] - y.max[s] + 0.03 : y.min[s] > x.max[s] ? x.max[s] - y.min[s] - 0.03 : 0); }); return d; }
+  while (l.length) {
+    var pilih = -1, gs = null, jr = 1e9;
+    l.forEach(function (c, ci) { c.forEach(function (q) { utama.forEach(function (u) { var d = geser(b[u], b[q]), r = Math.hypot(d[0], d[1], d[2]); if (r < jr) { jr = r; gs = d; pilih = ci; } }); }); });
+    var c = l.splice(pilih, 1)[0];
+    if (jr <= 0.7) { var v = new THREE.Vector3(gs[0], gs[1], gs[2]); c.forEach(function (q) { an[q].position.add(v); b[q].translate(v); }); utama = utama.concat(c); }
+  }
+  return g;
+}
+
+// Common colors
+const W = mat(0xffffff), K = mat(0x0a0a0a), RED = mat(0xcc2222), GREEN = mat(0x22aa22),
+      BROWN = mat(0x4a2a1a), BONE = mat(0xeeeedd), GOLD = mat(0xffcc00, {metalness:1, roughness:0.2}),
+      STEEL = mat(0xcccccc, {metalness:0.9, roughness:0.2}), SKIN = mat(0xffcc99);
+
+// ============================================================================
+// ============================ 20 BOSSES =====================================
+// ============================================================================
+
+// 1. BEHOLDER — floating eye with stalks
+function buildBeholder() {
+  const g = new THREE.Group();
+  const bd = mat(0x8833aa, {roughness:0.4}), ey = W, pu = K, g1 = glow(0xaa44ff, 3);
+  box(g, 2, 2, 2, bd, 0, 1.5, 0);
+  box(g, 1.4, 0.4, 1.4, bd, 0, 0.4, 0);
+  box(g, 1.4, 0.4, 1.4, bd, 0, 2.6, 0);
+  box(g, 1, 1, 0.3, ey, 0, 1.5, 1.05);
+  box(g, 0.45, 0.45, 0.15, pu, 0, 1.5, 1.2);
+  box(g, 1.2, 0.3, 0.1, mat(0x1a0011), 0, 0.75, 1);
+  for (let i=0;i<6;i++) box(g, 0.1, 0.2, 0.1, W, -0.5+i*0.2, 0.6, 1.05);
+  for (let i=0;i<10;i++) {
+    const a = (i/10)*Math.PI*2, x = Math.cos(a)*1, z = Math.sin(a)*1;
+    const ly = 2.4 + (i%2)*0.3;
+    box(g, 0.15, 0.7, 0.15, bd, x*0.8, ly, z*0.8, 0, 0, Math.cos(a)*0.5);
+    box(g, 0.35, 0.35, 0.35, ey, x*1.3, ly+0.5, z*1.3);
+    box(g, 0.15, 0.15, 0.15, g1, x*1.3, ly+0.5, z*1.3+0.2);
+  }
+  return g;
+}
+
+// 2. BASILISK — crowned lizard
+function buildBasilisk() {
+  const g = new THREE.Group();
+  const s = mat(0x338833), d = mat(0x1a4a1a), sc = mat(0x66aa44);
+  const e = glow(0xffff00, 3), j = glow(0xff0000, 3);
+  box(g, 1.5, 1, 2.5, s, 0, 0.5, 0);
+  box(g, 1.2, 0.3, 2, sc, 0, 1, 0);
+  for (let i=0;i<5;i++) box(g, 0.3, 0.2, 0.3, d, -0.4+i*0.2, 1.2, -1+i*0.5);
+  box(g, 1, 0.8, 1, s, 0, 1.5, 1.3);
+  box(g, 0.7, 0.5, 0.8, s, 0, 1.4, 1.9);
+  box(g, 0.2, 0.2, 0.1, e, -0.3, 1.7, 1.75);
+  box(g, 0.2, 0.2, 0.1, e, 0.3, 1.7, 1.75);
+  box(g, 0.6, 0.15, 0.1, d, 0, 1.3, 2.25);
+  for (let i=0;i<4;i++) box(g, 0.08, 0.2, 0.08, W, -0.3+i*0.2, 1.35, 2.3);
+  box(g, 0.9, 0.15, 0.9, GOLD, 0, 2.1, 1.3);
+  for (let i=0;i<5;i++) { const a = (i-2)*0.4;
+    box(g, 0.15, 0.4, 0.15, GOLD, Math.sin(a)*0.4, 2.35, 1.3+Math.cos(a)*0.3);
+    box(g, 0.1, 0.1, 0.1, j, Math.sin(a)*0.4, 2.6, 1.3+Math.cos(a)*0.3); }
+  [[-0.7,0.5],[0.7,0.5],[-0.7,-0.3],[0.7,-0.3],[-0.7,-1],[0.7,-1],[-0.6,-1.7],[0.6,-1.7]].forEach(([x,z]) => {
+    box(g, 0.3, 0.7, 0.3, s, x, -0.2, z);
+    box(g, 0.4, 0.15, 0.5, d, x, -0.55, z+0.1);
+  });
+  box(g, 1, 0.8, 0.8, s, 0, 0.5, -1.7);
+  box(g, 0.8, 0.6, 0.7, s, 0, 0.3, -2.4);
+  box(g, 0.6, 0.5, 0.6, s, 0, 0.1, -3.0);
+  box(g, 0.4, 0.4, 0.5, d, 0, 0, -3.6);
+  return g;
+}
+
+// 3. MANTICORE — lion body + human face + scorpion tail
+function buildManticore() {
+  const g = new THREE.Group();
+  const lion = mat(0xcc8822), lionD = mat(0x885511), skin = SKIN, hair = mat(0x2a1a0a);
+  const stinger = glow(0xff2244, 3), e = glow(0xffff00, 3);
+  box(g, 1.4, 1.1, 2.4, lion, 0, 0.2, 0);
+  box(g, 1.1, 0.5, 2, lionD, 0, 0.8, 0);
+  for (let i=0;i<6;i++) { const a = (i/6)*Math.PI*2;
+    box(g, 0.3, 0.3, 0.3, hair, Math.cos(a)*0.7, 0.5+Math.sin(a)*0.5, 1.2); }
+  box(g, 0.8, 0.8, 0.8, skin, 0, 0.6, 1.6);
+  box(g, 0.6, 0.4, 0.6, skin, 0, 0.5, 2.2);
+  box(g, 0.15, 0.15, 0.1, e, -0.2, 0.75, 1.95);
+  box(g, 0.15, 0.15, 0.1, e, 0.2, 0.75, 1.95);
+  box(g, 0.4, 0.15, 0.1, K, 0, 0.35, 2.15);
+  for (let i=0;i<4;i++) box(g, 0.06, 0.15, 0.08, W, -0.15+i*0.1, 0.3, 2.2);
+  box(g, 0.9, 0.4, 0.9, hair, 0, 1.1, 1.6);
+  // Scorpion tail
+  box(g, 0.5, 0.5, 0.5, lionD, 0, 0.3, -1.4);
+  box(g, 0.4, 0.4, 0.4, lionD, 0, 0.8, -1.7, -0.3, 0, 0);
+  box(g, 0.35, 0.35, 0.35, lionD, 0, 1.3, -1.8, -0.5, 0, 0);
+  box(g, 0.3, 0.3, 0.3, lionD, 0, 1.7, -1.7, -0.7, 0, 0);
+  box(g, 0.25, 0.25, 0.25, stinger, 0, 2.0, -1.5);
+  box(g, 0.15, 0.35, 0.15, stinger, 0, 2.2, -1.3, -0.5, 0, 0);
+  // 4 legs
+  [[-0.7,0.7],[0.7,0.7],[-0.7,-0.8],[0.7,-0.8]].forEach(([x,z]) => {
+    box(g, 0.5, 1, 0.5, lion, x, -0.9, z);
+    box(g, 0.55, 0.3, 0.7, lionD, x, -1.6, z+0.1);
+    for (let c=-1;c<=1;c++) box(g, 0.1, 0.15, 0.2, W, x+c*0.15, -1.75, z+0.4);
+  });
+  return g;
+}
+
+// 4. WYVERN — 2-legged dragon
+function buildWyvern() {
+  const g = new THREE.Group();
+  const s = mat(0x552288, {roughness:0.4, emissive:0x110022, emissiveIntensity:0.4});
+  const d = mat(0x221144), b = mat(0xaa88cc);
+  const e = glow(0xff4400, 3), wing = mat(0x2a0a3a);
+  box(g, 1.3, 1.1, 2, s, 0, 0.8, 0);
+  box(g, 1, 0.4, 1.7, b, 0, 0.3, 0);
+  box(g, 0.8, 0.7, 0.8, s, 0, 1.8, 0.9);
+  box(g, 0.9, 0.7, 1, s, 0, 2.4, 1.4);
+  box(g, 0.6, 0.4, 0.6, s, 0, 2.35, 2.1);
+  box(g, 0.15, 0.15, 0.1, e, -0.22, 2.55, 1.85);
+  box(g, 0.15, 0.15, 0.1, e, 0.22, 2.55, 1.85);
+  box(g, 0.5, 0.15, 0.1, d, 0, 2.15, 2.15);
+  for (let i=0;i<3;i++) box(g, 0.07, 0.15, 0.08, W, -0.15+i*0.15, 2.1, 2.2);
+  for (const sg of [-1,1]) {
+    box(g, 0.15, 0.35, 0.15, d, sg*0.35, 2.9, 1.4, 0, 0, -sg*0.4);
+    box(g, 0.12, 0.35, 0.12, d, sg*0.5, 3.15, 1.35, 0, 0, -sg*0.7);
+    box(g, 1.8, 0.15, 1, wing, sg*1.2, 1.6, 0.2);
+    box(g, 1.5, 0.15, 0.7, wing, sg*2.1, 1.3, -0.1);
+    box(g, 1, 0.15, 0.5, wing, sg*2.7, 1, -0.3);
+  }
+  // Only 2 legs (wyvern!)
+  [[-0.65,0.4],[0.65,0.4]].forEach(([x,z]) => {
+    box(g, 0.5, 0.9, 0.5, s, x, -0.2, z);
+    box(g, 0.5, 0.4, 0.6, d, x, -0.8, z+0.1);
+    for (let c=-1;c<=1;c++) box(g, 0.1, 0.15, 0.2, W, x+c*0.15, -1.05, z+0.4);
+  });
+  box(g, 0.9, 0.8, 0.7, s, 0, 0.7, -1.3);
+  box(g, 0.6, 0.5, 0.6, s, 0, 0.5, -2);
+  box(g, 0.4, 0.4, 0.6, d, 0, 0.3, -2.7, 0.5, 0, 0);
+  return g;
+}
+
+// 5. TROLL — big green humanoid with regeneration
+function buildTroll() {
+  const g = new THREE.Group();
+  const s = mat(0x669944), d = mat(0x446622), cl = mat(0x442200);
+  const wood = mat(0x5a3a1a), e = glow(0xff8800, 2.5);
+  box(g, 2.2, 2.2, 1.5, s, 0, 0.3, 0);
+  box(g, 1.8, 1.2, 0.15, d, 0, 0.5, 0.85);
+  for (let i=0;i<3;i++) box(g, 1.5, 0.05, 0.1, d, 0, 0.9-i*0.4, 0.88);
+  box(g, 1.4, 1.2, 1.3, s, 0, 2.2, 0.1);
+  box(g, 0.9, 0.6, 0.7, s, 0, 2.0, 0.9);
+  box(g, 0.2, 0.15, 0.15, e, -0.25, 2.4, 0.7);
+  box(g, 0.2, 0.15, 0.15, e, 0.25, 2.4, 0.7);
+  box(g, 0.6, 0.15, 0.1, K, 0, 1.8, 1);
+  box(g, 0.15, 0.3, 0.1, W, -0.2, 1.75, 1.05, 0, 0, 3.14);
+  box(g, 0.15, 0.3, 0.1, W, 0.2, 1.75, 1.05, 0, 0, 3.14);
+  for (const sg of [-1,1]) {
+    box(g, 1, 1.5, 1, s, sg*1.7, 0.8, 0);
+    box(g, 0.9, 1.2, 0.9, s, sg*1.85, -0.5, 0.3);
+    box(g, 1, 0.9, 1, d, sg*1.9, -1.5, 0.5);
+    box(g, 1.1, 0.5, 1, cl, sg*0.55, -1.5, 0);
+    box(g, 0.9, 1.2, 0.9, s, sg*0.55, -2.5, 0);
+    box(g, 1, 0.4, 1.1, d, sg*0.55, -3.2, 0.15);
+  }
+  // Club
+  box(g, 0.25, 1.5, 0.25, wood, 2, -1.8, 0.5);
+  box(g, 0.5, 0.8, 0.5, wood, 2, -0.7, 0.5);
+  for (let i=0;i<4;i++) { const a = (i/4)*Math.PI*2;
+    box(g, 0.15, 0.25, 0.15, K, 2+Math.cos(a)*0.3, -0.7, 0.5+Math.sin(a)*0.3); }
+  return g;
+}
+
+// 6. OGRE — fat ugly giant
+function buildOgre() {
+  const g = new THREE.Group();
+  const s = mat(0xaa8855), d = mat(0x886633), cl = mat(0x331a0a);
+  const e = glow(0xff2200, 2.5);
+  box(g, 2.5, 2, 1.8, s, 0, 0.5, 0);
+  box(g, 2, 1.4, 0.15, d, 0, 0.6, 1.0);
+  box(g, 1.6, 1.2, 1.5, s, 0, 2.4, 0.1);
+  box(g, 1, 0.7, 0.8, s, 0, 2.1, 1.0);
+  box(g, 0.25, 0.2, 0.1, e, -0.3, 2.6, 0.8);
+  box(g, 0.25, 0.2, 0.1, e, 0.3, 2.6, 0.8);
+  box(g, 0.7, 0.2, 0.1, K, 0, 1.85, 1.15);
+  box(g, 0.2, 0.35, 0.15, W, -0.25, 1.8, 1.2);
+  box(g, 0.2, 0.35, 0.15, W, 0.25, 1.8, 1.2);
+  for (const sg of [-1,1]) {
+    box(g, 1.1, 1.5, 1.1, s, sg*1.9, 0.9, 0);
+    box(g, 1, 1.3, 1, s, sg*2, -0.4, 0.3);
+    box(g, 1.1, 1, 1.1, d, sg*2.05, -1.5, 0.5);
+    box(g, 1.3, 0.7, 1.3, cl, sg*0.6, -1.7, 0);
+    box(g, 1.1, 1.3, 1.1, s, sg*0.6, -2.8, 0);
+    box(g, 1.2, 0.5, 1.3, d, sg*0.6, -3.7, 0.15);
+  }
+  // Boulder
+  box(g, 1.6, 1.6, 1.6, d, 2.3, -2.5, 0.5, 0.3, 0.3, 0.2);
+  return g;
+}
+
+// 7. SKELETON LORD
+function buildSkeletonLord() {
+  const g = new THREE.Group();
+  const b = BONE, bD = mat(0xccbba0), cl = mat(0x1a001a);
+  const e = glow(0xff2244, 3), cr = GOLD, j = glow(0xff00aa, 3);
+  box(g, 2.8, 3.5, 0.2, cl, 0, 0.5, -0.9);
+  // Spine
+  for (let i=0;i<6;i++) box(g, 0.35, 0.35, 0.35, b, 0, 1.6-i*0.4, 0);
+  // Ribs
+  for (let i=0;i<4;i++) {
+    box(g, 1.4, 0.15, 0.15, b, 0, 1.3-i*0.4, 0.15);
+    box(g, 0.15, 0.5, 0.15, b, -0.7, 1.1-i*0.4, 0);
+    box(g, 0.15, 0.5, 0.15, b, 0.7, 1.1-i*0.4, 0);
+  }
+  // Pelvis + legs
+  box(g, 1.2, 0.3, 0.5, bD, 0, -0.4, 0);
+  for (const sg of [-1,1]) {
+    box(g, 0.3, 1.4, 0.3, b, sg*0.4, -1.2, 0);
+    box(g, 0.35, 0.3, 0.6, bD, sg*0.4, -2, 0.15);
+    box(g, 0.3, 1.2, 0.3, b, sg*0.4, -2.7, 0.1);
+    box(g, 0.4, 0.3, 0.7, bD, sg*0.4, -3.4, 0.2);
+  }
+  // Skull
+  box(g, 1, 1.1, 0.9, b, 0, 2.9, 0.1);
+  box(g, 0.85, 0.5, 0.85, bD, 0, 2.3, 0.15);
+  box(g, 0.3, 0.35, 0.1, K, -0.28, 2.9, 0.55);
+  box(g, 0.3, 0.35, 0.1, K, 0.28, 2.9, 0.55);
+  box(g, 0.15, 0.25, 0.1, e, -0.28, 2.9, 0.62);
+  box(g, 0.15, 0.25, 0.1, e, 0.28, 2.9, 0.62);
+  box(g, 0.15, 0.2, 0.1, K, 0, 2.7, 0.55);
+  for (let i=0;i<5;i++) box(g, 0.13, 0.22, 0.1, b, -0.35+i*0.17, 2.3, 0.55);
+  // Crown
+  box(g, 1.3, 0.15, 1.2, cr, 0, 3.6, 0.1);
+  for (let i=0;i<7;i++) { const a = (i-3)*0.32;
+    box(g, 0.15, 0.5, 0.15, cr, Math.sin(a)*0.55, 3.85, 0.1+Math.cos(a)*0.4);
+    box(g, 0.1, 0.15, 0.1, j, Math.sin(a)*0.55, 4.15, 0.1+Math.cos(a)*0.4); }
+  // Arms
+  for (const sg of [-1,1]) {
+    box(g, 0.3, 1.2, 0.3, b, sg*1.1, 0.9, 0);
+    box(g, 0.3, 1.2, 0.3, b, sg*1.3, -0.4, 0.2);
+    box(g, 0.4, 0.3, 0.35, bD, sg*1.4, -1.1, 0.35);
+    for (let f=-1;f<=1;f++) box(g, 0.08, 0.3, 0.08, b, sg*1.4+f*0.1, -1.45, 0.5);
+  }
+  // Cursed blade
+  box(g, 0.12, 2, 0.2, STEEL, 1.6, -0.2, 0.7);
+  box(g, 0.15, 0.2, 0.35, cr, 1.6, -1.2, 0.7);
+  box(g, 0.12, 0.4, 0.2, cl, 1.6, -1.5, 0.7);
+  return g;
+}
+
+// 8. GOBLIN KING
+function buildGoblinKing() {
+  const g = new THREE.Group();
+  const s = mat(0x66aa44), d = mat(0x446622), cl = mat(0x552200);
+  const e = glow(0xffcc00, 2.5), cr = GOLD, j = glow(0xff0033, 3);
+  box(g, 1.8, 1.5, 1.2, s, 0, 0.3, 0);
+  box(g, 1.4, 0.9, 0.1, cl, 0, 0.5, 0.6);
+  box(g, 1.2, 0.8, 1, s, 0, 1.7, 0);
+  box(g, 0.9, 0.5, 0.6, s, 0, 1.6, 0.65);
+  box(g, 0.15, 0.15, 0.1, e, -0.22, 1.85, 0.55);
+  box(g, 0.15, 0.15, 0.1, e, 0.22, 1.85, 0.55);
+  box(g, 0.4, 0.1, 0.1, K, 0, 1.4, 0.75);
+  for (let i=0;i<3;i++) box(g, 0.07, 0.13, 0.06, W, -0.1+i*0.1, 1.35, 0.78);
+  // Big pointed ears
+  box(g, 0.4, 0.3, 0.15, s, -0.75, 2, 0, 0, 0, 0.4);
+  box(g, 0.4, 0.3, 0.15, s, 0.75, 2, 0, 0, 0, -0.4);
+  // Crown
+  box(g, 1.1, 0.15, 0.9, cr, 0, 2.5, 0);
+  for (let i=0;i<5;i++) { const a = (i-2)*0.4;
+    box(g, 0.15, 0.4, 0.15, cr, Math.sin(a)*0.45, 2.7, Math.cos(a)*0.3);
+    box(g, 0.1, 0.1, 0.1, j, Math.sin(a)*0.45, 2.95, Math.cos(a)*0.3); }
+  for (const sg of [-1,1]) {
+    box(g, 0.35, 1.1, 0.35, s, sg*1.05, 0.5, 0);
+    box(g, 0.3, 1, 0.3, s, sg*1.15, -0.5, 0.15);
+    box(g, 0.4, 0.3, 0.4, d, sg*1.2, -1.2, 0.25);
+    box(g, 0.45, 1.3, 0.45, s, sg*0.4, -1.2, 0);
+    box(g, 0.5, 0.35, 0.6, d, sg*0.4, -2, 0.1);
+  }
+  // Dagger
+  box(g, 0.08, 0.7, 0.12, STEEL, 1.4, -1.4, 0.3);
+  box(g, 0.15, 0.1, 0.2, cr, 1.4, -1.75, 0.3);
+  box(g, 0.1, 0.25, 0.15, cl, 1.4, -1.95, 0.3);
+  return g;
+}
+
+// 9. ORC WARCHIEF
+function buildOrcWarchief() {
+  const g = new THREE.Group();
+  const s = mat(0x447744), d = mat(0x2a4a2a), cl = mat(0x331a0a);
+  const e = glow(0xffcc00, 2.5), tusk = W, cr = GOLD;
+  box(g, 2, 1.8, 1.3, s, 0, 0.3, 0);
+  box(g, 1.5, 1, 0.1, d, 0, 0.4, 0.7);
+  box(g, 1.4, 1.1, 1.1, s, 0, 2.1, 0.1);
+  box(g, 1, 0.6, 0.7, s, 0, 1.9, 0.85);
+  box(g, 0.2, 0.15, 0.1, e, -0.28, 2.4, 0.7);
+  box(g, 0.2, 0.15, 0.1, e, 0.28, 2.4, 0.7);
+  box(g, 0.55, 0.15, 0.1, K, 0, 1.7, 1.05);
+  // Tusks
+  box(g, 0.15, 0.35, 0.1, tusk, -0.25, 1.9, 1.1, 0, 0, 0.3);
+  box(g, 0.15, 0.35, 0.1, tusk, 0.25, 1.9, 1.1, 0, 0, -0.3);
+  // Head spikes
+  box(g, 0.15, 0.4, 0.15, d, -0.35, 2.85, 0.1, 0, 0, 0.4);
+  box(g, 0.15, 0.4, 0.15, d, 0.35, 2.85, 0.1, 0, 0, -0.4);
+  for (const sg of [-1,1]) {
+    box(g, 1, 1.3, 1, s, sg*1.5, 0.7, 0);
+    box(g, 0.9, 1.1, 0.9, s, sg*1.65, -0.4, 0.2);
+    box(g, 1, 0.8, 1, d, sg*1.7, -1.3, 0.4);
+    box(g, 1, 0.4, 0.9, cl, sg*0.55, -1.1, 0);
+    box(g, 0.85, 1.2, 0.85, s, sg*0.55, -2.1, 0);
+    box(g, 1, 0.4, 1.1, d, sg*0.55, -2.8, 0.1);
+  }
+  // Big axe
+  box(g, 0.15, 2.5, 0.15, mat(0x2a1a0a), 2, -0.7, 0.6);
+  box(g, 1.4, 1, 0.15, STEEL, 2, 0.5, 0.6);
+  box(g, 0.25, 0.4, 0.25, cr, 2, 0.5, 0.6);
+  box(g, 0.6, 0.9, 0.1, STEEL, 2, 0.5, 0.6);
+  return g;
+}
+
+// 10. VAMPIRE LORD
+function buildVampireLord() {
+  const g = new THREE.Group();
+  const s = mat(0xddccdd), d = mat(0x0a0a1a), cape = mat(0x220000);
+  const e = glow(0xff1144, 3), collar = mat(0xcc0000), cr = GOLD, hair = mat(0x0a0a0a);
+  box(g, 2.8, 3.5, 0.2, cape, 0, 0.3, -0.85);
+  box(g, 1.3, 1.6, 0.9, d, 0, 0.5, 0);
+  box(g, 1, 1, 0.2, collar, 0, 0.4, 0.45);
+  box(g, 0.7, 0.7, 0.7, s, 0, 2.1, 0);
+  box(g, 0.75, 0.15, 0.4, hair, 0, 2.5, 0);
+  box(g, 0.15, 0.4, 0.15, hair, -0.35, 2.2, 0);
+  box(g, 0.15, 0.4, 0.15, hair, 0.35, 2.2, 0);
+  box(g, 0.15, 0.1, 0.05, e, -0.2, 2.15, 0.35);
+  box(g, 0.15, 0.1, 0.05, e, 0.2, 2.15, 0.35);
+  box(g, 0.3, 0.08, 0.05, mat(0x440000), 0, 1.85, 0.35);
+  box(g, 0.05, 0.15, 0.05, W, -0.1, 1.8, 0.36, 0, 0, 3.14);
+  box(g, 0.05, 0.15, 0.05, W, 0.1, 1.8, 0.36, 0, 0, 3.14);
+  for (const sg of [-1,1]) {
+    box(g, 0.35, 1.2, 0.35, d, sg*1, 0.5, 0);
+    box(g, 0.35, 1, 0.35, d, sg*1.1, -0.4, 0.15);
+    box(g, 0.4, 0.35, 0.35, s, sg*1.2, -1.1, 0.25);
+    for (let f=-1;f<=1;f++) box(g, 0.06, 0.25, 0.06, s, sg*1.2+f*0.1, -1.4, 0.35);
+    box(g, 0.4, 1.4, 0.4, d, sg*0.4, -1.3, 0);
+    box(g, 0.45, 0.4, 0.55, K, sg*0.4, -2.2, 0.15);
+  }
+  // High collar
+  box(g, 0.4, 1, 0.2, collar, -0.55, 2.5, 0, 0, 0, 0.4);
+  box(g, 0.4, 1, 0.2, collar, 0.55, 2.5, 0, 0, 0, -0.4);
+  // Pendant
+  box(g, 0.15, 0.15, 0.05, cr, 0, 1.4, 0.48);
+  return g;
+}
+
+// 11. WRAITH — hooded shadow
+function buildWraith() {
+  const g = new THREE.Group();
+  const cl = mat(0x0a0a1a, {emissive:0x100020, emissiveIntensity:0.5});
+  const clD = mat(0x1a1a2a), e = glow(0x88ff44, 3), wisp = glow(0x44ff88, 2);
+  box(g, 1.6, 0.4, 1.2, cl, 0, -3.2, 0);
+  box(g, 1.4, 0.6, 1.1, cl, 0, -2.6, 0);
+  box(g, 1.2, 0.8, 1, cl, 0, -1.8, 0);
+  box(g, 1, 0.8, 0.9, cl, 0, -1, 0);
+  box(g, 0.9, 0.8, 0.8, cl, 0, -0.2, 0);
+  box(g, 1, 0.8, 0.8, clD, 0, 0.6, 0);
+  // Hood
+  box(g, 1, 1, 0.9, clD, 0, 1.4, 0);
+  box(g, 0.8, 0.6, 0.7, clD, 0, 2, 0);
+  box(g, 0.5, 0.4, 0.5, K, 0, 1.9, 0.1);
+  box(g, 0.12, 0.12, 0.08, e, -0.15, 1.95, 0.35);
+  box(g, 0.12, 0.12, 0.08, e, 0.15, 1.95, 0.35);
+  // Wispy arms
+  for (const sg of [-1,1]) {
+    box(g, 0.3, 1.2, 0.3, clD, sg*0.9, 0.6, 0, 0, 0, sg*0.3);
+    box(g, 0.25, 1, 0.25, cl, sg*1.2, -0.3, 0.2);
+    box(g, 0.35, 0.4, 0.4, cl, sg*1.4, -1, 0.3);
+    for (let f=-1;f<=1;f++) box(g, 0.08, 0.35, 0.08, cl, sg*1.4+f*0.1, -1.4, 0.4);
+  }
+  // Bottom wisps
+  for (let i=0;i<6;i++) { const a = (i/6)*Math.PI*2;
+    box(g, 0.3, 0.6, 0.3, cl, Math.cos(a)*0.5, -3.5, Math.sin(a)*0.4, 0, 0, 0.2);
+    box(g, 0.1, 0.3, 0.1, wisp, Math.cos(a)*0.5, -3.8, Math.sin(a)*0.4); }
+  return g;
+}
+
+// 12. TREANT — tree person
+function buildTreant() {
+  const g = new THREE.Group();
+  const bark = mat(0x553311), barkD = mat(0x2a1a0a), moss = mat(0x2a5a2a);
+  const leaf = mat(0x3a7a3a), e = glow(0xffaa00, 2.5);
+  // Trunk
+  box(g, 2, 3, 1.8, bark, 0, 0, 0);
+  box(g, 1.6, 0.5, 1.5, barkD, 0, 1.5, 0);
+  box(g, 2.2, 0.3, 2, barkD, 0, -1.5, 0);
+  for (let i=0;i<4;i++) box(g, 1.8, 0.08, 0.05, barkD, 0, 1.2-i*0.6, 0.91);
+  // Foliage crown
+  box(g, 2.5, 1.2, 2.5, leaf, 0, 2.5, 0);
+  box(g, 2, 1, 2, mat(0x4a8a4a), 0, 3.3, 0);
+  box(g, 1.4, 0.8, 1.4, mat(0x5a9a5a), 0, 4, 0);
+  box(g, 1.8, 0.6, 1.2, moss, 0, 2.1, 0);
+  // Face
+  box(g, 0.35, 0.2, 0.1, e, -0.4, 0.7, 0.95);
+  box(g, 0.35, 0.2, 0.1, e, 0.4, 0.7, 0.95);
+  box(g, 0.7, 0.15, 0.1, barkD, 0, 0.2, 0.95);
+  box(g, 0.55, 0.25, 0.1, barkD, 0, 0.35, 0.95);
+  // Arms (branches)
+  for (const sg of [-1,1]) {
+    box(g, 1.4, 0.6, 0.6, bark, sg*1.6, 0.5, 0);
+    box(g, 1, 0.5, 0.5, bark, sg*2.4, 0.2, 0.2, 0, 0, -sg*0.3);
+    box(g, 0.8, 0.4, 0.4, barkD, sg*2.9, -0.3, 0.4, 0, 0, -sg*0.5);
+    for (let f=-1;f<=1;f++) box(g, 0.15, 0.5, 0.15, bark, sg*3.1+f*0.2, -0.8, 0.5);
+  }
+  // Root legs
+  for (const sg of [-1,1]) {
+    box(g, 0.9, 1.5, 0.9, bark, sg*0.6, -2, 0);
+    box(g, 1.2, 0.4, 1.4, barkD, sg*0.6, -2.9, 0.2);
+    box(g, 0.4, 0.3, 0.6, barkD, sg*0.8, -3.1, 0.7);
+  }
+  return g;
+}
+
+// 13. NAGA QUEEN
+function buildNagaQueen() {
+  const g = new THREE.Group();
+  const snake = mat(0x22aa44, {roughness:0.5, emissive:0x002200, emissiveIntensity:0.4});
+  const snakeD = mat(0x116622), scale = mat(0x66cc44);
+  const skin = mat(0xffddaa), e = glow(0xffcc00, 3), cr = GOLD, j = glow(0xff0066, 3);
+  // Coiled serpentine body
+  box(g, 2.5, 0.7, 2.5, snake, 0, -3, 0);
+  box(g, 2, 0.7, 2, snakeD, 0, -2.3, 0.3);
+  box(g, 1.8, 0.7, 1.8, snake, 0.2, -1.6, -0.2);
+  box(g, 1.5, 0.7, 1.5, snakeD, 0.3, -1, -0.4);
+  box(g, 1.2, 1, 1.2, snake, 0.3, -0.3, -0.3);
+  // Torso (humanoid upper)
+  box(g, 1.2, 1.2, 0.9, skin, 0, 0.8, 0);
+  box(g, 1, 0.9, 0.8, snake, 0, 0.8, -0.4);
+  // Scaled bikini
+  box(g, 1.1, 0.3, 1, snakeD, 0, 1.2, 0);
+  box(g, 0.8, 0.3, 0.7, snakeD, 0, 0.3, 0);
+  // Head
+  box(g, 0.9, 0.9, 0.85, skin, 0, 2.1, 0);
+  box(g, 0.8, 0.3, 0.6, snake, 0, 2.5, -0.1);
+  box(g, 0.15, 0.15, 0.1, e, -0.22, 2.15, 0.4);
+  box(g, 0.15, 0.15, 0.1, e, 0.22, 2.15, 0.4);
+  box(g, 0.3, 0.05, 0.05, mat(0xaa0033), 0, 1.85, 0.4);
+  // Snake hood
+  box(g, 0.5, 1.2, 0.2, snakeD, -0.65, 2.3, 0, 0, 0, 0.3);
+  box(g, 0.5, 1.2, 0.2, snakeD, 0.65, 2.3, 0, 0, 0, -0.3);
+  // Crown
+  box(g, 1.1, 0.15, 0.9, cr, 0, 2.6, 0);
+  for (let i=0;i<5;i++) { const a = (i-2)*0.4;
+    box(g, 0.13, 0.4, 0.13, cr, Math.sin(a)*0.45, 2.8, Math.cos(a)*0.3);
+    box(g, 0.09, 0.1, 0.09, j, Math.sin(a)*0.45, 3.05, Math.cos(a)*0.3); }
+  // Arms
+  for (const sg of [-1,1]) {
+    box(g, 0.3, 1.2, 0.3, skin, sg*0.85, 1, 0);
+    box(g, 0.25, 1, 0.25, skin, sg*1.05, 0, 0.15);
+    box(g, 0.3, 0.3, 0.35, skin, sg*1.15, -0.7, 0.25);
+  }
+  // Snake tail tip
+  box(g, 0.6, 0.6, 0.6, snakeD, -1.4, -2.7, 0.7);
+  box(g, 0.5, 0.5, 0.5, snake, -1.8, -2.9, 1);
+  box(g, 0.4, 0.4, 0.6, snakeD, -2.2, -3, 1.3);
+  return g;
+}
+
+// 14. PHOENIX
+function buildPhoenix() {
+  const g = new THREE.Group();
+  const fire = glow(0xff4400, 3), fireY = glow(0xffaa00, 3), body = mat(0xdd2200, {emissive:0x550000, emissiveIntensity:0.5});
+  const beak = mat(0xffcc00), e = glow(0xffffff, 3);
+  box(g, 1.3, 1, 2, body, 0, 1, 0);
+  box(g, 0.7, 0.6, 0.7, body, 0, 2.2, 0.9);
+  box(g, 0.55, 0.4, 0.5, body, 0, 2.15, 1.4);
+  box(g, 0.25, 0.2, 0.4, beak, 0, 2, 1.7);
+  box(g, 0.15, 0.1, 0.1, e, -0.2, 2.3, 1.15);
+  box(g, 0.15, 0.1, 0.1, e, 0.2, 2.3, 1.15);
+  // Crest
+  box(g, 0.15, 0.5, 0.15, fire, -0.2, 2.8, 0.8, 0, 0, 0.3);
+  box(g, 0.15, 0.6, 0.15, fireY, 0, 2.9, 0.7);
+  box(g, 0.15, 0.5, 0.15, fire, 0.2, 2.8, 0.8, 0, 0, -0.3);
+  // Fire wings
+  for (const sg of [-1,1]) {
+    box(g, 1.6, 0.15, 1, fireY, sg*1.3, 1.5, 0);
+    box(g, 1.8, 0.15, 0.8, fire, sg*1.7, 1.2, -0.2);
+    box(g, 1.4, 0.15, 0.6, fireY, sg*2.3, 0.9, -0.4);
+    box(g, 1, 0.15, 0.4, fire, sg*2.8, 0.6, -0.5);
+    for (let i=0;i<3;i++) box(g, 0.3, 0.4, 0.3, fireY, sg*(1.4+i*0.5), 1.7+i*0.1, -0.3);
+  }
+  // Long tail feathers
+  for (let i=0;i<4;i++) {
+    box(g, 0.3, 0.3, 1.5+i*0.5, i%2 ? fireY : fire, (i-1.5)*0.2, 0.8-i*0.15, -1.3-i*0.3);
+    box(g, 0.2, 0.2, 0.5, fire, (i-1.5)*0.3, 0.5-i*0.15, -2.5-i*0.3);
+  }
+  // Legs
+  for (const sg of [-1,1]) {
+    box(g, 0.25, 0.8, 0.25, fireY, sg*0.5, -0.3, 0.6);
+    box(g, 0.35, 0.15, 0.5, beak, sg*0.5, -0.7, 0.8);
+    for (let f=-1;f<=1;f++) box(g, 0.08, 0.3, 0.08, beak, sg*0.5+f*0.1, -0.9, 1);
+  }
+  return g;
+}
+
+// 15. CERBERUS — 3-headed dog
+function buildCerberus() {
+  const g = new THREE.Group();
+  const fur = mat(0x2a1a1a), furD = mat(0x0a0505), furL = mat(0x4a2a2a);
+  const e = glow(0xff2200, 3), tusk = W, collar = mat(0xaa2222), spk = STEEL;
+  box(g, 2, 1.5, 3, fur, 0, 0.5, 0);
+  box(g, 1.6, 0.8, 2.5, furL, 0, 1, 0);
+  box(g, 1.8, 0.3, 2.6, collar, 0, 1.5, 0);
+  for (let i=0;i<5;i++) box(g, 0.15, 0.3, 0.15, spk, 0, 1.8, -1+i*0.5, 0, 0, 0.3);
+  // 3 heads
+  const heads = [-1, 0, 1];
+  heads.forEach((hx) => {
+    const x = hx * 0.7;
+    box(g, 0.7, 0.7, 0.7, fur, x, 1.3, 1.6, 0, 0, hx*0.2);
+    box(g, 0.55, 0.5, 0.7, furL, x + hx*0.15, 1.2, 2.2);
+    box(g, 0.4, 0.35, 0.4, furD, x + hx*0.2, 1.15, 2.65);
+    box(g, 0.15, 0.15, 0.1, e, x - 0.15 + hx*0.1, 1.45, 1.95);
+    box(g, 0.15, 0.15, 0.1, e, x + 0.15 + hx*0.1, 1.45, 1.95);
+    box(g, 0.4, 0.1, 0.1, K, x + hx*0.2, 1.05, 2.85);
+    for (let f=-1;f<=1;f++) box(g, 0.06, 0.15, 0.06, tusk, x + hx*0.2 + f*0.1, 1.0, 2.85, 0, 0, 3.14);
+    box(g, 0.15, 0.3, 0.15, fur, x - 0.25, 1.75, 1.6, 0, 0, 0.3);
+    box(g, 0.15, 0.3, 0.15, fur, x + 0.25, 1.75, 1.6, 0, 0, -0.3);
+  });
+  // 4 legs
+  [[-0.7,0.9],[0.7,0.9],[-0.7,-0.9],[0.7,-0.9]].forEach(([x,z]) => {
+    box(g, 0.55, 1.3, 0.55, fur, x, -0.5, z);
+    box(g, 0.6, 0.5, 0.7, furD, x, -1.1, z+0.1);
+    for (let c=-1;c<=1;c++) box(g, 0.1, 0.2, 0.2, K, x+c*0.15, -1.4, z+0.4);
+  });
+  // Tail (snake-like)
+  box(g, 0.3, 0.3, 1, furD, 0, 1.3, -1.7);
+  box(g, 0.25, 0.25, 0.8, furD, 0, 1.6, -2.4, -0.5, 0, 0);
+  box(g, 0.2, 0.2, 0.6, furD, 0, 2, -2.8, -0.8, 0, 0);
+  box(g, 0.25, 0.35, 0.25, e, 0, 2.3, -2.9);
+  return g;
+}
+
+// 16. GIANT SPIDER
+function buildGiantSpider() {
+  const g = new THREE.Group();
+  const dark = mat(0x1a0a1a), red = mat(0x550000), e = glow(0xff2244, 3), hair = mat(0x2a0a1a);
+  // Abdomen
+  box(g, 2, 1.6, 2, dark, 0, 1, -1.5);
+  box(g, 1.6, 1.2, 1.6, red, 0, 1, -1.5);
+  for (let i=0;i<8;i++) { const a = (i/8)*Math.PI*2;
+    box(g, 0.15, 0.5, 0.15, hair, Math.cos(a)*1, 1+Math.sin(a)*0.6, -1.5+Math.sin(a)*0.8, Math.sin(a)*0.5, 0, Math.cos(a)*0.5); }
+  // Thorax
+  box(g, 1.4, 1, 1.4, dark, 0, 0.8, 0.3);
+  // Head
+  box(g, 1, 0.9, 1, dark, 0, 0.6, 1.3);
+  for (const sg of [-1,1]) {
+    box(g, 0.2, 0.2, 0.1, e, sg*0.3, 0.85, 1.75);
+    box(g, 0.12, 0.12, 0.1, e, sg*0.55, 0.75, 1.7);
+    // Fangs
+    box(g, 0.15, 0.4, 0.15, W, sg*0.2, 0.3, 1.8, 0, 0, -sg*0.1);
+  }
+  // 8 legs
+  for (const sg of [-1,1]) {
+    for (let i=0;i<4;i++) {
+      const z = -0.8 + i*0.6;
+      const spread = 0.3 + i*0.15;
+      box(g, 1.3, 0.3, 0.3, dark, sg*1.3, 1, z, 0, 0, sg*0.9);
+      box(g, 0.3, 0.3, 0.3, red, sg*2.2, 1.4, z+0.2);
+      box(g, 0.25, 1.8, 0.25, dark, sg*2.9, 0.5, z+0.4, 0, 0, -sg*0.4);
+      box(g, 0.35, 0.25, 0.5, dark, sg*3.3, -0.5, z+0.6);
+    }
+  }
+  return g;
+}
+
+// 17. FIRE ELEMENTAL
+function buildFireElemental() {
+  const g = new THREE.Group();
+  const fire = glow(0xff3300, 3), fireY = glow(0xffaa00, 3), fireW = glow(0xffffaa, 3);
+  const dark = mat(0x1a0000), rock = mat(0x220a00);
+  // Core body (burning rock)
+  box(g, 1.8, 2.2, 1.2, rock, 0, 0.5, 0);
+  box(g, 1.4, 0.6, 0.9, fire, 0, 1.3, 0.7);
+  box(g, 1.2, 0.4, 0.7, fireY, 0, 0.6, 0.7);
+  for (let i=0;i<4;i++) box(g, 1.5, 0.08, 0.05, fire, 0, 1.6-i*0.5, 0.61);
+  // Head (flame)
+  box(g, 0.9, 0.8, 0.9, fire, 0, 2.4, 0.1);
+  box(g, 0.6, 0.5, 0.6, fireY, 0, 2.9, 0.1);
+  box(g, 0.4, 0.4, 0.4, fireW, 0, 3.3, 0.1);
+  for (let i=0;i<3;i++) box(g, 0.15, 0.6, 0.15, fire, -0.3+i*0.3, 3.5, 0.1, 0, 0, (i-1)*0.2);
+  // Eyes
+  box(g, 0.2, 0.15, 0.1, fireW, -0.22, 2.5, 0.55);
+  box(g, 0.2, 0.15, 0.1, fireW, 0.22, 2.5, 0.55);
+  // Arms of fire
+  for (const sg of [-1,1]) {
+    box(g, 0.5, 0.7, 0.5, rock, sg*1.3, 0.9, 0);
+    box(g, 0.5, 0.5, 0.5, fire, sg*1.6, 0.4, 0.1);
+    box(g, 0.6, 0.6, 0.6, fireY, sg*1.7, -0.2, 0.2);
+    for (let i=0;i<3;i++) box(g, 0.15, 0.4, 0.15, fire, sg*(1.7+i*0.1), -0.7-i*0.1, 0.3);
+  }
+  // Legs
+  for (const sg of [-1,1]) {
+    box(g, 0.6, 1.2, 0.6, rock, sg*0.5, -1, 0);
+    box(g, 0.7, 0.4, 0.8, fire, sg*0.5, -1.7, 0.1);
+  }
+  // Rising fire columns behind
+  for (let i=0;i<4;i++) box(g, 0.4, 1.5, 0.4, i%2 ? fire : fireY, (i-1.5)*0.4, 1.5, -0.8);
+  return g;
+}
+
+// 18. ICE GIANT
+function buildIceGiant() {
+  const g = new THREE.Group();
+  const ice = mat(0x88ddff, {roughness:0.1, metalness:0.4, transparent:true, opacity:0.85, emissive:0x2266aa, emissiveIntensity:0.5});
+  const iceD = mat(0x336699), e = glow(0xaaffff, 3), white = W, glowB = glow(0x66eeff, 3);
+  // Torso (frozen armor)
+  box(g, 2.6, 2.2, 1.8, ice, 0, 0.5, 0);
+  box(g, 2, 0.4, 1.5, iceD, 0, -0.5, 0);
+  box(g, 1.5, 1.4, 0.15, glowB, 0, 0.6, 0.95);
+  for (let i=0;i<3;i++) box(g, 1, 0.2, 0.1, iceD, 0, 1 - i * 0.5, 1);
+  // Head
+  box(g, 1.3, 1.2, 1.2, ice, 0, 2.3, 0);
+  box(g, 0.9, 0.4, 0.9, iceD, 0, 2.9, 0);
+  box(g, 0.2, 0.2, 0.15, e, -0.3, 2.4, 0.6);
+  box(g, 0.2, 0.2, 0.15, e, 0.3, 2.4, 0.6);
+  box(g, 0.7, 0.2, 0.1, K, 0, 1.9, 0.6);
+  for (let i=0;i<4;i++) box(g, 0.12, 0.25, 0.1, white, -0.3+i*0.2, 1.9, 0.62, 0, 0, 3.14);
+  // Ice crown
+  for (let i=0;i<5;i++) { const a = (i-2)*0.4;
+    box(g, 0.2, 0.7, 0.2, glowB, Math.sin(a)*0.5, 3.3, Math.cos(a)*0.4, 0, 0, Math.sin(a)*0.3); }
+  // Shoulders (ice boulders)
+  for (const sg of [-1,1]) {
+    box(g, 1.2, 1.2, 1.2, ice, sg*1.9, 1.2, 0);
+    box(g, 1, 1, 1, ice, sg*2, 0, 0.2);
+    box(g, 1, 1, 1, ice, sg*2.1, -1.2, 0.3);
+    box(g, 1.1, 0.8, 1.1, iceD, sg*2.2, -2.2, 0.5);
+    for (let f=-1;f<=1;f++) box(g, 0.2, 0.5, 0.2, glowB, sg*2.2+f*0.3, -2.6, 0.9, 0.4, 0, 0);
+    // Ice shards on shoulder
+    box(g, 0.2, 0.8, 0.2, glowB, sg*2, 2.3, 0, 0, 0, sg*0.3);
+    box(g, 0.15, 0.6, 0.15, glowB, sg*2.3, 2.1, 0.3, 0, 0, sg*0.6);
+    // Legs
+    box(g, 1.1, 1.5, 1.1, ice, sg*0.7, -2.2, 0);
+    box(g, 1.2, 0.5, 1.5, iceD, sg*0.7, -3.1, 0.15);
+  }
+  // Ice shards around
+  for (let i=0;i<6;i++) { const a = (i/6)*Math.PI*2;
+    box(g, 0.3, 0.6, 0.3, glowB, Math.cos(a)*2.8, 2+Math.sin(i*1.7)*0.5, Math.sin(a)*2.8, 0, 0, Math.cos(a)*0.4); }
+  return g;
+}
+
+// 19. DEATH KNIGHT
+function buildDeathKnight() {
+  const g = new THREE.Group();
+  const armor = mat(0x1a1a22, {metalness:0.7, roughness:0.35}), armD = mat(0x0a0a12);
+  const cape = mat(0x220000), e = glow(0xaa00ff, 3), cr = mat(0x662288, {metalness:0.8});
+  const bone = BONE, glowM = glow(0xaa00ff, 3);
+  box(g, 2.8, 3.5, 0.2, cape, 0, 0.4, -0.9);
+  box(g, 1.6, 1.8, 1.2, armor, 0, 0.5, 0);
+  box(g, 1.4, 1, 0.15, armD, 0, 0.6, 0.65);
+  box(g, 1.2, 0.4, 0.1, glowM, 0, 0.7, 0.7);
+  for (let i=0;i<4;i++) box(g, 1.5, 0.1, 0.1, cr, 0, 1.4-i*0.4, 0.6);
+  // Head (undead in helm)
+  box(g, 0.9, 0.9, 0.9, armor, 0, 2.2, 0);
+  box(g, 0.85, 0.4, 0.4, armD, 0, 1.9, 0.4);
+  box(g, 0.15, 0.25, 0.1, e, -0.22, 2.25, 0.5);
+  box(g, 0.15, 0.25, 0.1, e, 0.22, 2.25, 0.5);
+  box(g, 0.7, 0.2, 0.2, armD, 0, 1.7, 0.5);
+  // Crown/helmet crest
+  box(g, 1, 0.15, 0.9, cr, 0, 2.85, 0);
+  for (let i=0;i<5;i++) { const a = (i-2)*0.4;
+    box(g, 0.15, 0.5, 0.15, cr, Math.sin(a)*0.45, 3.1, Math.cos(a)*0.3, 0, 0, Math.sin(a)*0.3); }
+  // Shoulder pauldrons
+  for (const sg of [-1,1]) {
+    box(g, 1.2, 0.7, 1.1, armor, sg*1.1, 1.5, 0);
+    box(g, 1, 0.5, 0.9, armD, sg*1.2, 1.1, 0);
+    box(g, 0.9, 0.4, 0.8, cr, sg*1.3, 0.8, 0);
+    // Spikes
+    box(g, 0.15, 0.5, 0.15, cr, sg*1.1, 2.1, 0, 0, 0, sg*0.3);
+    box(g, 0.15, 0.5, 0.15, cr, sg*1.3, 2.05, 0.4, 0, 0, sg*0.3);
+    // Arms
+    box(g, 0.5, 1.2, 0.5, armor, sg*1.4, 0.4, 0.15);
+    box(g, 0.5, 1, 0.5, armor, sg*1.5, -0.6, 0.3);
+    box(g, 0.6, 0.4, 0.6, armD, sg*1.55, -1.3, 0.4);
+  }
+  // Legs
+  for (const sg of [-1,1]) {
+    box(g, 0.7, 1.5, 0.7, armor, sg*0.45, -1.2, 0);
+    box(g, 0.8, 0.5, 1, armD, sg*0.45, -2.1, 0.15);
+  }
+  // Greatsword
+  box(g, 0.2, 3, 0.3, STEEL, 1.8, -0.1, 0.6);
+  box(g, 0.5, 0.2, 0.5, cr, 1.8, -1.6, 0.6);
+  box(g, 0.3, 0.5, 0.3, armD, 1.8, -1.95, 0.6);
+  box(g, 0.15, 0.3, 0.15, glowM, 1.8, 1.4, 0.6);
+  return g;
+}
+
+// 20. DRAGON TURTLE
+function buildDragonTurtle() {
+  const g = new THREE.Group();
+  const shell = mat(0x2a5a2a), shellD = mat(0x1a3a1a), shellL = mat(0x4a7a4a);
+  const skin = mat(0x446644), skinD = mat(0x2a4a2a), e = glow(0xffcc00, 3), horn = BONE;
+  // Shell (segmented dome)
+  box(g, 3.2, 1, 3.2, shell, 0, 1.8, 0);
+  box(g, 2.6, 0.7, 2.6, shellD, 0, 2.3, 0);
+  box(g, 1.8, 0.5, 1.8, shellL, 0, 2.7, 0);
+  box(g, 1, 0.3, 1, shellD, 0, 3, 0);
+  for (let i=0;i<5;i++) box(g, 0.3, 0.15, 0.3, shellD, 0, 3.2, -1+i*0.5);
+  // Shell pattern
+  for (let i=0;i<4;i++) for (let j=0;j<4;j++) box(g, 0.4, 0.1, 0.4, shellD, -1.2+i*0.8, 1.3, -1.2+j*0.8);
+  // Belly
+  box(g, 2.8, 0.5, 2.8, mat(0xddcc88), 0, 1.3, 0);
+  // Head (dragon)
+  box(g, 1.2, 1, 1.2, skin, 0, 1.4, 1.9);
+  box(g, 0.9, 0.6, 0.9, skinD, 0, 1.2, 2.6);
+  box(g, 0.7, 0.4, 0.6, skin, 0, 1.1, 3.1);
+  box(g, 0.15, 0.15, 0.1, e, -0.22, 1.55, 2.4);
+  box(g, 0.15, 0.15, 0.1, e, 0.22, 1.55, 2.4);
+  box(g, 0.5, 0.1, 0.1, K, 0, 1, 3.3);
+  for (let i=0;i<3;i++) box(g, 0.07, 0.15, 0.08, W, -0.15+i*0.15, 0.95, 3.35);
+  // Horns
+  box(g, 0.15, 0.4, 0.15, horn, -0.35, 2, 1.9, 0, 0, 0.3);
+  box(g, 0.15, 0.4, 0.15, horn, 0.35, 2, 1.9, 0, 0, -0.3);
+  box(g, 0.12, 0.35, 0.12, horn, -0.5, 2.3, 1.9, 0, 0, 0.5);
+  box(g, 0.12, 0.35, 0.12, horn, 0.5, 2.3, 1.9, 0, 0, -0.5);
+  // Neck spikes
+  for (let i=0;i<3;i++) box(g, 0.15, 0.3, 0.15, horn, 0, 1.9, 1.4-i*0.2);
+  // Flippers
+  for (const sg of [-1,1]) {
+    box(g, 1.5, 0.4, 0.9, skin, sg*2, 1, 1);
+    box(g, 1, 0.3, 0.7, skinD, sg*2.8, 0.8, 1.1);
+    box(g, 1.5, 0.4, 1.2, skin, sg*2, 1, -1.2);
+    box(g, 1, 0.3, 1, skinD, sg*2.8, 0.8, -1.3);
+  }
+  // Tail
+  box(g, 1.2, 0.8, 1.2, skin, 0, 1.2, -2);
+  box(g, 0.9, 0.6, 0.9, skinD, 0, 1, -2.8);
+  box(g, 0.6, 0.5, 0.7, skin, 0, 0.9, -3.4);
+  box(g, 0.4, 0.4, 0.5, horn, 0, 0.8, -3.9);
+  return g;
+}
+
+// ============================================================================
+// ============================ 20 MINIONS ====================================
+// ============================================================================
+
+// 1. GOBLIN
+function buildGoblin() {
+  const g = new THREE.Group();
+  const s = mat(0x66aa44), d = mat(0x446622), e = glow(0xffcc00, 2.5), cl = mat(0x552200);
+  box(g, 0.8, 0.9, 0.5, s, 0, 0.3, 0);
+  box(g, 0.6, 0.5, 0.5, s, 0, 1.1, 0);
+  box(g, 0.4, 0.3, 0.3, s, 0, 1.05, 0.35);
+  box(g, 0.1, 0.1, 0.05, e, -0.12, 1.2, 0.3);
+  box(g, 0.1, 0.1, 0.05, e, 0.12, 1.2, 0.3);
+  box(g, 0.25, 0.2, 0.1, s, -0.45, 1.25, 0, 0, 0, 0.4);
+  box(g, 0.25, 0.2, 0.1, s, 0.45, 1.25, 0, 0, 0, -0.4);
+  for (const sg of [-1,1]) {
+    box(g, 0.25, 0.7, 0.25, s, sg*0.55, 0.3, 0);
+    box(g, 0.3, 0.25, 0.35, d, sg*0.6, -0.2, 0.1);
+    box(g, 0.3, 0.6, 0.3, s, sg*0.25, -0.6, 0);
+    box(g, 0.35, 0.25, 0.4, d, sg*0.25, -1, 0.05);
+  }
+  box(g, 0.06, 0.5, 0.1, STEEL, 0.8, -0.3, 0.3);
+  box(g, 0.12, 0.08, 0.15, cl, 0.8, -0.65, 0.3);
+  return g;
+}
+
+// 2. ORC
+function buildOrc() {
+  const g = new THREE.Group();
+  const s = mat(0x447744), d = mat(0x2a4a2a), e = glow(0xffcc00, 2.5), tusk = W, cl = mat(0x331a0a);
+  box(g, 1, 1.1, 0.7, s, 0, 0.3, 0);
+  box(g, 0.7, 0.6, 0.5, d, 0, 0.5, 0.4);
+  box(g, 0.7, 0.7, 0.7, s, 0, 1.3, 0);
+  box(g, 0.4, 0.3, 0.4, s, 0, 1.15, 0.5);
+  box(g, 0.12, 0.1, 0.05, e, -0.18, 1.45, 0.35);
+  box(g, 0.12, 0.1, 0.05, e, 0.18, 1.45, 0.35);
+  box(g, 0.3, 0.08, 0.05, K, 0, 1.05, 0.55);
+  box(g, 0.1, 0.25, 0.08, tusk, -0.15, 1.15, 0.6, 0, 0, 0.3);
+  box(g, 0.1, 0.25, 0.08, tusk, 0.15, 1.15, 0.6, 0, 0, -0.3);
+  for (const sg of [-1,1]) {
+    box(g, 0.35, 0.8, 0.35, s, sg*0.75, 0.4, 0);
+    box(g, 0.3, 0.7, 0.3, s, sg*0.85, -0.4, 0.15);
+    box(g, 0.35, 0.3, 0.4, d, sg*0.9, -0.9, 0.25);
+    box(g, 0.4, 0.9, 0.4, s, sg*0.3, -0.9, 0);
+    box(g, 0.45, 0.3, 0.5, d, sg*0.3, -1.5, 0.05);
+  }
+  box(g, 0.1, 1.2, 0.1, mat(0x2a1a0a), 1.1, -0.3, 0.3);
+  box(g, 0.6, 0.5, 0.1, STEEL, 1.1, 0.4, 0.3);
+  return g;
+}
+
+// 3. SKELETON
+function buildSkeleton() {
+  const g = new THREE.Group();
+  const b = BONE, e = glow(0xff2200, 3);
+  for (let i=0;i<4;i++) box(g, 0.2, 0.2, 0.2, b, 0, 1.1-i*0.3, 0);
+  for (let i=0;i<3;i++) { box(g, 0.7, 0.1, 0.1, b, 0, 0.9-i*0.3, 0.05);
+    box(g, 0.1, 0.3, 0.1, b, -0.35, 0.8-i*0.3, 0); box(g, 0.1, 0.3, 0.1, b, 0.35, 0.8-i*0.3, 0); }
+  box(g, 0.6, 0.15, 0.3, b, 0, -0.4, 0);
+  box(g, 0.6, 0.7, 0.6, b, 0, 1.7, 0.05);
+  box(g, 0.5, 0.3, 0.55, b, 0, 1.25, 0.1);
+  box(g, 0.15, 0.2, 0.08, K, -0.15, 1.75, 0.35);
+  box(g, 0.15, 0.2, 0.08, K, 0.15, 1.75, 0.35);
+  box(g, 0.08, 0.12, 0.05, e, -0.15, 1.75, 0.4);
+  box(g, 0.08, 0.12, 0.05, e, 0.15, 1.75, 0.4);
+  for (const sg of [-1,1]) {
+    box(g, 0.15, 0.8, 0.15, b, sg*0.5, 0.6, 0);
+    box(g, 0.15, 0.7, 0.15, b, sg*0.55, -0.2, 0.1);
+    box(g, 0.2, 0.15, 0.25, b, sg*0.6, -0.7, 0.15);
+    box(g, 0.2, 0.8, 0.2, b, sg*0.2, -0.9, 0);
+    box(g, 0.25, 0.2, 0.35, b, sg*0.2, -1.4, 0.05);
+  }
+  box(g, 0.06, 0.8, 0.1, STEEL, 0.8, 0.2, 0.2);
+  return g;
+}
+
+// 4. ZOMBIE
+function buildZombie() {
+  const g = new THREE.Group();
+  const s = mat(0x669944), d = mat(0x446622), cl = mat(0x442211), e = glow(0x88ff00, 2.5);
+  box(g, 0.9, 1.1, 0.6, cl, 0, 0.3, 0);
+  box(g, 0.5, 0.4, 0.1, d, 0, 0.5, 0.35);
+  box(g, 0.8, 0.8, 0.8, s, 0, 1.4, 0.1);
+  box(g, 0.15, 0.15, 0.1, e, -0.2, 1.55, 0.5);
+  box(g, 0.15, 0.15, 0.1, e, 0.2, 1.55, 0.5);
+  box(g, 0.4, 0.15, 0.1, K, 0, 1.15, 0.5);
+  box(g, 0.2, 0.2, 0.05, mat(0x880000), 0.15, 1.3, 0.5);
+  // Outstretched arms
+  for (const sg of [-1,1]) {
+    box(g, 0.3, 0.35, 0.9, s, sg*0.65, 1, 0.6);
+    box(g, 0.35, 0.25, 0.35, s, sg*0.7, 0.9, 1.15);
+    box(g, 0.3, 0.15, 0.15, d, sg*0.7, 0.85, 1.35);
+  }
+  for (const sg of [-1,1]) {
+    box(g, 0.4, 1, 0.4, cl, sg*0.3, -0.7, 0);
+    box(g, 0.45, 0.25, 0.6, d, sg*0.3, -1.4, 0.1);
+  }
+  return g;
+}
+
+// 5. SLIME
+function buildSlime() {
+  const g = new THREE.Group();
+  const sl = new THREE.MeshStandardMaterial({color:0x44cc44, roughness:0.1, metalness:0.15, transparent:true, opacity:0.82, emissive:0x22aa22, emissiveIntensity:0.5});
+  const dark = mat(0x116611);
+  box(g, 1.5, 0.5, 1.5, sl, 0, -0.5, 0);
+  box(g, 1.3, 0.5, 1.3, sl, 0, 0, 0);
+  box(g, 1, 0.5, 1, sl, 0, 0.5, 0);
+  box(g, 0.7, 0.3, 0.7, sl, 0, 0.85, 0);
+  box(g, 0.2, 0.25, 0.1, W, -0.3, 0.3, 0.55);
+  box(g, 0.2, 0.25, 0.1, W, 0.3, 0.3, 0.55);
+  box(g, 0.1, 0.15, 0.08, K, -0.3, 0.3, 0.65);
+  box(g, 0.1, 0.15, 0.08, K, 0.3, 0.3, 0.65);
+  box(g, 0.4, 0.1, 0.05, dark, 0, 0.1, 0.6);
+  return g;
+}
+
+// 6. BAT
+function buildBat() {
+  const g = new THREE.Group();
+  const fur = mat(0x2a1a2a), d = mat(0x1a0a1a), e = glow(0xff2244, 3), wing = mat(0x4a2a4a);
+  box(g, 0.6, 0.5, 0.7, fur, 0, 0.5, 0);
+  box(g, 0.5, 0.4, 0.4, fur, 0, 0.5, 0.55);
+  box(g, 0.15, 0.15, 0.1, e, -0.12, 0.6, 0.7);
+  box(g, 0.15, 0.15, 0.1, e, 0.12, 0.6, 0.7);
+  box(g, 0.15, 0.3, 0.1, fur, -0.2, 0.9, 0.3, 0, 0, 0.3);
+  box(g, 0.15, 0.3, 0.1, fur, 0.2, 0.9, 0.3, 0, 0, -0.3);
+  for (const sg of [-1,1]) {
+    box(g, 1.2, 0.15, 0.7, wing, sg*0.9, 0.5, 0);
+    box(g, 1, 0.15, 0.5, wing, sg*1.6, 0.3, -0.1);
+    box(g, 0.8, 0.15, 0.4, wing, sg*2.1, 0.1, -0.2);
+  }
+  box(g, 0.15, 0.2, 0.15, fur, -0.15, 0.1, 0);
+  box(g, 0.15, 0.2, 0.15, fur, 0.15, 0.1, 0);
+  return g;
+}
+
+// 7. WOLF
+function buildWolf() {
+  const g = new THREE.Group();
+  const fur = mat(0x666666), d = mat(0x333333), l = mat(0x888888), e = glow(0xffcc00, 3);
+  box(g, 1, 0.8, 1.8, fur, 0, 0.6, 0);
+  box(g, 0.8, 0.5, 1.5, l, 0, 0.95, 0);
+  box(g, 0.7, 0.6, 0.7, fur, 0, 0.9, 1);
+  box(g, 0.5, 0.4, 0.7, d, 0, 0.8, 1.55);
+  box(g, 0.3, 0.3, 0.35, d, 0, 0.75, 1.9);
+  box(g, 0.1, 0.1, 0.08, e, -0.18, 1.05, 1.35);
+  box(g, 0.1, 0.1, 0.08, e, 0.18, 1.05, 1.35);
+  box(g, 0.3, 0.1, 0.1, K, 0, 0.65, 2);
+  for (let i=0;i<3;i++) box(g, 0.05, 0.1, 0.06, W, -0.1+i*0.1, 0.62, 2.05);
+  box(g, 0.15, 0.25, 0.15, fur, -0.25, 1.4, 1, 0, 0, 0.3);
+  box(g, 0.15, 0.25, 0.15, fur, 0.25, 1.4, 1, 0, 0, -0.3);
+  [[-0.4,0.6],[0.4,0.6],[-0.4,-0.6],[0.4,-0.6]].forEach(([x,z]) => {
+    box(g, 0.3, 0.9, 0.3, fur, x, -0.1, z);
+    box(g, 0.35, 0.3, 0.45, d, x, -0.6, z+0.05);
+  });
+  box(g, 0.3, 0.3, 0.8, fur, 0, 0.8, -1.3);
+  box(g, 0.25, 0.25, 0.6, fur, 0, 1, -1.8, -0.5, 0, 0);
+  box(g, 0.2, 0.2, 0.5, d, 0, 1.2, -2.1, -0.8, 0, 0);
+  return g;
+}
+
+// 8. RAT
+function buildRat() {
+  const g = new THREE.Group();
+  const fur = mat(0x555555), d = mat(0x222222), pink = mat(0xffaaaa), e = glow(0xff0000, 3);
+  box(g, 0.6, 0.5, 1, fur, 0, 0.3, 0);
+  box(g, 0.5, 0.45, 0.5, fur, 0, 0.35, 0.65);
+  box(g, 0.35, 0.3, 0.35, d, 0, 0.3, 1.05);
+  box(g, 0.1, 0.1, 0.08, e, -0.12, 0.5, 0.85);
+  box(g, 0.1, 0.1, 0.08, e, 0.12, 0.5, 0.85);
+  box(g, 0.2, 0.15, 0.05, pink, 0, 0.3, 1.25);
+  box(g, 0.15, 0.15, 0.05, pink, -0.3, 0.65, 0.6);
+  box(g, 0.15, 0.15, 0.05, pink, 0.3, 0.65, 0.6);
+  for (const sg of [-1,1]) {
+    box(g, 0.15, 0.3, 0.15, fur, sg*0.35, -0.1, 0.3);
+    box(g, 0.18, 0.15, 0.25, pink, sg*0.35, -0.3, 0.35);
+    box(g, 0.15, 0.3, 0.15, fur, sg*0.35, -0.1, -0.3);
+    box(g, 0.18, 0.15, 0.25, pink, sg*0.35, -0.3, -0.35);
+  }
+  box(g, 0.1, 0.1, 1.2, pink, 0, 0.3, -1);
+  box(g, 0.08, 0.08, 0.6, pink, 0, 0.2, -1.8, 0.5, 0, 0);
+  return g;
+}
+
+// 9. IMP
+function buildImp() {
+  const g = new THREE.Group();
+  const s = mat(0xaa2222), d = mat(0x551111), e = glow(0xffff00, 3), horn = K, wing = mat(0x2a0a0a);
+  box(g, 0.7, 0.8, 0.5, s, 0, 0.3, 0);
+  box(g, 0.6, 0.6, 0.6, s, 0, 1.1, 0);
+  box(g, 0.4, 0.3, 0.3, s, 0, 1, 0.4);
+  box(g, 0.12, 0.1, 0.08, e, -0.13, 1.15, 0.4);
+  box(g, 0.12, 0.1, 0.08, e, 0.13, 1.15, 0.4);
+  box(g, 0.25, 0.06, 0.05, K, 0, 0.95, 0.45);
+  box(g, 0.08, 0.3, 0.08, horn, -0.15, 1.55, 0, 0, 0, 0.3);
+  box(g, 0.08, 0.3, 0.08, horn, 0.15, 1.55, 0, 0, 0, -0.3);
+  for (const sg of [-1,1]) {
+    box(g, 0.2, 0.6, 0.2, s, sg*0.5, 0.4, 0);
+    box(g, 0.2, 0.5, 0.2, s, sg*0.6, -0.2, 0.15);
+    box(g, 0.25, 0.2, 0.25, d, sg*0.65, -0.6, 0.2);
+    box(g, 0.25, 0.6, 0.25, s, sg*0.2, -0.6, 0);
+    box(g, 0.3, 0.2, 0.35, d, sg*0.2, -1, 0.05);
+    // Wings
+    box(g, 0.7, 0.1, 0.4, wing, sg*0.7, 1.4, -0.2);
+    box(g, 0.5, 0.1, 0.3, wing, sg*1.1, 1.3, -0.3);
+  }
+  box(g, 0.15, 0.15, 0.6, d, 0, 0.3, -0.7);
+  box(g, 0.15, 0.15, 0.15, glow(0xffaa00, 3), 0, 0.3, -1.1);
+  return g;
+}
+
+// 10. KOBOLD
+function buildKobold() {
+  const g = new THREE.Group();
+  const s = mat(0xaa6633), d = mat(0x552a11), e = glow(0xffcc00, 3), horn = BONE;
+  box(g, 0.7, 0.8, 0.5, s, 0, 0.3, 0);
+  box(g, 0.5, 0.5, 0.5, s, 0, 1.1, 0);
+  box(g, 0.35, 0.25, 0.4, s, 0, 1.05, 0.35);
+  box(g, 0.1, 0.08, 0.05, e, -0.12, 1.2, 0.3);
+  box(g, 0.1, 0.08, 0.05, e, 0.12, 1.2, 0.3);
+  box(g, 0.25, 0.08, 0.05, K, 0, 0.95, 0.4);
+  box(g, 0.08, 0.2, 0.08, horn, -0.15, 1.5, 0, 0, 0, 0.3);
+  box(g, 0.08, 0.2, 0.08, horn, 0.15, 1.5, 0, 0, 0, -0.3);
+  for (const sg of [-1,1]) {
+    box(g, 0.2, 0.6, 0.2, s, sg*0.5, 0.4, 0);
+    box(g, 0.2, 0.5, 0.2, s, sg*0.6, -0.2, 0.15);
+    box(g, 0.25, 0.6, 0.25, s, sg*0.2, -0.6, 0);
+    box(g, 0.3, 0.2, 0.35, d, sg*0.2, -1, 0.05);
+  }
+  box(g, 0.1, 1.4, 0.1, mat(0x442200), 0.75, 0.2, 0.3);
+  box(g, 0.06, 0.4, 0.06, STEEL, 0.75, 1, 0.3);
+  // Tail
+  box(g, 0.15, 0.15, 0.4, d, 0, 0.3, -0.55);
+  box(g, 0.12, 0.12, 0.35, d, 0, 0.4, -0.9);
+  box(g, 0.1, 0.1, 0.3, d, 0, 0.7, -1.1, -0.5, 0, 0);
+  return g;
+}
+
+// 11. BANDIT
+function buildBandit() {
+  const g = new THREE.Group();
+  const cl = mat(0x332211), d = mat(0x1a0a0a), s = SKIN, e = glow(0xffcc00, 2);
+  box(g, 0.8, 1, 0.5, cl, 0, 0.3, 0);
+  box(g, 0.5, 0.4, 0.1, d, 0, 0.4, 0.3);
+  box(g, 0.6, 0.6, 0.6, s, 0, 1.2, 0);
+  box(g, 0.6, 0.25, 0.35, d, 0, 1.2, 0.3);
+  box(g, 0.15, 0.1, 0.05, e, -0.15, 1.35, 0.3);
+  box(g, 0.15, 0.1, 0.05, e, 0.15, 1.35, 0.3);
+  // Hood
+  box(g, 0.7, 0.7, 0.7, cl, 0, 1.3, -0.1);
+  box(g, 0.6, 0.6, 0.5, cl, 0, 1.3, 0.1);
+  for (const sg of [-1,1]) {
+    box(g, 0.25, 0.9, 0.25, cl, sg*0.6, 0.3, 0);
+    box(g, 0.25, 0.8, 0.25, cl, sg*0.65, -0.5, 0.1);
+    box(g, 0.3, 0.25, 0.3, s, sg*0.7, -1, 0.15);
+    box(g, 0.3, 0.9, 0.3, d, sg*0.25, -0.8, 0);
+    box(g, 0.35, 0.25, 0.45, d, sg*0.25, -1.5, 0.05);
+  }
+  // Dagger
+  box(g, 0.06, 0.5, 0.1, STEEL, 0.85, -0.9, 0.3);
+  box(g, 0.1, 0.08, 0.15, mat(0x442200), 0.85, -1.2, 0.3);
+  return g;
+}
+
+// 12. CULTIST
+function buildCultist() {
+  const g = new THREE.Group();
+  const robe = mat(0x2a0a3a), d = mat(0x1a0522), e = glow(0xaa44ff, 3);
+  box(g, 1, 0.4, 0.8, robe, 0, -0.6, 0);
+  box(g, 0.85, 0.5, 0.7, robe, 0, -0.2, 0);
+  box(g, 0.75, 0.5, 0.6, robe, 0, 0.2, 0);
+  box(g, 0.7, 0.6, 0.6, d, 0, 0.8, 0);
+  box(g, 0.5, 0.4, 0.5, d, 0, 1.35, 0);
+  box(g, 0.35, 0.3, 0.3, K, 0, 1.3, 0.1);
+  box(g, 0.08, 0.08, 0.05, e, -0.1, 1.35, 0.3);
+  box(g, 0.08, 0.08, 0.05, e, 0.1, 1.35, 0.3);
+  for (const sg of [-1,1]) {
+    box(g, 0.25, 0.8, 0.25, d, sg*0.55, 0.3, 0);
+    box(g, 0.25, 0.7, 0.25, robe, sg*0.65, -0.4, 0.15);
+    box(g, 0.3, 0.25, 0.35, robe, sg*0.7, -1, 0.25);
+  }
+  box(g, 0.08, 1.8, 0.08, mat(0x2a1a0a), 0.75, 0.2, 0.4);
+  box(g, 0.3, 0.3, 0.3, glow(0xaa44ff, 4), 0.75, 1.2, 0.4);
+  box(g, 0.15, 0.15, 0.15, glow(0xaa44ff, 3), 0.75, 1.4, 0.4);
+  return g;
+}
+
+// 13. GHOUL
+function buildGhoul() {
+  const g = new THREE.Group();
+  const s = mat(0x8899aa), d = mat(0x556677), e = glow(0xff2200, 3);
+  box(g, 0.85, 1, 0.55, s, 0, 0.3, 0);
+  box(g, 0.5, 0.35, 0.1, d, 0, 0.4, 0.3);
+  box(g, 0.65, 0.6, 0.55, s, 0, 1.15, 0.1);
+  box(g, 0.5, 0.35, 0.4, s, 0, 1.05, 0.5);
+  box(g, 0.15, 0.15, 0.08, e, -0.15, 1.25, 0.55);
+  box(g, 0.15, 0.15, 0.08, e, 0.15, 1.25, 0.55);
+  box(g, 0.35, 0.15, 0.08, K, 0, 0.85, 0.65);
+  for (let i=0;i<3;i++) box(g, 0.05, 0.15, 0.05, W, -0.1+i*0.1, 0.8, 0.68, 0, 0, 3.14);
+  for (const sg of [-1,1]) {
+    box(g, 0.3, 0.9, 0.3, s, sg*0.65, 0.3, 0);
+    box(g, 0.28, 0.8, 0.28, s, sg*0.75, -0.4, 0.15);
+    box(g, 0.35, 0.3, 0.4, d, sg*0.8, -0.95, 0.3);
+    for (let f=-1;f<=1;f++) box(g, 0.06, 0.25, 0.06, s, sg*0.8+f*0.1, -1.25, 0.45);
+    box(g, 0.35, 0.9, 0.35, s, sg*0.25, -0.7, 0);
+    box(g, 0.4, 0.25, 0.45, d, sg*0.25, -1.3, 0.05);
+  }
+  return g;
+}
+
+// 14. WISP
+function buildWisp() {
+  const g = new THREE.Group();
+  const glowM = glow(0x44ffaa, 4), inner = glow(0xffffff, 5), tail = glow(0x44ffaa, 2);
+  box(g, 0.7, 0.7, 0.7, glowM, 0, 1.5, 0);
+  box(g, 0.45, 0.45, 0.45, inner, 0, 1.5, 0.35);
+  box(g, 0.5, 0.5, 0.5, glowM, 0, 1.5, 0.15);
+  // Tail
+  for (let i=0;i<5;i++) {
+    const s = 0.5 - i*0.08;
+    box(g, s, s, s, tail, 0, 1.3 - i*0.25, -i*0.1, 0.3, 0, 0);
+  }
+  // Small orbs
+  box(g, 0.25, 0.25, 0.25, glowM, 0.8, 1.7, 0.2);
+  box(g, 0.2, 0.2, 0.2, glowM, -0.7, 1.3, 0.4);
+  box(g, 0.18, 0.18, 0.18, glowM, 0.3, 2, -0.3);
+  return g;
+}
+
+// 15. MUSHROOM MAN
+function buildMushroomMan() {
+  const g = new THREE.Group();
+  const cap = mat(0xcc2222), capD = mat(0xaa0000), stem = mat(0xeeeedd), e = glow(0xffcc00, 3);
+  const w = W;
+  // Stem
+  box(g, 0.6, 1.3, 0.6, stem, 0, 0, 0);
+  box(g, 0.55, 0.3, 0.55, stem, 0, -0.75, 0);
+  // Face
+  box(g, 0.15, 0.15, 0.08, e, -0.15, 0.2, 0.32);
+  box(g, 0.15, 0.15, 0.08, e, 0.15, 0.2, 0.32);
+  box(g, 0.25, 0.08, 0.05, K, 0, -0.05, 0.32);
+  // Cap (mushroom)
+  box(g, 1.5, 0.5, 1.5, cap, 0, 0.9, 0);
+  box(g, 1.2, 0.4, 1.2, capD, 0, 1.3, 0);
+  box(g, 0.8, 0.3, 0.8, cap, 0, 1.6, 0);
+  // White spots
+  for (let i=0;i<8;i++) { const a = (i/8)*Math.PI*2;
+    box(g, 0.2, 0.2, 0.2, w, Math.cos(a)*0.5, 1.4, Math.sin(a)*0.5); }
+  box(g, 0.25, 0.25, 0.25, w, 0, 1.75, 0);
+  // Arms
+  for (const sg of [-1,1]) {
+    box(g, 0.25, 0.7, 0.25, stem, sg*0.5, 0.1, 0);
+    box(g, 0.3, 0.25, 0.3, stem, sg*0.55, -0.4, 0.1);
+  }
+  return g;
+}
+
+// 16. SCORPION
+function buildScorpion() {
+  const g = new THREE.Group();
+  const body = mat(0xaa6633), d = mat(0x552200), e = glow(0xff2200, 3), st = glow(0xff0044, 3);
+  box(g, 1.2, 0.5, 1.5, body, 0, 0.3, 0);
+  box(g, 1, 0.4, 1.2, d, 0, 0.65, 0);
+  box(g, 0.8, 0.4, 0.8, body, 0, 0.4, 1);
+  box(g, 0.6, 0.3, 0.5, d, 0, 0.35, 1.4);
+  box(g, 0.15, 0.1, 0.08, e, -0.15, 0.5, 1.15);
+  box(g, 0.15, 0.1, 0.08, e, 0.15, 0.5, 1.15);
+  // Tail (segmented up)
+  box(g, 0.4, 0.4, 0.4, body, 0, 0.5, -0.9);
+  box(g, 0.35, 0.35, 0.35, d, 0, 0.9, -1, -0.3, 0, 0);
+  box(g, 0.3, 0.3, 0.3, body, 0, 1.3, -1.1, -0.6, 0, 0);
+  box(g, 0.28, 0.28, 0.28, d, 0, 1.6, -1, -0.9, 0, 0);
+  box(g, 0.25, 0.25, 0.25, body, 0, 1.8, -0.8, -1.2, 0, 0);
+  box(g, 0.3, 0.35, 0.3, st, 0, 1.9, -0.5);
+  box(g, 0.15, 0.3, 0.15, st, 0, 2, -0.2);
+  // Pincers (claws)
+  for (const sg of [-1,1]) {
+    box(g, 0.3, 0.3, 0.5, body, sg*0.9, 0.3, 1.1);
+    box(g, 0.35, 0.25, 0.35, d, sg*1.1, 0.35, 1.5);
+    box(g, 0.25, 0.2, 0.15, body, sg*1.15, 0.4, 1.75);
+    box(g, 0.25, 0.2, 0.15, body, sg*1.15, 0.3, 1.75);
+  }
+  // Legs
+  for (const sg of [-1,1]) for (let i=0;i<3;i++) {
+    box(g, 0.15, 0.5, 0.15, body, sg*0.8, -0.1, 0.4-i*0.4, 0, 0, sg*0.4);
+    box(g, 0.12, 0.15, 0.3, d, sg*1.1, -0.35, 0.4-i*0.4);
+  }
+  return g;
+}
+
+// 17. SNAKE
+function buildSnake() {
+  const g = new THREE.Group();
+  const s = mat(0x44aa44), d = mat(0x226622), e = glow(0xff0000, 3), tongue = mat(0xff2244);
+  // Coiled body
+  box(g, 1.5, 0.4, 1.5, s, 0, -0.3, 0);
+  box(g, 1.2, 0.4, 1.2, d, 0, 0.1, 0);
+  box(g, 1, 0.4, 1, s, 0.15, 0.4, -0.1);
+  box(g, 0.7, 0.4, 0.7, d, 0.2, 0.6, 0);
+  // Head rising
+  box(g, 0.5, 0.5, 0.9, s, 0.2, 1.1, 0.2, -0.3, 0, 0);
+  box(g, 0.6, 0.45, 0.7, s, 0.2, 1.35, 0.55, -0.3, 0, 0);
+  box(g, 0.35, 0.3, 0.35, d, 0.2, 1.35, 0.9, -0.3, 0, 0);
+  box(g, 0.12, 0.12, 0.06, e, 0.1, 1.55, 0.6);
+  box(g, 0.12, 0.12, 0.06, e, 0.3, 1.55, 0.6);
+  box(g, 0.05, 0.05, 0.4, tongue, 0.15, 1.3, 1.05);
+  box(g, 0.05, 0.05, 0.35, tongue, 0.25, 1.3, 1.05);
+  return g;
+}
+
+// 18. SPIDERLING
+function buildSpiderling() {
+  const g = new THREE.Group();
+  const dark = mat(0x1a0a1a), red = mat(0x880000), e = glow(0xff2244, 3);
+  box(g, 0.8, 0.6, 0.9, dark, 0, 0.6, -0.3);
+  box(g, 0.6, 0.4, 0.7, red, 0, 0.6, -0.3);
+  box(g, 0.5, 0.4, 0.5, dark, 0, 0.5, 0.3);
+  box(g, 0.4, 0.35, 0.4, dark, 0, 0.4, 0.7);
+  box(g, 0.1, 0.1, 0.05, e, -0.1, 0.55, 0.88);
+  box(g, 0.1, 0.1, 0.05, e, 0.1, 0.55, 0.88);
+  box(g, 0.08, 0.15, 0.08, W, -0.08, 0.25, 0.9, 0, 0, 0.2);
+  box(g, 0.08, 0.15, 0.08, W, 0.08, 0.25, 0.9, 0, 0, -0.2);
+  for (const sg of [-1,1]) for (let i=0;i<3;i++) {
+    const z = -0.3 + i*0.35;
+    box(g, 0.6, 0.12, 0.12, dark, sg*0.55, 0.6, z, 0, 0, sg*0.5);
+    box(g, 0.12, 0.9, 0.12, dark, sg*1, 0.2, z+0.1, 0, 0, -sg*0.2);
+    box(g, 0.15, 0.1, 0.25, dark, sg*1.15, -0.25, z+0.15);
+  }
+  return g;
+}
+
+// 19. BEETLE
+function buildBeetle() {
+  const g = new THREE.Group();
+  const shell = mat(0x884422, {metalness:0.5, roughness:0.4}), d = mat(0x442211);
+  const e = glow(0xffaa00, 3), horn = mat(0x0a0a0a);
+  box(g, 1, 0.6, 1.3, shell, 0, 0.4, 0);
+  box(g, 0.8, 0.4, 1, d, 0, 0.75, 0);
+  box(g, 0.7, 0.35, 0.5, shell, 0, 0.5, 0.85);
+  box(g, 0.5, 0.25, 0.35, d, 0, 0.45, 1.2);
+  box(g, 0.1, 0.1, 0.08, e, -0.15, 0.6, 1);
+  box(g, 0.1, 0.1, 0.08, e, 0.15, 0.6, 1);
+  // Horn (rhinoceros beetle)
+  box(g, 0.15, 0.15, 0.35, horn, 0, 0.65, 1.4, 0.3, 0, 0);
+  box(g, 0.12, 0.12, 0.3, horn, 0, 0.9, 1.6, -0.3, 0, 0);
+  box(g, 0.1, 0.1, 0.25, horn, 0, 1.15, 1.7, -0.5, 0, 0);
+  // Wing line
+  box(g, 0.05, 0.1, 1.2, d, 0, 0.9, 0);
+  // Legs
+  for (const sg of [-1,1]) for (let i=0;i<3;i++) {
+    box(g, 0.15, 0.4, 0.15, d, sg*0.55, 0, 0.5-i*0.4, 0, 0, sg*0.5);
+    box(g, 0.1, 0.15, 0.25, d, sg*0.85, -0.35, 0.55-i*0.4);
+  }
+  return g;
+}
+
+// 20. CROW
+function buildCrow() {
+  const g = new THREE.Group();
+  const feather = mat(0x1a1a1a), d = mat(0x0a0a0a), beak = mat(0xffaa00);
+  const e = glow(0xff0000, 3), white = W;
+  box(g, 0.6, 0.5, 0.9, feather, 0, 0.6, 0);
+  box(g, 0.5, 0.4, 0.5, feather, 0, 0.9, 0.6);
+  box(g, 0.35, 0.35, 0.35, feather, 0, 1.3, 0.8);
+  box(g, 0.15, 0.1, 0.25, beak, 0, 1.25, 1.1);
+  box(g, 0.1, 0.08, 0.15, beak, 0, 1.15, 1.15, 0.4, 0, 0);
+  box(g, 0.1, 0.1, 0.05, e, -0.15, 1.35, 0.95);
+  box(g, 0.1, 0.1, 0.05, e, 0.15, 1.35, 0.95);
+  box(g, 0.08, 0.08, 0.06, white, -0.1, 1.35, 0.97);
+  box(g, 0.08, 0.08, 0.06, white, 0.1, 1.35, 0.97);
+  // Wings
+  for (const sg of [-1,1]) {
+    box(g, 0.9, 0.1, 0.6, feather, sg*0.65, 0.7, 0);
+    box(g, 0.7, 0.1, 0.4, d, sg*1.1, 0.6, 0.1);
+    box(g, 0.5, 0.1, 0.3, feather, sg*1.4, 0.5, 0.2);
+  }
+  // Tail feathers
+  box(g, 0.5, 0.15, 0.8, feather, 0, 0.7, -0.8, -0.3, 0, 0);
+  box(g, 0.4, 0.1, 0.6, d, 0, 0.6, -1.2, -0.5, 0, 0);
+  // Legs
+  for (const sg of [-1,1]) {
+    box(g, 0.1, 0.5, 0.1, beak, sg*0.2, 0, 0.2);
+    box(g, 0.25, 0.08, 0.35, beak, sg*0.2, -0.3, 0.3);
+  }
+  return g;
+}
+
+      function bungkusBalok(fn, rapi) { return function () { var g = fn(); if (rapi) rapikan(g); g.userData.animate = function () {}; return g; }; }
+      return [bungkusBalok(buildBeholder, true), bungkusBalok(buildBasilisk, true), bungkusBalok(buildManticore, true), bungkusBalok(buildWyvern, true), bungkusBalok(buildTroll, true), bungkusBalok(buildOgre, true), bungkusBalok(buildSkeletonLord, true), bungkusBalok(buildGoblinKing, true), bungkusBalok(buildOrcWarchief, true), bungkusBalok(buildVampireLord, true), bungkusBalok(buildWraith, true), bungkusBalok(buildTreant, true), bungkusBalok(buildNagaQueen, true), bungkusBalok(buildPhoenix, true), bungkusBalok(buildCerberus, true), bungkusBalok(buildGiantSpider, true), bungkusBalok(buildFireElemental, true), bungkusBalok(buildIceGiant, true), bungkusBalok(buildDeathKnight, true), bungkusBalok(buildDragonTurtle, true), bungkusBalok(buildGoblin, true), bungkusBalok(buildOrc, true), bungkusBalok(buildSkeleton, true), bungkusBalok(buildZombie, true), bungkusBalok(buildSlime, true), bungkusBalok(buildBat, true), bungkusBalok(buildWolf, true), bungkusBalok(buildRat, true), bungkusBalok(buildImp, true), bungkusBalok(buildKobold, true), bungkusBalok(buildBandit, true), bungkusBalok(buildCultist, true), bungkusBalok(buildGhoul, true), bungkusBalok(buildWisp, false), bungkusBalok(buildMushroomMan, true), bungkusBalok(buildScorpion, true), bungkusBalok(buildSnake, true), bungkusBalok(buildSpiderling, true), bungkusBalok(buildBeetle, true), bungkusBalok(buildCrow, true)];
+    })();
+    return [buildKraken, buildGolem, buildDemon, buildReaper, buildSlime, buildSpider, buildIce, buildLava, buildShadow, blok(bBlokNaga), blok(bBlokKimera), blok(bBlokGriffin), blok(bBlokHydra), blok(bBlokRajaTulang), blok(bBlokLich), blok(bBlokCyclops), blok(bBlokMinotaur), blok(bBlokSerigala)].concat(paket);
     })(X);
     // gabungkan semua bagian diam yang berbahan sama jadi satu mesh, supaya ringan digambar
     function cap(o) { return [o.position.x, o.position.y, o.position.z, o.rotation.x, o.rotation.y, o.rotation.z, o.scale.x, o.scale.y, o.scale.z].join(); }
@@ -1331,9 +2589,15 @@
     return function (i) { bahanIni = {}; var g = bangun[i](); gabung(g, i); return g; };
   })(THREE);
   function buatBosBaru(i, uk) {
-    var model = rakitBos(i), isi = new THREE.Group(), g = new THREE.Group(), b = new THREE.Group(), kotakM = new THREE.Box3().setFromObject(model), s = 2.5 / Math.max(1, kotakM.max.y - kotakM.min.y);
+    var model = rakitBos(i), isi = new THREE.Group(), g = new THREE.Group(), b = new THREE.Group(), kotakM = new THREE.Box3().setFromObject(model), s = Math.min(2.5 / Math.max(1, kotakM.max.y - kotakM.min.y), 4.2 / Math.max(1, kotakM.max.x - kotakM.min.x, kotakM.max.z - kotakM.min.z));
     isi.add(model); isi.scale.setScalar(s); isi.position.y = -kotakM.min.y * s; b.add(isi); g.add(b);
     return bungkus(g, b, uk, { khusus: model.userData.animate, tinggi: 2.5, topY: 2.5, bay: 1.5 });
+  }
+  function buatBalok(i, uk) {
+    var d = MONSTER_BALOK[i], model = rakitBos(38 + i), isi = new THREE.Group(), g = new THREE.Group(), b = new THREE.Group(), bx = new THREE.Box3().setFromObject(model);
+    var s = Math.min(d.t / Math.max(0.5, bx.max.y - bx.min.y), 3.2 / Math.max(0.5, bx.max.x - bx.min.x, bx.max.z - bx.min.z)), tg = (bx.max.y - bx.min.y) * s + d.naik;
+    isi.add(model); isi.scale.setScalar(s); isi.position.y = d.naik - bx.min.y * s; b.add(isi); g.add(b);
+    return bungkus(g, b, uk, { khusus: model.userData.animate, tinggi: tg, topY: tg + 0.1, bay: 0.9 });
   }
   // tipe bos ke-i; hp & serangan boleh diambil dari bos lain (dungeon) supaya kesulitannya tetap
   function tipeBos(i, hp, serangan) {
@@ -1343,7 +2607,8 @@
   // anak buah: muncul mengelilingi bosnya
   function anakBuah(bos) {
     var d = BOS_BARU[bos.t.model].anak, a = rng() * 6.283, x = bos.x + Math.cos(a) * rnd(4, 7), z = bos.z + Math.sin(a) * rnd(4, 7), tmp = { x: x, z: z }; luarKota(tmp);
-    var t = jenis({ nama: d[0], warna: d[1], bentuk: d[2], hias: d[3], hp: 45 + bos.t.model * 7, serangan: 7 + bos.t.model, kecepatan: KEC_M[d[2]], ukuran: UKR_M[d[2]] * 1.1, serang: 'dekat' }, false);
+    var t = jenis({ nama: d[0], warna: d[1], bentuk: d[2], hias: d[3], hp: 45 + (bos.t.model % 18) * 7, serangan: 7 + (bos.t.model % 18), kecepatan: KEC_M[d[2]], ukuran: UKR_M[d[2]] * 1.1, serang: 'dekat' }, false);
+    if (d[4] !== undefined) t.blok = d[4];
     var e = lahirkan(t, tmp.x, tmp.z, false, false, null); e.anakBos = bos.id; return e;
   }
   // ---------- jenis senjata & peta ----------
@@ -2497,6 +3762,7 @@
   function buatMonster(t, bos) { var m = buatMonsterDasar(t, bos); if (t.hias) hiasi(m, t.hias, warnaHex(t.warna)); return m; }
   function buatMonsterDasar(t, bos) {
     if (t.model != null) return buatBosBaru(t.model, t.ukuran);
+    if (t.blok != null) return buatBalok(t.blok, t.ukuran);
     var wr = warnaHex(t.warna), u = t.ukuran, m;
     switch (t.bentuk) {
       case 'slime': return buatSlime(wr, u);
@@ -3286,8 +4552,39 @@
       case 'lambat': zonaBahaya(e.x, e.z, 9, 0.8, dmg * 0.6, w, true); break;
     }
   }
+  // 20 monster kecil model balok: sebagian elit (bermahkota, lebih kuat, jarang muncul), sisanya biasa
+  var MONSTER_BALOK = [
+    { nama: 'Goblin', warna: '#66aa44', hp: 34, serangan: 7, kecepatan: 3.8, serang: 'dekat', t: 2.0, naik: 0, elit: true, biom: ['hutan', 'desa'] },
+    { nama: 'Orc', warna: '#447744', hp: 70, serangan: 12, kecepatan: 2.9, serang: 'dekat', t: 2.6, naik: 0, elit: false, biom: ['gurun', 'salju'] },
+    { nama: 'Kerangka', warna: '#eeeedd', hp: 45, serangan: 9, kecepatan: 3.2, serang: 'dekat', t: 2.4, naik: 0, elit: false, biom: ['kastil', 'salju'] },
+    { nama: 'Zombie', warna: '#669944', hp: 65, serangan: 10, kecepatan: 2.0, serang: 'dekat', t: 2.4, naik: 0, elit: false, biom: ['rawa', 'kastil'] },
+    { nama: 'Slime Hijau', warna: '#44cc44', hp: 40, serangan: 7, kecepatan: 2.6, serang: 'dekat', t: 1.2, naik: 0, elit: false, biom: ['gua', 'rawa', 'hutan'] },
+    { nama: 'Kelelawar', warna: '#4a2a4a', hp: 28, serangan: 7, kecepatan: 4.4, serang: 'dekat', t: 1.1, naik: 1.1, elit: false, biom: ['gua', 'kastil'] },
+    { nama: 'Serigala', warna: '#666666', hp: 50, serangan: 10, kecepatan: 4.4, serang: 'dekat', t: 1.7, naik: 0, elit: false, biom: ['hutan', 'salju'] },
+    { nama: 'Tikus Got', warna: '#555555', hp: 24, serangan: 6, kecepatan: 4.2, serang: 'dekat', t: 0.9, naik: 0, elit: true, biom: ['desa', 'gua'] },
+    { nama: 'Imp', warna: '#aa2222', hp: 36, serangan: 9, kecepatan: 3.6, serang: 'jauh', t: 1.9, naik: 0, elit: false, biom: ['kastil', 'gurun'] },
+    { nama: 'Kobold', warna: '#aa6633', hp: 38, serangan: 8, kecepatan: 3.5, serang: 'jauh', t: 1.9, naik: 0, elit: false, biom: ['hutan', 'gua'] },
+    { nama: 'Bandit', warna: '#332211', hp: 55, serangan: 11, kecepatan: 3.6, serang: 'dekat', t: 2.4, naik: 0, elit: true, biom: ['desa', 'gurun', 'hutan'] },
+    { nama: 'Pemuja Gelap', warna: '#2a0a3a', hp: 48, serangan: 11, kecepatan: 2.8, serang: 'jauh', t: 2.4, naik: 0, elit: false, biom: ['kastil', 'rawa'] },
+    { nama: 'Ghoul', warna: '#8899aa', hp: 60, serangan: 11, kecepatan: 3.3, serang: 'dekat', t: 2.4, naik: 0, elit: true, biom: ['rawa', 'kastil'] },
+    { nama: 'Wisp', warna: '#44ffaa', hp: 30, serangan: 9, kecepatan: 3.4, serang: 'jauh', t: 1.6, naik: 0.6, elit: false, biom: ['hutan', 'rawa'] },
+    { nama: 'Manusia Jamur', warna: '#cc2222', hp: 42, serangan: 8, kecepatan: 2.4, serang: 'dekat', t: 2.0, naik: 0, elit: false, biom: ['hutan', 'rawa'] },
+    { nama: 'Kalajengking Pasir', warna: '#aa6633', hp: 55, serangan: 11, kecepatan: 3.4, serang: 'dekat', t: 1.4, naik: 0, elit: true, biom: ['gurun'] },
+    { nama: 'Ular Hijau', warna: '#44aa44', hp: 40, serangan: 10, kecepatan: 3.3, serang: 'dekat', t: 1.5, naik: 0, elit: true, biom: ['gurun', 'rawa', 'hutan'] },
+    { nama: 'Anak Laba', warna: '#880000', hp: 30, serangan: 8, kecepatan: 4.2, serang: 'dekat', t: 1.0, naik: 0, elit: false, biom: ['gua', 'hutan'] },
+    { nama: 'Kumbang Tanduk', warna: '#884422', hp: 58, serangan: 9, kecepatan: 2.8, serang: 'dekat', t: 1.1, naik: 0, elit: false, biom: ['gua', 'gurun'] },
+    { nama: 'Gagak', warna: '#1a1a1a', hp: 26, serangan: 7, kecepatan: 4.4, serang: 'dekat', t: 1.2, naik: 0.9, elit: false, biom: ['desa', 'salju'] }
+  ];
+  function tipeBalok(i) { var d = MONSTER_BALOK[i], t = jenis({ nama: d.nama, warna: d.warna, bentuk: 'manusia', hp: d.hp, serangan: d.serangan, kecepatan: d.kecepatan, serang: d.serang, biom: d.biom }, false); t.blok = i; t.balok = true; t.elit = d.elit; return t; }
+  function pilihBalok(bm) {
+    var l = [], w = [], tot = 0, i, x;
+    MONSTER_BALOK.forEach(function (d, k) { if (d.biom.indexOf(bm) >= 0) { var b = d.elit ? 0.3 : 1; l.push(k); w.push(b); tot += b; } });
+    if (!l.length) return null;
+    for (x = rng() * tot, i = 0; i < l.length - 1 && (x -= w[i]) > 0; i++);
+    return tipeBalok(l[i]);
+  }
   function pilihTipe(bm, x, z) {
-    var daftar, n;
+    var daftar, n, bk = rng() < 0.45 ? pilihBalok(bm) : null; if (bk) return bk;
     if (bm === petaAktif) { daftar = TIPE.filter(function (q) { return !q.biom || q.biom.indexOf(bm) >= 0; }); if (!daftar.length) daftar = TIPE; return daftar[Math.floor(rng() * daftar.length)]; }
     daftar = roster(bm).m; n = Math.min(daftar.length, 3 + Math.floor(Math.hypot(x, z) / 70) + Math.floor((P ? P.lv : 1) / 4));
     return daftar[Math.floor(rng() * n)];
@@ -3296,8 +4593,8 @@
     var a, r, x, z, t; if (tamu()) return null; if (dg) return dgPanggil();
     var pc = pusatSpawn(); a = rng() * 6.283; r = rnd(20, 34); x = pc.x + Math.cos(a) * r; z = pc.z + Math.sin(a) * r;
     if (bos) t = bosTahap(); else t = pilihTipe(biomDi(x, z), x, z);
-    var elit = !bos && (t.elit || (kill >= 2 && rng() < 0.12));
-    if (elit) { t = { nama: 'Elit ' + t.nama, warna: t.warna, hp: t.hp * 2, serangan: t.serangan * 1.3, kecepatan: t.kecepatan * 1.05, ukuran: t.ukuran * 1.3, bentuk: t.bentuk, serang: t.serang, bos: false, elit: true, hias: t.hias }; }
+    var elit = !bos && (t.elit || (!t.balok && kill >= 2 && rng() < 0.12));
+    if (elit) { t = { nama: 'Elit ' + t.nama, warna: t.warna, hp: t.hp * 2, serangan: t.serangan * 1.3, kecepatan: t.kecepatan * 1.05, ukuran: t.ukuran * 1.3, bentuk: t.bentuk, serang: t.serang, bos: false, elit: true, hias: t.hias, blok: t.blok, balok: t.balok }; }
     var tmp = { x: x, z: z }; luarKota(tmp);
     return lahirkan(t, tmp.x, tmp.z, bos, elit, null);
   }
@@ -4462,7 +5759,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   // ----- musuh bayangan (di pemain tamu) -----
   function buatHantuJauh(d) {
     if (!d || !d.tp || mabar.hantu[d.id]) return;
-    var t = jenis(d.tp, !!d.tp.bos); t.elit = !!d.tp.elit; if (d.tp.model != null) t.model = d.tp.model % BOS_BARU.length; var m = buatMonster(t, !!t.bos); if (t.elit) mahkota(m);
+    var t = jenis(d.tp, !!d.tp.bos); t.elit = !!d.tp.elit; if (d.tp.model != null) t.model = d.tp.model % BOS_BARU.length; if (d.tp.blok != null) t.blok = (d.tp.blok | 0) % MONSTER_BALOK.length; var m = buatMonster(t, !!t.bos); if (t.elit) mahkota(m);
     m.akar.position.set(d.x, 0, d.z); scene.add(m.akar);
     var e = { id: d.id, t: t, m: m, x: d.x, z: d.z, y: 0, vy: 0, hp: 1, hpMax: 1, keadaan: 'patroli', mati: 0, hadap: 0, lompatT: Math.random() * 6, bar: dom('div', 'bar-musuh'), gy: 0, hantu: true, tx: d.x, tz: d.z, th: 0, fl: 0, lair: !!d.lair, sarang: null, terakhir: waktu, aba: 0 };
     e.bar.innerHTML = '<span class="nama"></span><div class="isi"><div></div></div>'; e.bar.firstChild.textContent = t.nama + (t.bos ? ' ★' : ''); e.bar.style.display = 'none'; $('lapisan').appendChild(e.bar);
@@ -4813,5 +6110,5 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
 
   if (MODE_LARI) { modeLari(); return; }
   bangunDunia(); reset(); buatPetaMini(); requestAnimationFrame(putaran);
-  window.NikoRPG = { status: { buka: function () { bukaStatus(); }, tambah: tambahPoin, sisa: poinSisa }, rakitBos: rakitBos, skn: SKN, guild: masukGuild, matiMusuh: matiMusuh, P: function () { return P; }, musuh: function () { return musuh; }, wilayah: isiWilayah, pindah: function (x, z) { P.x = x; P.z = z; perbaruiDunia(); }, warga: function () { return warga.length; }, barang: { KAT: KAT, DAFTAR: DAFTAR, S: function () { return S; }, tambahTas: tambahTas, pakaiBarang: pakaiBarang, lepasBarang: lepasBarang, pakaiRamuan: pakaiRamuan, jatuhOrb: jatuhOrb, jatuhanMusuh: jatuhanMusuh, pilihJatuhan: pilihJatuhan, bukaTas: bukaTas, bukaToko: bukaToko, dapatKoin: dapatKoin, simpan: simpanProgres, jmlRamuan: jmlRamuan }, keadaan: function () { return { tahap: tahap, chunk: Object.keys(chunks).length, biom: biomDi(P.x, P.z), status: status, hp: P.hp, lv: P.lv, kill: kill, skor: skor, x: P.x, z: P.z, y: P.y, musuh: musuh.length, bos: bosMuncul, misi: misiMulai, orb: orbs.length }; }, uji: { semuaPem: semuaPemukiman, warga: function () { return warga; }, setJam: function (j) { jam = j; }, status: function () { return status; }, bangkit: function () { bangkitDariKuburan(); }, pulangCd: function (v) { pulangCd = v; }, petaTitik: function () { return petaTitik; }, dg: function () { return dg; }, masukDg: masukDungeon, keluarDg: keluarDungeon, tierDungeon: tierDungeon, mabar: function () { return mabar; }, siar: siar, jmlPemain: jmlPemain, JUMLAH: JUMLAH, jurusBos: jurusBos, JR: JR, JURUS: JURUS, keahlian: keahlian, lahirkan: lahirkan, tinggiDi: tinggiDi, infoSarang: infoSarang, roster: roster, biomChunk: biomChunk, chunks: function () { return chunks; }, TIPE: TIPE, jenis: jenis, dalamKota: dalamKota, warga: function () { return warga; }, kota: function () { return kota; }, biomDi: biomDi, setTahap: function (n) { tahap = n; }, bosTahap: bosTahap, peluru: function () { return peluru; }, tahapBerikut: tahapBerikut, musuh: function () { return musuh; }, P: function () { return P; }, kamera: kamera, lukai: lukai, muncul: munculMusuh, dapatXp: dapatXp, anak: function () { return anak; }, partikel: function () { return partikelAktif.length; }, peta: function () { return petaAktif; }, senjata: function () { return senjataAktif; }, mode: function () { return modeAktif; }, harian: infoHarian } };
+  window.NikoRPG = { status: { buka: function () { bukaStatus(); }, tambah: tambahPoin, sisa: poinSisa }, rakitBos: rakitBos, skn: SKN, guild: masukGuild, matiMusuh: matiMusuh, P: function () { return P; }, musuh: function () { return musuh; }, wilayah: isiWilayah, pindah: function (x, z) { P.x = x; P.z = z; perbaruiDunia(); }, warga: function () { return warga.length; }, barang: { KAT: KAT, DAFTAR: DAFTAR, S: function () { return S; }, tambahTas: tambahTas, pakaiBarang: pakaiBarang, lepasBarang: lepasBarang, pakaiRamuan: pakaiRamuan, jatuhOrb: jatuhOrb, jatuhanMusuh: jatuhanMusuh, pilihJatuhan: pilihJatuhan, bukaTas: bukaTas, bukaToko: bukaToko, dapatKoin: dapatKoin, simpan: simpanProgres, jmlRamuan: jmlRamuan }, keadaan: function () { return { tahap: tahap, chunk: Object.keys(chunks).length, biom: biomDi(P.x, P.z), status: status, hp: P.hp, lv: P.lv, kill: kill, skor: skor, x: P.x, z: P.z, y: P.y, musuh: musuh.length, bos: bosMuncul, misi: misiMulai, orb: orbs.length }; }, uji: { semuaPem: semuaPemukiman, warga: function () { return warga; }, setJam: function (j) { jam = j; }, status: function () { return status; }, bangkit: function () { bangkitDariKuburan(); }, pulangCd: function (v) { pulangCd = v; }, petaTitik: function () { return petaTitik; }, dg: function () { return dg; }, masukDg: masukDungeon, keluarDg: keluarDungeon, tierDungeon: tierDungeon, mabar: function () { return mabar; }, siar: siar, jmlPemain: jmlPemain, JUMLAH: JUMLAH, jurusBos: jurusBos, JR: JR, JURUS: JURUS, keahlian: keahlian, lahirkan: lahirkan, tinggiDi: tinggiDi, infoSarang: infoSarang, roster: roster, biomChunk: biomChunk, balok: MONSTER_BALOK, tipeBalok: tipeBalok, pilihBalok: pilihBalok, urutBos: urutBos, jumlahBos: function () { return BOS_BARU.length; }, chunks: function () { return chunks; }, TIPE: TIPE, jenis: jenis, dalamKota: dalamKota, warga: function () { return warga; }, kota: function () { return kota; }, biomDi: biomDi, setTahap: function (n) { tahap = n; }, bosTahap: bosTahap, peluru: function () { return peluru; }, tahapBerikut: tahapBerikut, musuh: function () { return musuh; }, P: function () { return P; }, kamera: kamera, lukai: lukai, muncul: munculMusuh, dapatXp: dapatXp, anak: function () { return anak; }, partikel: function () { return partikelAktif.length; }, peta: function () { return petaAktif; }, senjata: function () { return senjataAktif; }, mode: function () { return modeAktif; }, harian: infoHarian } };
 })();
