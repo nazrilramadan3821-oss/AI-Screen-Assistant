@@ -11,19 +11,77 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Catat bagian bentrok
+      - name: Gabung dan periksa
         run: |
           git config user.name "bantu-gabung"
           git config user.email "actions@github.com"
           F=app/src/main/assets/niko-game3d/niko-rpg.js
           git checkout -B coba origin/monster-raksasa
           git -c merge.conflictStyle=diff3 merge origin/main --no-commit --no-ff || true
-          awk '/^<<<<<<< /{p=1; print "=== baris " NR} p{print} /^>>>>>>> /{p=0}' "$F" > /tmp/konflik.txt
-          git merge --abort || true
+          cat > /tmp/s.py <<'PY'
+          import re, sys
+          p = sys.argv[1]
+          out, a, b, mode, n = [], [], [], None, 0
+          def r(s, old, new):
+              assert old in s, 'tidak ketemu di bagian %d: %s' % (n, old)
+              return s.replace(old, new, 1)
+          def beres(n, h, m):
+              if n == 1: return h + m
+              if n == 2: return h[:-1] + [h[-1] + ','] + m[1:]
+              if n == 3: return [r(h[0], ' };', ', ' + m[0].split("'Gelombang Pelambat', ", 1)[1])]
+              if n == 4: return [r(m[0], 'lambat, efek)', 'lambat, efek, efekZ)')]
+              if n == 5: return [r(m[0], 'efek: efek || null', 'efek: efek || null, ef: efekZ')]
+              if n == 6: return [r(m[0], 'ux, uz);', 'ux, uz); else jurusRaksasa(e, aks, w, dmg, TGt, ux, uz);')]
+              if n in (7, 9): return [r(m[0], 'P.beku > 0) return;', 'P.beku > 0 || P.kaku > 0) return;')]
+              if n == 8: return [h[0]] + m
+              if n == 10: return [r(m[0], '!(P.beku > 0)', '!(P.beku > 0) && !(P.kaku > 0)')]
+              if n == 11: return [m[0], h[1], m[2]]
+              if n == 12: return [m[0]] + h
+              if n == 13: return m
+              if n == 14: return [h[0], m[1]]
+              if n == 15: return h[:-1] + ['      } else {'] + m + ['      }']
+              if n == 16: return [r(x, '(t.samar ? 18 :', '(t.samar ? 18 : t.raksasa != null ? 22 :') if '(t.samar ? 18 :' in x else x for x in m]
+              if n == 17: return [r(h[0], 'if (zz.ef && !lolos)', 'if (zz.efek) efekTarget(pp, zz.efek, zz.dmg); if (zz.ef && !lolos)')]
+              if n == 18: return [r(m[0], '; cx = P.x', '; var bk_ = !dg && bosDihadapi(); if (bk_ && bk_.t.raksasa != null) kj = Math.max(kj, 23); cx = P.x')]
+              if n == 19: return [r(m[0], 'e2.t.samar)', 'e2.t.samar || e2.t.raksasa != null)')]
+              if n == 20: return [r(m[0], 'var m = buatMonster', 'if (d.tp.raksasa != null) { t.raksasa = d.tp.raksasa % RAKSASA.length; t.ukuran = 7; t.lapis = LAPIS; } var m = buatMonster')]
+              if n == 21: return ["      case 'efk': if (dariHost) { if (d.k) efekP(d.k, +d.d || 10); else kenaEfek(String(d.e)); } return;"]
+              if n == 22: return [r(m[0], 'uji: { ', 'uji: { tempatRaksasa: function (k) { return tempatBos(BOS_BARU.length + k); }, kenaEfek: kenaEfek, ')]
+          for line in open(p, encoding='utf-8').read().split('\n'):
+              if line.startswith('<<<<<<< '): mode, a, b = 'h', [], []
+              elif mode and line.startswith('||||||| '): mode = 'base'
+              elif mode and line == '=======': mode = 'm'
+              elif mode and line.startswith('>>>>>>> '):
+                  n += 1; out += beres(n, a, b); mode = None
+              elif mode == 'h': a.append(line)
+              elif mode == 'm': b.append(line)
+              elif mode is None: out.append(line)
+          assert n == 22, 'jumlah bentrok %d' % n
+          s = '\n'.join(out)
+          s = r(s, 't.raksasa = k;', 't.raksasa = k; t.lapis = LAPIS;')
+          s = r(s, 'dmg * kali, w, false, ef)', 'dmg * kali, w, false, null, ef)')
+          s = r(s, '0.9, dmg, wr, false, ef)', '0.9, dmg, wr, false, null, ef)')
+          open(p, 'w', encoding='utf-8').write(s)
+          names = re.findall(r'^  (?:function|var) (\w+)', s, re.M)
+          ganda = sorted({x for x in names if names.count(x) > 1})
+          print('nama ganda:', ganda)
+          for i, line in enumerate(s.split('\n'), 1):
+              if re.search(r'\* ?1\.(7|45)\b', line): print(i, line.strip()[:400])
+          sys.exit(1 if ganda else 0)
+          PY
+          OK=ya
+          python3 /tmp/s.py "$F" > /tmp/hasil.txt 2>&1 || OK=tidak
+          node --check "$F" >> /tmp/hasil.txt 2>&1 || OK=tidak
+          if [ $OK = ya ]; then
+            git add "$F"
+            git rm -f -q --ignore-unmatch .github/workflows/bantu-gabung.yml
+            git commit -q -m "Gabung main ke monster-raksasa" && git push origin HEAD:monster-raksasa >> /tmp/hasil.txt 2>&1 || OK=gagal-push
+          fi
+          echo "STATUS: $OK" >> /tmp/hasil.txt
+          git merge --abort 2>/dev/null || true
           git checkout -f bantu-gabung-46
           mkdir -p .bantu
-          cp /tmp/konflik.txt .bantu/konflik.txt
+          cp /tmp/hasil.txt .bantu/hasil.txt
           git add .bantu
-          git commit -m "Catat bagian bentrok [skip ci]"
+          git commit -m "Hasil gabung [skip ci]"
           git push origin HEAD:bantu-gabung-46
-
