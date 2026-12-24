@@ -3805,6 +3805,7 @@
     if (o.senjata) pasangSenjata(m, o.peran === 'latih' || o.peran === 'jaga' || o.peran === 'patroli' ? (o.peran === 'latih' ? 'pedang' : 'tombak') : 'pedang', warnaHex(o.senjata));
     (o.induk || kota).add(m.akar);
     var w = { k: o.k || null, y: o.y || 0, m: m, nama: o.nama, x: o.x, z: o.z, ang: o.ang || 0, peran: o.peran || 'diam', dialog: o.dialog || null, gel: o.gel || null, aksi: o.aksi || null, di: 0, t: Math.random() * 6, tunggu: Math.random() * 2, tj: null, zona: o.zona || null, rute: o.rute || null, ri: o.ri || 0, kec: o.kec || 1.8, pusat: o.pusat || null, rad: o.rad || 5, sudut: Math.random() * 6.28, hadapPemain: o.hadapPemain !== false, tinggi: 2.8 * (o.ukuran || 1), gelT: 2 + Math.random() * 4, gelSisa: 0, gelEl: null, ayun: 0 };
+    w.rx = w.x; w.rz = w.z; w.ang0 = w.ang; w.berani = !!o.senjata; w.cek = Math.random() * 0.25; w.waspada = 0; w.alarm = 0; w.tusuk = 0; w.tmr = 0; w.jedaNgobrol = 4 + Math.random() * 6; w.skalaY = m.akar.scale.y;
     m.akar.position.set(w.x, w.y, w.z); m.akar.rotation.y = w.ang; warga.push(w); return w;
   }
   // menggabungkan semua kotak statis kota per bahan supaya ringan di HP (puluhan benda jadi segelintir)
@@ -3884,6 +3885,8 @@
     rumah(-19, -19, 6, 6, 4.5, 0xe7d3a8, 'selatan'); rumah(19, -19, 6, 6, 4.5, 0xdcc9a0, 'selatan'); rumah(-17, 19, 7, 6, 4.5, 0xe8d6b0, 'timur'); rumah(17, 18, 9, 7, 5.5, 0xd8c196, 'barat', 'PENGINAPAN');
     // lampu jalan
     [[-3.8, 8], [3.8, 8], [-3.8, 15], [3.8, 15], [-3.8, 21], [3.8, 21], [-7, -8], [7, -8]].forEach(function (p) { K(0.15, 3, 0.15, 0x444444, p[0], 1.5, p[1]); K(0.45, 0.45, 0.45, 0xfde047, p[0], 3.2, p[1], true); });
+    // ladang di luar gerbang selatan
+    [-9, 9].forEach(function (lx) { K(7, 0.1, 6, 0x7a5230, lx, 0.05, 34); for (var bx = -2.5; bx <= 2.5; bx += 1.25) for (var bz = -2; bz <= 2; bz += 1) K(0.3, 0.55, 0.3, (bx + bz) % 2 ? 0x4ade80 : 0x22c55e, lx + bx, 0.35, 34 + bz); });
     gabungStatis(g);
     // warga: tiap orang punya kegiatan sendiri
     var R = function (a) { return a[Math.floor(Math.random() * a.length)]; };
@@ -3908,6 +3911,9 @@
     tambahWarga({ nama: 'Warga', x: -6, z: 10, baju: R(BAJU), peran: 'jalan', zona: { x0: -9, x1: 10, z0: -9, z1: 12 }, dialog: ['Cuaca hari ini bagus ya.', 'Katanya di balik hutan ada naga api...'], gel: ['Hari yang cerah~', 'Mau belanja dulu ah.'] });
     tambahWarga({ nama: 'Warga', x: 8, z: -6, baju: R(BAJU), peran: 'jalan', zona: { x0: -9, x1: 10, z0: -9, z1: 12 }, dialog: ['Kota ini aman berkat para penjaga.'], gel: ['Permisi, permisi...', 'Ramai sekali hari ini.'] });
     tambahWarga({ nama: 'Anak Kecil', x: 5.5, z: 0, baju: R(BAJU), ukuran: 0.65, peran: 'lari', pusat: [0, 0], rad: 5.6, kec: 0.55, hadapPemain: false, dialog: ['Kejar aku! Hihi!', 'Aku mau jadi petualang kalau sudah besar!'], gel: ['Hihi!', 'Kejar aku!'] });
+    [['Pak Tani', -9, '#a16207', ['Ladang di luar tembok subur, tapi rawan monster.', 'Kalau ada monster, aku lari ke gerbang!']], ['Bu Tani', 9, '#be185d', ['Sayurnya hampir siap panen.', 'Jagalah kami, petualang.']]].forEach(function (t) {
+      tambahWarga({ nama: t[0], x: t[1], z: 33, baju: t[2], topi: '#d9a441', peran: 'tani', zona: { x0: t[1] - 3, x1: t[1] + 3, z0: 32, z1: 36 }, kec: 1.4, dialog: t[3] });
+    });
     // objek yang bisa diajak bicara selain warga: dialog dinamis ditangani bicara()
   }
 
@@ -5367,7 +5373,8 @@
     } else if (o.aksi === 'heal') {
       if (healCd > 0) teks = 'Istirahatlah sebentar, aku perlu berdoa lagi (' + Math.ceil(healCd) + ' detik).';
       else { healCd = 20; P.hp = P.hpMax; P.en = P.enMax; partikel(P.x, 1.5, P.z, 20, 0x9dff9d); gelombang(P.x, P.z, 4, 0x9dff9d); sfx('naik'); teks = 'Semoga cahaya melindungimu. Nyawa dan energimu pulih sepenuhnya!'; }
-    } else { teks = o.dialog[o.di % o.dialog.length]; o.di++; }
+    } else if (o.mode) teks = o.mode === 'lawan' || o.mode === 'siaga' ? 'Mundur, petualang! Ada monster!' : 'Jangan sekarang!! Ada monster!';
+    else { teks = o.dialog[o.di % o.dialog.length]; o.di++; o.diamT = 5; }
     $('dialog-nama').textContent = nama; $('dialog-teks').textContent = teks; tampil('dialog', true); clearTimeout(bicara.t); bicara.t = setTimeout(function () { tampil('dialog', false); }, 4500); perbaruiHud();
   }
 
@@ -5731,6 +5738,83 @@
 $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     perbaruiHud();
   }
+  // ---------- warga pintar: sadar bahaya, lari & sembunyi, saling memperingatkan, penjaga melawan, ngobrol ----------
+  var TERIAK = ['MONSTER!! LARI!!', 'Tolooong!! Ada monster!', 'Selamatkan diri!!', 'Cepat masuk kota!!'];
+  var SERU = ['PERTAHANKAN KERAJAAN!', 'Mundur, makhluk jelek!', 'Tidak akan kubiarkan lewat!', 'Semua berlindung di belakangku!'];
+  var OBROLAN = ['Sudah dengar? Ada bos raksasa di luar.', 'Panen tahun ini bagus ya.', 'Hati-hati, malam hari monster makin ganas.', 'Para penjaga hebat sekali.', 'Nanti mampir ke pasar, yuk.', 'Kudengar petualang baru itu kuat.', 'Iya, aku juga dengar begitu.', 'Haha, betul sekali!'];
+  function acak(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function ucap(w, teks, lama) { if (!w.gelEl) { w.gelEl = dom('div', 'gelembung'); lapisan.appendChild(w.gelEl); } w.gelEl.textContent = teks; w.gelSisa = lama || 2.5; }
+  function ancaman(w, r) {
+    var terbaik = null, bd = r;
+    for (var i = 0; i < musuh.length; i++) {
+      var e = musuh[i]; if (e.mati || e.dg || (e.t.samar && e.keadaan === 'patroli')) continue;   // yang sedang menyamar tidak ketahuan
+      // tembok kota utama menghalangi pandangan warga biasa; dari dalam hanya kelihatan lewat gerbang
+      if (!w.k && w.peran !== 'jaga' && w.peran !== 'patroli' && Math.abs(w.x) < 26 && Math.abs(w.z) < 26 && !(e.z > 26 && Math.abs(e.x) < 10)) continue;
+      var d = jarak(w.x, w.z, e.x, e.z) - (e.t.ukuran || 1) * 0.6; if (d < bd) { bd = d; terbaik = e; }
+    }
+    return terbaik;
+  }
+  function peringatkan(w) { warga.forEach(function (o) { if (o !== w && !o.mode && !o.alarm && o.k === w.k && jarak(o.x, o.z, w.x, w.z) < 9) o.alarm = 0.4 + Math.random() * 0.8; }); }
+  // jalan menuju titik; kota utama hanya bisa dilewati lewat gerbang selatan
+  function jalanWarga(w, x, z, kec, dt) {
+    if (!w.k && Math.abs(w.x) < 40 && (w.z > 26) !== (z > 26) && (Math.abs(w.x) > 2.5 || Math.abs(w.z - 26) > 3.5)) { var luar = w.z > 26; if (Math.abs(w.x) > 2.5 || (luar ? w.z > 30 : w.z < 22)) { x = 0; z = luar ? 29 : 23; } else { x = 0; z = luar ? 22 : 30; } }
+    var dx = x - w.x, dz = z - w.z, d = Math.hypot(dx, dz); if (d < 0.6) return null;
+    var l = Math.min(d, kec * dt); w.x += dx / d * l; w.z += dz / d * l; return Math.atan2(dx, dz);
+  }
+  function titikAman(w) {
+    var p = w.k ? pemukimanMuat(w.rx, w.rz, 6) : null, cx = p ? p.x : 0, cz = p ? p.z : 0;
+    return [cx + rnd(-8, 8), cz + (p ? rnd(-3, 3) : rnd(5, 11))];
+  }
+  // mengembalikan null kalau warga sedang santai (rutinitas biasa jalan terus)
+  function reaksiWarga(w, dt) {
+    if (w.k === 'guild') return null;
+    var jaga = w.peran === 'jaga' || w.peran === 'patroli', berani = jaga || w.berani, layan = !!w.aksi || w.peran === 'jualan';
+    w.cek -= dt; if (w.cek <= 0) { w.cek = 0.25; w.musuhDekat = ancaman(w, berani ? 15 : 12); }
+    var e = w.musuhDekat; if (e && e.mati) e = w.musuhDekat = null;
+    if (w.alarm > 0) { w.alarm -= dt; if (w.alarm <= 0) { w.alarm = 0; if (!w.mode) { w.waspada = 4; w.mode = berani ? 'siaga' : layan ? 'takut' : 'lari'; w.tujuan = null; ucap(w, berani ? 'Siaga!!' : acak(TERIAK), 2); } } }
+    if (e) {
+      w.waspada = 3;
+      var mau = berani ? 'lawan' : layan ? 'takut' : 'lari';
+      if (w.mode !== mau && !(mau === 'lari' && w.mode === 'sembunyi' && jarak(w.x, w.z, e.x, e.z) > 6)) { if (!w.mode) peringatkan(w); w.mode = mau; w.tujuan = null; ucap(w, berani ? acak(SERU) : acak(TERIAK), 2.5); }
+    } else if (w.mode) {
+      w.waspada -= dt; if (w.mode === 'lawan') w.mode = 'siaga';
+      if (w.waspada <= 0) { w.mode = null; w.tujuan = null; w.pulang = true; if (Math.random() < 0.4) ucap(w, 'Syukurlah, sudah aman...', 2.5); }
+    }
+    if (!w.mode) return null;
+    var r = { gerak: false, sudut: null };
+    if (w.mode === 'lari') {
+      if (!w.tujuan) w.tujuan = titikAman(w);
+      r.sudut = jalanWarga(w, w.tujuan[0], w.tujuan[1], 5.2, dt); r.gerak = r.sudut !== null;
+      w.tmr += dt; if (!r.gerak) w.mode = 'sembunyi';
+    } else if (w.mode === 'lawan' && e) {
+      var d = jarak(w.x, w.z, e.x, e.z), dekat = 2.2 + (e.t.ukuran || 1) * 0.7;
+      r.sudut = Math.atan2(e.x - w.x, e.z - w.z);
+      if (d > dekat && !e.t.bos && (w.k || (e.z > 27 && w.z > 14)) && jarak(w.x, w.z, w.rx, w.rz) < 16) { jalanWarga(w, e.x, e.z, 4.2, dt); r.gerak = true; }
+      w.tusuk -= dt;
+      var terhalang = !w.k && Math.abs(w.x) < 26 && Math.abs(w.z) < 26 && !(e.z > 26 && Math.abs(e.x) < 10);
+      if (!terhalang && d <= dekat + 0.6 && w.tusuk <= 0) {
+        w.tusuk = 1.2; w.ayun = 0.35;
+        if (!e.t.bos && !tamu() && e.hp > e.hpMax * 0.3) { var luka = Math.max(1, Math.round(e.hpMax * 0.05)); e.hp = Math.max(e.hpMax * 0.3, e.hp - luka); angkaDamage(e.x, e.m.tinggi + 0.6, e.z, '' + luka, ''); partikel(e.x, 1.2, e.z, 4, 0xe5e7eb); }
+      }
+    }
+    return r;
+  }
+  // warga yang berpapasan berhenti lalu mengobrol bergantian
+  function obrolanWarga(w, dt) {
+    if (w.teman) {
+      var o = w.teman;
+      if (w.mode || o.mode || o.teman !== w) { w.teman = null; w.jedaNgobrol = 15; return false; }
+      if (w.pemimpin) { w.tObrol -= dt; if (w.tObrol <= 0) { if (w.baris <= 0) { w.teman = o.teman = null; w.jedaNgobrol = o.jedaNgobrol = 14 + Math.random() * 10; return false; } ucap(w.baris % 2 ? o : w, acak(OBROLAN), 2); w.baris--; w.tObrol = 2.1; } }
+      return true;
+    }
+    if (w.jedaNgobrol > 0) { w.jedaNgobrol -= dt; return false; }
+    if (w.peran !== 'jalan' && w.peran !== 'tani') return false;
+    for (var i = 0; i < warga.length; i++) {
+      var b = warga[i]; if (b === w || b.teman || b.mode || b.jedaNgobrol > 0 || b.k !== w.k || (b.peran !== 'jalan' && b.peran !== 'tani') || jarak(w.x, w.z, b.x, b.z) > 3.5) continue;
+      w.teman = b; b.teman = w; w.pemimpin = true; b.pemimpin = false; w.baris = 4; w.tObrol = 0.2; return true;
+    }
+    return false;
+  }
   function perbaruiWarga(dt) {
     kota.visible = Math.hypot(P.x, P.z) < 120;
     dummyT += dt; if (dummyAmp > 0) { dummyAmp = Math.max(0, dummyAmp - dt * 0.8); dummy.rotation.z = Math.sin(dummyT * 28) * dummyAmp; }
@@ -5738,7 +5822,22 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       var dP = jarak(w.x, w.z, P.x, P.z), M = w.m, gerak = false, tx, tz, d, sudutTujuan = null;
       M.akar.visible = dP < 75; if (dP >= 75) { hapusGel(w); return; }
       w.t += dt;
-      if (w.peran === 'jalan') {
+      var reaksi = reaksiWarga(w, dt), ngobrol = !reaksi && obrolanWarga(w, dt), balik;
+      if (w.diamT > 0) w.diamT -= dt;
+      if (reaksi) { gerak = reaksi.gerak; sudutTujuan = reaksi.sudut; }
+      else if (ngobrol) sudutTujuan = Math.atan2(w.teman.x - w.x, w.teman.z - w.z);
+      else if (w.diamT > 0) sudutTujuan = Math.atan2(P.x - w.x, P.z - w.z);
+      else if (w.pulang && w.peran !== 'jalan' && w.peran !== 'patroli' && w.peran !== 'tani') {   // kembali ke tempatnya
+        balik = jalanWarga(w, w.rx, w.rz, 2.6, dt); if (balik === null) { w.pulang = false; w.ang = w.ang0; if (w.peran === 'lari') w.sudut = Math.atan2(w.rz - w.pusat[1], w.rx - w.pusat[0]); } else { sudutTujuan = balik; gerak = true; }
+      }
+      else if (w.peran === 'tani') {
+        if (w.tunggu > 0) { w.tunggu -= dt; M.rk.rotation.x = M.lk.rotation.x = -0.9 + Math.sin(w.t * 5) * 0.5; }
+        else {
+          if (!w.tj) w.tj = [w.zona.x0 + Math.random() * (w.zona.x1 - w.zona.x0), w.zona.z0 + Math.random() * (w.zona.z1 - w.zona.z0)];
+          balik = jalanWarga(w, w.tj[0], w.tj[1], w.kec, dt); if (balik === null) { w.tj = null; w.tunggu = 3 + Math.random() * 3; } else { sudutTujuan = balik; gerak = true; }
+        }
+      }
+      else if (w.peran === 'jalan') {
         if (w.tunggu > 0) w.tunggu -= dt;
         else {
           if (!w.tj) { w.tj = [w.zona.x0 + Math.random() * (w.zona.x1 - w.zona.x0), w.zona.z0 + Math.random() * (w.zona.z1 - w.zona.z0)]; w.tmr = 0; }
@@ -5758,19 +5857,23 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
         M.rk.rotation.x = w.gelSisa > 0 ? -2.3 + Math.sin(w.t * 7) * 0.5 : -0.25;
       }
       if (gerak) {
-        dorongKeluar(w, 0.7); var ay = Math.sin(w.t * (w.peran === 'lari' ? 12 : 8)) * 0.8; M.kk.rotation.x = ay; M.kn.rotation.x = -ay; M.lk.rotation.x = -ay; M.rk.rotation.x = ay;
-        var sel = ((sudutTujuan - w.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI; w.ang += sel * Math.min(1, dt * 8);
+        dorongKeluar(w, 0.7); var ay = Math.sin(w.t * (w.peran === 'lari' || w.mode === 'lari' ? 14 : 8)) * 0.8; M.kk.rotation.x = ay; M.kn.rotation.x = -ay; M.lk.rotation.x = -ay; M.rk.rotation.x = ay;
       } else {
         M.kk.rotation.x = M.kn.rotation.x = M.lk.rotation.x = 0;
-        if (w.peran !== 'latih' && w.peran !== 'jualan') M.rk.rotation.x = Math.sin(w.t * 1.6) * 0.06;
-        if (w.hadapPemain && dP < 7) { var sp = Math.atan2(P.x - w.x, P.z - w.z), sl = ((sp - w.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI; w.ang += sl * Math.min(1, dt * 6); }
+        if (w.peran !== 'latih' && w.peran !== 'jualan' && !(w.peran === 'tani' && w.tunggu > 0)) { M.rk.rotation.x = Math.sin(w.t * 1.6) * 0.06; M.lk.rotation.x = 0; }
+        if (w.hadapPemain && dP < 7 && !w.mode && !w.teman) { var sp = Math.atan2(P.x - w.x, P.z - w.z), sl = ((sp - w.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI; w.ang += sl * Math.min(1, dt * 6); }
       }
+      if (sudutTujuan !== null) { var sel = ((sudutTujuan - w.ang + Math.PI * 3) % (Math.PI * 2)) - Math.PI; w.ang += sel * Math.min(1, dt * 8); }
+      if (w.mode === 'lari') { M.lk.rotation.x = -2.6 + Math.sin(w.t * 16) * 0.5; M.rk.rotation.x = -2.6 - Math.sin(w.t * 16) * 0.5; }
+      else if (w.mode === 'sembunyi' || w.mode === 'takut') { M.lk.rotation.x = M.rk.rotation.x = -2.8 + Math.sin(w.t * 22) * 0.12; }
+      else if (w.mode === 'lawan' || w.mode === 'siaga') { w.ayun = Math.max(0, w.ayun - dt); M.rk.rotation.x = w.ayun > 0 ? -1.9 + Math.sin(w.ayun / 0.35 * Math.PI) * -0.4 : -0.9; }
+      M.akar.scale.y = w.skalaY * (w.mode === 'sembunyi' || w.mode === 'takut' ? 0.72 : 1);
       M.akar.position.set(w.x, w.y, w.z); M.akar.rotation.y = w.ang;
       // gelembung ucapan
-      if (w.gel && dP < 16) { w.gelT -= dt; if (w.gelT <= 0) { w.gelT = 5 + Math.random() * 5; w.gelSisa = 3.2; if (!w.gelEl) { w.gelEl = dom('div', 'gelembung'); lapisan.appendChild(w.gelEl); } w.gelEl.textContent = w.gel[Math.floor(Math.random() * w.gel.length)]; } }
+      if (w.gel && !w.mode && !w.teman && dP < 16) { w.gelT -= dt; if (w.gelT <= 0) { w.gelT = 5 + Math.random() * 5; w.gelSisa = 3.2; if (!w.gelEl) { w.gelEl = dom('div', 'gelembung'); lapisan.appendChild(w.gelEl); } w.gelEl.textContent = w.gel[Math.floor(Math.random() * w.gel.length)]; } }
       if (w.gelSisa > 0 && w.gelEl) {
         w.gelSisa -= dt; var pp = proyeksi(new THREE.Vector3(w.x, w.y + w.tinggi + 0.5, w.z));
-        if (pp && dP < 20) { w.gelEl.style.display = 'block'; w.gelEl.style.transform = 'translate(' + pp.x + 'px,' + pp.y + 'px) translate(-50%,-100%)'; } else w.gelEl.style.display = 'none';
+        if (pp && dP < (w.mode ? 34 : 20)) { w.gelEl.style.display = 'block'; w.gelEl.style.transform = 'translate(' + pp.x + 'px,' + pp.y + 'px) translate(-50%,-100%)'; } else w.gelEl.style.display = 'none';
       } else hapusGel(w);
     });
   }
