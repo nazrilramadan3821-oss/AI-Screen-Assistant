@@ -7324,7 +7324,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   function panelMabar(pesan) {
     var p = $('layar-mabar');
     if (!p) {
-      p = dom('div', 'pnl'); p.id = 'layar-mabar'; p.style.cssText = 'position:absolute;inset:0;background:rgba(10,14,28,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;z-index:60;color:#fff;font-size:14px;text-align:center;padding:12px;overflow-y:auto';
+      p = dom('div', 'pnl'); p.id = 'layar-mabar'; p.style.cssText = 'position:absolute;inset:0;background:rgba(10,14,28,.97);display:flex;flex-direction:column;align-items:center;justify-content:center;justify-content:safe center;gap:8px;z-index:60;color:#fff;font-size:14px;text-align:center;padding:12px;overflow-y:auto';
       $('layar-judul').parentNode.appendChild(p);
     }
     if (pesan === undefined && p.style.display === 'none') return;
