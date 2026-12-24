@@ -5384,6 +5384,8 @@
     if (o.langka === 'legenda') { var t = khas[(PASANGAN[o.sk][0] + 3) % 6]; if (!a[t]) a[t] = Math.round(NILAI_ATR[t] * 1.3); }
     o.atribut = a;
   });
+  // harga skin senjata di toko dibuat 3 kali lipat
+  BAWAAN.forEach(function (o) { if (o.jenis === 'senjata' && o.harga) o.harga *= 3; });
   function hanyaJatuh(b) { return b.sk >= 0 && b.bos; }
   var KAT = {}, DAFTAR = [];
   function wr6(v, d) { return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(v || '')) ? String(v) : d; }
@@ -5550,7 +5552,7 @@
   }
   function jatuhanMusuh(e) {
     var itS = null;
-    var kn = Math.max(1, Math.round((6 + e.t.hp * 0.14 + e.t.serangan * 0.5) * (e.t.elit ? 2.2 : 1) * (e.t.bos ? 2 + tahap * 0.5 : 1) * (1 + S.koin / 100) * rnd(0.85, 1.15))), np = e.t.bos ? 6 : (e.t.elit ? 3 : Math.min(3, 1 + Math.floor(kn / 14))), i;
+    var kn = Math.max(1, Math.round((6 + e.t.hp * 0.14 + e.t.serangan * 0.5) * (e.t.elit ? 2.2 : 1) * (e.t.bos ? 2 + tahap * 0.5 : 1) * (1 + S.koin / 100) * rnd(0.85, 1.15) * 0.4)), np = e.t.bos ? 6 : (e.t.elit ? 3 : Math.min(3, 1 + Math.floor(kn / 14))), i;
     for (i = 0; i < np; i++) jatuhOrb(e.x + rnd(-1.3, 1.3), e.z + rnd(-1.3, 1.3), 'koin', Math.max(1, Math.round(kn / np)));
     if (e.t.bos) {
       if (Math.random() < Math.min(0.85, 0.45 + 0.06 * (tahap - 1))) { var it = pilihJatuhan(tahap - 1); if (it) { jatuhOrb(e.x, e.z + 1.5, 'barang', 0, it.id); angkaDamage(e.x, 4.2, e.z, '🎁 ' + LANGKA[it.langka].nama + '!', 'kritis'); } }
