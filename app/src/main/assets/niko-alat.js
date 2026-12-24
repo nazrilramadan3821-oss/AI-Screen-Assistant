@@ -741,7 +741,7 @@ function tombolUnduh(baris,link,info){
   u.onclick=function(){
     yakin('Link ini dari pembuat game, bukan dari Niko. Buka hanya kalau kamu percaya:\n'+link,'Buka').then(function(ya){
       if(!ya)return;
-      if(window.Android&&Android.bukaUnduhan){if(!Android.bukaUnduhan(link))info.textContent='Link tidak bisa dibuka.'}else window.open(link,'_blank','noopener');
+      if(window.Android&&Android.bukaUnduhan)Android.bukaUnduhan(link);else window.open(link,'_blank','noopener');
     });
   };
   var s=el('button','alatKecil','🔗 Salin link');s.type='button';
@@ -904,7 +904,7 @@ function galeriKirim(h){
     bacaLogo(f).then(function(d){logo=d;lihat.src=d;lihat.style.display=d?'':'none';info.textContent=d?'':'Gambar tidak bisa dibaca.'});
   };
   logoR.appendChild(bLogo);logoR.appendChild(lihat);logoR.appendChild(pilih);
-  var link=el('input','alatIn');link.type='url';link.maxLength=500;link.placeholder='Link unduh game, https://... (boleh kosong)';link.setAttribute('aria-label','Link unduh game');
+  var link=el('input','alatIn');link.type='url';link.maxLength=400;link.placeholder='Link unduh game, https://... (boleh kosong)';link.setAttribute('aria-label','Link unduh game');
   [judul,logoR,desk,nama,genreR,link,kode].forEach(function(x){h.appendChild(x)});
   var info=el('div','alatInfo','');
   var draf=galeriDraf;galeriDraf=null;   // kode yang dikirim dari layar GitHub lewat tombol "Posting ke Galeri"

@@ -20,7 +20,7 @@ const TOP_SKOR = 10;            // jumlah baris papan skor
 export const GENRE = ["Petualangan", "Aksi", "Teka-teki", "Balapan", "Simulasi", "Edukasi", "Horor ringan", "Platformer", "Tembak-menembak", "Strategi", "Bertahan hidup", "Tower defense", "RPG", "Olahraga", "Musik / ritme", "Kartu / papan", "Mengingat (memory)", "Kuis", "Klik santai (idle)", "Arcade tanpa akhir", "Lainnya"];
 
 const MAKS_LOGO = 60000;        // logo dikirim sebagai data URL gambar kecil
-const MAKS_LINK = 500;
+const MAKS_LINK = 400;
 const logoSah = (t) => t.length <= MAKS_LOGO && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/]+=*$/.test(t);
 const linkSah = (t) => { if (t.length > MAKS_LINK || /[\s"'<>\\]/.test(t)) return false; try { const u = new URL(t); return u.protocol === "https:" && !u.username && !u.password; } catch (e) { return false; } };
 
