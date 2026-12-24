@@ -649,6 +649,20 @@ public void bukaVideo() {
     }
     @JavascriptInterface public String privasiDaftar() { return PrivacyMode.daftarJson(MainActivity.this); }
     @JavascriptInterface public void privasiSet(String pkg, boolean blok) { PrivacyMode.set(MainActivity.this, pkg, blok); }
+    /** Membuka link unduh game dari Galeri di browser. Hanya https. */
+    @JavascriptInterface public boolean bukaUnduhan(String url) {
+        if (url == null || !url.startsWith("https://")) return false;
+        try {
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
+            i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            return true;
+        } catch (Exception e) { return false; }
+    }
+    @JavascriptInterface public void salinLinkGame(String url) {
+        runOnUiThread(() -> ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                .setPrimaryClip(android.content.ClipData.newPlainText("Link game", url)));
+    }
     @JavascriptInterface public void bukaTautan(String url) {
         if (!"https://www.tiktok.com/@nazz38210".equals(url) && !"https://discord.gg/BHGxGFGph".equals(url)) return;
         try {

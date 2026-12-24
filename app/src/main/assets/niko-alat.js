@@ -726,6 +726,44 @@ function sampul(id,judul,genre){
   d.appendChild(em);d.appendChild(t);
   return d;
 }
+// Logo pilihan pengguna di atas sampul; hanya data gambar yang diterima.
+function pasangLogo(sampulEl,logo){
+  if(!/^data:image\/(png|jpeg|webp);base64,/.test(logo||''))return sampulEl;
+  var g=el('img');g.src=logo;g.alt='Logo game';
+  g.style.cssText='position:absolute;right:10px;top:10px;width:72px;height:72px;border-radius:14px;object-fit:cover;background:#fff';
+  if(sampulEl.firstChild)sampulEl.firstChild.style.display='none';   // ganti emoji genre
+  sampulEl.appendChild(g);return sampulEl;
+}
+// Tombol Unduh dan Salin link untuk game yang punya link.
+function tombolUnduh(baris,link,info){
+  if(!/^https:\/\//.test(link||''))return;
+  var u=el('button','alatBtn','⬇ Unduh');u.type='button';
+  u.onclick=function(){
+    yakin('Link ini dari pembuat game, bukan dari Niko. Buka hanya kalau kamu percaya:\n'+link,'Buka').then(function(ya){
+      if(!ya)return;
+      if(window.Android&&Android.bukaUnduhan){if(!Android.bukaUnduhan(link))info.textContent='Link tidak bisa dibuka.'}else window.open(link,'_blank','noopener');
+    });
+  };
+  var s=el('button','alatKecil','🔗 Salin link');s.type='button';
+  s.onclick=function(){
+    if(window.Android&&Android.salinLinkGame)Android.salinLinkGame(link);else if(navigator.clipboard)navigator.clipboard.writeText(link);
+    info.textContent='Link disalin.';
+  };
+  baris.appendChild(u);baris.appendChild(s);
+}
+// Mengecilkan gambar pilihan jadi logo 160x160 (dipotong di tengah).
+function bacaLogo(file){
+  return new Promise(function(res){
+    var url=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){
+      var c=document.createElement('canvas');c.width=c.height=160;var s=Math.min(im.width,im.height);
+      var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,160,160);x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,160,160);
+      URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',0.85));
+    };
+    im.onerror=function(){URL.revokeObjectURL(url);res('')};
+    im.src=url;
+  });
+}
 var KODE_LINK=/^https?:\/\/\S+$/i;   // teks satu baris berupa link saja, bukan kode HTML
 var galeriAktif=null,galeriDraf=null,galeriPapanGame=null,galeriSkorBaru=null,galeriKomGame=null;
 // Galeri hanya menerima SATU file HTML: skrip, gaya, gambar, atau suara dari file lain akan gagal dimuat.
@@ -794,7 +832,7 @@ function galeriDaftar(h){
     info.textContent=ls2.length?'':'Belum ada game di sini. Jadilah yang pertama posting!';
     ls2.forEach(function(x){
       var k=el('div','alatKartu');k.style.cssText='border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:12px;margin:8px 0';
-      var jd=sampul(x.id,x.judul,x.genre);
+      var jd=pasangLogo(sampul(x.id,x.judul,x.genre),x.logo);
       var meta=el('div','alatInfo',x.genre+' · oleh '+x.penulis+' · ❤ '+x.suka+' · ▶ '+x.main);
       k.appendChild(jd);k.appendChild(meta);
       if(x.deskripsi){var d=el('div',null,x.deskripsi);d.style.cssText='font-size:13px;margin:4px 2px 8px';k.appendChild(d)}
@@ -807,7 +845,10 @@ function galeriDaftar(h){
       var kom=el('button','alatKecil','💬 '+(x.komentar||0));kom.type='button';
       kom.onclick=function(){galeriKomGame={id:x.id,judul:x.judul,asal:'daftar'};galeriLayar='komentar';render()};
       var pasang=el('button','alatKecil','📲 Pasang');pasang.type='button';pasang.onclick=function(){galeriPasang(x.id,x.judul,info)};
-      br.appendChild(main);br.appendChild(pasang);br.appendChild(suka);br.appendChild(skorB);br.appendChild(kom);
+      var adaKode=x.ukuran!==0;   // game link saja tidak punya Main, Pasang, dan Skor
+      if(adaKode){br.appendChild(main);br.appendChild(pasang)}
+      tombolUnduh(br,x.link,info);
+      br.appendChild(suka);if(adaKode)br.appendChild(skorB);br.appendChild(kom);
       if(!x.milikku){
         var lp=el('button','alatKecil','🚩 Lapor');lp.type='button';
         lp.onclick=function(){
@@ -844,7 +885,7 @@ function catatanUji(u){
     :u==='TERHALANG'?' ℹ Penguji tidak bisa menjalankan game ini di HP.':'';
 }
 function galeriKirim(h){
-  h.appendChild(el('div','alatInfo','Game harus berupa SATU file HTML lengkap (seperti hasil 🚀 Buat game di GitHub). Cara termudah: buka GitHub, pilih repo game-nya, lalu ketuk 🏆 Posting ke Galeri (kodenya terisi otomatis). Atau ketuk 📋 Salin kode HTML game, lalu Tempel dari papan klip di sini. Game baru tampil di galeri setelah disetujui admin, biasanya butuh waktu.'));
+  h.appendChild(el('div','alatInfo','Pilih logo, isi judul, dan kalau punya, isi link unduh (mis. APK). Kalau tanpa link, game harus berupa SATU file HTML lengkap (seperti hasil 🚀 Buat game di GitHub). Cara termudah: buka GitHub, pilih repo game-nya, lalu ketuk 🏆 Posting ke Galeri (kodenya terisi otomatis). Atau ketuk 📋 Salin kode HTML game, lalu Tempel dari papan klip di sini. Game baru tampil di galeri setelah disetujui admin, biasanya butuh waktu.'));
   var judul=el('input','alatIn');judul.type='text';judul.maxLength=60;judul.placeholder='Judul game';judul.setAttribute('aria-label','Judul game');
   var desk=el('textarea','alatIn');desk.rows=2;desk.maxLength=300;desk.style.cssText='height:auto;padding:10px 12px';desk.placeholder='Deskripsi singkat (cara main, dll.)';desk.setAttribute('aria-label','Deskripsi');
   var nama=el('input','alatIn');nama.type='text';nama.maxLength=30;nama.placeholder='Nama penulis yang ditampilkan';nama.setAttribute('aria-label','Nama penulis');
@@ -853,7 +894,18 @@ function galeriKirim(h){
   GENRE_GALERI.forEach(function(n){var o=el('option',null,n);o.value=n;gs.appendChild(o)});gs.value='Lainnya';genreR.appendChild(gs);
   var kode=el('textarea','alatIn');kode.rows=6;kode.style.cssText='height:auto;padding:10px 12px;font-family:monospace;font-size:12px';
   kode.placeholder='Tempel kode HTML game di sini (mulai dari <!DOCTYPE html>)';kode.setAttribute('aria-label','Kode HTML game');
-  [judul,desk,nama,genreR,kode].forEach(function(x){h.appendChild(x)});
+  var logo='';
+  var logoR=el('div','alatRow');
+  var pilih=el('input');pilih.type='file';pilih.accept='image/*';pilih.style.display='none';
+  var bLogo=el('button','alatKecil','🖼 Pilih logo game');bLogo.type='button';bLogo.onclick=function(){pilih.click()};
+  var lihat=el('img');lihat.alt='Logo pilihan';lihat.style.cssText='display:none;width:56px;height:56px;border-radius:12px';
+  pilih.onchange=function(){
+    var f=pilih.files&&pilih.files[0];if(!f)return;
+    bacaLogo(f).then(function(d){logo=d;lihat.src=d;lihat.style.display=d?'':'none';info.textContent=d?'':'Gambar tidak bisa dibaca.'});
+  };
+  logoR.appendChild(bLogo);logoR.appendChild(lihat);logoR.appendChild(pilih);
+  var link=el('input','alatIn');link.type='url';link.maxLength=500;link.placeholder='Link unduh game, https://... (boleh kosong)';link.setAttribute('aria-label','Link unduh game');
+  [judul,logoR,desk,nama,genreR,link,kode].forEach(function(x){h.appendChild(x)});
   var info=el('div','alatInfo','');
   var draf=galeriDraf;galeriDraf=null;   // kode yang dikirim dari layar GitHub lewat tombol "Posting ke Galeri"
   if(draf&&draf.html){
@@ -870,22 +922,23 @@ function galeriKirim(h){
   };
   var kirim=el('button','alatBtn','🚀 Kirim untuk ditinjau');kirim.type='button';
   function prosesKirim(){
-    var j=judul.value.trim(),k=kode.value.trim();
+    var j=judul.value.trim(),k=kode.value.trim(),l=link.value.trim();
+    if(l&&!/^https:\/\/\S+$/i.test(l)){info.textContent='Link unduh harus diawali https:// dan tanpa spasi.';return}
     if(j.length<3){info.textContent='Judul minimal 3 huruf.';return}
     if(KODE_LINK.test(k)){info.textContent='Yang kamu tempel adalah link, bukan kode HTML. Di GitHub ketuk 📋 Salin kode HTML game, lalu tempel di kotak kode.';return}
-    if(k.length<200){info.textContent='Tempel dulu kode HTML game-nya.';return}
+    if(k.length<200&&!(l&&!k)){info.textContent='Tempel dulu kode HTML game-nya, atau isi link unduh.';return}
     if(fileLuar(k)){info.textContent=catatanKode(k);return}
     if(k.length>1900000){info.textContent='Kode terlalu besar (maks. sekitar 1,9 MB).';return}
-    yakin('Kirim game ini ke galeri? Kodenya akan diperiksa admin dan hanya boleh berisi game, tanpa konten berbahaya atau tidak pantas.','Kirim').then(function(ya){
+    yakin('Kirim game ini ke galeri? Game dan link-nya akan diperiksa admin dan hanya boleh berisi game, tanpa konten berbahaya atau tidak pantas.','Kirim').then(function(ya){
       if(!ya)return;
       ls.simpan(K_GALERI_NAMA,nama.value.trim());
       kirim.disabled=true;info.textContent='Mengirim...';
-      galeriApi('POST','/api/game/kirim',{judul:j,deskripsi:desk.value.trim(),penulis:nama.value.trim(),genre:gs.value,html:k}).then(function(r){
+      galeriApi('POST','/api/game/kirim',{judul:j,deskripsi:desk.value.trim(),penulis:nama.value.trim(),genre:gs.value,html:k,logo:logo,link:l}).then(function(r){
         kirim.disabled=false;
         if(!r.ok){info.textContent=r.pesan;return}
         info.textContent='Terkirim! Game akan muncul di galeri setelah disetujui admin.';
         try{if(r.data&&r.data.id){var sb=galeriBacaJson(K_GALERI_STATUS,null);if(sb)sb[r.data.id]='menunggu';else sb={};ls.simpan(K_GALERI_STATUS,sb)}}catch(e){}
-        kode.value='';judul.value='';desk.value='';
+        kode.value='';judul.value='';desk.value='';link.value='';logo='';lihat.style.display='none';
       });
     });
   };
@@ -1062,7 +1115,7 @@ function galeriSaya(h){
     info.textContent=l.length?'':'Kamu belum posting game.';
     l.forEach(function(x){
       var k=el('div');k.style.cssText='border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:12px;margin:8px 0';
-      var jd=sampul(x.id,x.judul,x.genre);
+      var jd=pasangLogo(sampul(x.id,x.judul,x.genre),x.logo);
       k.appendChild(jd);k.appendChild(el('div','alatInfo',(NAMA[x.status]||x.status)+' · ❤ '+x.suka+' · ▶ '+x.main));
       var br=el('div','alatRow');
       var m=el('button','alatKecil','▶ Coba');m.type='button';m.onclick=function(){galeriMain(x.id,x.judul,info)};
@@ -1077,7 +1130,8 @@ function galeriSaya(h){
       sk.onclick=function(){galeriPapanGame={id:x.id,judul:x.judul};galeriLayar='papan';render()};
       var kom=el('button','alatKecil','💬 '+(x.komentar||0));kom.type='button';
       kom.onclick=function(){galeriKomGame={id:x.id,judul:x.judul,asal:'saya'};galeriLayar='komentar';render()};
-      br.appendChild(m);br.appendChild(sk);br.appendChild(kom);br.appendChild(d);k.appendChild(br);h.appendChild(k);
+      if(x.ukuran!==0){br.appendChild(m);br.appendChild(sk)}
+      tombolUnduh(br,x.link,info);br.appendChild(kom);br.appendChild(d);k.appendChild(br);h.appendChild(k);
     });
   });
 }
