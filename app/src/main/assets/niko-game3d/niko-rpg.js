@@ -4910,7 +4910,9 @@
     ],
     staf: [
       ['Serigala Api', 'api', 'bushy', 'epik'], ['Serigala Es', 'es', 'straight', 'epik'], ['Serigala Petir', 'petir', 'bushy', 'epik'], ['Serigala Bayangan', 'bayangan', 'straight', 'epik'], ['Serigala Darah', 'darah', 'bushy', 'langka'],
-      ['Serigala Void', 'hampa', 'straight', 'legenda'], ['Serigala Racun', 'racun', 'bushy', 'langka'], ['Serigala Angin', 'angin', 'straight', 'langka'], ['Serigala Emas', 'emas', 'bushy', 'legenda'], ['Serigala Suci', 'suci', 'straight', 'legenda']
+      ['Serigala Void', 'hampa', 'straight', 'legenda'], ['Serigala Racun', 'racun', 'bushy', 'langka'], ['Serigala Angin', 'angin', 'straight', 'langka'], ['Serigala Emas', 'emas', 'bushy', 'legenda'], ['Serigala Suci', 'suci', 'straight', 'legenda'],
+      ['Serigala Samudra', 'laut', 'bushy', 'langka'], ['Serigala Kabut', 'kabut', 'straight', 'langka'], ['Serigala Tulang', 'tulang', 'bushy', 'langka'], ['Serigala Purba', 'kuno', 'straight', 'epik'], ['Serigala Mistis', 'ungu', 'bushy', 'epik'],
+      ['Serigala Badai', 'petir', 'straight', 'langka'], ['Serigala Magma', 'api', 'straight', 'epik'], ['Serigala Gletser', 'es', 'bushy', 'langka'], ['Serigala Malam', 'bayangan', 'bushy', 'epik'], ['Serigala Kiamat', 'hampa', 'bushy', 'epik']
     ]
   };
   function skBahan(E) {
@@ -4984,6 +4986,47 @@
     return { g: g, part: E[3], anim: skAnimasi(B, i, function (t) { cincin.rotation.z = t * 1.5; }) };
   }
   var BANGUN_KELAS = { buku: bangunBuku, tinju: bangunTinju, staf: bangunStaf };
+  // 20 tongkat Penyihir: [nama, elemen, bentuk kepala, kelangkaan]
+  SKIN_KELAS.tongkat = [
+    ['Tongkat Bara', 'api', 'bola', 'langka'], ['Tongkat Embun Beku', 'es', 'kristal', 'langka'], ['Tongkat Kilat', 'petir', 'trisula', 'epik'], ['Tongkat Bulan Gelap', 'bayangan', 'sabit', 'epik'], ['Tongkat Lubang Hitam', 'hampa', 'cincin', 'legenda'],
+    ['Tongkat Bisa Ular', 'racun', 'bola', 'langka'], ['Tongkat Tengkorak', 'tulang', 'tengkorak', 'langka'], ['Tongkat Surya', 'emas', 'matahari', 'legenda'], ['Tongkat Malaikat', 'suci', 'sayap', 'legenda'], ['Tongkat Pasang Laut', 'laut', 'trisula', 'langka'],
+    ['Tongkat Kabut', 'kabut', 'sabit', 'langka'], ['Tongkat Nujum', 'ungu', 'kristal', 'epik'], ['Tongkat Angin Puyuh', 'angin', 'cincin', 'langka'], ['Tongkat Tetua', 'kuno', 'sayap', 'langka'], ['Tongkat Darah', 'darah', 'tengkorak', 'epik'],
+    ['Tongkat Meteor', 'api', 'matahari', 'epik'], ['Tongkat Aurora', 'es', 'cincin', 'epik'], ['Tongkat Guntur', 'petir', 'bola', 'epik'], ['Tongkat Gerhana', 'bayangan', 'matahari', 'langka'], ['Tongkat Semesta', 'hampa', 'sayap', 'legenda']
+  ];
+  function bangunTongkat(i) {
+    var d = SKIN_KELAS.tongkat[i], E = SK_EL[d[1]], B = skBahan(E), g = new THREE.Group(), M = skTambah(g), putar = new THREE.Group(), R = skTambah(putar), k, a, y = 1.75;
+    M(new THREE.CylinderGeometry(0.045, 0.06, 2.0, 8), B.utama, 0, 0.5); [-0.35, 0.2, 1.35].forEach(function (h) { M(skCincin(0.075, 0.022), B.logam, 0, h, 0, Math.PI / 2); });
+    putar.position.y = y; g.add(putar);
+    switch (d[2]) {
+      case 'bola': M(skBola(0.2), B.permata, 0, y); M(skCincin(0.27, 0.025), B.logam, 0, y); break;
+      case 'kristal': M(skPermata(0.2), B.permata, 0, y + 0.08).scale.y = 1.9; [-1, 1].forEach(function (s) { M(skPermata(0.1), B.aksen, s * 0.18, y - 0.12, 0, 0, 0, -s * 0.5).scale.y = 1.8; }); break;
+      case 'trisula': [-0.2, 0, 0.2].forEach(function (x) { M(skKerucut(0.06, x ? 0.4 : 0.55, 6), B.permata, x, y + (x ? 0.12 : 0.2)); }); M(skKotak(0.52, 0.08, 0.1), B.logam, 0, y - 0.12); break;
+      case 'sabit': M(skCincin(0.3, 0.05, Math.PI * 1.3), B.logam, 0, y + 0.1, 0, 0, 0, Math.PI * 0.85); M(skBola(0.1), B.permata, 0, y + 0.1); break;
+      case 'cincin': M(skBola(0.12), B.permata, 0, y); R(skCincin(0.3, 0.028), B.logam, 0, 0, 0, Math.PI / 2.6); R(skCincin(0.36, 0.018), B.permata, 0, 0, 0, -Math.PI / 3, Math.PI / 4); break;
+      case 'tengkorak': skTengkorak(M, B, 0, y + 0.05, 0); [-1, 1].forEach(function (s) { M(skKerucut(0.05, 0.3, 6), B.aksen, s * 0.18, y + 0.22, 0, 0, 0, -s * 0.6); }); break;
+      case 'matahari': M(skBola(0.15), B.permata, 0, y); M(skCincin(0.23, 0.03), B.logam, 0, y); for (k = 0; k < 8; k++) { a = k * Math.PI / 4; R(skKerucut(0.045, 0.2, 4), B.aksen, Math.cos(a) * 0.36, Math.sin(a) * 0.36, 0, 0, 0, a - Math.PI / 2); } break;
+      case 'sayap': M(skPermata(0.16), B.permata, 0, y); [-1, 1].forEach(function (s) { for (k = 0; k < 3; k++) M(skKotak(0.36 - k * 0.07, 0.07, 0.05), B.logam, s * (0.27 - k * 0.02), y + 0.14 - k * 0.1, 0, 0, 0, s * (0.55 - k * 0.15)); }); break;
+    }
+    var pecahan = []; for (k = 0; k < 2 + i % 3; k++) pecahan.push(M(skPermata(0.05), B.permata));
+    return { g: g, part: E[3], anim: skAnimasi(B, i, function (t) { putar.rotation.z = t * 0.9; pecahan.forEach(function (q, n) { var w = t * 1.8 + n * Math.PI * 2 / pecahan.length; q.position.set(Math.cos(w) * 0.42, y - 0.2 + Math.sin(t * 2 + n) * 0.12, Math.sin(w) * 0.42); }); }) };
+  }
+  BANGUN_KELAS.tongkat = bangunTongkat;
+  // skin ke 11-20 pedang, tombak, palu, busur: [nama, elemen]
+  var VARIAN = {
+    pedang: [['Pedang Darah Rembulan', 'darah'], ['Claymore Purba', 'kuno'], ['Pedang Badai', 'petir'], ['Rapier Embun', 'es'], ['Pedang Hantu Kabut', 'kabut'], ['Pedang Raja Emas', 'emas'], ['Bilah Nujum', 'ungu'], ['Pedang Tulang Naga', 'tulang'], ['Pedang Angin Timur', 'angin'], ['Pedang Fajar Suci', 'suci']],
+    tombak: [['Tombak Darah', 'darah'], ['Lembing Purba', 'kuno'], ['Tombak Halilintar', 'petir'], ['Tombak Gletser', 'es'], ['Tombak Arwah', 'kabut'], ['Tombak Kaisar', 'emas'], ['Tombak Mistis', 'ungu'], ['Tombak Tulang', 'tulang'], ['Tombak Topan', 'angin'], ['Tombak Malaikat', 'suci']],
+    palu: [['Palu Darah Titan', 'darah'], ['Godam Purba', 'kuno'], ['Palu Halilintar', 'petir'], ['Palu Gletser', 'es'], ['Palu Kabut Kelam', 'kabut'], ['Godam Raja Emas', 'emas'], ['Palu Nujum', 'ungu'], ['Palu Tulang Raksasa', 'tulang'], ['Palu Topan', 'angin'], ['Palu Pengadilan Suci', 'suci']],
+    busur: [['Busur Darah', 'darah'], ['Busur Purba', 'kuno'], ['Busur Halilintar', 'petir'], ['Busur Gletser', 'es'], ['Busur Arwah', 'kabut'], ['Busur Emas Kaisar', 'emas'], ['Busur Mistis', 'ungu'], ['Busur Tulang', 'tulang'], ['Busur Angin Utara', 'angin'], ['Busur Seraphim', 'suci']]
+  };
+  // bentuk dasar skin 1-10 diwarnai ulang dan diberi kristal melayang
+  function bangunVarian(j, i) {
+    var v = VARIAN[j][i - 10], E = SK_EL[v[1]], o = SKN.bangun(j, (i - 7) % 10), warnaBaru = new THREE.Color(E[2]).lerp(new THREE.Color(E[3]), 0.35), terang = new THREE.Color(E[1]), sudah = [];
+    [o.g, o.kiri, o.perisai].forEach(function (akar) { if (akar) akar.traverse(function (q) { var m = q.material; if (!q.isMesh || !m || !m.color || sudah.indexOf(m) >= 0) return; sudah.push(m); m.color.lerp(warnaBaru, 0.8); if (m.emissive && m.emissive.getHex()) m.emissive.copy(terang); }); });
+    var kr = new THREE.MeshBasicMaterial({ color: E[3] }), M = skTambah(o.g), inti = [], k, y = j === 'busur' ? 0.4 : j === 'tombak' ? 1.6 : 0.9, lama = o.anim;
+    for (k = 0; k < 2 + i % 3; k++) inti.push(M(skPermata(0.055 + (i % 2) * 0.02), kr));
+    o.anim = function (t) { if (lama) lama(t); inti.forEach(function (q, n) { var w = t * (1.4 + (i % 4) * 0.3) + n * Math.PI * 2 / inti.length; q.position.set(Math.cos(w) * 0.42, y + Math.sin(t * 2.2 + n * 2) * 0.22, Math.sin(w) * 0.42); q.rotation.y = w; }); };
+    o.part = E[3]; return o;
+  }
   function skinSrg() { var b = P && P.pakai ? KAT[P.pakai.senjata] : null; return b && b.untuk === 'staf' && b.sk >= 0 ? b.sk : -1; }
   // warnai serigala pendamping sesuai skin dan siapkan hiasan mode mengamuk (aktif saat Raja Hutan)
   function hiasKawanSrg(g) {
@@ -5008,7 +5051,7 @@
   }
   function pasangSenjata(m, jenisS, wr, kilau, skin, item) {
     if (!m.sj) return; m.rk.remove(m.sj); if (m.sjKiri && m.sjKiri.parent) m.sjKiri.parent.remove(m.sjKiri); m.sjKiri = null; if (m.skPerisai && m.skPerisai.parent) m.skPerisai.parent.remove(m.skPerisai); m.skPerisai = null; m.skAnim = null;
-    var skm = (item && item.sk >= 0 && jenisS === 'belati' && BELATI20[item.sk]) ? bangunBelati(item.sk) : (item && item.sk >= 0 && SKIN_KELAS[jenisS] && SKIN_KELAS[jenisS][item.sk]) ? BANGUN_KELAS[jenisS](item.sk) : (item && item.sk >= 0 && SKN.ada(jenisS)) ? SKN.bangun(jenisS, item.sk) : null, w = new THREE.Group(), logam = wr || 0xdfe6ee, kayu = 0x8b5a2b, emas = 0xd4a017, B = function (a, b, c, wrn, x, y, z) { return bagian(w, a, b, c, wrn, x, y, z); };
+    var skm = (item && item.sk >= 0 && jenisS === 'belati' && BELATI20[item.sk]) ? bangunBelati(item.sk) : (item && item.sk >= 0 && SKIN_KELAS[jenisS] && SKIN_KELAS[jenisS][item.sk]) ? BANGUN_KELAS[jenisS](item.sk) : (item && item.sk >= 10 && VARIAN[jenisS]) ? bangunVarian(jenisS, item.sk) : (item && item.sk >= 0 && SKN.ada(jenisS)) ? SKN.bangun(jenisS, item.sk) : null, w = new THREE.Group(), logam = wr || 0xdfe6ee, kayu = 0x8b5a2b, emas = 0xd4a017, B = function (a, b, c, wrn, x, y, z) { return bagian(w, a, b, c, wrn, x, y, z); };
     var mata = function (bawaan) { return skin ? logam : bawaan; };
     var putar = jenisS !== 'busur' && jenisS !== 'tombak' && jenisS !== 'tongkat' && jenisS !== 'staf' && jenisS !== 'buku' && jenisS !== 'belati' && jenisS !== 'tinju';
     function kotakK(l) { l.forEach(function (q) { if (putar) B(q[2], q[1], q[0], q[6], q[5], q[4], q[3]); else B(q[0], q[1], q[2], q[6], q[3], q[4], q[5]); }); }
@@ -5314,7 +5357,34 @@
       BAWAAN.push({ id: 'sk-' + j + '-' + i, nama: d[0], jenis: 'senjata', untuk: j, warna: c, kilau: c, harga: h, langka: d[3], bos: !h, sk: i, atribut: ATR_KELAS[j][d[3]] });
     });
   });
-  function hanyaJatuh(b) { return (b.untuk === 'belati' || !!SKIN_KELAS[b.untuk]) && b.sk >= 0 && b.bos; }
+  // 20 tongkat dan skin ke 11-20 pedang, tombak, palu, busur
+  SKIN_KELAS.tongkat.forEach(function (d, i) {
+    var c = '#' + ('000000' + SK_EL[d[1]][3].toString(16)).slice(-6), h = i === 0 ? 170 : i === 2 ? 330 : 0;
+    BAWAAN.push({ id: 'sk-tongkat-' + i, nama: d[0], jenis: 'senjata', untuk: 'tongkat', warna: c, kilau: c, harga: h, langka: d[3], bos: !h, sk: i });
+  });
+  var LANGKA_VARIAN = ['langka', 'langka', 'epik', 'langka', 'epik', 'legenda', 'epik', 'langka', 'epik', 'legenda'];
+  Object.keys(VARIAN).forEach(function (j) {
+    VARIAN[j].forEach(function (v, n) {
+      var c = '#' + ('000000' + SK_EL[v[1]][3].toString(16)).slice(-6);
+      BAWAAN.push({ id: 'sk-' + j + '-' + (n + 10), nama: v[0], jenis: 'senjata', untuk: j, warna: c, kilau: c, harga: 0, langka: LANGKA_VARIAN[n], bos: true, sk: n + 10 });
+    });
+  });
+  // atribut tiap skin berbeda: serangan naik menurut kelangkaan, ditambah pasangan atribut khas senjatanya
+  var ATR_KHAS = {
+    pedang: ['aspd', 'krit', 'hisap', 'hp', 'kec', 'def'], tombak: ['krit', 'kec', 'aspd', 'sta', 'hisap', 'hp'], palu: ['hp', 'def', 'hpr', 'cd', 'sta', 'hisap'], busur: ['krit', 'aspd', 'kec', 'sta', 'koin', 'hisap'],
+    tongkat: ['mana', 'mp', 'cd', 'krit', 'hp', 'koin'], buku: ['heal', 'mp', 'cd', 'mana', 'hp', 'def'], staf: ['srg', 'hpr', 'hp', 'mana', 'def', 'kec'], tinju: ['def', 'sta', 'aspd', 'hpr', 'hisap', 'krit']
+  };
+  var NILAI_ATR = { aspd: 6, krit: 5, hisap: 2, hp: 25, kec: 4, def: 8, sta: 8, hpr: 5, cd: 4, koin: 10, mana: 8, mp: 30, heal: 8, srg: 12 };
+  var KALI_LANGKA = { langka: 1, epik: 1.7, legenda: 2.6 };
+  var PASANGAN = [[0, 1], [2, 3], [4, 5], [0, 2], [1, 3], [0, 4], [2, 5], [1, 4], [3, 5], [0, 3], [1, 2], [4, 0], [5, 1], [3, 4], [2, 4], [0, 5], [1, 5], [3, 2], [4, 3], [5, 2]];
+  BAWAAN.forEach(function (o) {
+    var khas = ATR_KHAS[o.untuk]; if (!khas || !(o.sk >= 0)) return;
+    var kali = KALI_LANGKA[o.langka], a = { dmg: Math.round(4 * kali + (o.sk % 4) + (o.untuk === 'palu' ? 2 : 0)) };
+    PASANGAN[o.sk].forEach(function (p, n) { var k = khas[p]; a[k] = Math.round(NILAI_ATR[k] * kali * (n ? 0.7 : 1) + (o.sk % 3)); });
+    if (o.langka === 'legenda') { var t = khas[(PASANGAN[o.sk][0] + 3) % 6]; if (!a[t]) a[t] = Math.round(NILAI_ATR[t] * 1.3); }
+    o.atribut = a;
+  });
+  function hanyaJatuh(b) { return b.sk >= 0 && b.bos; }
   var KAT = {}, DAFTAR = [];
   function wr6(v, d) { return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(v || '')) ? String(v) : d; }
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20) || 'x'; }
@@ -7184,7 +7254,8 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     var BIOM_TOKO = ['hutan', 'gurun', 'salju', 'rawa', 'gua', 'kastil', 'desa'];
     // stok khas bioma: berganti tiap 4 hari game; barang langka bobotnya kecil sehingga jarang muncul
     function stokBioma() {
-      var bm = biomDi(P.x, P.z), per = Math.floor(hariKe / 4), r = benih(hash2(BIOM_TOKO.indexOf(bm) + 11, per * 7 + 3)), pool = DAFTAR.filter(function (b) { return b.jenis !== 'ramuan' && !hanyaJatuh(b) && cocokSenjata(b) && !punya(b.id); }), hasil = [], n = Math.min(6, pool.length), i, tot, x, k;
+      var bm = biomDi(P.x, P.z), per = Math.floor(hariKe / 4), r = benih(hash2(BIOM_TOKO.indexOf(bm) + 11, per * 7 + 3)), pool = DAFTAR.filter(function (b) { return b.jenis !== 'ramuan' && !hanyaJatuh(b) && cocokSenjata(b) && !punya(b.id); }), hasil = pool.filter(function (b) { return b.sk >= 0; }), n, i, tot, x, k;
+      pool = pool.filter(function (b) { return !(b.sk >= 0); }); n = Math.min(4, pool.length);
       for (k = 0; k < n; k++) {
         tot = 0; pool.forEach(function (b) { tot += LANGKA[b.langka].bobot; }); x = r() * tot;
         for (i = 0; i < pool.length; i++) { x -= LANGKA[pool[i].langka].bobot; if (x <= 0) break; }
