@@ -4827,14 +4827,73 @@
   function isiTameng(B) {
     [[0.72, 0.86, 0.12, 0, 0, 0, 0x334155], [0.78, 0.1, 0.16, 0, 0.4, 0, 0xcbd5e1], [0.78, 0.1, 0.16, 0, -0.4, 0, 0xcbd5e1], [0.1, 0.86, 0.16, -0.35, 0, 0, 0xcbd5e1], [0.1, 0.86, 0.16, 0.35, 0, 0, 0xcbd5e1], [0.24, 0.24, 0.18, 0, 0, 0.07, 0xe2e8f0]].forEach(function (q) { B(q[0], q[1], q[2], q[6], q[3], q[4], q[5]); });
   }
+  // bentuk bilah: [panjang, setengah lebar, tebal, ruas, lebar(t), lengkung(t)]
+  function bltRuncing(s) { return function (t) { return t < s ? 1 : Math.max(0, (1 - t) / (1 - s)); }; }
+  function bltLurus() { return 0; }
+  var BLT_BENTUK = {
+    stiletto: [2.4, 0.095, 0.04, 22, bltRuncing(0.94), bltLurus], dirk: [2.2, 0.145, 0.05, 22, bltRuncing(0.82), bltLurus], tanto: [2.1, 0.17, 0.055, 20, bltRuncing(0.72), bltLurus],
+    kris: [2.3, 0.175, 0.055, 44, function (t) { return bltRuncing(0.9)(t) * (0.85 + 0.2 * Math.sin(t * Math.PI * 8)); }, function (t) { return 0.1 * Math.sin(t * Math.PI * 8); }],
+    karambit: [1.9, 0.155, 0.05, 26, bltRuncing(0.88), function (t) { return -0.95 * t * t; }],
+    kukri: [2.4, 0.235, 0.06, 24, function (t) { return bltRuncing(0.7)(t) * (0.75 + 0.45 * Math.sin(Math.PI * t)); }, function (t) { return 0.55 * t * t; }],
+    leaf: [2.15, 0.21, 0.05, 22, function (t) { return bltRuncing(0.86)(t) * (0.55 + 0.55 * Math.sin(Math.PI * t)); }, bltLurus],
+    bowie: [2.3, 0.24, 0.06, 22, function (t) { return t < 0.6 ? 1 : t < 0.85 ? 1 - (t - 0.6) / 0.25 * 0.8 : Math.max(0, (1 - t) / 0.15 * 0.2 + 0.2 * (1 - (t - 0.85) / 0.15)); }, bltLurus],
+    push: [1.7, 0.23, 0.055, 14, function (t) { return Math.max(0.05, (1 - t) * 1.15); }, bltLurus], katar: [1.9, 0.155, 0.115, 16, bltRuncing(0.85), bltLurus],
+    kunai: [2.05, 0.195, 0.048, 20, function (t) { return Math.min(1, 0.35 + 0.85 * Math.sin(Math.PI * Math.min(t * 1.05, 1))); }, bltLurus],
+    curved: [2.25, 0.155, 0.052, 26, bltRuncing(0.92), function (t) { return 0.38 * t * t; }],
+    hooked: [2.0, 0.18, 0.055, 26, bltRuncing(0.86), function (t) { return t < 0.75 ? 0 : -0.75 * Math.pow((t - 0.75) / 0.25, 2); }],
+    needle: [2.6, 0.06, 0.032, 18, bltRuncing(0.96), bltLurus],
+    jambiya: [2.1, 0.19, 0.058, 24, function (t) { return bltRuncing(0.8)(t) * (0.85 + 0.28 * Math.sin(Math.PI * t)); }, function (t) { return -0.35 * t * t; }],
+    flame: [2.2, 0.185, 0.055, 34, bltRuncing(0.88), function (t) { return 0.12 * Math.sin(t * Math.PI * 6); }]
+  };
+  var bltGeo = {};
+  function bltBilah(nama) {   // penampang wajik; dibuat sekali lalu dipakai ulang
+    if (bltGeo[nama]) return bltGeo[nama];
+    var b = BLT_BENTUK[nama], pos = [], idx = [], i, segs = b[3];
+    for (i = 0; i <= segs; i++) {
+      var t = i / segs, y = t * b[0], w = Math.max(b[4](t) * b[1], 0.001), tk = Math.max(b[2] * Math.pow(1 - t, 0.45), 0.001), cx = b[5](t);
+      pos.push(cx - w, y, 0, cx, y, tk, cx + w, y, 0, cx, y, -tk);
+    }
+    for (i = 0; i < segs; i++) { var a = i * 4, n = a + 4; for (var k = 0; k < 4; k++) { var k2 = (k + 1) % 4; idx.push(a + k, a + k2, n + k2, a + k, n + k2, n + k); } }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return (bltGeo[nama] = g);
+  }
+  function bangunBelati(i) {
+    var d = BELATI20[i], E = BLT_EL[d[1]];
+    function mat(c, em, ei) { return new THREE.MeshPhongMaterial({ color: c, emissive: em || 0, emissiveIntensity: ei || 0, shininess: 80, specular: 0x888888, flatShading: true, side: THREE.DoubleSide }); }
+    var bilah = mat(new THREE.Color(E[0]).multiplyScalar(0.85).getHex(), E[1], 0.22), logam = mat(E[2], E[1], 0.15), aksen = mat(new THREE.Color(E[2]).lerp(new THREE.Color(E[0]), 0.6).getHex()), gagang = mat(E[3]), permata = mat(E[4], E[4], 0.9);
+    var satu = new THREE.Group();
+    function M(geo, m, x, y, rz) { var q = new THREE.Mesh(geo, m); q.position.set(x || 0, y || 0, 0); q.rotation.z = rz || 0; satu.add(q); return q; }
+    var kotak = function (w, h, t) { return new THREE.BoxGeometry(w, h, t); }, kerucut = function (r, h, n) { return new THREE.ConeGeometry(r, h, n); };
+    M(bltBilah(d[2]), bilah, 0, 0.02);
+    switch (d[3]) {
+      case 'bar': M(kotak(0.68, 0.072, 0.12), logam); [-1, 1].forEach(function (s) { M(new THREE.SphereGeometry(0.06, 8, 6), aksen, s * 0.336); }); break;
+      case 'wing': [-1, 1].forEach(function (s) { M(kotak(0.44, 0.064, 0.112), aksen, s * 0.24, 0.02, s * 0.42); }); M(new THREE.SphereGeometry(0.08, 8, 6), logam); break;
+      case 'ring': M(new THREE.TorusGeometry(0.216, 0.024, 6, 18), logam); M(kotak(0.62, 0.044, 0.072), aksen); break;
+      case 'spike': M(kotak(0.36, 0.064, 0.104), logam); [-1, 1].forEach(function (s) { M(kerucut(0.05, 0.3, 6), aksen, s * 0.24, 0.088, -s * 0.55); }); break;
+      case 'crystal': M(new THREE.OctahedronGeometry(0.16, 0), aksen).scale.set(1.7, 0.5, 0.7); M(new THREE.OctahedronGeometry(0.08, 0), permata); break;
+      case 'claw': M(kotak(0.336, 0.072, 0.112), logam); [-1, 1].forEach(function (s) { for (var k = 0; k < 2; k++) M(kerucut(0.037, 0.24, 5), aksen, s * (0.15 + k * 0.096), 0.064 + k * 0.032, -s * (0.7 + k * 0.35)); }); break;
+      default: M(new THREE.CylinderGeometry(0.16, 0.16, 0.036, 14), logam); M(new THREE.CylinderGeometry(0.08, 0.08, 0.056, 12), aksen);
+    }
+    M(new THREE.CylinderGeometry(0.07, 0.082, 0.78, 8), gagang, 0, -0.44);
+    [0, 1].forEach(function (k) { M(new THREE.TorusGeometry(0.082, 0.012, 4, 10), aksen, 0, -0.2 - k * 0.3).rotation.x = Math.PI / 2; });
+    var py = -0.88;
+    if (d[4] === 'orb') M(new THREE.SphereGeometry(0.102, 10, 8), logam, 0, py);
+    else if (d[4] === 'gem') M(new THREE.OctahedronGeometry(0.12, 0), permata, 0, py);
+    else if (d[4] === 'cube') M(kotak(0.153, 0.153, 0.153), logam, 0, py);
+    else M(kerucut(0.076, 0.255, 6), logam, 0, py, Math.PI);
+    M(new THREE.IcosahedronGeometry(0.06, 0), permata, 0, 0.01).position.z = 0.11;
+    function pegang() { var luar = new THREE.Group(), dalam = satu.clone(); dalam.position.y = 0.18; dalam.scale.set(0.85, 0.52, 0.85); luar.add(dalam); return luar; }
+    return { g: pegang(), kiri: pegang(), part: E[0], anim: function (t) { bilah.emissiveIntensity = 0.22 + Math.sin(t * 2.2 + i) * 0.1; permata.emissiveIntensity = 0.9 + Math.sin(t * 3.4 + i) * 0.3; } };
+  }
   function pasangSenjata(m, jenisS, wr, kilau, skin, item) {
     if (!m.sj) return; m.rk.remove(m.sj); if (m.sjKiri && m.sjKiri.parent) m.sjKiri.parent.remove(m.sjKiri); m.sjKiri = null; if (m.skPerisai && m.skPerisai.parent) m.skPerisai.parent.remove(m.skPerisai); m.skPerisai = null; m.skAnim = null;
-    var skm = (item && item.sk >= 0 && SKN.ada(jenisS)) ? SKN.bangun(jenisS, item.sk) : null, w = new THREE.Group(), logam = wr || 0xdfe6ee, kayu = 0x8b5a2b, emas = 0xd4a017, B = function (a, b, c, wrn, x, y, z) { return bagian(w, a, b, c, wrn, x, y, z); };
+    var skm = (item && item.sk >= 0 && jenisS === 'belati' && BELATI20[item.sk]) ? bangunBelati(item.sk) : (item && item.sk >= 0 && SKN.ada(jenisS)) ? SKN.bangun(jenisS, item.sk) : null, w = new THREE.Group(), logam = wr || 0xdfe6ee, kayu = 0x8b5a2b, emas = 0xd4a017, B = function (a, b, c, wrn, x, y, z) { return bagian(w, a, b, c, wrn, x, y, z); };
     var mata = function (bawaan) { return skin ? logam : bawaan; };
     var putar = jenisS !== 'busur' && jenisS !== 'tombak' && jenisS !== 'tongkat' && jenisS !== 'staf' && jenisS !== 'buku' && jenisS !== 'belati' && jenisS !== 'tinju';
     function kotakK(l) { l.forEach(function (q) { if (putar) B(q[2], q[1], q[0], q[6], q[5], q[4], q[3]); else B(q[0], q[1], q[2], q[6], q[3], q[4], q[5]); }); }
     if (skm) {
       w.add(skm.g); m.skAnim = skm.anim; m.skPart = skm.part;
+      if (skm.kiri) { skm.kiri.position.set(0, -0.82, 0.14); skm.kiri.rotation.x = 1.25; m.lk.add(skm.kiri); m.sjKiri = skm.kiri; }
       if (skm.perisai) { m.lk.add(skm.perisai); skm.perisai.position.set(-0.12, -0.55, 0.3); m.skPerisai = skm.perisai; }
     } else if (jenisS === 'tombak') {
       kotakK([[0.08, 2.2, 0.08, 0, 0.65, 0, 0xd6c7b2], [0.12, 0.14, 0.12, 0, 1.75, 0, 0xf1f5f9], [0.22, 0.24, 0.08, 0, 1.92, 0, mata(0xe2e8f0)], [0.12, 0.28, 0.06, 0, 2.16, 0, mata(0xffffff)], [0.2, 0.1, 0.2, 0, 1.68, 0, 0x38bdf8]]);
@@ -5085,6 +5144,43 @@
       BAWAAN.push({ id: 'sk-' + j + '-' + i, nama: nm, jenis: 'senjata', untuk: j, warna: c, kilau: c, harga: st.h || 0, langka: st.l, bos: !st.h, sk: i, atribut: a });
     });
   });
+  // ---------- 20 skin belati Assassin: 2 dijual di toko, 18 jatuh dari monster ----------
+  // warna elemen: [bilah, pendar, pelindung, gagang, permata]
+  var BLT_EL = {
+    suci: [0xfff2c0, 0xffcc66, 0x6a5420, 0x3a2c10, 0xfffbe0], api: [0xff7a2a, 0xff2a00, 0x3a1206, 0x2a0a04, 0xffd24a], es: [0x9fe8ff, 0x1a9fff, 0x0d2a44, 0x123a55, 0xcaf6ff],
+    petir: [0xfff37a, 0xffd400, 0x2a2408, 0x4a3a10, 0xffffff], bayangan: [0x7a4fc0, 0x8a2be2, 0x120a1e, 0x1e1030, 0xc06bff], darah: [0xff3a44, 0xb00010, 0x1a0508, 0x3a0a10, 0xff5566],
+    alam: [0x9dff72, 0x2ecc40, 0x142a0e, 0x1e3a14, 0xd6ff9a], hampa: [0x4a2f8a, 0x7a1fff, 0x050208, 0x0a0510, 0x9a3bff], emas: [0xffd35a, 0xffa000, 0x8a6a10, 0x5a3a10, 0xfff0a0],
+    pelangi: [0xff66cc, 0x66ffee, 0x2a1a3a, 0x3a2a4a, 0xffffff], laut: [0x3fd0e0, 0x0077aa, 0x0a2a33, 0x0e3a44, 0x9ff0ff], angin: [0xd6f2ff, 0x88ccff, 0x2a3a4a, 0x334455, 0xffffff],
+    kristal: [0xc0e8ff, 0x44aaff, 0x223344, 0x2a3a4a, 0xffffff], racun: [0xa8ff3a, 0x55cc00, 0x1a2a0a, 0x243a10, 0xdfff88], bintang: [0xffe8ff, 0xff88ff, 0x3a2a4a, 0x4a3a5a, 0xffffff]
+  };
+  // [nama, elemen, bentuk bilah, pelindung, pangkal, kelangkaan, atribut, harga (0 = hanya jatuh dari monster)]
+  var BELATI20 = [
+    ['Bilah Bayangan', 'bayangan', 'stiletto', 'disc', 'orb', 'langka', { dmg: 4, kec: 5, krit: 6 }],
+    ['Taring Mamba', 'racun', 'stiletto', 'bar', 'gem', 'langka', { dmg: 4, krit: 6 }, 150],
+    ['Kris Naga Api', 'api', 'kris', 'claw', 'gem', 'epik', { dmg: 9, krit: 6 }],
+    ['Karambit Roh', 'hampa', 'karambit', 'ring', 'orb', 'epik', { dmg: 6, krit: 8, hisap: 4 }],
+    ['Tanto Fajar', 'suci', 'tanto', 'disc', 'gem', 'epik', { dmg: 7, hp: 30 }, 320],
+    ['Dirk Samudra', 'laut', 'dirk', 'bar', 'orb', 'langka', { dmg: 4, hp: 25 }],
+    ['Kukri Petir', 'petir', 'kukri', 'spike', 'gem', 'epik', { dmg: 8, kec: 8 }],
+    ['Daun Es Abadi', 'es', 'leaf', 'crystal', 'gem', 'langka', { dmg: 5, hp: 20 }],
+    ['Kunai Bintang', 'bintang', 'kunai', 'disc', 'orb', 'langka', { dmg: 4, koin: 15 }],
+    ['Jambiya Darah', 'darah', 'jambiya', 'wing', 'spike', 'epik', { dmg: 7, hisap: 5 }],
+    ['Keluk Pelangi', 'pelangi', 'curved', 'ring', 'gem', 'epik', { dmg: 6, krit: 8, koin: 20 }],
+    ['Kait Angin', 'angin', 'hooked', 'bar', 'orb', 'langka', { dmg: 3, kec: 10 }],
+    ['Katar Kristal', 'kristal', 'katar', 'crystal', 'gem', 'langka', { dmg: 6, krit: 4 }],
+    ['Bowie Emas', 'emas', 'bowie', 'wing', 'orb', 'epik', { dmg: 8, koin: 25 }],
+    ['Dorong Void', 'hampa', 'push', 'claw', 'cube', 'legenda', { dmg: 13, krit: 8, hp: 30 }],
+    ['Bilah Alam', 'alam', 'leaf', 'claw', 'gem', 'langka', { dmg: 4, hp: 35 }],
+    ['Stiletto Neraka', 'api', 'stiletto', 'spike', 'gem', 'langka', { dmg: 6, krit: 5 }],
+    ['Keris Suci', 'suci', 'kris', 'wing', 'orb', 'legenda', { dmg: 11, hp: 60, hisap: 4 }],
+    ['Jarum Petir', 'petir', 'needle', 'disc', 'gem', 'legenda', { dmg: 10, krit: 18, kec: 8 }],
+    ['Bilah Kiamat', 'hampa', 'flame', 'crystal', 'spike', 'legenda', { dmg: 16, krit: 14, hisap: 3 }]
+  ];
+  BELATI20.forEach(function (d, i) {
+    var c = '#' + ('000000' + BLT_EL[d[1]][0].toString(16)).slice(-6);
+    BAWAAN.push({ id: 'blt20-' + i, nama: d[0], jenis: 'senjata', untuk: 'belati', warna: c, kilau: c, harga: d[7] || 0, langka: d[5], bos: !d[7], sk: i, atribut: d[6] });
+  });
+  function hanyaJatuh(b) { return b.untuk === 'belati' && b.sk >= 0 && b.bos; }
   var KAT = {}, DAFTAR = [];
   function wr6(v, d) { return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(v || '')) ? String(v) : d; }
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20) || 'x'; }
@@ -6930,7 +7026,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     var BIOM_TOKO = ['hutan', 'gurun', 'salju', 'rawa', 'gua', 'kastil', 'desa'];
     // stok khas bioma: berganti tiap 4 hari game; barang langka bobotnya kecil sehingga jarang muncul
     function stokBioma() {
-      var bm = biomDi(P.x, P.z), per = Math.floor(hariKe / 4), r = benih(hash2(BIOM_TOKO.indexOf(bm) + 11, per * 7 + 3)), pool = DAFTAR.filter(function (b) { return b.jenis !== 'ramuan' && cocokSenjata(b) && !punya(b.id); }), hasil = [], n = Math.min(6, pool.length), i, tot, x, k;
+      var bm = biomDi(P.x, P.z), per = Math.floor(hariKe / 4), r = benih(hash2(BIOM_TOKO.indexOf(bm) + 11, per * 7 + 3)), pool = DAFTAR.filter(function (b) { return b.jenis !== 'ramuan' && !hanyaJatuh(b) && cocokSenjata(b) && !punya(b.id); }), hasil = [], n = Math.min(6, pool.length), i, tot, x, k;
       for (k = 0; k < n; k++) {
         tot = 0; pool.forEach(function (b) { tot += LANGKA[b.langka].bobot; }); x = r() * tot;
         for (i = 0; i < pool.length; i++) { x -= LANGKA[pool[i].langka].bobot; if (x <= 0) break; }
