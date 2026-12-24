@@ -1,0 +1,28 @@
+name: Bantu gabung 46
+on:
+  push:
+    branches: [bantu-gabung-46]
+permissions:
+  contents: write
+jobs:
+  cek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Catat bagian bentrok
+        run: |
+          git config user.name "bantu-gabung"
+          git config user.email "actions@github.com"
+          F=app/src/main/assets/niko-game3d/niko-rpg.js
+          git checkout -B coba origin/monster-raksasa
+          git -c merge.conflictStyle=diff3 merge origin/main --no-commit --no-ff || true
+          awk '/^<<<<<<< /{p=1; print "=== baris " NR} p{print} /^>>>>>>> /{p=0}' "$F" > /tmp/konflik.txt
+          git merge --abort || true
+          git checkout -f bantu-gabung-46
+          mkdir -p .bantu
+          cp /tmp/konflik.txt .bantu/konflik.txt
+          git add .bantu
+          git commit -m "Catat bagian bentrok [skip ci]"
+          git push origin HEAD:bantu-gabung-46
