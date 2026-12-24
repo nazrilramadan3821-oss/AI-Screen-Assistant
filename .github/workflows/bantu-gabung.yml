@@ -26,3 +26,4 @@ jobs:
           git add .bantu
           git commit -m "Catat bagian bentrok [skip ci]"
           git push origin HEAD:bantu-gabung-46
+
