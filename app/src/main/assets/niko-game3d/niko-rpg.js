@@ -7672,7 +7672,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     if (!mabar) {
       var nama = el('input', '', 'padding:8px;border-radius:8px;border:0;text-align:center;width:200px'); nama.placeholder = 'Namamu'; nama.maxLength = 16; try { nama.value = localStorage.getItem('niko-rpg-nama') || ''; } catch (e) { }
       var kode = el('input', '', 'padding:8px;border-radius:8px;border:0;text-align:center;width:200px;text-transform:uppercase'); kode.placeholder = 'Kode ruangan (untuk gabung)'; kode.maxLength = 8;
-      function masuk(k, auto) { var n = (nama.value || '').trim() || 'Pemain'; try { localStorage.setItem('niko-rpg-nama', n); } catch (e) { } mabarSambung(k, n, auto); panelMabar('Menghubungkan...'); }
+      function masuk(k, auto) { var n = (nama.value || '').trim() || 'Pemain'; try { localStorage.setItem('niko-rpg-nama', n); } catch (e) { } mabarSambung(k, n, auto); panelMabar(); }
       var baris = el('div', '', 'display:flex;gap:8px;flex-wrap:wrap;justify-content:center');
       function kodeBaru() { var abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', k = ''; for (var i = 0; i < 5; i++) k += abc[Math.floor(Math.random() * abc.length)]; return k; }
       var b0 = tb('⚡ Main langsung', function () { masuk(kodeBaru(), true); }, 'background:#16a34a'); baris.appendChild(b0);
@@ -7705,15 +7705,28 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
         });
         tb('👦/👧 Ganti tubuh', function () { mintaKar((jk === 'cowok' ? 'cewek' : 'cowok') + '-' + kodeKar(mabar.kar[mabar.id])); }, 'font-size:12px;padding:6px 10px;background:#475569');
       }
-      if (!mabar.id) el('div', 'Menghubungkan...');
+      if (!mabar.id) {   // bar tunggu: berjalan sampai server menjawab, gagal otomatis setelah MABAR_TUNGGU detik
+        var teksT = el('div'), luar = el('div', '', 'width:240px;height:12px;border-radius:8px;background:#1e293b;overflow:hidden'), isiT = document.createElement('div');
+        isiT.style.cssText = 'height:100%;width:0;background:#22c55e'; luar.appendChild(isiT);
+        var mT = mabar, gerak = function () {
+          if (mabar !== mT || mT.id || !luar.isConnected) return;
+          var dtk = (Date.now() - mT.mulaiSambung) / 1000;
+          if (dtk >= MABAR_TUNGGU) { mabarTutup('Server tidak menjawab. Cek internetmu lalu coba lagi.'); return; }
+          isiT.style.width = (dtk / MABAR_TUNGGU * 100) + '%';
+          teksT.textContent = 'Menghubungkan... ' + Math.floor(dtk) + ' dtk (maksimal ' + MABAR_TUNGGU + ' dtk)';
+          setTimeout(gerak, 250);
+        };
+        gerak();
+      }
       else if (mabar.host && !mabar.jalan) tb('▶ MULAI (peta ' + PETA[petaAktif].nama + ')', mabarMulaiTuan, 'background:#16a34a');
       else if (!mabar.jalan) el('div', 'Menunggu tuan rumah memulai...', 'color:#94a3b8');
     }
     tb('✖ ' + (mabar ? 'Keluar ruangan' : 'Tutup'), function () { if (mabar) mabarTutup(''); else p.style.display = 'none'; }, 'background:#475569');
   }
+  var MABAR_TUNGGU = 20;
   function mabarSambung(kode, nama, otomatis) {
     var ws; try { ws = new WebSocket(SERVER_WS + '/api/ruang/' + kode + '?nama=' + encodeURIComponent(nama)); } catch (e) { panelMabar('Tidak bisa terhubung ke server.'); return; }
-    mabar = { ws: ws, kode: kode, nama: nama, id: 0, hostId: 0, host: false, pemain: {}, jalan: false, tKirim: 0, tSn: 0, tMisi: 0, tLog: 0, misiTeks: '', minta: {}, hantu: {}, logika: {}, kar: {}, rek: null, seed: 0, tSimpan: 0, karAwal: pilihKar, otomatis: !!otomatis };
+    mabar = { ws: ws, kode: kode, nama: nama, id: 0, hostId: 0, host: false, pemain: {}, jalan: false, tKirim: 0, tSn: 0, tMisi: 0, tLog: 0, misiTeks: '', minta: {}, hantu: {}, logika: {}, kar: {}, rek: null, seed: 0, tSimpan: 0, karAwal: pilihKar, otomatis: !!otomatis, mulaiSambung: Date.now() };
     var m = mabar, buka = false;
     ws.onopen = function () { buka = true; };
     ws.onmessage = function (ev) { if (mabar !== m) return; var d; try { d = JSON.parse(ev.data); } catch (e) { return; } if (d && typeof d.t === 'string') mabarPesan(d); };
