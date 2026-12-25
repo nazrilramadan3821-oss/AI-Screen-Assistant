@@ -3771,6 +3771,7 @@
       if (semua.some(function (o) { return o !== p && o !== q && baru.some(function (s) { return s.x0 < o.x + o.r + 3 && s.x1 > o.x - o.r - 3 && s.z0 < o.z + o.r + 3 && s.z1 > o.z - o.r - 3; }); })) continue;
       ruas.push.apply(ruas, baru);
     }
+    ruas.push.apply(ruas, ruteWilayah(rx, rz));
     return (JAL[k] = ruas);
   }
   function diJalan(x, z, lebih) {
@@ -3989,6 +3990,8 @@
     });
     (P.misi || []).forEach(function (m) { if (m.tujuan && m.maju < m.n) tanda(m.tujuan.x, m.tujuan.z, m.jenis === 'antar' ? '📦' : m.jenis === 'papan' ? '📜' : '🛡', 20); });
     if (P.kuburan) tanda(P.kuburan.x, P.kuburan.z, '⚰', 22);
+    var brK = Math.floor(rw / 4), bzK = Math.floor(rh / 4);   // kereta kuda di bioma sekitar
+    for (u = brK - 1; u <= brK + 1; u++) for (v = bzK - 1; v <= bzK + 1; v++) for (var ik = 0; ik < 4; ik++) { var pk = posisiKereta(u, v, ik, hariKe + jam / 24); if (pk && Math.abs(pk.x - P.x) <= jangkau && Math.abs(pk.z - P.z) <= jangkau) tanda(pk.x, pk.z, '🐴', petaBesar ? 14 : 17); }
     musuh.forEach(function (e) { if (e.t.bos && e.bosDunia == null && !e.mati) tanda(e.x, e.z, '💀', 22); });
     var bt = bosTerdekat(); if (bt) tanda(bt.x, bt.z, '💀', 22);   // yang terdekat selalu tampak (di tepi peta kalau jauh)
     for (var ib = 0; ib < BOS_BARU.length; ib++) { if (!bosSiap(ib)) continue; var tb_ = bosAktif[ib] || tempatBos(ib); if (Math.abs(tb_.x - P.x) <= jangkau && Math.abs(tb_.z - P.z) <= jangkau) tanda(tb_.x, tb_.z, '💀', petaBesar ? 14 : 20); }
@@ -7084,6 +7087,146 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     terapkanSetel();
   })();
   function jeda(ya) { if (!ya) { if (editTata) aturTata.tutup(); var ls = $('layar-setel'); if (ls) ls.classList.add('sembunyi'); } if (ya && status === 'MAIN') { status = 'JEDA'; tampil('dialog', false); tampil('layar-jeda', true); } else if (!ya && status === 'JEDA') { status = 'MAIN'; tampil('layar-jeda', false); terakhir = performance.now(); } }
+  // ---------- kereta kuda antar istana & pasukan patroli kerajaan ----------
+  // Tiap bioma punya 4 istana dan 4 kereta: satu istana satu kereta. Kereta singgah 10 hari game, lalu pindah
+  // bersama-sama ke istana berikutnya (perjalanan paling lama 3 hari). Posisinya dihitung dari hari & jam, jadi tidak perlu disimpan.
+  var SINGGAH = 10, JALAN_HARI = 3, LAJU_KERETA = 3.2, RUTE = {};   // perjalanan terjauh selesai dalam JALAN_HARI
+  // 20 jenis: [nama, warna kuda, warna surai, baju kusir, muatan, warna muatan, ukuran kuda]
+  var JENIS_KERETA = [
+    ['Petani', 0x6a4a2a, 0x2a1a0a, 0x6a4a2a, 'jerami', 0xc8a850, 0.85], ['Pedagang', 0x8a5a2a, 0x3a2010, 0x3a5a8a, 'tenda', 0xa03030, 0.85],
+    ['Bangsawan', 0xf0f0f0, 0xd0d0d0, 0x1a1a30, 'atap', 0x1a1a30, 0.95], ['Militer', 0x2a2a2a, 0x1a1a1a, 0x5a1a1a, 'tombak', 0x3a3a42, 0.9],
+    ['Pengembara', 0x8a5a3a, 0x1a1a1a, 0x803090, 'kerucut', 0x803090, 0.85], ['Sayuran', 0x9a9a9a, 0x4a4a4a, 0x4a6a3a, 'buah', 0xc84a2a, 0.85],
+    ['Pandai Besi', 0x5a3a1a, 0x1a0a00, 0x3a2818, 'tungku', 0xff6020, 0.9], ['Musafir', 0xc8a060, 0x8a6a3a, 0x8a7a5a, 'tenda', 0xc8b898, 0.88],
+    ['Kurir Kerajaan', 0x7a4a2a, 0x3a1a0a, 0xc02020, 'bendera', 0xc02020, 0.9], ['Kargo Berat', 0x4a3a2a, 0x2a1a0a, 0x4a3a2a, 'tong', 0x6a4a2a, 1.1],
+    ['Ikan', 0x7d8a96, 0x2f3a44, 0x2b6f8f, 'buah', 0x7fc4d8, 0.85], ['Anggur', 0x5c2e22, 0x1a0a0a, 0x6b1f4a, 'tong', 0x7a2448, 0.95],
+    ['Tabib', 0xe8ddc8, 0x9a8a6a, 0x2f8f5a, 'atap', 0xe8e8e8, 0.88], ['Wol', 0xa87848, 0x4a2a14, 0x8a6a9a, 'buah', 0xf4efe4, 0.85],
+    ['Harta Raja', 0x1c1c22, 0xd4af37, 0x8a1c1c, 'peti', 0xd4af37, 1.0], ['Penebang', 0x6e4628, 0x2a1608, 0x7a3b20, 'kayu', 0x8b5a2b, 1.05],
+    ['Pemahat Batu', 0x55555c, 0x25252a, 0x54606a, 'balok', 0x9a9a94, 1.1], ['Bunga', 0xd8b088, 0x7a4a2a, 0xd0608a, 'buah', 0xff8fab, 0.82],
+    ['Tembikar', 0x9a6238, 0x3a2010, 0xa0673c, 'tong', 0xc0653a, 0.85], ['Sirkus', 0xf4f0e8, 0xc04040, 0xd0a030, 'kerucut', 0xd03a3a, 0.9]
+  ];
+  function kotakM(g, w, h, d, wr, x, y, z) { var m = new THREE.Mesh(geoKotak, bahan(wr)); m.scale.set(w, h, d); m.position.set(x, y, z); g.add(m); return m; }
+  function silM(g, ra, rb, h, wr, x, y, z, seg) { var m = new THREE.Mesh(geo('kr' + ra + '_' + rb + '_' + h + '_' + (seg || 8), function () { return new THREE.CylinderGeometry(ra, rb, h, seg || 8); }), bahan(wr)); m.position.set(x, y, z); g.add(m); return m; }
+  function buatKereta(j) {
+    var J = JENIS_KERETA[j], luar = new THREE.Group(), g = new THREE.Group(), kaki = [], roda = [], b = J[6], i, s, m;
+    luar.add(g); g.position.z = 1.4;
+    var kuda = new THREE.Group(); g.add(kuda); kuda.scale.setScalar(b);
+    var K = function (w, h, d, wr, x, y, z) { return kotakM(kuda, w, h, d, wr, x, y, z); };
+    K(0.9, 0.85, 2.2, J[1], 0, 1.35, 0); K(0.95, 0.9, 0.7, J[1], 0, 1.4, 0.85);
+    m = silM(kuda, 0.28, 0.42, 1, J[1], 0, 2, 1.15); m.rotation.x = -0.55;
+    m = K(0.42, 0.45, 0.95, J[1], 0, 2.45, 1.75); m.rotation.x = 0.25; K(0.3, 0.28, 0.35, J[1], 0, 2.25, 2.15);
+    for (s = -1; s <= 1; s += 2) { K(0.1, 0.25, 0.1, J[1], s * 0.15, 2.75, 1.82); K(0.07, 0.07, 0.07, 0x000000, s * 0.22, 2.52, 1.95); }
+    m = K(0.1, 0.45, 0.7, J[2], 0, 2.45, 1.35); m.rotation.x = -0.55; m = K(0.16, 0.9, 0.16, J[2], 0, 1.4, -1.25); m.rotation.x = 0.5;
+    [[-0.35, 0.7], [0.35, 0.7], [-0.35, -0.75], [0.35, -0.75]].forEach(function (p, n) {
+      var k = new THREE.Group(); k.position.set(p[0], 1.1, p[1]); kotakM(k, 0.2, 1.05, 0.2, J[1], 0, -0.52, 0); kotakM(k, 0.22, 0.12, 0.24, 0x1a1a1a, 0, -1.1, 0); k.userData.fase = n === 1 || n === 2 ? Math.PI : 0; kuda.add(k); kaki.push(k);
+    });
+    // gerobak
+    var c = new THREE.Group(); c.position.z = -3.2; g.add(c);
+    var berat = J[4] === 'tong' || J[4] === 'balok' || J[4] === 'kayu', R = berat ? 0.8 : 0.65, W = berat ? 1.9 : 1.6, L = 2.8, H = 0.75, Y = R + 0.45, atas = Y + H, KAYU = 0x7a5a3a, TUA = 0x4a3018;
+    var C = function (w, h, d, wr, x, y, z) { return kotakM(c, w, h, d, wr, x, y, z); };
+    C(W, H, L, KAYU, 0, Y + H / 2, 0); C(W * 1.03, 0.1, L * 1.02, TUA, 0, atas, 0);
+    for (s = -1; s <= 1; s += 2) C(0.12, 0.12, 2.6, TUA, s * 0.5, Y + 0.15, L / 2 + 1.2);
+    [-0.9, 0.9].forEach(function (z) {
+      C(W + 0.5, 0.1, 0.1, 0x3a3a42, 0, R, z);
+      for (s = -1; s <= 1; s += 2) {
+        var r = new THREE.Group(); r.position.set(s * (W / 2 + 0.22), R, z);
+        var t = new THREE.Mesh(geo('ban' + R, function () { return new THREE.TorusGeometry(R - 0.06, 0.09, 5, 14); }), bahan(0x5a3a1a)); t.rotation.y = Math.PI / 2; r.add(t);
+        for (i = 0; i < 4; i++) { var jr = kotakM(r, 0.08, (R - 0.06) * 2, 0.08, 0x5a3a1a, 0, 0, 0); jr.rotation.x = i * Math.PI / 4; }
+        kotakM(r, 0.2, 0.22, 0.22, TUA, 0, 0, 0); c.add(r); roda.push(r);
+      }
+    });
+    // kusir
+    var kz = L / 2 - 0.4; C(0.5, 0.6, 0.35, J[3], 0, atas + 0.3, kz); C(0.34, 0.34, 0.34, 0xe6c4a0, 0, atas + 0.8, kz); C(0.5, 0.1, 0.5, TUA, 0, atas + 1.0, kz); C(0.3, 0.16, 0.3, TUA, 0, atas + 1.1, kz);
+    var w = J[5], mt = J[4];
+    if (mt === 'jerami' || mt === 'balok' || mt === 'peti') { for (i = 0; i < 4; i++) C(0.65, 0.45, 0.6, w, (i % 2) * 0.7 - 0.35, atas + 0.25, Math.floor(i / 2) * 0.7 - 0.9); if (mt === 'peti') C(0.5, 0.3, 0.5, 0xffe066, 0, atas + 0.6, -0.55); else C(0.6, 0.4, 0.6, w, 0, atas + 0.65, -0.55); }
+    else if (mt === 'tong') for (i = 0; i < 4; i++) { var bx = (i % 2) * 0.8 - 0.4, bz = Math.floor(i / 2) * 0.85 - 1; silM(c, 0.36, 0.36, 0.8, w, bx, atas + 0.4, bz); silM(c, 0.38, 0.38, 0.08, 0x3a3a42, bx, atas + 0.55, bz); }
+    else if (mt === 'kayu') for (i = 0; i < 5; i++) { m = silM(c, 0.22, 0.22, 2, w, (i % 3) * 0.48 - 0.48 + (i > 2 ? 0.24 : 0), atas + 0.22 + (i > 2 ? 0.38 : 0), -0.5); m.rotation.x = Math.PI / 2; }
+    else if (mt === 'buah') for (i = 0; i < 14; i++) C(0.3, 0.3, 0.3, i % 4 === 3 ? 0x4a8a3a : w, (i % 3) * 0.42 - 0.42, atas + 0.14 + (i % 5 === 0 ? 0.2 : 0), Math.floor(i / 3) * 0.36 - 1.15).rotation.y = i;
+    else if (mt === 'tenda') { m = new THREE.Mesh(geo('tenda', function () { return new THREE.CylinderGeometry(0.85, 0.85, 1.9, 10, 1, false, -Math.PI / 2, Math.PI); }), bahan(w)); m.rotation.x = -Math.PI / 2; m.position.set(0, atas, -0.45); c.add(m); }
+    else if (mt === 'atap') { for (s = -1; s <= 1; s += 2) { C(0.12, 0.9, 0.12, TUA, s * 0.7, atas + 0.45, 0.25); C(0.12, 0.9, 0.12, TUA, s * 0.7, atas + 0.45, -1.3); C(0.05, 0.6, 1.3, KAYU, s * 0.76, atas + 0.35, -0.55); } C(W * 1.08, 0.3, 2, w, 0, atas + 1.05, -0.55); C(W * 1.12, 0.08, 2.04, 0xd4af37, 0, atas + 0.88, -0.55); }
+    else if (mt === 'kerucut') { m = new THREE.Mesh(geo('atapK', function () { var q = new THREE.ConeGeometry(1.15, 1.1, 4); q.rotateY(Math.PI / 4); return q; }), bahan(w)); m.position.set(0, atas + 0.55, -0.55); c.add(m); C(0.1, 0.5, 0.1, 0xd4af37, 0, atas + 1.3, -0.55); }
+    else if (mt === 'tombak') { C(W, 0.6, 0.12, w, 0, atas + 0.25, -L / 2 + 0.1); for (i = 0; i < 5; i++) { C(0.07, 2.3, 0.07, TUA, i * 0.3 - 0.6, atas + 1.1, -0.6 - (i % 2) * 0.4); C(0.14, 0.3, 0.14, 0x8a8a95, i * 0.3 - 0.6, atas + 2.35, -0.6 - (i % 2) * 0.4); } }
+    else if (mt === 'tungku') { C(0.6, 0.35, 0.3, 0x3a3a42, -0.4, atas + 0.2, -0.6); C(0.75, 0.12, 0.4, 0x3a3a42, -0.4, atas + 0.45, -0.6); C(0.7, 0.8, 0.7, TUA, 0.4, atas + 0.4, -0.6); m = new THREE.Mesh(geoKotak, bahan(w, true)); m.scale.set(0.55, 0.15, 0.55); m.position.set(0.4, atas + 0.86, -0.6); c.add(m); }
+    else { C(0.5, 0.4, 0.7, TUA, 0, atas + 0.2, -0.9); C(0.5, 0.4, 0.7, TUA, 0, atas + 0.2, 0); C(0.08, 2.4, 0.08, TUA, -0.65, atas + 1.2, -1.2); C(0.05, 0.5, 0.85, w, -0.65, atas + 2.1, -0.77); }
+    return { akar: luar, kaki: kaki, roda: roda };
+  }
+  function buatPrajurit(peran) {   // 0 komandan, 1 pembawa panji, lainnya tombak & perisai
+    var g = new THREE.Group(), kaki = [], seragam = peran === 0 ? 0x1a1a30 : 0x8a2020, s;
+    for (s = -1; s <= 1; s += 2) { var k = new THREE.Group(); k.position.set(s * 0.14, 0.8, 0); kotakM(k, 0.2, 0.8, 0.2, seragam, 0, -0.4, 0); kotakM(k, 0.22, 0.16, 0.3, 0x3a2818, 0, -0.74, 0.05); g.add(k); kaki.push(k); kotakM(g, 0.15, 0.65, 0.15, seragam, s * 0.37, 1.15, 0); }
+    kotakM(g, 0.55, 0.7, 0.35, seragam, 0, 1.15, 0); kotakM(g, 0.58, 0.42, 0.39, 0x9a9aa5, 0, 1.27, 0); kotakM(g, 0.36, 0.34, 0.34, 0xe6c4a0, 0, 1.68, 0); kotakM(g, 0.44, 0.2, 0.42, 0x8a8a95, 0, 1.93, 0);
+    if (peran === 0) { kotakM(g, 0.7, 1.15, 0.06, 0xc02020, 0, 0.98, -0.24); kotakM(g, 0.14, 0.34, 0.14, 0xd4af37, 0, 2.18, 0); for (s = -1; s <= 1; s += 2) kotakM(g, 0.22, 0.18, 0.3, 0xd4af37, s * 0.4, 1.5, 0); }
+    if (peran === 1) { kotakM(g, 0.08, 3.8, 0.08, 0x4a3018, 0.5, 2.1, 0); kotakM(g, 0.05, 0.85, 1.2, 0xc8a020, 0.5, 3.45, -0.64); kotakM(g, 0.07, 0.35, 0.35, 0x8a2020, 0.5, 3.45, -0.64); }
+    else { kotakM(g, 0.06, 2.5, 0.06, 0x4a3018, 0.5, 1.6, 0); kotakM(g, 0.14, 0.32, 0.14, 0x9a9aa5, 0.5, 2.98, 0); kotakM(g, 0.08, 0.75, 0.6, 0x8a2020, -0.5, 1.15, 0.1); kotakM(g, 0.1, 0.2, 0.2, 0xd4af37, -0.54, 1.15, 0.1); }
+    return { akar: g, kaki: kaki };
+  }
+  function istanaBioma(br, bz) {
+    var l = [], i, j;
+    for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) isiWilayah(br * 4 + i, bz * 4 + j).forEach(function (q) { if (q.jenis === 'kerajaan' || q.jenis === 'kastil') l.push(q); });
+    var mx = 0, mz = 0; l.forEach(function (q) { mx += q.x / l.length; mz += q.z / l.length; });
+    return l.sort(function (a, b) { return Math.atan2(a.z - mz, a.x - mx) - Math.atan2(b.z - mz, b.x - mx); });
+  }
+  function ruteBioma(br, bz) {   // jalan melingkar antar 4 istana; lewat tepi petak supaya tidak menembus pemukiman
+    var k = dunSeed + ':' + br + ',' + bz; if (RUTE[k]) return RUTE[k];
+    var ist = istanaBioma(br, bz), ruas = ist.map(function (A, n) {
+      var B = ist[(n + 1) % ist.length], za = A.z + A.r + 8, zb = B.z + B.r + 8, kol = (WP * wilDari(A.cx) - 14) * UC + 40, baris = (WP * (wilDari(B.cz) + 1) - 14) * UC + 40;
+      var p = [[A.x, za], [kol, za], [kol, baris], [B.x, baris], [B.x, zb]], seg = [], total = 0, i;
+      for (i = 1; i < p.length; i++) { var pj = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); seg.push({ a: p[i - 1], b: p[i], pj: pj, x0: Math.min(p[i - 1][0], p[i][0]), x1: Math.max(p[i - 1][0], p[i][0]), z0: Math.min(p[i - 1][1], p[i][1]), z1: Math.max(p[i - 1][1], p[i][1]) }); total += pj; }
+      return { seg: seg, total: total };
+    });
+    return (RUTE[k] = { istana: ist, ruas: ruas, acak: br === 0 && bz === 0 ? 0 : hash2(br * 31 + 3, bz * 37 + 11) });
+  }
+  function ruteWilayah(rx, rz) {   // potongan jalan kereta yang melewati petak (rx, rz)
+    var br = Math.floor(rx / 4), bz = Math.floor(rz / 4), hasil = [], i, j, L = WP * UC, x0 = (WP * rx - 14) * UC - UC, z0 = (WP * rz - 14) * UC - UC;
+    for (i = br - 1; i <= br + 1; i++) for (j = bz - 1; j <= bz + 1; j++) ruteBioma(i, j).ruas.forEach(function (r) { r.seg.forEach(function (s) { if (s.x1 >= x0 && s.x0 <= x0 + L + UC && s.z1 >= z0 && s.z0 <= z0 + L + UC) hasil.push(s); }); });
+    return hasil;
+  }
+  function posisiKereta(br, bz, i, T) {
+    var R = ruteBioma(br, bz), n = R.istana.length; if (!n) return null;
+    var putar = SINGGAH + JALAN_HARI, t = T - 0.34 + R.acak % putar, ke = Math.floor(t / putar), sisa = t - ke * putar;
+    var asal = (((i + ke) % n) + n) % n, tuju = (asal + 1) % n, jenisK = ((R.acak % 20) + i * 5) % 20;
+    var r = R.ruas[asal], d = sisa * DETIK_HARI * LAJU_KERETA;   // laju tetap; yang sampai lebih dulu menunggu di istana
+    if (d >= r.total) { var B = R.istana[tuju]; return { x: B.x + 10, z: B.z + B.r + 17, arah: -Math.PI / 2, jalan: false, jenis: jenisK, di: B, lagi: putar - sisa }; }
+    var k = 0; while (k < r.seg.length - 1 && d > r.seg[k].pj) d -= r.seg[k++].pj;
+    var s = r.seg[k], f = s.pj ? Math.min(1, d / s.pj) : 0;
+    return { x: s.a[0] + (s.b[0] - s.a[0]) * f, z: s.a[1] + (s.b[1] - s.a[1]) * f, arah: Math.atan2(s.b[0] - s.a[0], s.b[1] - s.a[1]), jalan: true, jenis: jenisK, di: R.istana[tuju] };
+  }
+  var KERETA = (function () {
+    var ada = {}, waktuK = 0;
+    function keliling(q, d) {   // titik di jalur persegi mengelilingi istana
+      var h = q.r + 11, s = h * 2, u = ((d % (4 * s)) + 4 * s) % (4 * s);
+      if (u < s) return [q.x - h + u, q.z + h, Math.PI / 2];
+      if (u < 2 * s) return [q.x + h, q.z + h - (u - s), Math.PI];
+      if (u < 3 * s) return [q.x + h - (u - 2 * s), q.z - h, -Math.PI / 2];
+      return [q.x - h, q.z - h + (u - 3 * s), 0];
+    }
+    return function (dt) {
+      waktuK += dt;
+      var luar = !!P && !dg && biomDi(P.x, P.z) !== 'gua', batas = 150 * GRAFIK[grafik].jauh, pakai = {}, k;
+      if (luar) {
+        var br = Math.floor(wilDari(chunkDari(P.x)) / 4), bz = Math.floor(wilDari(chunkDari(P.z)) / 4), T = hariKe + jam / 24, a, b;
+        for (a = br - 1; a <= br + 1; a++) for (b = bz - 1; b <= bz + 1; b++) {
+          var R = ruteBioma(a, b);
+          R.istana.forEach(function (q, i) {
+            var p = posisiKereta(a, b, i, T), kk = 'k' + a + ',' + b + ',' + i;
+            if (p && Math.hypot(p.x - P.x, p.z - P.z) < batas) {
+              var o = ada[kk] || (ada[kk] = buatKereta(p.jenis)); if (!o.akar.parent) scene.add(o.akar); pakai[kk] = 1;
+              o.akar.position.set(p.x, tinggiDi(p.x, p.z), p.z); o.akar.rotation.y = p.arah;
+              o.kaki.forEach(function (g) { g.rotation.x = p.jalan ? Math.sin(waktuK * 8 + g.userData.fase) * 0.38 : 0; });
+              if (p.jalan) o.roda.forEach(function (g) { g.rotation.x = waktuK * 5; });
+            }
+            if (Math.hypot(q.x - P.x, q.z - P.z) < batas + q.r) for (var n = 0; n < 6; n++) {
+              var jalur = keliling(q, waktuK * 2.2 - Math.floor(n / 2) * 1.8), sisi = n % 2 ? 0.75 : -0.75, px = jalur[0] + Math.cos(jalur[2]) * sisi, pz = jalur[1] - Math.sin(jalur[2]) * sisi;
+              if (Math.hypot(px - P.x, pz - P.z) > batas) continue;
+              var kp = 'p' + a + ',' + b + ',' + i + ',' + n, s = ada[kp] || (ada[kp] = buatPrajurit(n)); if (!s.akar.parent) scene.add(s.akar); pakai[kp] = 1;
+              s.akar.position.set(px, tinggiDi(px, pz), pz); s.akar.rotation.y = jalur[2];
+              s.kaki.forEach(function (g, m) { g.rotation.x = Math.sin(waktuK * 7 + m * Math.PI) * 0.45; });
+            }
+          });
+        }
+      }
+      for (k in ada) if (!pakai[k]) { scene.remove(ada[k].akar); delete ada[k]; }
+    };
+  })();
+
   // ---------- suasana grafik: awan kotak bergerak, bayangan asli, rumput dan bunga ----------
   var VIS = (function () {
     var acakV = function (n) { var v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -7170,7 +7313,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     var dt = Math.min(0.05, (now - terakhir) / 1000); terakhir = now;
     if (status === 'MAIN') perbarui(dt);
     else if (status === 'JUDUL') { kamera.yaw += dt * 0.3; if (P) { camera.position.set(P.x + Math.sin(kamera.yaw) * 11, 5, P.z + Math.cos(kamera.yaw) * 11); camera.lookAt(P.x, 1.5, P.z); } }
-    VIS(dt);
+    KERETA(dt); VIS(dt);
     renderer.render(scene, camera);
   }
 
