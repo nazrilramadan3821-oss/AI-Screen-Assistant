@@ -7198,7 +7198,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       }
       kiri.appendChild(el('div', 'ps', pesan));
       kanan.appendChild(el('div', 'judul2', 'Isi tas ' + P.tas.length + '/' + TAS_MAKS));
-      var gr = el('div', 'kt'); P.tas.forEach(function (x) { var b = KAT[x.id]; if (b) gr.appendChild(kartu(b, x.jml, pilihT && pilihT.id === x.id, function () { pilihT = { id: x.id }; pesan = ''; yakinBuang = null; gambarTas(); })); });
+      var gr = el('div', 'kt'); P.tas.slice().sort(function (p, q) { var u = KAT[p.id], v = KAT[q.id]; return (u && !cocokSenjata(u) ? 1 : 0) - (v && !cocokSenjata(v) ? 1 : 0); }).forEach(function (x) { var b = KAT[x.id]; if (b) { var kt = kartu(b, x.jml, pilihT && pilihT.id === x.id, function () { pilihT = { id: x.id }; pesan = ''; yakinBuang = null; gambarTas(); }); if (!cocokSenjata(b)) { kt.style.opacity = '.45'; kt.appendChild(el('em', null, '🔒')); } gr.appendChild(kt); } });
       for (var k = P.tas.length; k < TAS_MAKS; k++) gr.appendChild(el('div', 'kosong')); kanan.appendChild(gr);
       perbaruiHud();
     }
@@ -7513,7 +7513,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   // ----- pesan -----
   function tambahPemain(id, nama) { if (!mabar || id === mabar.id) return; if (!mabar.pemain[id]) mabar.pemain[id] = { id: id, nama: String(nama || 'Pemain').slice(0, 16), x: 0, z: 0, tx: 0, tz: 0, ty: 0, th: 0, m: null, bar: null, jalan: false }; }
   // ----- ruangan tersimpan: peta dan progres semua pemain disimpan di HP pembuat kode -----
-  var K_RUANG = 'niko-rpg-ruang', MAKS_RUANG = 5;
+  var K_RUANG = 'niko-rpg-ruang', MAKS_RUANG = 8;
   function daftarRuang() { try { var v = JSON.parse(localStorage.getItem(K_RUANG) || '[]'); return Array.isArray(v) ? v.filter(function (r) { return r && /^[A-Z0-9]{4,8}$/.test(r.kode) && r.pemain; }) : []; } catch (e) { return []; } }
   function muatRuang(kode) { return daftarRuang().filter(function (r) { return r.kode === kode; })[0] || null; }
   function tulisRuang(rek) { rek.waktu = Date.now(); try { localStorage.setItem(K_RUANG, JSON.stringify([rek].concat(daftarRuang().filter(function (r) { return r.kode !== rek.kode; })).slice(0, MAKS_RUANG))); } catch (e) { } }
@@ -7526,11 +7526,11 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   function dataMabar() { return { kar: karAktif, lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpD: P.hpD, dmgD: P.dmgD, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, alok: P.alok }; }
   function catatPemain(id, d) {
     if (!mabar.rek || !d || !(d.lv > 0) || JSON.stringify(d).length > 4000) return;
-    mabar.rek.pemain[kunciPemain(id)] = d;
+    var kp = kunciPemain(id); mabar.rek.pemain[kp] = d; if (mabar.host) siar({ t: 'rek', k: kp, d: d });
   }
   function simpanMabar() {
     if (!mabar || !mabar.jalan || !P) return;
-    if (!mabar.host) { kirimKe(mabar.hostId, { t: 'simpan', d: dataMabar() }); return; }
+    if (!mabar.host) { kirimKe(mabar.hostId, { t: 'simpan', d: dataMabar() }); if (mabar.rek) { mabar.rek.pemain[kunciPemain(mabar.id)] = dataMabar(); tulisRuang(mabar.rek); } return; }
     if (mabar.rek) { catatPemain(mabar.id, dataMabar()); tulisRuang(mabar.rek); }
   }
   // ----- satu kelas hanya untuk satu orang (tuan rumah yang memutuskan) -----
@@ -7553,12 +7553,13 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       case 'penuh': mabarTutup('Ruangan penuh (maksimal 4 pemain).'); return;
       case 'hai': mabar.id = d.id; mabar.hostId = d.host; mabar.host = d.id === d.host; (d.daftar || []).forEach(function (q) { tambahPemain(q.id, q.nama); });
         if (mabar.host) { mabar.rek = muatRuang(mabar.kode); if (mabar.rek && PETA[mabar.rek.peta]) petaAktif = mabar.rek.peta; aturKar(mabar.id, karAktif); } else mintaKar(karAktif);
-        panelMabar(); return;
+        panelMabar(); if (mabar.host && mabar.otomatis) { mabar.otomatis = false; mabarMulaiTuan(); } return;
       case 'masuk': tambahPemain(d.id, d.nama); mabar.hostId = d.host; panelMabar(); return;
       case 'keluar':
         if (d.id === mabar.hostId && !mabar.host) { mabarTutup('Tuan rumah keluar, ruangan ditutup.'); return; }
         r = mabar.pemain[d.id]; if (r) { avatarLepas(r); delete mabar.pemain[d.id]; } if (mabar.host) { delete mabar.kar[d.id]; siar({ t: 'kar', m: mabar.kar }); } panelMabar(); return;
-      case 'mulai': if (dariHost && !mabar.host) { terapkanKar(d.k); mulaiMabar(d.seed, d.peta, d.sv); } return;
+      case 'mulai': if (dariHost && !mabar.host) { terapkanKar(d.k); mabar.rek = muatRuang(mabar.kode) || { kode: mabar.kode, pemain: {} }; mabar.rek.seed = d.seed | 0; mabar.rek.peta = PETA[d.peta] ? d.peta : DASAR_PETA; mabar.rek.tamu = true; if (d.sv && d.sv.lv > 0) mabar.rek.pemain[kunciPemain(mabar.id)] = d.sv; tulisRuang(mabar.rek); mulaiMabar(d.seed, d.peta, d.sv); } return;
+      case 'rek': if (dariHost && !mabar.host && mabar.rek && typeof d.k === 'string' && d.k.length < 40 && d.d && d.d.lv > 0 && JSON.stringify(d.d).length <= 4000) mabar.rek.pemain[d.k] = d.d; return;
       case 'kar': if (dariHost && !mabar.host && d.m) { mabar.kar = d.m; if (!mabar.jalan && mabar.kar[mabar.id]) terapkanKar(mabar.kar[mabar.id]); panelMabar(); } return;
       case 'pilih': if (mabar.host && mabar.pemain[d.dari]) { if (aturKar(d.dari, d.k) && mabar.jalan) kirimMulai(d.dari); } return;
       case 'simpan': if (tuan() && mabar.jalan && mabar.pemain[d.dari]) catatPemain(d.dari, d.d); return;
@@ -7647,7 +7648,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   function mabarMulaiTuan() {
     if (!tuan_lobi()) return;
     var rek = mabar.rek || { kode: mabar.kode, seed: (Math.random() * 1e9) | 0, peta: petaAktif, pemain: {} };
-    mabar.rek = rek; mabar.seed = rek.seed; petaAktif = PETA[rek.peta] ? rek.peta : petaAktif; rek.peta = petaAktif;
+    mabar.rek = rek; mabar.seed = rek.seed; petaAktif = PETA[rek.peta] ? rek.peta : petaAktif; rek.peta = petaAktif; rek.tamu = false;
     for (var k in mabar.pemain) if (mabar.kar[k]) kirimMulai(+k);
     mulaiMabar(mabar.seed, petaAktif, rek.pemain[kunciPemain(mabar.id)]); tulisRuang(rek);
   }
@@ -7668,14 +7669,22 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     if (!mabar) {
       var nama = el('input', '', 'padding:8px;border-radius:8px;border:0;text-align:center;width:200px'); nama.placeholder = 'Namamu'; nama.maxLength = 16; try { nama.value = localStorage.getItem('niko-rpg-nama') || ''; } catch (e) { }
       var kode = el('input', '', 'padding:8px;border-radius:8px;border:0;text-align:center;width:200px;text-transform:uppercase'); kode.placeholder = 'Kode ruangan (untuk gabung)'; kode.maxLength = 8;
-      function masuk(k) { var n = (nama.value || '').trim() || 'Pemain'; try { localStorage.setItem('niko-rpg-nama', n); } catch (e) { } mabarSambung(k, n); panelMabar('Menghubungkan...'); }
+      function masuk(k, auto) { var n = (nama.value || '').trim() || 'Pemain'; try { localStorage.setItem('niko-rpg-nama', n); } catch (e) { } mabarSambung(k, n, auto); panelMabar('Menghubungkan...'); }
       var baris = el('div', '', 'display:flex;gap:8px;flex-wrap:wrap;justify-content:center');
-      var b1 = tb('➕ Buat ruangan', function () { var abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', k = ''; for (var i = 0; i < 5; i++) k += abc[Math.floor(Math.random() * abc.length)]; masuk(k); }); baris.appendChild(b1);
+      function kodeBaru() { var abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', k = ''; for (var i = 0; i < 5; i++) k += abc[Math.floor(Math.random() * abc.length)]; return k; }
+      var b0 = tb('⚡ Main langsung', function () { masuk(kodeBaru(), true); }, 'background:#16a34a'); baris.appendChild(b0);
+      var b1 = tb('➕ Buat ruangan', function () { masuk(kodeBaru()); }); baris.appendChild(b1);
       var b2 = tb('🔑 Gabung', function () { var k = (kode.value || '').trim().toUpperCase(); if (!/^[A-Z0-9]{4,8}$/.test(k)) { panelMabar('Isi kode ruangan 4 sampai 8 huruf atau angka.'); return; } masuk(k); }); baris.appendChild(b2);
-      daftarRuang().slice(0, 3).forEach(function (r) {
-        tb('💾 Lanjutkan ruangan ' + r.kode + ' (' + (PETA[r.peta] ? PETA[r.peta].nama : '?') + ', ' + Object.keys(r.pemain).length + ' pemain)', function () { masuk(r.kode); }, 'background:#b45309;font-size:13px');
-      });
-      el('div', 'Butuh internet. Satu ruangan maksimal 4 pemain. Skor mabar tidak masuk papan skor.', 'font-size:12px;color:#94a3b8;max-width:280px');
+      var his = daftarRuang();
+      if (his.length) {
+        el('div', '🗺️ Histori map (tersimpan di HP ini, masuk lagi tanpa kode)', 'font-size:13px;font-weight:bold;color:#ffd166;margin-top:6px');
+        his.slice(0, MAKS_RUANG).forEach(function (r) {
+          var bt = r.waktu ? new Date(r.waktu) : null, tgl = bt ? bt.getDate() + '/' + (bt.getMonth() + 1) + ' ' + ('0' + bt.getHours()).slice(-2) + ':' + ('0' + bt.getMinutes()).slice(-2) : '';
+          var ps = Object.keys(r.pemain), lvMax = 0; ps.forEach(function (q) { lvMax = Math.max(lvMax, (r.pemain[q] || {}).lv || 0); });
+          tb('▶ ' + (PETA[r.peta] ? PETA[r.peta].nama : 'Map') + ' • ' + r.kode + '\n' + ps.length + ' pemain • Lv ' + lvMax + (tgl ? ' • ' + tgl : '') + (r.tamu ? ' • ikut' : ' • milikmu'), function () { masuk(r.kode, true); }, 'background:#b45309;font-size:12px;white-space:pre-line;min-width:230px');
+        });
+      }
+      el('div', 'Butuh internet. Map dan progresmu tersimpan di HP semua pemain; kalau tuan rumah pergi, siapa pun yang masuk lagi bisa melanjutkan map yang sama. Satu ruangan maksimal 4 pemain. Skor mabar tidak masuk papan skor.', 'font-size:12px;color:#94a3b8;max-width:280px');
     } else {
       el('div', 'Kode ruangan: ' + mabar.kode, 'font-size:22px;font-weight:bold;letter-spacing:3px;color:#ffd166');
       el('div', 'Bagikan kode ini ke temanmu.', 'font-size:12px;color:#94a3b8');
@@ -7699,9 +7708,9 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     }
     tb('✖ ' + (mabar ? 'Keluar ruangan' : 'Tutup'), function () { if (mabar) mabarTutup(''); else p.style.display = 'none'; }, 'background:#475569');
   }
-  function mabarSambung(kode, nama) {
+  function mabarSambung(kode, nama, otomatis) {
     var ws; try { ws = new WebSocket(SERVER_WS + '/api/ruang/' + kode + '?nama=' + encodeURIComponent(nama)); } catch (e) { panelMabar('Tidak bisa terhubung ke server.'); return; }
-    mabar = { ws: ws, kode: kode, nama: nama, id: 0, hostId: 0, host: false, pemain: {}, jalan: false, tKirim: 0, tSn: 0, tMisi: 0, tLog: 0, misiTeks: '', minta: {}, hantu: {}, logika: {}, kar: {}, rek: null, seed: 0, tSimpan: 0, karAwal: pilihKar };
+    mabar = { ws: ws, kode: kode, nama: nama, id: 0, hostId: 0, host: false, pemain: {}, jalan: false, tKirim: 0, tSn: 0, tMisi: 0, tLog: 0, misiTeks: '', minta: {}, hantu: {}, logika: {}, kar: {}, rek: null, seed: 0, tSimpan: 0, karAwal: pilihKar, otomatis: !!otomatis };
     var m = mabar, buka = false;
     ws.onopen = function () { buka = true; };
     ws.onmessage = function (ev) { if (mabar !== m) return; var d; try { d = JSON.parse(ev.data); } catch (e) { return; } if (d && typeof d.t === 'string') mabarPesan(d); };
