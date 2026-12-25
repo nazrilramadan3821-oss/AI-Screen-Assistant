@@ -1,6 +1,7 @@
 name: Uji templat APK game
 on:
-  workflow_dispatch:
+  push:
+    branches: [apk-game]
 jobs:
   uji:
     runs-on: ubuntu-latest
