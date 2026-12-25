@@ -3322,10 +3322,13 @@
     var r = null;
     if (Math.max(Math.abs(cx), Math.abs(cz)) > 1 && !pemukimanChunk(cx, cz)) {
       var h = hash2(cx * 11 + 3, cz * 17 + 7) % 1000;
-      if (h < 200) {
+      if (h < 300) {
         // goa bos diberi jarak: kalau dua calon goa berdekatan (selisih <= 2 chunk), hanya satu yang jadi goa, sisanya sarang
         var goa = h < 70, a, b, hn;
         for (a = -2; goa && a <= 2; a++) for (b = -2; goa && b <= 2; b++) { if (!a && !b) continue; hn = hash2((cx + a) * 11 + 3, (cz + b) * 17 + 7) % 1000; if (hn < h || (hn === h && (a < 0 || (a === 0 && b < 0)))) goa = false; }
+        var sisa = !goa;
+        for (a = -1; sisa && a <= 1; a++) for (b = -1; sisa && b <= 1; b++) { if (!a && !b) continue; hn = hash2((cx + a) * 11 + 3, (cz + b) * 17 + 7) % 1000; if (hn < h || (hn === h && (a < 0 || (a === 0 && b < 0)))) sisa = false; }
+        if (!goa && !sisa) return (SARANG[k] = null);
         var jn = goa ? 'goa' : 'sarang', h2 = hash2(cx * 19 + 5, cz * 23 + 11), x = cx * UC + ((h2 % 15) - 7), z = cz * UC + (((h2 >>> 8) % 15) - 7);
         r = { jenis: jn, x: x, z: z, r: jn === 'goa' ? 10 : 7, idx: (h2 >>> 16) % 10, key: cx + ',' + cz, cx: cx, cz: cz, k: (h2 >>> 4) % 4, h: tinggiDasar(x, z), n: 5 + (h2 >>> 12) % 3, leash: jn === 'goa' ? 24 : 20 };
         if (pemukimanDi(cx, cz).some(function (q) { return Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) < q.r + r.r + 4; })) r = null;
@@ -3859,7 +3862,7 @@
     if (tamu() || waktu < (sarangPulih[si.key] || -1e9) + 180) return;
     var daftar = g.userData.musuh, i, a, r, e;
     if (si.jenis === 'sarang') {
-      for (i = 0; i < si.n; i++) { a = i / si.n * 6.283 + rnd(0, 1); r = rnd(1.5, 4.5); e = lahirkan(monSarang(si, bm), si.x + Math.cos(a) * r, si.z + Math.sin(a) * r, false, false, { sarang: si }); daftar.push(e); }
+      for (i = 0; i < si.n; i++) { a = i / si.n * 6.283 + rnd(0, 0.5); r = rnd(3.5, 6.5); e = lahirkan(monSarang(si, bm), si.x + Math.cos(a) * r, si.z + Math.sin(a) * r, false, false, { sarang: si }); daftar.push(e); }
     }
   }
   function buangChunk(g) {
@@ -4249,7 +4252,7 @@
     for (u = brK - 1; u <= brK + 1; u++) for (v = bzK - 1; v <= bzK + 1; v++) for (var ik = 0; ik < 4; ik++) { var pk = posisiKereta(u, v, ik, hariKe + jam / 24); if (pk && Math.abs(pk.x - P.x) <= jangkau && Math.abs(pk.z - P.z) <= jangkau) tanda(pk.x, pk.z, '🐴', petaBesar ? 14 : 17); }
     musuh.forEach(function (e) { if (e.t.bos && e.bosDunia == null && !e.mati) tanda(e.x, e.z, '💀', 22); });
     var bt = bosTerdekat(); if (bt) tanda(bt.x, bt.z, '💀', 22);   // yang terdekat selalu tampak (di tepi peta kalau jauh)
-    for (var ib = 0; ib < BOS_BARU.length; ib++) { if (!bosSiap(ib)) continue; var tb_ = bosAktif[ib] || tempatBos(ib); if (Math.abs(tb_.x - P.x) <= jangkau && Math.abs(tb_.z - P.z) <= jangkau) tanda(tb_.x, tb_.z, '💀', petaBesar ? 14 : 20); }
+    bosSekitar(P.x, P.z, Math.ceil(jangkau / PETAK_BOS), function (q) { if (!bosSiap(q.kunci)) return; var t_ = bosAktif[q.kunci] || q; if (Math.abs(t_.x - P.x) <= jangkau && Math.abs(t_.z - P.z) <= jangkau) tanda(t_.x, t_.z, '💀', petaBesar ? 13 : 20); });
     if (petaBesar) { c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(0, N - 22, N, 22); c.fillStyle = '#fff'; c.font = '11px sans-serif'; c.textAlign = 'center'; c.fillText('Ketuk lingkaran biru = teleport (' + BIAYA_TP + ' koin)', tengah, N - 11); }
     c.save(); c.translate(tengah, tengah); c.rotate(-P.hadap); c.fillStyle = '#ef4444'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -12); c.lineTo(8, 9); c.lineTo(-8, 9); c.closePath(); c.stroke(); c.fill(); c.restore();
   }
@@ -4734,7 +4737,7 @@
     for (n = 0; n < 40; n++) {
       var a = d.a + n * 0.17, r = d.r + n * 4; x = Math.cos(a) * r; z = Math.sin(a) * r;
       if (pemukimanDi(chunkDari(x), chunkDari(z)).some(function (q) { return Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) < q.r + 26; })) continue;
-      if (BOS_BARU.some(function (b, j) { var q = tempatBos(j); return jarak(q.x, q.z, x, z) < 55; })) continue;
+      var qb = tempatBos(petakBos(x) + ',' + petakBos(z)); if (qb && jarak(qb.x, qb.z, x, z) < 55) continue;
       break;
     }
     return (posSamar[i] = { x: x, z: z });
@@ -6152,7 +6155,11 @@
   }
   function munculMusuh(bos) {
     var a, r, x, z, t; if (tamu()) return null; if (dg) return dgPanggil();
-    var pc = pusatSpawn(); a = rng() * 6.283; r = rnd(20, 34); x = pc.x + Math.cos(a) * r; z = pc.z + Math.sin(a) * r;
+    var pc = pusatSpawn(), coba;
+    for (coba = 0; coba < 8; coba++) {   // monster liar muncul renggang: jaga jarak dari monster lain
+      a = rng() * 6.283; r = rnd(22, 46); x = pc.x + Math.cos(a) * r; z = pc.z + Math.sin(a) * r;
+      if (musuh.every(function (q) { return q.mati || jarak(q.x, q.z, x, z) >= 11; })) break;
+    }
     if (bos) t = bosTahap(); else t = pilihTipe(biomDi(x, z), x, z);
     var elit = !bos && (t.elit || (kill >= 2 && rng() < 0.12));
     if (elit) { t = { nama: 'Elit ' + t.nama, warna: t.warna, hp: t.hp * 2, serangan: t.serangan * 1.3, kecepatan: t.kecepatan * 1.05, ukuran: t.ukuran * 1.3, bentuk: t.bentuk, serang: t.serang, bos: false, elit: true, hias: t.hias, mini: t.mini, model: t.model, rank: t.rank }; }
@@ -6840,27 +6847,35 @@
       }
     }
   }
-  // ---------- bos dunia: semua bos ada sekaligus, masing-masing punya tempat sendiri yang berjauhan ----------
-  var bosAktif = {}, bosPulih = {}, bosSisa = {}, posBos = [], posBenih = null, urutBos = null;
-  function tempatBos(i) {
-    if (posBenih !== dunSeed) { posBos = []; posBenih = dunSeed; }
-    if (posBos[i]) return posBos[i];
-    if (BOS_BARU[i].voxel === 'hidra') {   // Hydra hanya bersarang di bioma rawa; tanpa rawa di dunia ini ia tidak muncul
-      var rr, n, k2, hx, hz;   // cari titik rawa yang paling dekat dari awal
-      for (rr = 140; rr <= 9000; rr += 70) for (n = Math.ceil(rr * 6.283 / 120), k2 = 0; k2 < n; k2++) {
-        hx = Math.round(Math.cos(k2 / n * 6.283) * rr); hz = Math.round(Math.sin(k2 / n * 6.283) * rr);
-        if (biomDi(hx, hz) !== 'rawa' || biomDi(hx + 40, hz) !== 'rawa' || biomDi(hx - 40, hz) !== 'rawa' || pemukimanDi(chunkDari(hx), chunkDari(hz)).some(function (q) { return Math.max(Math.abs(hx - q.x), Math.abs(hz - q.z)) < q.r + 30; })) continue;
-        return (posBos[i] = { x: hx, z: hz });
-      }
-      return (posBos[i] = { x: 1e7, z: 1e7 });
-    }
+  // ---------- bos dunia: tersebar merata di seluruh dunia, satu bos tiap petak besar (petak kota awal tanpa bos) ----------
+  var bosAktif = {}, bosPulih = {}, bosSisa = {}, posBos = {}, posBenih = null, urutBos = null, PETAK_BOS = 360;
+  function petakBos(v) { return Math.round(v / PETAK_BOS); }
+  // nomor petak melingkar dari kota: petak dekat diisi peringkat rendah, makin jauh makin tinggi
+  function jenisPetak(u, v) {
     if (!urutBos) urutBos = BOS_BARU.map(function (b, j) { return j; }).sort(function (a, b) { return URUT_R.indexOf(rankDari(BOS_BARU[a].nama, true)) - URUT_R.indexOf(rankDari(BOS_BARU[b].nama, true)) || a - b; });
-    var no = urutBos.indexOf(i), r = 125 * Math.sqrt(no + 1), a = no * 2.39996, x, z, n;   // peringkat rendah dekat kota, tinggi makin jauh   // susunan spiral: jarak antar bos kira-kira 200 ke atas
-    for (n = 0; n < 8; n++) {
-      x = Math.cos(a + n * 0.12) * (r + n * 6); z = Math.sin(a + n * 0.12) * (r + n * 6);
-      if (!pemukimanDi(chunkDari(x), chunkDari(z)).some(function (q) { return Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) < q.r + 24; })) break;
+    var k = Math.max(Math.abs(u), Math.abs(v)), pos = v === -k ? u + k : u === k ? 2 * k + v + k : v === k ? 4 * k + k - u : 6 * k + k - v;
+    var no = (2 * k - 1) * (2 * k - 1) - 1 + pos, n = urutBos.length, h = n >> 1;
+    return no < n ? no : h + (no - n) % (n - h);
+  }
+  function tempatBos(kunci) {
+    if (posBenih !== dunSeed) { posBos = {}; posBenih = dunSeed; }
+    if (kunci in posBos) return posBos[kunci];
+    var q = kunci.split(','), u = +q[0], v = +q[1];
+    if (!u && !v) return (posBos[kunci] = null);
+    var h = hash2(u * 31 + 17 + (dunSeed % 1000), v * 37 + 29), jarakAcak = PETAK_BOS * 0.36, n, x, z;
+    var x0 = u * PETAK_BOS + ((h % 1000) / 999 - 0.5) * jarakAcak, z0 = v * PETAK_BOS + (((h >>> 10) % 1000) / 999 - 0.5) * jarakAcak;
+    for (n = 0; n < 10; n++) {
+      x = Math.round(x0 + (n ? Math.cos(n * 2.4) * n * 9 : 0)); z = Math.round(z0 + (n ? Math.sin(n * 2.4) * n * 9 : 0));
+      if (!pemukimanDi(chunkDari(x), chunkDari(z)).some(function (p) { return Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) < p.r + 24; })) break;
     }
-    return (posBos[i] = { x: x, z: z });
+    var no = jenisPetak(u, v), i = urutBos[no];
+    if (BOS_BARU[i].voxel === 'hidra' && biomDi(x, z) !== 'rawa') i = urutBos[(no + 1) % urutBos.length];   // Hydra hanya di rawa
+    return (posBos[kunci] = { x: x, z: z, i: i, kunci: kunci });
+  }
+  // panggil fn untuk setiap bos yang petaknya berada dalam radius (petak) dari titik x,z
+  function bosSekitar(x, z, petak, fn) {
+    var cu = petakBos(x), cv = petakBos(z), u, v, q;
+    for (u = cu - petak; u <= cu + petak; u++) for (v = cv - petak; v <= cv + petak; v++) { q = tempatBos(u + ',' + v); if (q) fn(q); }
   }
   function bosSiap(i) { return waktu >= (bosPulih[i] || 0); }
   function jagaBosDunia() {
@@ -6870,29 +6885,33 @@
       scene.remove(e.m.akar); e.bar.remove(); musuh.splice(i, 1); if (tuan()) siarMati(e);
     }
     jagaSamar(orang);
-    for (i = 0; i < BOS_BARU.length; i++) {
-      p = tempatBos(i); e = bosAktif[i]; d = 1e9;
-      if (e && musuh.indexOf(e) < 0) { delete bosAktif[i]; e = null; }
+    var daftar = {}, kunci, q;
+    for (j = 0; j < orang.length; j++) bosSekitar(orang[j].x, orang[j].z, 1, function (p_) { daftar[p_.kunci] = 1; });
+    for (kunci in bosAktif) daftar[kunci] = 1;
+    for (kunci in daftar) {
+      q = tempatBos(kunci); if (!q) continue;
+      p = q; i = q.i; e = bosAktif[kunci]; d = 1e9;
+      if (e && musuh.indexOf(e) < 0) { delete bosAktif[kunci]; e = null; }
       for (j = 0; j < orang.length; j++) d = Math.min(d, jarak(orang[j].x, orang[j].z, e ? e.x : p.x, e ? e.z : p.z));
       if (e) {
         if (e.mati) continue;
         if (d > 130) {   // pemain jauh: bos disimpan (darahnya diingat) supaya HP tidak berat
-          bosSisa[i] = e.hp / e.hpMax;
+          bosSisa[kunci] = e.hp / e.hpMax;
           musuh.filter(function (q) { return q === e || q.anakBos === e.id; }).forEach(function (q) { scene.remove(q.m.akar); q.bar.remove(); musuh.splice(musuh.indexOf(q), 1); if (tuan()) siarMati(q); });
-          delete bosAktif[i];
+          delete bosAktif[kunci];
         } else if (musuh.filter(function (q) { return q.anakBos === e.id && !q.mati; }).length < 4) anakBuah(e);
-      } else if (d < 90 && bosSiap(i)) {
+      } else if (d < 90 && bosSiap(kunci)) {
         var kb = KUAT_B[rankDari(BOS_BARU[i].nama, true)], t = tipeBos(i, kb[0], kb[1]);
-        e = lahirkan(t, p.x, p.z, true, false, { sarang: { x: p.x, z: p.z, leash: 34, key: 'bos' + i }, lair: true }); e.bosDunia = i;
-        if (bosSisa[i]) e.hp = e.hpMax * bosSisa[i];
-        bosAktif[i] = e; for (j = 0; j < 4; j++) anakBuah(e);
+        e = lahirkan(t, p.x, p.z, true, false, { sarang: { x: p.x, z: p.z, leash: 34, key: 'bos' + kunci }, lair: true }); e.bosDunia = kunci;
+        if (bosSisa[kunci]) e.hp = e.hpMax * bosSisa[kunci];
+        bosAktif[kunci] = e; for (j = 0; j < 4; j++) anakBuah(e);
         angkaDamage(P.x, 3, P.z, '⚠ Wilayah ' + t.nama + '!', 'kritis'); sfx('skill');
       }
     }
   }
   function bosTerdekat() {
     var best = null, bd = 1e9, i, p, d;
-    for (i = 0; i < BOS_BARU.length; i++) { if (!bosSiap(i)) continue; p = bosAktif[i] || tempatBos(i); d = jarak(P.x, P.z, p.x, p.z); if (d < bd) { bd = d; best = { nama: '[' + rankDari(BOS_BARU[i].nama, true) + '] ' + BOS_BARU[i].nama, x: p.x, z: p.z, d: d }; } }
+    bosSekitar(P.x, P.z, 2, function (q) { if (!bosSiap(q.kunci)) return; var p = bosAktif[q.kunci] || q, d = jarak(P.x, P.z, p.x, p.z); if (d < bd) { bd = d; best = { nama: '[' + rankDari(BOS_BARU[q.i].nama, true) + '] ' + BOS_BARU[q.i].nama, x: p.x, z: p.z, d: d }; } });
     return best;
   }
   // bos yang sedang dihadapi (untuk bar darah besar di atas layar)
