@@ -19,7 +19,7 @@ import org.json.JSONObject;
  * yang bisa dibagikan ke siapa pun. Memakai token GitHub yang sudah tersambung di aplikasi.
  */
 final class ApkGame {
-  interface Kabar { void tahap(String teks, String link, boolean selesai, boolean galat); }
+  interface Kabar { void tahap(String teks, String link, boolean selesai, boolean galat, int persen); }
 
   private ApkGame() {}
 
@@ -31,7 +31,7 @@ final class ApkGame {
   static void jalankan(final Context c, final String judul, final String html, final String logo, final Kabar k) {
     new Thread(() -> {
       try { buat(c, judul, html, logo, k); }
-      catch (Exception e) { k.tahap(Pesan.indo(e), "", true, true); }
+      catch (Exception e) { k.tahap(Pesan.indo(e), "", true, true, 0); }
     }).start();
   }
 
@@ -93,12 +93,12 @@ final class ApkGame {
     String label = (judul == null || judul.trim().isEmpty()) ? "Game NIKO" : judul.trim();
     if (label.length() > 30) label = label.substring(0, 30);
     String id = sidik(html);
-    k.tahap("Mengecek akun GitHub...", "", false, false);
+    k.tahap("Mengecek akun GitHub...", "", false, false, 5);
     String pemilik = new JSONObject(GitHubAkun.api(c, "GET", "/user", null)).getString("login");
     String nama = "niko-game-" + id;
     String repo = pemilik + "/" + nama;
 
-    k.tahap("Menyiapkan repo " + nama + "...", "", false, false);
+    k.tahap("Menyiapkan repo " + nama + "...", "", false, false, 10);
     try {
       GitHubAkun.api(c, "GET", "/repos/" + repo, null);
     } catch (Exception e) {
@@ -109,7 +109,7 @@ final class ApkGame {
       }
     }
 
-    k.tahap("Mengunggah proyek APK...", "", false, false);
+    k.tahap("Mengunggah proyek APK...", "", false, false, 20);
     String paket = "niko.g" + id.replaceAll("[^0-9a-f]", "");
     String pesan = "Proyek APK dari NIKO";
     taruh(c, repo, "settings.gradle", templat(c, "settings.gradle").getBytes(StandardCharsets.UTF_8), pesan);
@@ -118,6 +118,7 @@ final class ApkGame {
     taruh(c, repo, "app/build.gradle", templat(c, "app_build.gradle").replace("@@PAKET@@", paket).getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "app/src/main/AndroidManifest.xml", templat(c, "AndroidManifest.xml").replace("@@JUDUL@@", xml(label)).getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "app/src/main/java/niko/game/MainActivity.java", templat(c, "MainActivity.java").getBytes(StandardCharsets.UTF_8), pesan);
+    k.tahap("Mengunggah logo dan game...", "", false, false, 30);
     taruh(c, repo, "app/src/main/res/drawable-nodpi/ic_launcher.png", ikonPng(logo, label), pesan);
     taruh(c, repo, "app/src/main/assets/game.html", html.getBytes(StandardCharsets.UTF_8), pesan);
     if (java.util.regex.Pattern.compile("(?i)three(\\.min)?\\.js").matcher(html).find()) {
@@ -130,7 +131,7 @@ final class ApkGame {
     }
     taruh(c, repo, ".github/workflows/apk.yml", templat(c, "apk.yml").getBytes(StandardCharsets.UTF_8), pesan);
 
-    k.tahap("Memulai build di GitHub Actions...", "", false, false);
+    k.tahap("Memulai build di GitHub Actions...", "", false, false, 40);
     long lama = 0;
     try { JSONArray r0 = new JSONObject(GitHubAkun.api(c, "GET", "/repos/" + repo + "/actions/runs?event=workflow_dispatch&per_page=1", null)).optJSONArray("workflow_runs"); if (r0 != null && r0.length() > 0) lama = r0.getJSONObject(0).optLong("id"); } catch (Exception e) { }
     boolean mulai = false; Exception terakhir = null;
@@ -146,17 +147,26 @@ final class ApkGame {
 
     long batas = System.currentTimeMillis() + 15 * 60 * 1000L;
     long run = 0;
+    long mulaiJalan = 0;
+    int persen = 50;
     while (System.currentTimeMillis() < batas) {
       try { Thread.sleep(10000); } catch (InterruptedException ie) { }
       JSONArray rs = new JSONObject(GitHubAkun.api(c, "GET", "/repos/" + repo + "/actions/runs?event=workflow_dispatch&per_page=1", null)).optJSONArray("workflow_runs");
-      if (rs == null || rs.length() == 0) { k.tahap("Menunggu build dimulai...", "", false, false); continue; }
+      if (rs == null || rs.length() == 0) { k.tahap("Menunggu build dimulai...", "", false, false, 45); continue; }
       JSONObject r = rs.getJSONObject(0); run = r.optLong("id");
-      if (run == lama) { k.tahap("Menunggu build dimulai...", "", false, false); continue; }
+      if (run == lama) { k.tahap("Menunggu build dimulai...", "", false, false, 45); continue; }
       String st = r.optString("status");
-      if (!"completed".equals(st)) { k.tahap("Sedang membangun APK (" + ("queued".equals(st) ? "antre" : "berjalan") + ")... biasanya 3-6 menit.", "", false, false); continue; }
+      if (!"completed".equals(st)) {
+        // GitHub tidak memberi persen build: diperkirakan dari lama berjalan (rata-rata sekitar 4 menit), mentok di 95
+        if (!"queued".equals(st)) {
+          if (mulaiJalan == 0) mulaiJalan = System.currentTimeMillis();
+          persen = (int) Math.min(95, 55 + (System.currentTimeMillis() - mulaiJalan) * 40 / 240000);
+        }
+        k.tahap("Sedang membangun APK (" + ("queued".equals(st) ? "antre" : "berjalan") + ")... biasanya 3-6 menit.", "", false, false, persen); continue;
+      }
       if ("success".equals(r.optString("conclusion"))) {
         String link = "https://github.com/" + repo + "/releases/download/apk/game.apk";
-        k.tahap("APK siap! Bagikan link ini, siapa pun bisa mengunduh dan memasangnya.", link, true, false);
+        k.tahap("APK siap! Ketuk Pasang APK.", link, true, false, 100);
         return;
       }
       throw new Exception("Build di GitHub gagal. Lihat log di https://github.com/" + repo + "/actions/runs/" + run);
