@@ -5509,13 +5509,15 @@
   }
   function sesuaikan(diam) { hitungStat(); pasangPenampilan(); if (!diam) simpanProgres(); perbaruiHud(); }
   function cocokSenjata(b) { return b.jenis !== 'senjata' || b.untuk === senjataDasar; }
+  // ganti perlengkapan dikunci saat bertarung, kecuali sudah aman di dalam kota atau guild (monster tidak bisa masuk)
+  function terkunciTempur() { return dalamTempur() && !(dg && dg.guild) && !dalamKota(P.x, P.z); }
   function pakaiBarang(id) {
-    if (dalamTempur()) { angkaDamage(P.x, 3, P.z, 'Saat bertarung hanya bisa minum ramuan', 'sakit'); return false; }
+    if (terkunciTempur()) { angkaDamage(P.x, 3, P.z, 'Saat bertarung hanya bisa minum ramuan', 'sakit'); return false; }
     var b = KAT[id], i = adaTas(id); if (!b || i < 0 || b.jenis === 'ramuan' || !cocokSenjata(b)) return false;
     var lama = P.pakai[b.jenis]; P.tas.splice(i, 1); if (lama) P.tas.push({ id: lama, jml: 1 }); P.pakai[b.jenis] = id; sfx('naik'); sesuaikan(); return true;
   }
   function lepasBarang(slot) {
-    if (dalamTempur()) { angkaDamage(P.x, 3, P.z, 'Saat bertarung hanya bisa minum ramuan', 'sakit'); return false; }
+    if (terkunciTempur()) { angkaDamage(P.x, 3, P.z, 'Saat bertarung hanya bisa minum ramuan', 'sakit'); return false; }
     var id = P.pakai[slot]; if (!id || P.tas.length >= TAS_MAKS) return false; P.tas.push({ id: id, jml: 1 }); delete P.pakai[slot]; sfx('klik'); sesuaikan(); return true;
   }
   function pakaiRamuan(id) {
@@ -7175,6 +7177,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       var e = el('div', 'br' + (on ? ' on' : '')); e.style.borderColor = LANGKA[b.langka].w; var i = el('i', null, b.ikon); i.style.color = b.warnaCss; e.appendChild(i); e.appendChild(el('span', null, b.nama));
       if (jml > 1) e.appendChild(el('em', null, 'x' + jml)); e.onclick = klik; return e;
     }
+    var PESAN_TEMPUR = '⚔ Kamu sedang bertarung. Menjauh dari monster atau masuk kota dulu.';
     function gambarTas() {
       tas.innerHTML = ''; tas.appendChild(kepala('🎒 Tas', tas));
       var badan = el('div', 'tas2'), kiri = el('div', 'kol'), kanan = el('div', 'kol'); badan.appendChild(kiri); badan.appendChild(kanan); tas.appendChild(badan);
@@ -7188,10 +7191,10 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
         var b2 = KAT[pilihT.slot ? P.pakai[pilihT.slot] : pilihT.id];
         if (b2) {
           var d = infoBarang(b2), pr = el('div', 'pr'), t;
-          if (pilihT.slot) { t = el('button', 'pb m', 'Lepas'); t.onclick = function () { if (!lepasBarang(pilihT.slot)) pesan = 'Tas penuh, tidak bisa melepas.'; else { pesan = 'Dilepas: ' + b2.nama; pilihT = null; } gambarTas(); }; pr.appendChild(t); }
+          if (pilihT.slot) { t = el('button', 'pb m', 'Lepas'); t.onclick = function () { if (!lepasBarang(pilihT.slot)) pesan = terkunciTempur() ? PESAN_TEMPUR : 'Tas penuh, tidak bisa melepas.'; else { pesan = 'Dilepas: ' + b2.nama; pilihT = null; } gambarTas(); }; pr.appendChild(t); }
           else if (b2.jenis === 'ramuan') { t = el('button', 'pb h', 'Gunakan'); t.onclick = function () { var r = pakaiRamuan(b2.id); pesan = r === 'ok' ? 'Dipakai: ' + b2.nama : r; if (!jmlRamuan(b2.id)) pilihT = null; gambarTas(); }; pr.appendChild(t); }
           else if (!cocokSenjata(b2)) { t = el('button', 'pb m', 'Khusus ' + SENJATA[b2.untuk].nama); pr.appendChild(t); }
-          else { t = el('button', 'pb h', 'Pakai'); t.onclick = function () { pakaiBarang(b2.id); pesan = 'Dipakai: ' + b2.nama; pilihT = { slot: b2.jenis }; gambarTas(); }; pr.appendChild(t); }
+          else { t = el('button', 'pb h', 'Pakai'); t.onclick = function () { if (pakaiBarang(b2.id)) { pesan = 'Dipakai: ' + b2.nama; pilihT = { slot: b2.jenis }; } else pesan = terkunciTempur() ? PESAN_TEMPUR : 'Barang ini tidak bisa dipakai.'; gambarTas(); }; pr.appendChild(t); }
           if (!pilihT.slot) { var bu = el('button', 'pb b', yakinBuang === b2.id ? 'Yakin buang?' : 'Buang'); bu.onclick = function () { if (yakinBuang !== b2.id) { yakinBuang = b2.id; gambarTas(); return; } kurangTas(b2.id, 99); pilihT = null; yakinBuang = null; pesan = 'Dibuang: ' + b2.nama; simpanProgres(); gambarTas(); }; pr.appendChild(bu); }
           d.insertBefore(pr, d.children[1] || null); kiri.appendChild(d);
         } else pilihT = null;
