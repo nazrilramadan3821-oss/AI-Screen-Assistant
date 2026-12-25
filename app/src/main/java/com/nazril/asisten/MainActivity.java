@@ -141,6 +141,7 @@ public void bukaVideo() {
                 .setShortLabel(label).setLongLabel(label)
                 .setIcon(ikonGame(logo, label))
                 .setIntent(i).build();
+            try { sm.updateShortcuts(java.util.Collections.singletonList(info)); } catch (Exception e) { }   // ikon lama ikut diperbarui
             return sm.requestPinShortcut(info, null) ? "ok" : "gagal";
         } catch (Exception e) { return "gagal"; }
     }

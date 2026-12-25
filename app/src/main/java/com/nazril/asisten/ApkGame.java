@@ -71,7 +71,7 @@ final class ApkGame {
       p.setColor(android.graphics.Color.parseColor("#3b5bdb"));
       cv.drawRoundRect(new RectF(0, 0, 192, 192), 40, 40, p);
       p.setColor(android.graphics.Color.WHITE); p.setTextSize(110); p.setTextAlign(Paint.Align.CENTER); p.setFakeBoldText(true);
-      String h = (judul == null || judul.trim().isEmpty()) ? "G" : judul.trim().substring(0, 1).toUpperCase();
+      String h = (judul == null || judul.trim().isEmpty()) ? "G" : new String(Character.toChars(judul.trim().codePointAt(0))).toUpperCase();
       cv.drawText(h, 96, 136, p);
     }
     ByteArrayOutputStream bo = new ByteArrayOutputStream();
