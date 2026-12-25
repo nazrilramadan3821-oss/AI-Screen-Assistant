@@ -6,8 +6,17 @@ android {
         applicationId '@@PAKET@@'
         minSdk 24
         targetSdk 34
-        versionCode 1
+        versionCode @@VERSI@@
         versionName '1.0'
+    }
+    // Kunci tetap per game (dibuat sekali oleh apk.yml) supaya APK baru bisa menimpa yang lama.
+    signingConfigs {
+        debug {
+            storeFile file('kunci.jks')
+            storePassword 'niko-game'
+            keyAlias 'niko'
+            keyPassword 'niko-game'
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

@@ -23,7 +23,7 @@ final class ApkGame {
 
   private ApkGame() {}
 
-  /** Akar nama repo dan paket dari isi game, supaya game yang sama selalu memakai repo yang sama. */
+  /** Sidik pendek untuk nama repo dan paket. */
   static String sidik(String html) {
     return Integer.toHexString(html.hashCode()) + Integer.toHexString(html.length());
   }
@@ -97,9 +97,10 @@ final class ApkGame {
     if (GitHubAkun.token(c) == null) throw new Exception("Belum tersambung ke GitHub. Buka menu GitHub di aplikasi dan sambungkan akunmu dulu, lalu coba lagi.");
     String label = (judul == null || judul.trim().isEmpty()) ? "Game NIKO" : judul.trim();
     if (label.length() > 30) label = label.substring(0, 30);
-    String id = sidik(html);
     k.tahap("Mengecek akun GitHub...", "", false, false, 5);
     String pemilik = new JSONObject(GitHubAkun.api(c, "GET", "/user", null)).getString("login");
+    // Repo dan paket mengikuti judul (bukan isi game): versi baru dengan judul sama menimpa yang lama.
+    String id = sidik(pemilik + "/" + label.toLowerCase(java.util.Locale.ROOT));
     String nama = "niko-game-" + id;
     String repo = pemilik + "/" + nama;
 
@@ -120,7 +121,7 @@ final class ApkGame {
     taruh(c, repo, "settings.gradle", templat(c, "settings.gradle").getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "build.gradle", templat(c, "build.gradle").getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "gradle.properties", templat(c, "gradle.properties").getBytes(StandardCharsets.UTF_8), pesan);
-    taruh(c, repo, "app/build.gradle", templat(c, "app_build.gradle").replace("@@PAKET@@", paket).getBytes(StandardCharsets.UTF_8), pesan);
+    taruh(c, repo, "app/build.gradle", templat(c, "app_build.gradle").replace("@@PAKET@@", paket).replace("@@VERSI@@", String.valueOf(System.currentTimeMillis() / 60000)).getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "app/src/main/AndroidManifest.xml", templat(c, "AndroidManifest.xml").replace("@@JUDUL@@", xml(label)).replace("@@ARAH@@", game3d(html) ? "sensorLandscape" : "unspecified").getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "app/src/main/java/niko/game/MainActivity.java", templat(c, "MainActivity.java").getBytes(StandardCharsets.UTF_8), pesan);
     k.tahap("Mengunggah logo dan game...", "", false, false, 30);
