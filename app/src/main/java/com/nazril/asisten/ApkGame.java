@@ -35,6 +35,11 @@ final class ApkGame {
     }).start();
   }
 
+  /** Game 3D (mesin NikoRPG / three.js) dimainkan mendatar; game lain mengikuti posisi HP. */
+  static boolean game3d(String html) {
+    return java.util.regex.Pattern.compile("NikoRPG|(?i:three(\\.min)?\\.js)").matcher(html).find();
+  }
+
   private static String templat(Context c, String nama) throws Exception {
     InputStream in = c.getAssets().open("apk-templat/" + nama + ".txt");
     ByteArrayOutputStream o = new ByteArrayOutputStream();
@@ -116,7 +121,7 @@ final class ApkGame {
     taruh(c, repo, "build.gradle", templat(c, "build.gradle").getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "gradle.properties", templat(c, "gradle.properties").getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "app/build.gradle", templat(c, "app_build.gradle").replace("@@PAKET@@", paket).getBytes(StandardCharsets.UTF_8), pesan);
-    taruh(c, repo, "app/src/main/AndroidManifest.xml", templat(c, "AndroidManifest.xml").replace("@@JUDUL@@", xml(label)).getBytes(StandardCharsets.UTF_8), pesan);
+    taruh(c, repo, "app/src/main/AndroidManifest.xml", templat(c, "AndroidManifest.xml").replace("@@JUDUL@@", xml(label)).replace("@@ARAH@@", game3d(html) ? "sensorLandscape" : "unspecified").getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "app/src/main/java/niko/game/MainActivity.java", templat(c, "MainActivity.java").getBytes(StandardCharsets.UTF_8), pesan);
     k.tahap("Mengunggah logo dan game...", "", false, false, 30);
     taruh(c, repo, "app/src/main/res/drawable-nodpi/ic_launcher.png", ikonPng(logo, label), pesan);

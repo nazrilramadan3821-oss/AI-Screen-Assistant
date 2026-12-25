@@ -48,6 +48,7 @@ public class MainkanGameActivity extends Activity {
     String html = baca(getIntent().getStringExtra(EXTRA_BERKAS));
     if (html == null) { finish(); return; }
     skorTerbaik = -1;
+    if (ApkGame.game3d(html)) setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
 
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
