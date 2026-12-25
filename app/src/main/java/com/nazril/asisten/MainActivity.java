@@ -121,7 +121,7 @@ public void bukaVideo() {
         } catch (Exception e) { return false; }
     }
     /** Pasang game komunitas ke layar utama HP: disimpan permanen, dibuka lewat ikon pintasan (jalan offline). Hasil: "ok", "tidak-didukung", atau "gagal". */
-    @JavascriptInterface public String pasangGameDiHp(String judul, String html) {
+    @JavascriptInterface public String pasangGameDiHp(String judul, String html, String logo) {
         try {
             if (html == null || html.length() < 50 || html.length() > 1900000) return "gagal";
             String nama = "g" + Integer.toHexString(html.hashCode()) + ".html";
@@ -139,10 +139,29 @@ public void bukaVideo() {
             i.putExtra(MainkanGameActivity.EXTRA_TETAP, true);
             android.content.pm.ShortcutInfo info = new android.content.pm.ShortcutInfo.Builder(this, "game-" + nama)
                 .setShortLabel(label).setLongLabel(label)
-                .setIcon(android.graphics.drawable.Icon.createWithResource(this, getApplicationInfo().icon))
+                .setIcon(ikonGame(logo, label))
                 .setIntent(i).build();
             return sm.requestPinShortcut(info, null) ? "ok" : "gagal";
         } catch (Exception e) { return "gagal"; }
+    }
+    private android.graphics.drawable.Icon ikonGame(String logo, String label) {
+        try {
+            byte[] png = ApkGame.ikonPng(logo, label);
+            android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(png, 0, png.length);
+            if (bm != null) return android.graphics.drawable.Icon.createWithBitmap(bm);
+        } catch (Throwable e) { }
+        return android.graphics.drawable.Icon.createWithResource(this, getApplicationInfo().icon);
+    }
+    /** Membuat APK asli dari game lewat GitHub Actions di akun GitHub pengguna. Kemajuan dikirim ke window.__apkStatus({teks, link, selesai, galat}). */
+    @JavascriptInterface public String buatApkGame(String judul, String html, String logo) {
+        if (html == null || html.length() < 50 || html.length() > 1900000) return "gagal";
+        ApkGame.jalankan(getApplicationContext(), judul, html, logo, (teks, link, selesai, galat) -> {
+            try {
+                String js = "try{window.__apkStatus&&__apkStatus(" + new org.json.JSONObject().put("teks", teks).put("link", link).put("selesai", selesai).put("galat", galat).toString() + ")}catch(e){}";
+                runOnUiThread(() -> w.evaluateJavascript(js, null));
+            } catch (Exception e) { }
+        });
+        return "mulai";
     }
     /** Skor tertinggi dari game komunitas yang baru ditutup, sebagai teks angka. Kosong kalau tidak ada. Dibaca sekali lalu dihapus. */
     @JavascriptInterface public String skorGameTerakhir() {

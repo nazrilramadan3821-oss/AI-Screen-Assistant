@@ -1,0 +1,24 @@
+name: Uji templat APK game
+on:
+  workflow_dispatch:
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Rakit proyek dari templat
+        run: |
+          T=app/src/main/assets/apk-templat; D=/tmp/gameproj
+          mkdir -p $D/app/src/main/java/niko/game $D/app/src/main/res/drawable-nodpi $D/app/src/main/assets
+          cp $T/settings.gradle.txt $D/settings.gradle; cp $T/build.gradle.txt $D/build.gradle; cp $T/gradle.properties.txt $D/gradle.properties
+          sed 's/@@PAKET@@/niko.gabc123/' $T/app_build.gradle.txt > $D/app/build.gradle
+          sed 's/@@JUDUL@@/Uji Game/' $T/AndroidManifest.xml.txt > $D/app/src/main/AndroidManifest.xml
+          cp $T/MainActivity.java.txt $D/app/src/main/java/niko/game/MainActivity.java
+          cp app/src/main/res/mipmap-hdpi/ic_launcher.png $D/app/src/main/res/drawable-nodpi/ic_launcher.png 2>/dev/null || find app/src/main/res -name 'ic_launcher*.png' | head -1 | xargs -I{} cp {} $D/app/src/main/res/drawable-nodpi/ic_launcher.png
+          echo '<html><body>halo</body></html>' > $D/app/src/main/assets/game.html
+          cp app/src/main/assets/three.min.js $D/app/src/main/assets/
+          cd $D && gradle assembleDebug --stacktrace && ls -la app/build/outputs/apk/debug
