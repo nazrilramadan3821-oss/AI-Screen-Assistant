@@ -6053,7 +6053,7 @@
   function pilihTipe(bm, x, z) {
     var daftar;
     if (bm === petaAktif) { daftar = TIPE.filter(function (q) { return !q.biom || q.biom.indexOf(bm) >= 0; }); if (!daftar.length) daftar = TIPE; } else daftar = roster(bm).m;
-    var baru = saringRank(MINI_T, x, z), lama = saringRank(daftar, x, z), l = rng() < 0.5 ? baru : lama;   // model baru dan lama muncul bercampur
+    var baru = saringRank(MINI_T.filter(function (t) { return t.nama !== 'Ular Hijau'; }), x, z), lama = saringRank(daftar, x, z), l = rng() < 0.5 ? baru : lama;   // model baru dan lama muncul bercampur
     return l[Math.floor(rng() * l.length)];
   }
   function munculMusuh(bos) {
