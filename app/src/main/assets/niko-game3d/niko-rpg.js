@@ -2856,11 +2856,12 @@
   scene.fog = new THREE.Fog(warna(T.kabut, '#b7e0f2'), 28, 90);
   var dunia = new THREE.Group(); scene.add(dunia); var dg = null;
   var camera = new THREE.PerspectiveCamera(60, 1, 0.1, 150);
-  var renderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); }
-  catch (e) { $('pesan-gagal').style.display = 'flex'; return; }
-  var GRAFIK = { hemat: { ikon: '🔋', nama: 'Hemat', r: 1 }, normal: { ikon: '⚖', nama: 'Normal', r: 1.4 }, bagus: { ikon: '✨', nama: 'Bagus', r: 1.75 } }, grafik = 'normal';
+  // r = ketajaman, awan = jumlah gumpalan, jauh = jarak pandang; Bagus juga punya bayangan asli, rumput, dan bunga
+  var GRAFIK = { hemat: { ikon: '🔋', nama: 'Hemat', r: 0.8, awan: 0, jauh: 0.75 }, normal: { ikon: '⚖', nama: 'Normal', r: 1.3, awan: 9, jauh: 1 }, bagus: { ikon: '✨', nama: 'Bagus', r: 2, awan: 22, jauh: 1.3, bayang: true, rumput: true } }, grafik = 'normal';
   try { var gs = localStorage.getItem('niko-rpg-grafik'); if (GRAFIK[gs]) grafik = gs; } catch (e) { }
+  var renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: grafik === 'bagus', powerPreference: 'high-performance' }); }
+  catch (e) { $('pesan-gagal').style.display = 'flex'; return; }
   // pengaturan dari menu jeda, disimpan di perangkat
   var PEKA = { pelan: { nama: 'Pelan', f: 0.6 }, normal: { nama: 'Normal', f: 1 }, cepat: { nama: 'Cepat', f: 1.6 } };
   var TOMBOL = { kecil: { nama: 'Kecil', f: 0.85 }, normal: { nama: 'Normal', f: 1 }, besar: { nama: 'Besar', f: 1.15 } };
@@ -3721,7 +3722,7 @@
   function suasanaBiom(dt) {
     var bm = biomDi(P.x, P.z), kk = Math.min(1, dt * 1.5), tf = terang();
     scene.background.lerp(warnaLangit(bm).clone().multiplyScalar(tf), kk); scene.fog.color.lerp(warnaKabut(bm).clone().multiplyScalar(tf), kk);
-    scene.fog.near += ((bm === 'gua' ? 8 : 18) - scene.fog.near) * kk; scene.fog.far += ((bm === 'gua' ? 46 : 64) * PANDANG[setel.pandang].f - scene.fog.far) * kk;
+    scene.fog.near += ((bm === 'gua' ? 8 : 18) - scene.fog.near) * kk; scene.fog.far += ((bm === 'gua' ? 46 : 64) * PANDANG[setel.pandang].f * GRAFIK[grafik].jauh - scene.fog.far) * kk;
   }
 
   // ---------- desa & kerajaan: tiap wilayah bioma punya satu desa, sebagian juga punya kerajaan (besar atau kecil) ----------
@@ -7074,12 +7075,93 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     terapkanSetel();
   })();
   function jeda(ya) { if (!ya) { if (editTata) aturTata.tutup(); var ls = $('layar-setel'); if (ls) ls.classList.add('sembunyi'); } if (ya && status === 'MAIN') { status = 'JEDA'; tampil('dialog', false); tampil('layar-jeda', true); } else if (!ya && status === 'JEDA') { status = 'MAIN'; tampil('layar-jeda', false); terakhir = performance.now(); } }
+  // ---------- suasana grafik: awan kotak bergerak, bayangan asli, rumput dan bunga ----------
+  var VIS = (function () {
+    var acakV = function (n) { var v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+    var matAwan = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.62, fog: false });
+    var matTeduh = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.13, depthWrite: false });
+    var kubus = new THREE.BoxGeometry(1, 1, 1), datar = new THREE.PlaneGeometry(1, 1); datar.rotateX(-Math.PI / 2);
+    var LEBAR = 130, awan = [], waktu = 0, tandai = 0, bayangAktif = false;
+    function kotakAwan(g, w, h, d, x, y, z) { var m = new THREE.Mesh(kubus, matAwan); m.scale.set(w, h, d); m.position.set(x, y, z); m.userData.awan = true; g.add(m); }
+    for (var i = 0; i < 22; i++) {
+      var g = new THREE.Group(), w = 5 + acakV(i) * 4, h = 1.8 + acakV(i + 40) * 0.8, d = 3.5 + acakV(i + 80) * 2.5;
+      kotakAwan(g, w, h, d, 0, 0, 0);
+      kotakAwan(g, w * 0.55, h * 0.85, d * 0.8, -w * 0.08, h * 0.9, 0);
+      kotakAwan(g, w * 0.4, h * 0.75, d * 0.7, w * 0.68, -h * 0.08, d * 0.1);
+      kotakAwan(g, w * 0.35, h * 0.7, d * 0.65, -w * 0.66, -h * 0.1, -d * 0.12);
+      var teduh = new THREE.Mesh(datar, matTeduh); teduh.scale.set(w * 1.25, 1, d * 1.1); teduh.userData.awan = true; teduh.renderOrder = 1;
+      g.visible = teduh.visible = false; scene.add(g); scene.add(teduh);
+      awan.push({ g: g, t: teduh, x: acakV(i + 7) * LEBAR, z: acakV(i + 19) * LEBAR, y: 13 + acakV(i + 33) * 5, v: 1.1 + acakV(i + 51) * 0.9 });
+    }
+    function bungkus(v, pusat) { return ((v - pusat) % LEBAR + LEBAR * 1.5) % LEBAR - LEBAR / 2 + pusat; }
+    // rumput dan bunga mengisi sekitar pemain (posisi tetap per petak, jadi tidak berkedip saat berjalan)
+    var N = 700, geoR = new THREE.ConeGeometry(0.13, 0.5, 4); geoR.translate(0, 0.22, 0);
+    var rumput = new THREE.InstancedMesh(geoR, new THREE.MeshLambertMaterial({ color: 0xffffff }), N); rumput.frustumCulled = false; rumput.userData.awan = true; rumput.instanceColor = new THREE.BufferAttribute(new Float32Array(N * 3), 3); rumput.count = 0; scene.add(rumput);
+    var bantu = new THREE.Object3D(), warnaR = new THREE.Color(), kunci = '';
+    var BUNGA = [0xffe066, 0xff8fab, 0xffffff, 0xb197fc];
+    function tanamRumput() {
+      var bm = biomDi(P.x, P.z), cx = Math.round(P.x / 6), cz = Math.round(P.z / 6), k = cx + ',' + cz + ',' + bm + ',' + !!dg;
+      if (k === kunci) return; kunci = k;
+      var n = 0, JARAK = 1.7, R2 = 16;
+      if (!dg && bm !== 'gua' && bm !== 'salju' && bm !== 'gurun') {
+        var dasar = new THREE.Color(warna(temaBiom(bm).tanah, '#6aa84f'));
+        for (var a = -R2; a <= R2 && n < N; a++) for (var b = -R2; b <= R2 && n < N; b++) {
+          var gx = Math.round(cx * 6 / JARAK) + a, gz = Math.round(cz * 6 / JARAK) + b, r = acakV(gx * 13.13 + gz * 7.77);
+          if (r > 0.55) continue;
+          var x = (gx + acakV(gx + gz * 31) - 0.5) * JARAK, z = (gz + acakV(gz + gx * 17) - 0.5) * JARAK;
+          if ((Math.abs(x) < 27 && Math.abs(z) < 27) || pemukimanMuat(x, z, 1) || diJalan(x, z, 1)) continue;   // tidak tumbuh di lantai kota dan jalan
+          var bunga = r < 0.05;
+          bantu.position.set(x, tinggiDi(x, z), z); bantu.rotation.set(0, r * 40, 0); bantu.scale.set(1, bunga ? 0.8 : 0.6 + r, 1); bantu.updateMatrix();
+          rumput.setMatrixAt(n, bantu.matrix);
+          if (bunga) warnaR.setHex(BUNGA[Math.floor(r * 80) % 4]); else warnaR.copy(dasar).multiplyScalar(0.7 + r * 0.9);
+          rumput.setColorAt(n, warnaR); n++;
+        }
+      }
+      rumput.count = n; rumput.instanceMatrix.needsUpdate = true; if (rumput.instanceColor) rumput.instanceColor.needsUpdate = true;
+    }
+    function aturBayangan(ya) {
+      bayangAktif = ya; renderer.shadowMap.enabled = ya; renderer.shadowMap.type = THREE.PCFSoftShadowMap; matahari.castShadow = ya;
+      if (ya) { var c = matahari.shadow.camera; c.left = c.bottom = -24; c.right = c.top = 24; c.near = 1; c.far = 90; c.updateProjectionMatrix(); matahari.shadow.mapSize.set(1024, 1024); matahari.shadow.bias = -0.0015; scene.add(matahari.target); }
+      else { matahari.position.set(30, 50, 20); matahari.target.position.set(0, 0, 0); matahari.target.updateMatrixWorld(); }
+      scene.traverse(function (o) { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { m.needsUpdate = true; }); });
+      tandai = 0;
+    }
+    function tandaiBayangan() {   // benda baru (wilayah, musuh) ikut diberi bayangan
+      scene.traverse(function (o) {
+        if (!o.isMesh || o.userData.awan) return;
+        var m = Array.isArray(o.material) ? o.material[0] : o.material, padat = !!m && !m.transparent && !m.isMeshBasicMaterial;
+        o.receiveShadow = padat;
+        if (o === tanahMesh) { o.castShadow = false; return; }
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        o.castShadow = padat && (o.geometry.boundingBox.max.y - o.geometry.boundingBox.min.y) * Math.abs(o.scale.y) > 0.25;
+      });
+    }
+    return function (dt) {
+      var G = GRAFIK[grafik], luar = !!P && !dg && biomDi(P.x, P.z) !== 'gua', f = terang();
+      waktu += dt;
+      matAwan.color.setRGB(f, f, Math.min(1, f * 1.06));
+      for (var i = 0; i < awan.length; i++) {
+        var a = awan[i], on = luar && i < G.awan; a.g.visible = a.t.visible = on; if (!on) continue;
+        var x = bungkus(a.x + waktu * a.v, P.x), z = bungkus(a.z + waktu * a.v * 0.25, P.z);
+        a.g.position.set(x, a.y, z); a.t.position.set(x, tinggiDi(x, z) + 0.08, z);
+      }
+      rumput.visible = !!G.rumput && luar; if (rumput.visible) tanamRumput();
+      if (!!G.bayang !== bayangAktif) aturBayangan(!!G.bayang);
+      if (bayangAktif && P) {
+        matahari.position.set(P.x + 14, 24, P.z + 9); matahari.target.position.set(P.x, 0, P.z); matahari.target.updateMatrixWorld();
+        matahari.intensity = 1.1 * f; lampuLangit.intensity = 0.62 * (0.45 + 0.55 * f);
+        tandai -= dt; if (tandai <= 0) { tandai = 0.7; tandaiBayangan(); }
+      }
+    };
+  })();
+
   var terakhir = performance.now();
   function putaran(now) {
     requestAnimationFrame(putaran);
     var dt = Math.min(0.05, (now - terakhir) / 1000); terakhir = now;
     if (status === 'MAIN') perbarui(dt);
     else if (status === 'JUDUL') { kamera.yaw += dt * 0.3; if (P) { camera.position.set(P.x + Math.sin(kamera.yaw) * 11, 5, P.z + Math.cos(kamera.yaw) * 11); camera.lookAt(P.x, 1.5, P.z); } }
+    VIS(dt);
     renderer.render(scene, camera);
   }
 
