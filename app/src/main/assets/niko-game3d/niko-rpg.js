@@ -2722,29 +2722,71 @@
       g.userData.animate(0.3); g.traverse(function (o) { semua.push(o); }); awal = semua.map(cap);
       [1.1, 2.9].forEach(function (t) { g.userData.animate(t); semua.forEach(function (o, i) { if (cap(o) !== awal[i]) gerak[i] = true; }); });
       g.updateMatrixWorld(true);
-      var kelompok = [], diam = [];
+      // tulang: setiap bagian diam digolongkan (kaki, tangan/sayap, kepala, ekor, badan) dari letaknya pada model
+      var semuaKotak = new T.Box3().setFromObject(g), lebar = semuaKotak.max.x - semuaKotak.min.x || 1, tinggi = semuaKotak.max.y - semuaKotak.min.y || 1, dalam = semuaKotak.max.z - semuaKotak.min.z || 1;
+      var tx = 0, tz = (semuaKotak.max.z + semuaKotak.min.z) / 2, diam = [];
       semua.forEach(function (o, i) {
         if (!o.isMesh) return;
-        for (var p = o; p && p !== g; p = p.parent) if (gerak[semua.indexOf(p)]) { var kd = id + ':d' + i; if (gudang[kd]) o.geometry = gudang[kd]; else gudang[kd] = o.geometry; return; }
-        var kl = kelompok.filter(function (q) { return q.bahan === o.material; })[0]; if (!kl) kelompok.push(kl = { bahan: o.material, isi: [] }); kl.isi.push(o); diam.push(o);
-      });
-      kelompok.forEach(function (kl, n) {
-        var kg = id + ':' + n;
-        if (!gudang[kg]) {
-          var pos = [], nor = [];
-          kl.isi.forEach(function (o) { var q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(o.matrixWorld); var a = q.attributes.position.array, b = q.attributes.normal.array, i; for (i = 0; i < a.length; i++) { pos.push(a[i]); nor.push(b[i]); } });
-          var bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); gudang[kg] = bg;
+        var jangkar = g;
+        for (var p = o; p && p !== g; p = p.parent) if (gerak[semua.indexOf(p)]) {
+          if (p === o) { var kd = id + ':d' + i; if (gudang[kd]) o.geometry = gudang[kd]; else gudang[kd] = o.geometry; return; }
+          jangkar = p; break;
         }
-        var m = new T.Mesh(gudang[kg], kl.bahan); m.userData.gabung = true; g.add(m);
+        var bb = new T.Box3().setFromObject(o), c = bb.getCenter(new T.Vector3()), uk = bb.getSize(new T.Vector3());
+        var rx = (c.x - tx) / lebar, ry = (c.y - semuaKotak.min.y) / tinggi, atas = (bb.max.y - semuaKotak.min.y) / tinggi, rz = (c.z - tz) / dalam, nama = 'badan';
+        var utuh = true;
+        if (jangkar !== g) { var kj = new T.Box3().setFromObject(jangkar); utuh = (kj.max.y - kj.min.y) > tinggi * 0.6; }
+        if (utuh) {
+          if (atas < 0.42 && Math.abs(rx) > 0.07 && uk.x < lebar * 0.55) nama = 'kaki' + (rx < 0 ? 'L' : 'R') + (dalam > tinggi * 0.75 && rz < 0 ? 'B' : 'F');
+          else if (Math.abs(rx) > 0.19 && ry > 0.18 && uk.x < lebar * 0.65) nama = 'tangan' + (rx < 0 ? 'L' : 'R');
+          else if (ry > 0.7 && Math.abs(rx) < 0.24 && uk.x < lebar * 0.65) nama = 'kepala';
+          else if (rz < -0.27 && ry < 0.75 && dalam > lebar * 0.6) nama = 'ekor';
+        }
+        diam.push({ o: o, nama: nama, jangkar: jangkar, kotak: bb });
       });
-      diam.forEach(function (o) { if (o.parent) o.parent.remove(o); });
+      // kaki dan tangan harus berpasangan kiri-kanan; kalau tidak, ikut badan
+      ['kaki', 'tangan'].forEach(function (awalan) {
+        var sisi = {}; diam.forEach(function (d) { if (d.nama.indexOf(awalan) === 0) sisi[d.nama.charAt(awalan.length)] = 1; });
+        if (!(sisi.L && sisi.R)) diam.forEach(function (d) { if (d.nama.indexOf(awalan) === 0) d.nama = 'badan'; });
+      });
+      var tulang = {}, daftar = [];
+      diam.forEach(function (d) {
+        var kt = d.jangkar.id + '|' + d.nama, t = tulang[kt];
+        if (!t) { tulang[kt] = t = { nama: d.nama, jangkar: d.jangkar, kotak: new T.Box3(), isi: [] }; daftar.push(t); }
+        t.kotak.union(d.kotak); t.isi.push(d.o);
+      });
+      var rangka = [], nomor = 0;
+      daftar.forEach(function (t) {
+        var k = t.kotak, pv = k.getCenter(new T.Vector3()), sisi = 0, induk = t.jangkar, simpul = null;
+        if (t.nama.indexOf('kaki') === 0) { pv.y = k.max.y; sisi = t.nama.charAt(4) === 'L' ? -1 : 1; }
+        else if (t.nama.indexOf('tangan') === 0) { sisi = t.nama.charAt(6) === 'L' ? -1 : 1; pv.x = sisi < 0 ? k.max.x : k.min.x; pv.y = k.max.y - (k.max.y - k.min.y) * 0.2; }
+        else if (t.nama === 'kepala') pv.y = k.min.y;
+        else if (t.nama === 'ekor') pv.z = k.max.z;
+        if (t.nama !== 'badan') {
+          simpul = new T.Group(); simpul.position.copy(induk.worldToLocal(pv.clone())); induk.add(simpul); simpul.updateMatrixWorld(true);
+          rangka.push({ o: simpul, jenis: t.nama.indexOf('kaki') === 0 ? 'kaki' : t.nama.indexOf('tangan') === 0 ? 'tangan' : t.nama, sisi: sisi, belakang: t.nama.charAt(5) === 'B', sayap: sisi !== 0 && t.nama.charAt(0) === 't' && (k.max.x - k.min.x) > (k.max.y - k.min.y) * 1.3 });
+        }
+        var tempel = simpul || induk, balik = new T.Matrix4().copy(tempel.matrixWorld).invert(), bahan = [];
+        t.isi.forEach(function (o) { var kl = bahan.filter(function (q) { return q.bahan === o.material; })[0]; if (!kl) bahan.push(kl = { bahan: o.material, isi: [] }); kl.isi.push(o); });
+        bahan.forEach(function (kl) {
+          var kg = id + ':' + (nomor++);
+          if (!gudang[kg]) {
+            var pos = [], nor = [];
+            kl.isi.forEach(function (o) { var q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); q.applyMatrix4(new T.Matrix4().multiplyMatrices(balik, o.matrixWorld)); var a = q.attributes.position.array, b = q.attributes.normal.array, i; for (i = 0; i < a.length; i++) { pos.push(a[i]); nor.push(b[i]); } });
+            var bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); gudang[kg] = bg;
+          }
+          var m = new T.Mesh(gudang[kg], kl.bahan); m.userData.gabung = true; tempel.add(m);
+        });
+      });
+      diam.forEach(function (d) { if (d.o.parent) d.o.parent.remove(d.o); });
+      g.userData.tulang = rangka;
     }
     return function (i) { bahanIni = {}; var g = bangun[i](); gabung(g, i); return g; };
   })(THREE);
   function buatMiniBaru(i, uk) {
     var model = rakitBos(38 + i), isi = new THREE.Group(), g = new THREE.Group(), b = new THREE.Group(), kotakM = new THREE.Box3().setFromObject(model), s = 1.6 / Math.max(0.5, kotakM.max.y - kotakM.min.y);
     isi.add(model); isi.scale.setScalar(s); isi.position.y = -kotakM.min.y * s; b.add(isi); g.add(b);
-    return bungkus(g, b, uk, { khusus: model.userData.animate, tinggi: 1.6, topY: 1.6, bay: 1 });
+    return bungkus(g, b, uk, { khusus: model.userData.animate, tulang: model.userData.tulang, tinggi: 1.6, topY: 1.6, bay: 1 });
   }
   // ---------- model voxel besar: Raja Naga & tiga varian, Hydra, Cerberus, Griffin ----------
   var geoVox = null, matVox = null;
@@ -2821,6 +2863,15 @@
     es: { s: [0x6fc3ea, 0x4a9fd0, 0x9bdcf7, 0x3a86b8], perut: [0xeef9ff, 0xd5eefa], sayap: [0xbfe9ff, 0x9fd8f5], tulang: 0x2d6a92, tanduk: 0xe8fbff, mata: 0x1747ff, gigi: 0xffffff, cakar: 0xdff6ff },
     bumi: { s: [0x6b5530, 0x54421f, 0x80683a, 0x46591f], perut: [0xb9a46a, 0x9c884f], sayap: [0x5f7a2a, 0x4a621f], tulang: 0x33240f, tanduk: 0xcbbd8a, mata: 0x7dff5a, gigi: 0xe8dcb0, cakar: 0x2a1f10 }
   };
+  var DIAM_VOX = { fase: 0, jalan: 0, ancang: 0, pukul: 0 };
+  // langkah 4 kaki diagonal; telapak menekuk saat kaki diangkat
+  function langkahVox(kaki, t, st) {
+    kaki.forEach(function (k, n) {
+      var w = st.fase * 0.8 + (n === 0 || n === 3 ? 0 : Math.PI);
+      k.pinggul.rotation.x = Math.sin(t * 1.4 + n * 1.7) * 0.06 * (1 - st.jalan) + Math.sin(w) * 0.55 * st.jalan - (n < 2 ? 0.7 * st.pukul : -0.25 * st.pukul);
+      k.telapak.rotation.x = Math.max(0, Math.cos(w)) * 0.5 * st.jalan - k.pinggul.rotation.x * 0.35;
+    });
+  }
   function voxNaga(P_) {
     var akar = new THREE.Group(), warnaF = sisik(P_, 0.5), badan = [], x, y, z, r, i;
     for (z = -16; z <= 16; z++) { r = 6.6 * Math.sqrt(Math.max(0, 1 - Math.pow(z / 17.5, 2))); for (x = -Math.ceil(r); x <= Math.ceil(r); x++) for (y = -Math.ceil(r); y <= Math.ceil(r); y++) if (x * x + y * y <= r * r) badan.push({ x: x, y: y, z: z, c: warnaF(x, y, z, r) }); }
@@ -2833,12 +2884,13 @@
     var ekor = rantai(tubuh, 9, 5, 0, -15, 3.8, 0.32, warnaF, true);
     var sayap = [1, -1].map(function (s) { return sayapVox(akar, s, 13, 16, 14, 17, 5.5, 4.5, 5, function (a, b, c) { return acakVox(a, b, c) < 0.5 ? P_.sayap[0] : P_.sayap[1]; }, P_.tulang, P_.cakar); });
     var kaki = [[1, 5.2, 8], [-1, 5.2, 8], [1, 5.8, -8], [-1, 5.8, -8]].map(function (k) { return kakiVox(akar, k[0], k[1], -4, k[2], 2.4, 1.6, 12, warnaF, P_.cakar); });
-    function gerak(t) {
-      leher.forEach(function (g, n) { g.rotation.x = -0.075 + Math.sin(t * 0.9 - n * 0.45) * 0.05; g.rotation.y = Math.sin(t * 1.25 - n * 0.5) * 0.1; });
+    function gerak(t, st) {
+      st = st || DIAM_VOX;
+      leher.forEach(function (g, n) { g.rotation.x = -0.075 - 0.07 * st.ancang + 0.15 * st.pukul + Math.sin(t * 0.9 - n * 0.45) * 0.05; g.rotation.y = Math.sin(t * 1.25 - n * 0.5) * 0.1; });
       ekor.forEach(function (g, n) { g.rotation.x = 0.03 + Math.sin(t * 0.85 - n * 0.4) * 0.045; g.rotation.y = Math.sin(t * 1.1 - n * 0.42) * 0.17; });
-      kepala.rotation.x = 0.3 + Math.sin(t * 0.9) * 0.09; rahang.rotation.x = 0.22 + Math.abs(Math.sin(t * 1.7)) * 0.3;
-      sayap.forEach(function (w) { w.bahu.rotation.z = w.s * (0.18 + Math.sin(t * 1.7) * 0.52); w.siku.rotation.z = -w.s * (0.3 + Math.sin(t * 1.7 - 0.7) * 0.44); });
-      kaki.forEach(function (k, n) { k.pinggul.rotation.x = Math.sin(t * 1.4 + n * 1.7) * 0.12; });
+      kepala.rotation.x = 0.3 + Math.sin(t * 0.9) * 0.09 - 0.35 * st.ancang; rahang.rotation.x = 0.22 + Math.abs(Math.sin(t * 1.7)) * 0.3 + 0.55 * Math.max(st.ancang, st.pukul);
+      sayap.forEach(function (w) { w.bahu.rotation.z = w.s * (0.18 + Math.sin(t * 1.7) * 0.52 + 0.4 * st.ancang - 0.5 * st.pukul); w.siku.rotation.z = -w.s * (0.3 + Math.sin(t * 1.7 - 0.7) * 0.44); });
+      langkahVox(kaki, t, st);
     }
     return { akar: akar, gerak: gerak };
   }
@@ -2853,11 +2905,12 @@
       var segs = rantai(pangkal, 4, 5, 0, 0, 2.8, 0.25, warnaF), h = kelompok(segs[3], 0, 0, 5);
       h.add(buatVox(tengkorak({ len: 11, lebar: 3.4, tinggi: 3.1, moncong: 0.62, warna: warnaF, mata: 0xff3b2f, gigi: 0xf2e6cc, tanduk: 0x2a2018 }))); leher.push(segs); kepala.push(h);
     });
-    function gerak(t) {
-      leher.forEach(function (segs, i) { segs.forEach(function (g, s) { g.rotation.x = -0.34 + (i % 2 ? 0.07 : -0.03) + Math.sin(t * 1.15 + i * 0.55 + s * 0.42) * 0.065; g.rotation.y = Math.sin(t * 0.85 + i * 0.7 + s * 0.35) * 0.09; }); });
-      kepala.forEach(function (h, i) { h.rotation.x = 0.75 + Math.sin(t * 0.95 + i * 0.6) * 0.12; h.rotation.y = Math.sin(t * 0.72 + i * 0.8) * 0.18; });
+    function gerak(t, st) {
+      st = st || DIAM_VOX;
+      leher.forEach(function (segs, i) { segs.forEach(function (g, s) { g.rotation.x = -0.34 - 0.09 * st.ancang + 0.24 * st.pukul + (i % 2 ? 0.07 : -0.03) + Math.sin(t * 1.15 + i * 0.55 + s * 0.42) * 0.065; g.rotation.y = Math.sin(t * 0.85 + i * 0.7 + s * 0.35) * 0.09; }); });
+      kepala.forEach(function (h, i) { h.rotation.x = 0.75 - 0.4 * st.ancang + 0.2 * st.pukul + Math.sin(t * 0.95 + i * 0.6) * 0.12; h.rotation.y = Math.sin(t * 0.72 + i * 0.8) * 0.18; });
       ekor.forEach(function (g, i) { g.rotation.y = Math.sin(t * 1.05 - i * 0.42) * 0.18; });
-      kaki.forEach(function (k, i) { k.pinggul.rotation.x = Math.sin(t * 1.2 + i * 1.5) * 0.15; });
+      langkahVox(kaki, t, st);
     }
     return { akar: akar, gerak: gerak };
   }
@@ -2874,10 +2927,11 @@
       for (s = -1; s <= 1; s += 2) for (n = 0; n < 3; n++) v.push({ x: s * (2 + n * 0.35), y: 3 + n, z: 1 + n, c: 0x1c1512 });
       h.add(buatVox(v)); return h;
     });
-    function gerak(t) {
-      kepala.forEach(function (h, i) { h.rotation.x = 0.55 + Math.sin(t + i * 0.7) * 0.12; h.rotation.y = Math.sin(t * 0.78 + i * 0.9) * 0.2; });
+    function gerak(t, st) {
+      st = st || DIAM_VOX;
+      kepala.forEach(function (h, i) { h.rotation.x = 0.55 - 0.6 * st.ancang + 0.5 * st.pukul + Math.sin(t + i * 0.7) * 0.12; h.rotation.y = Math.sin(t * 0.78 + i * 0.9) * 0.2; });
       ekor.forEach(function (g, i) { g.rotation.y = Math.sin(t * 1.1 - i * 0.5) * 0.2; });
-      kaki.forEach(function (k, i) { k.pinggul.rotation.x = Math.sin(t * 2.6 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.22; });
+      langkahVox(kaki, t, st);
     }
     return { akar: akar, gerak: gerak };
   }
@@ -2892,11 +2946,12 @@
     kepala.add(buatVox(geserV(v, 0)));
     var bulu = function (a, b, c) { return [0xb08a3a, 0x8e6b2a, 0xd0aa50, 0x6f5420][Math.floor(acakVox(a, b, c) * 3.999)]; };
     var sayap = [1, -1].map(function (s) { return sayapVox(akar, s, 10, 14, 12, 15, 4.5, 4, 0, bulu, 0x2a2018, 0x15100c); });
-    function gerak(t) {
-      kepala.rotation.y = Math.sin(t * 0.82) * 0.15;
-      sayap.forEach(function (w) { w.bahu.rotation.z = w.s * (0.15 + Math.sin(t * 1.6) * 0.45); w.siku.rotation.z = -w.s * (0.25 + Math.sin(t * 1.6 - 0.6) * 0.35); });
+    function gerak(t, st) {
+      st = st || DIAM_VOX;
+      kepala.rotation.y = Math.sin(t * 0.82) * 0.15; kepala.rotation.x = -0.45 * st.ancang + 0.55 * st.pukul;
+      sayap.forEach(function (w) { w.bahu.rotation.z = w.s * (0.15 + Math.sin(t * 1.6) * 0.45 + 0.45 * st.ancang - 0.5 * st.pukul); w.siku.rotation.z = -w.s * (0.25 + Math.sin(t * 1.6 - 0.6) * 0.35); });
       ekor.forEach(function (g, i) { g.rotation.y = Math.sin(t * 1.15 - i * 0.55) * 0.22; });
-      kaki.forEach(function (k, i) { k.pinggul.rotation.x = Math.sin(t * 2 + i * 1.6) * 0.18; });
+      langkahVox(kaki, t, st);
     }
     return { akar: akar, gerak: gerak };
   }
@@ -2915,7 +2970,7 @@
     if (BOS_BARU[i].voxel) return buatBosVox(BOS_BARU[i].voxel, uk);
     var model = rakitBos(i < 38 ? i : 20 + i), isi = new THREE.Group(), g = new THREE.Group(), b = new THREE.Group(), kotakM = new THREE.Box3().setFromObject(model), s = 2.5 / Math.max(1, kotakM.max.y - kotakM.min.y);
     isi.add(model); isi.scale.setScalar(s); isi.position.y = -kotakM.min.y * s; b.add(isi); g.add(b);
-    return bungkus(g, b, uk, { khusus: model.userData.animate, tinggi: 2.5, topY: 2.5, bay: 1.5 });
+    return bungkus(g, b, uk, { khusus: model.userData.animate, tulang: model.userData.tulang, tinggi: 2.5, topY: 2.5, bay: 1.5 });
   }
   // ---------- 20 monster biasa model blok: sebagian elit (acak tetap), muncul bercampur dengan monster bioma ----------
   var MINI_DATA = [
@@ -4710,11 +4765,61 @@
     return m;
   }
   // gerak tiap bentuk monster: berjalan, bersiap menyerang (bidik), menerjang
+  // status serangan: ancang (0..1 saat bersiap) dan pukul (0..1 ayunan sesaat setelah bersiap atau saat menerjang)
+  var LAMA_PUKUL = 0.35;
+  function statusSerang(e, dt) {
+    var bid = e.keadaan === 'bidik', ancang = 0, pukul = 0;
+    if (bid) { if (!e.abaAwal || e.aba > e.abaAwal) e.abaAwal = e.aba || 0.6; ancang = Math.max(0, Math.min(1, 1 - e.aba / e.abaAwal)); }
+    else { if (e.abaAwal && !(e.pingsan > 0)) e.pukulT = LAMA_PUKUL; e.abaAwal = 0; }
+    if (e.pukulT > 0) { e.pukulT -= dt; pukul = Math.sin(Math.PI * Math.max(0, Math.min(1, 1 - e.pukulT / LAMA_PUKUL)) * 0.8); }
+    if (e.keadaan === 'terjang') pukul = 1;
+    return { bid: bid, ancang: ancang, pukul: pukul };
+  }
+  // tulang model blok: kaki melangkah, tangan/sayap berayun, kepala dan ekor ikut bergerak
+  function animTulang(rangka, w, jalan, st) {
+    for (var i = 0; i < rangka.length; i++) {
+      var t = rangka[i], r = t.o.rotation, fase = (t.sisi < 0 ? 0 : Math.PI) + (t.belakang ? Math.PI : 0);
+      if (t.jenis === 'kaki') r.x = Math.sin(w * 0.9 + fase) * 0.55 * jalan - (t.belakang ? -0.25 : 0.25) * st.pukul;
+      else if (t.jenis === 'tangan') {
+        if (t.sayap) { r.z = t.sisi * (Math.sin(w * 0.8) * (0.12 + 0.22 * jalan) + 0.6 * st.ancang - 0.55 * st.pukul); r.x = 0; }
+        else { r.x = -Math.sin(w * 0.9 + fase) * 0.4 * jalan - 2.1 * st.ancang * (1 - st.pukul) - 1.1 * st.pukul; r.z = t.sisi * 0.25 * st.ancang; }
+      }
+      else if (t.jenis === 'kepala') r.x = Math.sin(w * 1.8) * 0.05 * jalan - 0.3 * st.ancang + 0.4 * st.pukul;
+      else r.y = Math.sin(w * 0.7) * (0.14 + 0.2 * jalan) + 0.6 * st.pukul;
+    }
+  }
   function animMusuh(e, gerak, dt) {
     if (e.m.samar) return animSamar(e, gerak, dt);
-    if (e.m.khusus) { e.m.khusus(e.lompatT * 0.35 + e.id); e.m.badan.position.y = gerak ? Math.abs(Math.sin(e.lompatT * 0.6)) * 0.14 : 0; return; }
+    var st = statusSerang(e, dt), badan = e.m.badan;
+    e.jalanK = (e.jalanK || 0) + ((gerak ? 1 : 0) - (e.jalanK || 0)) * Math.min(1, dt * 8);
+    badan.position.z = st.pukul * 0.55 - st.ancang * 0.25;   // tubuh mundur lalu menerkam
+    if (e.m.khusus) {
+      e.m.khusus(e.lompatT * 0.35 + e.id, { fase: e.lompatT, jalan: e.jalanK, ancang: st.ancang, pukul: st.pukul });
+      if (e.m.tulang) animTulang(e.m.tulang, e.lompatT, e.jalanK, st);
+      badan.position.y = Math.abs(Math.sin(e.lompatT * 0.9)) * 0.1 * e.jalanK;
+      badan.rotation.z = Math.sin(e.lompatT * 0.9) * 0.05 * e.jalanK;
+      badan.rotation.x = st.pukul * 0.22 - st.ancang * 0.16;
+      return;
+    }
+    animBentuk(e, gerak, dt);
+    if (st.pukul > 0) ayunPukul(e, st.pukul);
+  }
+  // ayunan serangan untuk monster biasa, menimpa pose berjalan sesaat
+  function ayunPukul(e, p) {
+    var m = e.m, b = e.t.bentuk;
+    if (b === 'serigala' || b === 'naga') { m.kaki[0].rotation.x = m.kaki[1].rotation.x = -1.2 * p; m.kepala.rotation.x = 0.55 * p; m.badan.rotation.x = -0.2 * p; }
+    else if (b === 'kelelawar') { m.badan.rotation.x = 0.9 * p; m.sayap[0].rotation.z = 0.8 * p; m.sayap[1].rotation.z = -0.8 * p; }
+    else if (b === 'laba') { m.badan.rotation.x = 0.3 * p; for (var i = 0; i < m.kaki.length; i++) if (i % 4 === 0) m.kaki[i].p.rotation.y = m.kaki[i].base + (m.kaki[i].base > 0 ? -0.7 : 0.7) * p; }
+    else if (b === 'golem' || b === 'hantu') { m.lk.rotation.x = m.rk.rotation.x = -2.5 + 2.1 * p; m.badan.rotation.x = 0.3 * p; }
+    else if (b === 'ular') { m.kepala.position.z = (m.kepala.userData.z0 || 0) + 0.6 * p; m.kepala.rotation.x = 0.35 * p; }
+    else if (b === 'slime' || b === 'jamur') m.badan.rotation.x = 0.35 * p;
+    else { m.rk.rotation.x = -2.2 + 2.6 * p; m.lk.rotation.x = -0.5 * p; m.badan.rotation.x = 0.25 * p; }
+  }
+  function animBentuk(e, gerak, dt) {
     var t = e.t, m = e.m, w = e.lompatT, b = t.bentuk, bid = e.keadaan === 'bidik', ser = e.keadaan === 'terjang', ay, i, s, k = Math.min(1, dt * 12);
     function ke(obj, sumbu, tujuan) { obj.rotation[sumbu] += (tujuan - obj.rotation[sumbu]) * k; }
+    if (b === 'slime' || b === 'jamur') m.badan.rotation.x = 0;
+    if (b === 'ular') { if (m.kepala.userData.z0 == null) m.kepala.userData.z0 = m.kepala.position.z; m.kepala.position.z = m.kepala.userData.z0; }
     if (b === 'slime') {
       s = 1 + Math.sin(w) * 0.12; if (!bid) m.badan.scale.set(t.ukuran * (2 - s), t.ukuran * s, t.ukuran * (2 - s)); m.akar.position.y = gerak ? Math.abs(Math.sin(w * 0.5)) * 0.4 : 0;
     } else if (b === 'serigala' || b === 'naga') {
