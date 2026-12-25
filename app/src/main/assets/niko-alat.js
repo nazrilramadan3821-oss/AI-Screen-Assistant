@@ -734,6 +734,27 @@ function pasangLogo(sampulEl,logo){
   if(sampulEl.firstChild)sampulEl.firstChild.style.display='none';   // ganti emoji genre
   sampulEl.appendChild(g);return sampulEl;
 }
+// Logo yang dipasang sendiri untuk game yang sudah diposting: disimpan di HP ini, menggantikan logo dari server.
+var K_LOGO='niko-galeri-logo';
+function logoGame(x){return galeriBacaJson(K_LOGO,{})[x.id]||x.logo||''}
+function tombolLogo(x,info){
+  var b=el('button','alatKecil','🖼 Ganti logo');b.type='button';
+  b.onclick=function(){
+    var f=el('input');f.type='file';f.accept='image/*';f.style.display='none';document.body.appendChild(f);
+    f.onchange=function(){
+      var g=f.files&&f.files[0];f.remove();if(!g)return;
+      bacaLogo(g).then(function(d){
+        if(!d){info.textContent='Gambar tidak bisa dibaca.';return}
+        var m=galeriBacaJson(K_LOGO,{});m[x.id]=d;ls.simpan(K_LOGO,m);
+        var a=galeriBacaJson(K_APK,{}),ada=!!a[x.id];delete a[x.id];ls.simpan(K_APK,a);   // APK lama masih berlogo lama
+        render();
+        yakin('Logo diganti di HP ini. Ketuk Pasang untuk ikon pintasan baru (hapus dulu ikon lama).'+(ada?' Untuk APK: ketuk Buat APK lagi, dan copot game versi lama sebelum memasang yang baru.':''),'Oke');
+      });
+    };
+    f.click();
+  };
+  return b;
+}
 // Tombol Unduh dan Salin link untuk game yang punya link.
 function tombolUnduh(baris,link,info){
   if(!/^https:\/\//.test(link||''))return;
@@ -803,12 +824,77 @@ function galeriMain(id,judul,info){
     info.textContent=ok?'':'Game hanya bisa dimainkan di aplikasi.';
   });
 }
-function galeriPasang(id,judul,info){
+function galeriPasang(id,judul,info,logo){
   info.textContent='Menyiapkan game...';
   galeriApi('GET','/api/game/ambil?id='+encodeURIComponent(id)).then(function(r){
     if(!r.ok){info.textContent=r.pesan;return}
-    var ok='';try{ok=Android.pasangGameDiHp(r.data.judul||judul,r.data.html)}catch(e){ok='gagal'}
+    var ok='';try{ok=Android.pasangGameDiHp(r.data.judul||judul,r.data.html,logo||'')}catch(e){ok='gagal'}
     info.textContent=ok==='ok'?'Konfirmasi di layar HP: ketuk "Tambah" supaya ikon game muncul di layar utama. Gamenya tersimpan, jalan tanpa internet.':ok==='tidak-didukung'?'Peluncur HP-mu tidak mendukung pintasan. Coba lewat peluncur lain.':'Gagal memasang game.';
+  });
+}
+var K_APK='niko-galeri-apk';
+function galeriLinkApk(id){var m=galeriBacaJson(K_APK,{});return /^https:\/\/github\.com\//.test(m[id]||'')?m[id]:''}
+// Bagikan game: kalau APK sudah dibuat, yang dibagikan link unduh APK-nya; kalau belum, ajakan membuka di Galeri.
+function galeriBagikan(id,judul,info){
+  var l=galeriLinkApk(id);
+  var t=l?('Ayo main "'+judul+'"! Unduh dan pasang APK-nya di sini:\n'+l+'\n(Kalau HP menolak, izinkan "pasang dari sumber ini" saat diminta.)')
+         :('Ayo main "'+judul+'" di AI Asisten! Buka aplikasinya > Game > Galeri, lalu cari judul "'+judul+'".');
+  try{if(window.Android&&Android.bagikan)Android.bagikan(t,judul);else if(navigator.share)navigator.share({text:t});else if(navigator.clipboard){navigator.clipboard.writeText(t);info.textContent='Teks ajakan disalin.'}}catch(e){info.textContent='Tidak bisa membuka menu bagikan.'}
+  if(!l&&info)info.textContent='Tips: ketuk 📦 Buat APK dulu supaya temanmu bisa langsung mengunduh dan memasang gamenya.';
+}
+// Panel kemajuan APK: menempel di bawah layar supaya tetap terlihat walau daftar game digulir atau digambar ulang.
+var apkPanel=null,apkSibuk=false;
+function apkBukaPanel(judul){
+  if(apkPanel)apkPanel.kotak.remove();
+  var k=el('div');k.style.cssText='position:fixed;left:12px;right:12px;bottom:16px;z-index:99998;background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)';
+  var j=el('b',null,'📦 '+judul),p=el('div','alatInfo','');
+  var luar=el('div');luar.style.cssText='height:12px;border-radius:6px;background:rgba(127,127,127,.3);overflow:hidden;margin:8px 0';
+  var isi=el('div');isi.style.cssText='height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#8b5cf6);transition:width .4s';luar.appendChild(isi);
+  var br=el('div','alatRow'),pasang=el('button','alatKecil','📲 Pasang APK'),bagi=el('button','alatKecil','📤 Bagikan'),ulang=el('button','alatKecil','🔁 Buat ulang'),tutup=el('button','alatKecil','Tutup');
+  [pasang,bagi,ulang,tutup].forEach(function(x){x.type='button';br.appendChild(x)});
+  pasang.style.display=bagi.style.display=ulang.style.display='none';
+  tutup.onclick=function(){k.style.display='none'};   // proses tetap jalan; ketuk Buat APK lagi untuk melihatnya
+  k.appendChild(j);k.appendChild(luar);k.appendChild(p);k.appendChild(br);document.body.appendChild(k);
+  apkPanel={kotak:k,judul:judul,pasang:pasang,bagi:bagi,ulang:ulang,
+    atur:function(teks,persen){isi.style.width=persen+'%';p.textContent=persen+'% • '+teks}};
+  return apkPanel;
+}
+function apkSiap(pn,id,judul,link,info){
+  pn.pasang.style.display=pn.bagi.style.display='';
+  pn.bagi.onclick=function(){galeriBagikan(id,judul,info)};
+  pn.pasang.onclick=function(){
+    window.__apkUnduh=function(s){pn.atur((s.galat?'❌ ':'⬇ ')+s.teks,s.persen)};
+    var ok='';try{ok=Android.pasangApk(link)}catch(e){ok='gagal'}
+    if(ok==='mulai')pn.atur('⬇ Mengunduh APK...',0);
+    else pn.atur(ok==='izin'?'Aktifkan "Izinkan dari sumber ini", kembali ke sini, lalu ketuk Pasang APK lagi.':'❌ Tidak bisa memasang APK.',0);
+  };
+}
+function galeriBuatApk(id,judul,logo,info){
+  if(typeof Android==='undefined'||!Android.buatApkGame){info.textContent='Buat APK hanya bisa di aplikasi.';return}
+  if(apkSibuk){apkPanel.kotak.style.display='';info.textContent='Masih membuat APK "'+apkPanel.judul+'". Tunggu sampai selesai.';return}
+  var lama=galeriLinkApk(id);
+  if(lama){
+    var pl=apkBukaPanel(judul);pl.atur('APK sudah pernah dibuat.',100);apkSiap(pl,id,judul,lama,info);
+    pl.ulang.style.display='';pl.ulang.onclick=function(){var m=galeriBacaJson(K_APK,{});delete m[id];ls.simpan(K_APK,m);pl.kotak.remove();apkPanel=null;galeriBuatApk(id,judul,logo,info)};
+    return;
+  }
+  yakin('Buat APK asli untuk "'+judul+'"?\n\nNIKO akan membuat repo PUBLIK baru di akun GitHub-mu (niko-game-...), membangun APK di GitHub Actions (gratis, sekitar 3-6 menit), lalu memberimu link unduh yang bisa dibagikan. Perlu GitHub yang sudah tersambung di aplikasi.','Buat APK').then(function(ya){
+    if(!ya||apkSibuk)return;
+    apkSibuk=true;
+    var pn=apkBukaPanel(judul);pn.atur('⏳ Mengambil game...',2);
+    function gagal(teks){apkSibuk=false;pn.atur('❌ '+teks,0)}
+    galeriApi('GET','/api/game/ambil?id='+encodeURIComponent(id)).then(function(r){
+      if(!r.ok){gagal(r.pesan);return}
+      window.__apkStatus=function(s){
+        if(s.galat){gagal(s.teks);return}
+        pn.atur((s.selesai?'✅ ':'⏳ ')+s.teks,s.persen);
+        if(s.selesai&&s.link){
+          apkSibuk=false;var m=galeriBacaJson(K_APK,{});m[id]=s.link;ls.simpan(K_APK,m);apkSiap(pn,id,judul,s.link,info);pn.kotak.style.display='';
+        }
+      };
+      var ok='';try{ok=Android.buatApkGame(r.data.judul||judul,r.data.html,logo||'')}catch(e){ok='gagal'}
+      if(ok!=='mulai')gagal('Game ini tidak bisa dijadikan APK.');
+    },function(){gagal('Gagal mengambil game.')});
   });
 }
 function galeriDaftar(h){
@@ -832,7 +918,7 @@ function galeriDaftar(h){
     info.textContent=ls2.length?'':'Belum ada game di sini. Jadilah yang pertama posting!';
     ls2.forEach(function(x){
       var k=el('div','alatKartu');k.style.cssText='border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:12px;margin:8px 0';
-      var jd=pasangLogo(sampul(x.id,x.judul,x.genre),x.logo);
+      var jd=pasangLogo(sampul(x.id,x.judul,x.genre),logoGame(x));
       var meta=el('div','alatInfo',x.genre+' · oleh '+x.penulis+' · ❤ '+x.suka+' · ▶ '+x.main);
       k.appendChild(jd);k.appendChild(meta);
       if(x.deskripsi){var d=el('div',null,x.deskripsi);d.style.cssText='font-size:13px;margin:4px 2px 8px';k.appendChild(d)}
@@ -844,9 +930,13 @@ function galeriDaftar(h){
       skorB.onclick=function(){galeriPapanGame={id:x.id,judul:x.judul};galeriLayar='papan';render()};
       var kom=el('button','alatKecil','💬 '+(x.komentar||0));kom.type='button';
       kom.onclick=function(){galeriKomGame={id:x.id,judul:x.judul,asal:'daftar'};galeriLayar='komentar';render()};
-      var pasang=el('button','alatKecil','📲 Pasang');pasang.type='button';pasang.onclick=function(){galeriPasang(x.id,x.judul,info)};
+      var pasang=el('button','alatKecil','📲 Pasang');pasang.type='button';pasang.onclick=function(){galeriPasang(x.id,x.judul,info,logoGame(x))};
+      var apkB=el('button','alatKecil','📦 Buat APK');apkB.type='button';apkB.onclick=function(){galeriBuatApk(x.id,x.judul,logoGame(x),info)};
+      var bagiB=el('button','alatKecil','📤 Bagikan');bagiB.type='button';bagiB.onclick=function(){galeriBagikan(x.id,x.judul,info)};
       var adaKode=x.ukuran!==0;   // game link saja tidak punya Main, Pasang, dan Skor
-      if(adaKode){br.appendChild(main);br.appendChild(pasang)}
+      if(adaKode){br.appendChild(main);br.appendChild(pasang);br.appendChild(apkB)}
+      br.appendChild(bagiB);
+      if(x.milikku&&adaKode)br.appendChild(tombolLogo(x,info));
       tombolUnduh(br,x.link,info);
       br.appendChild(suka);if(adaKode)br.appendChild(skorB);br.appendChild(kom);
       if(!x.milikku){
@@ -1115,7 +1205,7 @@ function galeriSaya(h){
     info.textContent=l.length?'':'Kamu belum posting game.';
     l.forEach(function(x){
       var k=el('div');k.style.cssText='border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:12px;margin:8px 0';
-      var jd=pasangLogo(sampul(x.id,x.judul,x.genre),x.logo);
+      var jd=pasangLogo(sampul(x.id,x.judul,x.genre),logoGame(x));
       k.appendChild(jd);k.appendChild(el('div','alatInfo',(NAMA[x.status]||x.status)+' · ❤ '+x.suka+' · ▶ '+x.main));
       var br=el('div','alatRow');
       var m=el('button','alatKecil','▶ Coba');m.type='button';m.onclick=function(){galeriMain(x.id,x.judul,info)};
@@ -1130,7 +1220,10 @@ function galeriSaya(h){
       sk.onclick=function(){galeriPapanGame={id:x.id,judul:x.judul};galeriLayar='papan';render()};
       var kom=el('button','alatKecil','💬 '+(x.komentar||0));kom.type='button';
       kom.onclick=function(){galeriKomGame={id:x.id,judul:x.judul,asal:'saya'};galeriLayar='komentar';render()};
-      if(x.ukuran!==0){br.appendChild(m);br.appendChild(sk)}
+      var apk2=el('button','alatKecil','📦 Buat APK');apk2.type='button';apk2.onclick=function(){galeriBuatApk(x.id,x.judul,logoGame(x),info)};
+      var bagi2=el('button','alatKecil','📤 Bagikan');bagi2.type='button';bagi2.onclick=function(){galeriBagikan(x.id,x.judul,info)};
+      if(x.ukuran!==0){br.appendChild(m);br.appendChild(apk2);br.appendChild(sk)}
+      br.appendChild(bagi2);if(x.ukuran!==0)br.appendChild(tombolLogo(x,info));
       tombolUnduh(br,x.link,info);br.appendChild(kom);br.appendChild(d);k.appendChild(br);h.appendChild(k);
     });
   });
