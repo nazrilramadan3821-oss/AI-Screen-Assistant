@@ -32,7 +32,7 @@
       pola: bos && ['banting', 'tembak', 'terjang', 'panggil'].indexOf(m.pola) >= 0 ? m.pola : 'biasa', hias: String(m.hias || '').slice(0, 12) };
   }
   // ---------- peringkat kekuatan monster: F (lemah) sampai S, lalu SPESIAL ----------
-  var KERAS_HP = 1.7, KERAS_ATK = 1.45;   // pengali kekuatan semua musuh
+  var KERAS_HP = 2.2, KERAS_ATK = 1.75;   // pengali kekuatan semua musuh
   var URUT_R = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SPESIAL'];
   var KUAT_M = { F: [38, 7], E: [60, 10], D: [85, 13], C: [130, 16], B: [190, 20], A: [300, 26], S: [450, 32], SPESIAL: [600, 38] };
   var KUAT_B = { F: [320, 13], E: [420, 15], D: [540, 17], C: [760, 21], B: [1100, 26], A: [1600, 31], S: [2200, 37], SPESIAL: [2900, 44] };
@@ -71,7 +71,7 @@
   function monSarang(si, bm) { var l = saringRank(roster(bm).m, si.x, si.z); return l[si.idx % l.length]; }
   var TIPE = C.musuh.slice(0, 10).map(function (m) { return beriRank(jenis(m, false)); });
   var BOS = jenis(C.bos || D.bos, true);
-  var TARGET = angka(C.misi && C.misi.target, 10, 3, 60), JUMLAH = angka(C.jumlahMusuh, 6, 2, 12);
+  var TARGET = angka(C.misi && C.misi.target, 10, 3, 60), JUMLAH = Math.round(angka(C.jumlahMusuh, 6, 2, 12) * 1.5);
   var TAHAP_MAKS = angka(C.tahap, 0, 0, 30);   // 0 = tanpa akhir: tiap bos tumbang, lanjut ke tahap berikutnya dengan bos baru
   // bos selain bos cerita: tiap tahap berikutnya memakai satu varian (angka hp dan serangan = pengali terhadap bos cerita)
   var VARIAN_BOS = [
@@ -2892,13 +2892,13 @@
   function bahan(wr, basic) { var k = wr + (basic ? 'b' : 'l'); return CM[k] || (CM[k] = basic ? new THREE.MeshBasicMaterial({ color: wr }) : new THREE.MeshLambertMaterial({ color: wr })); }
   function hash2(a, b) { var h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + dunSeed) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
   function chunkDari(v) { return Math.floor((v + UC / 2) / UC); }
-  // wilayah bioma: tiap wilayah selebar 5x5 chunk (280 satuan), tepinya bergerigi supaya tidak lurus
+  // wilayah bioma: tiap wilayah selebar 28x28 chunk (1568 satuan) berisi 4 istana dan 6 desa, tepinya bergerigi
   function biomWilayah(rx, rz) { if (petaKunci) return petaKunci; if (rx === 0 && rz === 0) return petaAktif; return BIOMA[hash2(rx * 5 + 31, rz * 7 + 17) % BIOMA.length]; }
   function biomChunk(cx, cz) {
-    var rx = Math.floor((cx + 4) / 9), rz = Math.floor((cz + 4) / 9);   // satu bioma = 9x9 chunk
+    var rx = Math.floor((cx + 14) / 28), rz = Math.floor((cz + 14) / 28);   // satu bioma = 28x28 chunk
     if (Math.max(Math.abs(cx), Math.abs(cz)) <= 1) return petaAktif;
     var h = hash2(cx * 3 + 9, cz * 5 + 1) % 100, sg = (h & 1) ? 1 : -1;
-    if (h < 20) rx = Math.floor((cx + 4 + sg) / 9); else if (h < 40) rz = Math.floor((cz + 4 + sg) / 9);
+    if (h < 20) rx = Math.floor((cx + 14 + sg) / 28); else if (h < 40) rz = Math.floor((cz + 14 + sg) / 28);
     return biomWilayah(rx, rz);
   }
   // medan: bukit landai di mana-mana, gunung di sebagian wilayah; sekitar kota rata
@@ -3067,9 +3067,12 @@
     var r = null;
     if (Math.max(Math.abs(cx), Math.abs(cz)) > 1 && !pemukimanChunk(cx, cz)) {
       var h = hash2(cx * 11 + 3, cz * 17 + 7) % 1000;
-      if (h < 280) {
-        var jn = h < 70 ? 'goa' : 'sarang', h2 = hash2(cx * 19 + 5, cz * 23 + 11), x = cx * UC + ((h2 % 15) - 7), z = cz * UC + (((h2 >>> 8) % 15) - 7);
-        r = { jenis: jn, x: x, z: z, r: jn === 'goa' ? 10 : 7, idx: (h2 >>> 16) % 10, key: cx + ',' + cz, cx: cx, cz: cz, k: (h2 >>> 4) % 4, h: tinggiDasar(x, z), n: 3 + (h2 >>> 12) % 3, leash: jn === 'goa' ? 24 : 20 };
+      if (h < 200) {
+        // goa bos diberi jarak: kalau dua calon goa berdekatan (selisih <= 2 chunk), hanya satu yang jadi goa, sisanya sarang
+        var goa = h < 70, a, b, hn;
+        for (a = -2; goa && a <= 2; a++) for (b = -2; goa && b <= 2; b++) { if (!a && !b) continue; hn = hash2((cx + a) * 11 + 3, (cz + b) * 17 + 7) % 1000; if (hn < h || (hn === h && (a < 0 || (a === 0 && b < 0)))) goa = false; }
+        var jn = goa ? 'goa' : 'sarang', h2 = hash2(cx * 19 + 5, cz * 23 + 11), x = cx * UC + ((h2 % 15) - 7), z = cz * UC + (((h2 >>> 8) % 15) - 7);
+        r = { jenis: jn, x: x, z: z, r: jn === 'goa' ? 10 : 7, idx: (h2 >>> 16) % 10, key: cx + ',' + cz, cx: cx, cz: cz, k: (h2 >>> 4) % 4, h: tinggiDasar(x, z), n: 5 + (h2 >>> 12) % 3, leash: jn === 'goa' ? 24 : 20 };
         if (pemukimanDi(cx, cz).some(function (q) { return Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) < q.r + r.r + 4; })) r = null;
         if (r && diJalan(x, z, r.r + 3)) r = null;   // goa/sarang tidak menutup jalan
       }
@@ -3726,9 +3729,15 @@
   }
 
   // ---------- desa & kerajaan: tiap wilayah bioma punya satu desa, sebagian juga punya kerajaan (besar atau kecil) ----------
-  var WIL = {}, JAL = {}, wilBenih = null, pemukimanKini = null, WP = 4, JALAN_MAKS = 250;   // wilayah 4x4 chunk, satu pemukiman per wilayah; lebih dekat dari JALAN_MAKS = disambung jalan
+  var WIL = {}, JAL = {}, wilBenih = null, pemukimanKini = null, WP = 7, JALAN_MAKS = 460;   // petak 7x7 chunk, paling banyak satu pemukiman per petak; lebih dekat dari JALAN_MAKS = disambung jalan
   var NAMA_DESA = ['Sukamaju', 'Mekarsari', 'Tirta Jaya', 'Harapan', 'Sumber Rejo', 'Karang Asri', 'Sindang Sari', 'Lembah Hijau', 'Wanasari', 'Batu Ampar'];
   var NAMA_RAJA = ['Arunika', 'Cakrawala', 'Nirwana', 'Garuda', 'Mandala', 'Surya', 'Candra', 'Bhumi'];
+  function isiBioma(br, bz) {
+    var l = ['kerajaan', 'kerajaan', 'kastil', 'kastil', 'desa', 'desa', 'desa', 'desa', 'desa', 'desa', null, null, null, null, null, null], i, j, t;
+    for (i = l.length - 1; i > 0; i--) { j = hash2(br * 97 + i * 13 + 5, bz * 89 + i * 7 + 3) % (i + 1); t = l[i]; l[i] = l[j]; l[j] = t; }
+    if (br === 0 && bz === 0) [[10, 'kerajaan'], [9, 'desa']].forEach(function (a) { var k = l[a[0]] === a[1] ? a[0] : l.findIndex(function (v, n) { return v === a[1] && n !== 10; }); t = l[a[0]]; l[a[0]] = l[k]; l[k] = t; });   // dekat kota selalu ada kerajaan dan desa
+    return l;
+  }
   function isiWilayah(rx, rz) {
     if (wilBenih !== dunSeed) { WIL = {}; JAL = {}; wilBenih = dunSeed; }
     var k = rx + ',' + rz; if (WIL[k]) return WIL[k];
@@ -3736,16 +3745,16 @@
     function buat(jenisP, cx, cz, r, nama, batu) {
       var x = cx * UC, z = cz * UC; l.push({ jenis: jenisP, cx: cx, cz: cz, x: x, z: z, r: r, nama: nama, batu: batu, h: Math.min(3, tinggiDasar(x, z)) });
     }
-    // satu pemukiman per wilayah, digeser acak satu chunk: jarak antar tetangga 3-5 chunk (berjauhan tapi tidak terlalu jauh)
-    if (rx !== 0 || rz !== 0) {   // wilayah 0,0 sudah ditempati kota
-      var t = (h >>> 11) % 10, jn = rx === 1 && rz === 0 ? 'kerajaan' : rx === -1 && rz === 0 ? 'desa' : t < 5 ? 'desa' : t < 8 ? 'kastil' : 'kerajaan';
-      var cx = WP * rx - 1 + ((h >>> 1) & 1), cz = WP * rz - 1 + ((h >>> 2) & 1), nr = (h >>> 24) % NAMA_RAJA.length;
+    // tiap bioma = 4x4 petak: tepat 4 istana (2 kerajaan, 2 kastil), 6 desa, 6 petak kosong
+    var br = Math.floor(rx / 4), bz = Math.floor(rz / 4), jn = isiBioma(br, bz)[(rz - bz * 4) * 4 + (rx - br * 4)];
+    if (jn) {   // digeser acak paling jauh satu chunk dari tengah petak: antar pemukiman minimal 5 chunk
+      var cx = WP * rx - 14 + 2 + (h >>> 1) % 3, cz = WP * rz - 14 + 2 + (h >>> 5) % 3, nr = (h >>> 24) % NAMA_RAJA.length;
       if (jn === 'desa') buat(jn, cx, cz, 28, 'Desa ' + NAMA_DESA[(h >>> 4) % NAMA_DESA.length], ((h >>> 9) & 1) === 1);
       else buat(jn, cx, cz, jn === 'kerajaan' ? 52 : 24, (jn === 'kerajaan' ? 'Kerajaan ' : 'Kastil ') + NAMA_RAJA[nr], true);
     }
     return (WIL[k] = l);
   }
-  function wilDari(c) { return Math.floor((c + 2) / WP); }
+  function wilDari(c) { return Math.floor((c + 14) / WP); }
   function pemukimanDi(cx, cz) { return isiWilayah(wilDari(cx), wilDari(cz)); }
   // ---------- jalan antar pemukiman yang berdekatan ----------
   function jalanWilayah(rx, rz) {
@@ -3960,13 +3969,13 @@
   }
   function gambarPetaMini() {
     var kv = petaMini; var tampak = (status === 'MAIN' && !dg) || editTata; kv.style.display = tampak ? 'block' : 'none'; if (!tampak) return;
-    var c = kv.getContext('2d'), N = 220, tengah = N / 2, jangkau = petaBesar ? 900 : 240, sk = N / (jangkau * 2), i, j, x, z, kz = jangkau / 11;
+    var c = kv.getContext('2d'), N = 220, tengah = N / 2, jangkau = petaBesar ? 1400 : 400, sk = N / (jangkau * 2), i, j, x, z, kz = jangkau / 11;
     for (i = 0; i < 22; i++) for (j = 0; j < 22; j++) { x = P.x + (i + 0.5 - 11) * kz; z = P.z + (j + 0.5 - 11) * kz; c.fillStyle = '#' + warnaPetak(biomDi(x, z), 0).getHexString(); c.fillRect(i * 10, j * 10, 10, 10); }
     function titik(wx, wz) { return [Math.max(9, Math.min(N - 9, tengah + (wx - P.x) * sk)), Math.max(9, Math.min(N - 9, tengah + (wz - P.z) * sk))]; }
     function tanda(wx, wz, ikon, ukuran, redup) { var t = titik(wx, wz); c.globalAlpha = redup ? 0.45 : 1; c.font = ukuran + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(ikon, t[0], t[1]); c.globalAlpha = 1; return t; }
     var rw = wilDari(chunkDari(P.x)), rh = wilDari(chunkDari(P.z)), u, v;
     c.strokeStyle = '#e9d8a6'; c.lineWidth = 3; c.beginPath();
-    for (u = rw - (petaBesar ? 2 : 0); u <= rw + (petaBesar ? 2 : 0); u++) for (v = rh - (petaBesar ? 2 : 0); v <= rh + (petaBesar ? 2 : 0); v++) jalanWilayah(u, v).forEach(function (s) { c.moveTo(tengah + (s.a[0] - P.x) * sk, tengah + (s.a[1] - P.z) * sk); c.lineTo(tengah + (s.b[0] - P.x) * sk, tengah + (s.b[1] - P.z) * sk); });
+    for (u = rw - (petaBesar ? 3 : 1); u <= rw + (petaBesar ? 3 : 1); u++) for (v = rh - (petaBesar ? 3 : 1); v <= rh + (petaBesar ? 3 : 1); v++) jalanWilayah(u, v).forEach(function (s) { c.moveTo(tengah + (s.a[0] - P.x) * sk, tengah + (s.a[1] - P.z) * sk); c.lineTo(tengah + (s.b[0] - P.x) * sk, tengah + (s.b[1] - P.z) * sk); });
     c.stroke();
     petaTitik = [];
     daftarSemua().forEach(function (q) {
