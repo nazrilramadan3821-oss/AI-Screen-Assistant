@@ -5496,9 +5496,29 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     ["S", "🐲", "Bunuh Bahamut / Naga Dewa", "Pembunuhan", "Naga dewa yang menciptakan dunia", 50000, "X,Bahamut,naga"],
     ["S", "⚔️", "Hentikan Perang Para Dewa", "Diplomasi", "Perang antar dewa akan menghancurkan dunia", 50000, "T,Dewa Perang Utara;B,Pengawal Dewa,golem,6;T,Dewa Perang Selatan;B,Pengawal Dewa,golem,6;T,Dewa Penengah", "God Mediator"],
     ["S", "🌑", "Selamatkan Dunia dari Void", "Investigasi", "Void akan menelan seluruh dunia", 50000, "E,5;A,✨,Pecahan Cahaya,5;X,Penguasa Void,hantu", "Savior of Worlds"],
-    ["S", "🏆", "Bunuh Raja Iblis Sejati", "Pembunuhan", "Raja iblis asli (bukan reinkarnasi)", 50000, "B,Jenderal Iblis,manusia,10;X,Raja Iblis Sejati,golem", "Demon Lord Slayer"]
+    ["S", "🏆", "Bunuh Raja Iblis Sejati", "Pembunuhan", "Raja iblis asli (bukan reinkarnasi)", 50000, "B,Jenderal Iblis,manusia,10;X,Raja Iblis Sejati,golem", "Demon Lord Slayer"],
+    ["C", "👹", "Mengalahkan Ogre", "Pembunuhan", "Ogre buas mengganggu jalan dagang", 900, "E,2;X,Ogre,golem"],
+    ["C", "🧭", "Menyelamatkan Petualang Hilang", "Pencarian", "Satu regu petualang tidak pulang dari hutan", 800, "C,👣,Jejak;B,Serigala Buas,serigala,6;W,🧝,Petualang,2;H"],
+    ["C", "🕳️", "Menaklukkan Dungeon Tingkat Rendah", "Investigasi", "Lorong bawah tanah dikuasai monster kecil", 900, "E,3;B,Penjaga Lorong,kelelawar,8;X,Bos Dungeon Rendah,golem"],
+    ["C", "🕸️", "Menghancurkan Sarang Monster", "Pembunuhan", "Sarang monster di dekat desa terus membesar", 1000, "B,Anak Sarang,laba,8;K,🥚,Hancurkan sarang,3"],
+    ["B", "🐉", "Memburu Wyvern", "Pembunuhan", "Wyvern menyambar ternak warga", 5000, "C,🪶,Jejak wyvern;X,Wyvern Liar,naga"],
+    ["B", "👹", "Mengalahkan Troll Raksasa", "Pembunuhan", "Troll raksasa menguasai jembatan tua", 4500, "E,2;X,Troll Raksasa,golem"],
+    ["B", "🛡️", "Melindungi Desa dari Invasi", "Pertahanan", "Gerombolan monster menuju desa", 5000, "B,Penyerbu,manusia,12;B,Penunggang Serigala,serigala,6;X,Panglima Penyerbu,manusia"],
+    ["B", "🏚️", "Menaklukkan Dungeon Menengah", "Investigasi", "Dungeon berisi arwah penasaran", 5500, "E,3;B,Arwah Dungeon,hantu,10;K,🗝,Buka segel,3;X,Bos Dungeon Menengah,golem"],
+    ["A", "🐲", "Memburu Naga Muda", "Pembunuhan", "Naga muda mulai membakar ladang", 20000, "C,🥚,Jejak naga;X,Naga Muda,naga"],
+    ["A", "😈", "Mengalahkan Iblis Kuat", "Pembunuhan", "Iblis kuat meneror lembah", 22000, "B,Pengikut Iblis,manusia,10;X,Iblis Agung,golem"],
+    ["A", "🏰", "Menaklukkan Dungeon Tingkat Tinggi", "Investigasi", "Dungeon dalam yang belum pernah ditaklukkan", 25000, "E,4;B,Ksatria Kutukan,hantu,10;K,🗝,Buka segel,4;X,Penguasa Dungeon,golem"],
+    ["A", "🌋", "Menghentikan Bencana Monster", "Pertahanan", "Ribuan monster keluar dari retakan tanah", 24000, "B,Monster Mengamuk,serigala,12;K,🕳,Tutup retakan,4;X,Induk Bencana,laba"],
+    ["S", "🐉", "Memburu Naga Kuno", "Pembunuhan", "Naga kuno bangun dari tidur seribu tahun", 55000, "C,🦴,Jejak naga kuno;B,Keturunan Naga,naga,6;X,Naga Kuno,naga"],
+    ["S", "👿", "Mengalahkan Raja Iblis", "Pembunuhan", "Raja iblis mengumpulkan pasukannya", 60000, "B,Pasukan Iblis,manusia,12;X,Jenderal Kegelapan,golem;X,Raja Iblis,hantu"],
+    ["S", "🌀", "Menutup Dungeon Bencana", "Investigasi", "Dungeon ini memuntahkan monster tanpa henti", 55000, "E,4;B,Makhluk Bencana,kelelawar,12;K,🌀,Tutup dungeon,5"],
+    ["S", "⚔️", "Menghentikan Invasi Monster Legendaris", "Pertahanan", "Monster legendaris memimpin serbuan besar", 60000, "B,Pasukan Legenda,golem,10;X,Behemoth,golem;X,Phoenix Hitam,naga"],
+    ["SS", "🌌", "Menghadapi Naga Kehampaan", "Pembunuhan", "Naga dari kehampaan menelan cahaya", 120000, "A,✨,Pecahan Cahaya,4;B,Bayangan Hampa,hantu,12;X,Naga Kehampaan,naga"],
+    ["SS", "🔮", "Menjelajahi Dungeon Dimensi", "Investigasi", "Dungeon yang berpindah antar dimensi", 110000, "E,6;B,Makhluk Dimensi,kelelawar,12;A,🗝,Kunci Dimensi,5;X,Penjaga Dimensi,golem"],
+    ["SS", "🦖", "Mengalahkan Monster Kuno Kelas Bencana", "Pembunuhan", "Monster purba yang pernah menghancurkan kerajaan", 130000, "C,🦴,Fosil purba;X,Leviathan Purba,ular;X,Titan Bencana,golem"],
+    ["SS", "🌍", "Menghentikan Kehancuran Dunia", "Investigasi", "Dunia retak, waktu hampir habis", 150000, "E,5;K,🔮,Segel dunia,5;B,Pembawa Kiamat,hantu,12;X,Sang Penghancur,golem"]
   ];
-  var XP_PAPAN = [25, 70, 200, 500, 1500, 5000, 15000], URUT_PAPAN = 'FEDCBAS', ASING = { B: 3, X: 2, A: 3, K: 3, J: 3, C: 2, T: 1, P: 3, E: 1, W: 3, H: 0 };
+  var XP_PAPAN = [25, 70, 200, 500, 1500, 5000, 15000, 40000], URUT_PAPAN = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS'], ASING = { B: 3, X: 2, A: 3, K: 3, J: 3, C: 2, T: 1, P: 3, E: 1, W: 3, H: 0 };
   var LABEL_P = { B: 'Kalahkan', X: 'Tumbangkan bos', A: 'Ambil', K: '', J: 'Tangkap', C: 'Cari', T: 'Temui', P: '', E: 'Jelajahi titik', W: 'Bebaskan', H: 'Antar ke tempat aman' };
   function langkahPapan(qid) {
     return PAPAN[qid][6].split(';').map(function (s) {
@@ -5515,14 +5535,16 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   // 10 misi acak, sama selama 10 menit (diacak dari jam, jadi tidak bisa diulang dengan keluar-masuk)
   function slotPapan() { return Math.floor(Date.now() / 600000); }
   function pilihPapan() {
-    var s = slotPapan() % 2147483000 + 1, bobot = [25, 25, 20, 15, 8, 5, 2], l = [], r, x, i, c;
+    var s = slotPapan() % 2147483000 + 1, bobot = [23, 23, 19, 15, 10, 6, 4], l = [], r, x, i, c;
     function acak() { s = (s * 48271) % 2147483647; return s / 2147483647; }
+    c = []; for (i = 0; i < PAPAN.length; i++) if (PAPAN[i][0] === 'SS') c.push(i);
+    l.push(c[Math.floor(acak() * c.length)]);   // selalu ada satu misi mitologi di papan
     while (l.length < 10) {
       x = acak() * 100; for (r = 0; r < 6 && x >= bobot[r]; r++) x -= bobot[r];
       c = []; for (i = 0; i < PAPAN.length; i++) if (PAPAN[i][0] === URUT_PAPAN[r] && l.indexOf(i) < 0) c.push(i);
       if (c.length) l.push(c[Math.floor(acak() * c.length)]);
     }
-    return l.sort(function (a, b) { return a - b; });
+    return l.sort(function (a, b) { return URUT_PAPAN.indexOf(PAPAN[a][0]) - URUT_PAPAN.indexOf(PAPAN[b][0]) || a - b; });
   }
   function lokasiPapan(qid) {
     var a = qid * 2.4, d = 52 + (qid % 5) * 9, i, x, z;
@@ -5574,8 +5596,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var perlu = Math.min(bos ? 1 : 5, o.n - t.sudah) - hidup;
     var WR = { slime: '#84cc16', serigala: '#8a8a92', kelelawar: '#6b4a7a', laba: '#4a3a3a', golem: '#8a7a6a', hantu: '#c7d2fe', ular: '#4d8a3a', jamur: '#c2410c', naga: '#b91c1c', manusia: '#7a8a3a' };
     while (perlu-- > 0) {
-      var tp = jenis({ nama: o.nama, warna: WR[o.bentuk], bentuk: o.bentuk, ukuran: bos ? 2.2 : 1, kecepatan: 3.6 }, bos), k = (bos ? KUAT_B : KUAT_M)[rk], ang = Math.random() * 6.283;
-      tp.rank = rk; tp.hp = k[0]; tp.serangan = k[1];
+      var tp = jenis({ nama: o.nama, warna: WR[o.bentuk], bentuk: o.bentuk, ukuran: bos ? 2.2 : 1, kecepatan: 3.6 }, bos), mito = rk === 'SS', rk2 = mito ? 'SPESIAL' : rk, k = (bos ? KUAT_B : KUAT_M)[rk2], ang = Math.random() * 6.283;
+      tp.rank = rk2; tp.hp = k[0] * (mito ? 1.6 : 1); tp.serangan = k[1] * (mito ? 1.2 : 1);
       var e = lahirkan(tp, c.x + Math.cos(ang) * rnd(3, 8), c.z + Math.sin(ang) * rnd(3, 8), bos, false, { sarang: { x: c.x, z: c.z, leash: 34, key: 'misi' + m.qid }, lair: bos }); e.misiQ = m;
     }
   }
@@ -10309,7 +10331,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       }
       if (mode === 'papan') {
         var sisaP = 600 - Math.floor(Date.now() / 1000) % 600, sudah = P.papan && P.papan.slot === slotPapan() ? P.papan.ids : [];
-        isi.appendChild(el('div', 'judul2', '10 misi dari 100 • berganti dalam ' + Math.floor(sisaP / 60) + ':' + ('0' + sisaP % 60).slice(-2)));
+        isi.appendChild(el('div', 'judul2', '10 misi dari ' + PAPAN.length + ' • berganti dalam ' + Math.floor(sisaP / 60) + ':' + ('0' + sisaP % 60).slice(-2)));
         if (P.gelar && P.gelar.length) isi.appendChild(el('div', 'stat', '🏆 Gelar: ' + P.gelar.join(', ')));
         pilihPapan().forEach(function (qid) {
           var q = PAPAN[qid], r = URUT_PAPAN.indexOf(q[0]), ada = P.misi.some(function (x) { return x.qid === qid; }), beres = sudah.indexOf(qid) >= 0, kunci = r > rankIdx() + 1;
