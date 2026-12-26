@@ -176,10 +176,18 @@ final class NikoJaringan {
                 if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return;
                 Executor langsung = Runnable::run;
                 if (nyala) {
-                    ProxyConfig cfg = new ProxyConfig.Builder()
-                            .addProxyRule("http://127.0.0.1:" + port, ProxyConfig.MATCH_HTTPS)
-                            .addDirect()
-                            .build();
+                    ProxyConfig.Builder pb = new ProxyConfig.Builder();
+                    if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE_REVERSE_BYPASS)) {
+                        // WebSocket (wss, dipakai mabar) mengabaikan aturan MATCH_HTTPS kalau ada aturan
+                        // "semua skema", jadi proxy dibuat untuk semua skema tetapi hanya untuk host sendiri.
+                        pb.addProxyRule("http://127.0.0.1:" + port).addDirect()
+                                .addBypassRule("*.workers.dev")
+                                .addBypassRule("*.pages.dev")
+                                .setReverseBypassEnabled(true);
+                    } else {
+                        pb.addProxyRule("http://127.0.0.1:" + port, ProxyConfig.MATCH_HTTPS).addDirect();
+                    }
+                    ProxyConfig cfg = pb.build();
                     ProxyController.getInstance().setProxyOverride(cfg, langsung, () -> {});
                 } else {
                     ProxyController.getInstance().clearProxyOverride(langsung, () -> {});
