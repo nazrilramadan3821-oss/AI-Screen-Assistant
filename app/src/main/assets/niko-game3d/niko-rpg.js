@@ -3095,6 +3095,7 @@
     var h = tinggiDasar(x, z), s = infoSarang(chunkDari(x), chunkDari(z)), pm = pemukimanDi(chunkDari(x), chunkDari(z)), i, q, jd;
     for (i = 0; i < pm.length; i++) { q = pm[i]; jd = Math.max(Math.abs(x - q.x), Math.abs(z - q.z)); if (jd < q.r + 12) h = q.h + (h - q.h) * halus(q.r + 1, q.r + 12, jd); }
     if (s) { var dd = Math.hypot(x - s.x, z - s.z); if (dd < s.r + 11) h = s.h + (h - s.h) * halus(s.r, s.r + 11, dd); }
+    for (i = 0; i < pm.length; i++) { q = pm[i]; jd = Math.max(Math.abs(x - q.x), Math.abs(z - q.z)); if (jd < q.r + 1 + GRID) h = q.h; }
     return h;
   }
   function biomDi(x, z) { return biomChunk(chunkDari(x), chunkDari(z)); }
@@ -3913,6 +3914,14 @@
     if (br === 0 && bz === 0) [[10, 'kerajaan'], [9, 'desa']].forEach(function (a) { var k = l[a[0]] === a[1] ? a[0] : l.findIndex(function (v, n) { return v === a[1] && n !== 10; }); t = l[a[0]]; l[a[0]] = l[k]; l[k] = t; });   // dekat kota selalu ada kerajaan dan desa
     return l;
   }
+  var BEDA_DATAR = 3;   // beda tinggi tanah paling besar di lahan istana (termasuk halaman luarnya)
+  function lahanDatar(x, z, r) {   // tinggi rata-rata bila lahannya datar, null bila berbukit
+    var R = r + 10, n = Math.ceil(R / 6), i, j, h, mn = 1e9, mx = -1e9, jml = 0;
+    for (i = -n; i <= n; i++) for (j = -n; j <= n; j++) {
+      h = tinggiDasar(x + i * R / n, z + j * R / n); if (h < mn) mn = h; if (h > mx) mx = h; if (mx - mn > BEDA_DATAR) return null; jml += h;
+    }
+    return jml / ((2 * n + 1) * (2 * n + 1));
+  }
   function isiWilayah(rx, rz) {
     if (wilBenih !== dunSeed) { WIL = {}; JAL = {}; wilBenih = dunSeed; }
     var k = rx + ',' + rz; if (WIL[k]) return WIL[k];
@@ -3925,7 +3934,14 @@
     if (jn) {   // digeser acak paling jauh satu chunk dari tengah petak: antar pemukiman minimal 5 chunk
       var cx = WP * rx - 14 + 2 + (h >>> 1) % 3, cz = WP * rz - 14 + 2 + (h >>> 5) % 3, nr = (h >>> 24) % NAMA_RAJA.length;
       if (jn === 'desa') buat(jn, cx, cz, 28, 'Desa ' + NAMA_DESA[(h >>> 4) % NAMA_DESA.length], ((h >>> 9) & 1) === 1);
-      else buat(jn, cx, cz, jn === 'kerajaan' ? 52 : 24, (jn === 'kerajaan' ? 'Kerajaan ' : 'Kastil ') + NAMA_RAJA[nr], true);
+      else {   // istana: cari lahan datar di petak ini; bila semuanya berbukit, petak ini tidak diberi istana
+        var rI = jn === 'kerajaan' ? 52 : 24, coba = [[cx, cz]], a, b, t, hr;
+        for (a = 1; a <= 5; a++) for (b = 1; b <= 5; b++) coba.push([WP * rx - 14 + a, WP * rz - 14 + b]);
+        for (t = 0; t < coba.length; t++) {
+          hr = lahanDatar(coba[t][0] * UC, coba[t][1] * UC, rI); if (hr === null) continue;
+          buat(jn, coba[t][0], coba[t][1], rI, (jn === 'kerajaan' ? 'Kerajaan ' : 'Kastil ') + NAMA_RAJA[nr], true); l[l.length - 1].h = hr; break;
+        }
+      }
     }
     return (WIL[k] = l);
   }
@@ -7029,7 +7045,23 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   function jalanWarga(w, x, z, kec, dt) {
     if (!w.k && Math.abs(w.x) < 40 && (w.z > 26) !== (z > 26) && (Math.abs(w.x) > 2.5 || Math.abs(w.z - 26) > 3.5)) { var luar = w.z > 26; if (Math.abs(w.x) > 2.5 || (luar ? w.z > 30 : w.z < 22)) { x = 0; z = luar ? 29 : 23; } else { x = 0; z = luar ? 22 : 30; } }
     var dx = x - w.x, dz = z - w.z, d = Math.hypot(dx, dz); if (d < 0.6) return null;
-    var l = Math.min(d, kec * dt); w.x += dx / d * l; w.z += dz / d * l; return Math.atan2(dx, dz);
+    var l = Math.min(d, kec * dt), a = Math.atan2(dx, dz), lihat = Math.min(d, 1.4), i, b;
+    if (!w.sisi) w.sisi = Math.random() < 0.5 ? -1 : 1;
+    for (i = 0; i < BELOK.length; i++) {   // ada tembok di depan: belok dan susuri sisinya
+      b = a + BELOK[i] * w.sisi;
+      if (bebas(w.x + Math.sin(b) * lihat, w.z + Math.cos(b) * lihat, 0.7)) { w.x += Math.sin(b) * l; w.z += Math.cos(b) * l; return b; }
+    }
+    w.sisi = -w.sisi; return a;
+  }
+  var BELOK = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4];
+  function bebas(x, z, r) {
+    for (var i = 0; i < PENGHALANG.length; i++) { var q = PENGHALANG[i]; if (x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) return false; }
+    return true;
+  }
+  function tujuanWarga(zona) {   // titik tujuan acak yang tidak berada di dalam tembok atau bangunan
+    var i, x, z;
+    for (i = 0; i < 8; i++) { x = zona.x0 + Math.random() * (zona.x1 - zona.x0); z = zona.z0 + Math.random() * (zona.z1 - zona.z0); if (bebas(x, z, 0.9)) break; }
+    return [x, z];
   }
   function titikAman(w) {
     var p = w.k ? pemukimanMuat(w.rx, w.rz, 6) : null, cx = p ? p.x : 0, cz = p ? p.z : 0;
@@ -7103,21 +7135,20 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       else if (w.peran === 'tani') {
         if (w.tunggu > 0) { w.tunggu -= dt; M.rk.rotation.x = M.lk.rotation.x = -0.9 + Math.sin(w.t * 5) * 0.5; }
         else {
-          if (!w.tj) w.tj = [w.zona.x0 + Math.random() * (w.zona.x1 - w.zona.x0), w.zona.z0 + Math.random() * (w.zona.z1 - w.zona.z0)];
+          if (!w.tj) w.tj = tujuanWarga(w.zona);
           balik = jalanWarga(w, w.tj[0], w.tj[1], w.kec, dt); if (balik === null) { w.tj = null; w.tunggu = 3 + Math.random() * 3; } else { sudutTujuan = balik; gerak = true; }
         }
       }
       else if (w.peran === 'jalan') {
         if (w.tunggu > 0) w.tunggu -= dt;
         else {
-          if (!w.tj) { w.tj = [w.zona.x0 + Math.random() * (w.zona.x1 - w.zona.x0), w.zona.z0 + Math.random() * (w.zona.z1 - w.zona.z0)]; w.tmr = 0; }
-          tx = w.tj[0] - w.x; tz = w.tj[1] - w.z; d = Math.hypot(tx, tz); w.tmr += dt;
-          if (d < 0.6 || w.tmr > 9) { w.tj = null; w.tunggu = 1.5 + Math.random() * 3; }
-          else { w.x += tx / d * w.kec * dt; w.z += tz / d * w.kec * dt; sudutTujuan = Math.atan2(tx, tz); gerak = true; }
+          if (!w.tj) { w.tj = tujuanWarga(w.zona); w.tmr = 0; }
+          w.tmr += dt; balik = w.tmr > 9 ? null : jalanWarga(w, w.tj[0], w.tj[1], w.kec, dt);
+          if (balik === null) { w.tj = null; w.tunggu = 1.5 + Math.random() * 3; } else { sudutTujuan = balik; gerak = true; }
         }
       } else if (w.peran === 'patroli') {
         var rt = w.rute[w.ri % w.rute.length]; tx = rt[0] - w.x; tz = rt[1] - w.z; d = Math.hypot(tx, tz);
-        if (d < 0.8) w.ri++; else { w.x += tx / d * w.kec * dt; w.z += tz / d * w.kec * dt; sudutTujuan = Math.atan2(tx, tz); gerak = true; }
+        if (d < 0.8) w.ri++; else { balik = jalanWarga(w, rt[0], rt[1], w.kec, dt); if (balik !== null) { sudutTujuan = balik; gerak = true; } }
       } else if (w.peran === 'lari') {
         w.sudut += w.kec * dt; var nx = w.pusat[0] + Math.cos(w.sudut) * w.rad, nz = w.pusat[1] + Math.sin(w.sudut) * w.rad;
         sudutTujuan = Math.atan2(nx - w.x, nz - w.z); w.x = nx; w.z = nz; gerak = true;
@@ -7138,6 +7169,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       else if (w.mode === 'sembunyi' || w.mode === 'takut') { M.lk.rotation.x = M.rk.rotation.x = -2.8 + Math.sin(w.t * 22) * 0.12; }
       else if (w.mode === 'lawan' || w.mode === 'siaga') { w.ayun = Math.max(0, w.ayun - dt); M.rk.rotation.x = w.ayun > 0 ? -1.9 + Math.sin(w.ayun / 0.35 * Math.PI) * -0.4 : -0.9; }
       M.akar.scale.y = w.skalaY * (w.mode === 'sembunyi' || w.mode === 'takut' ? 0.72 : 1);
+      if (w.k && w.k !== 'guild') w.y = tinggiDi(w.x, w.z);
       M.akar.position.set(w.x, w.y, w.z); M.akar.rotation.y = w.ang;
       // gelembung ucapan
       if (w.gel && !w.mode && !w.teman && dP < 16) { w.gelT -= dt; if (w.gelT <= 0) { w.gelT = 5 + Math.random() * 5; w.gelSisa = 3.2; if (!w.gelEl) { w.gelEl = dom('div', 'gelembung'); lapisan.appendChild(w.gelEl); } w.gelEl.textContent = w.gel[Math.floor(Math.random() * w.gel.length)]; } }
@@ -7470,7 +7502,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       kotakAwan(g, w * 0.35, h * 0.7, d * 0.65, -w * 0.66, -h * 0.1, -d * 0.12);
       var teduh = new THREE.Mesh(datar, matTeduh); teduh.scale.set(w * 1.25, 1, d * 1.1); teduh.userData.awan = true; teduh.renderOrder = 1;
       g.visible = teduh.visible = false; scene.add(g); scene.add(teduh);
-      awan.push({ g: g, t: teduh, x: acakV(i + 7) * LEBAR, z: acakV(i + 19) * LEBAR, y: 13 + acakV(i + 33) * 5, v: 1.1 + acakV(i + 51) * 0.9 });
+      awan.push({ g: g, t: teduh, x: acakV(i + 7) * LEBAR, z: acakV(i + 19) * LEBAR, y: 30 + acakV(i + 33) * 8, v: 1.1 + acakV(i + 51) * 0.9 });
     }
     function bungkus(v, pusat) { return ((v - pusat) % LEBAR + LEBAR * 1.5) % LEBAR - LEBAR / 2 + pusat; }
     // rumput dan bunga mengisi sekitar pemain (posisi tetap per petak, jadi tidak berkedip saat berjalan)
