@@ -9473,6 +9473,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     if (d && P.naga.t.length < NAGA_MAKS && Math.random() < d[1]) {
       P.naga.t.push({ j: d[0], k: 0, w: Date.now(), n: 0 }); berubah = true;
       angkaDamage(e.x, 5.4, e.z, '🥚 Telur ' + NAGA_TG[d[0]].nama + '!', 'kritis'); sfx('naik'); partikel(e.x, 1.5, e.z, 24, warnaHex(NAGA_TG[d[0]].warna));
+      angkaDamage(P.x, 3.6, P.z, 'Ketuk 🥚 untuk melihat telur', 'sembuh');
     }
     if (berubah) { simpanProgres(); cekMenetas(); }
   }
@@ -9533,6 +9534,8 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     n.style.display = tampakN ? 'flex' : 'none'; n.innerHTML = tunggang ? '⬇<small>Turun</small>' : '🐉<small>Naik</small>';
     $('btn-serang').innerHTML = tunggang ? '🔥<small>Sembur</small>' : '⚔<small>Serang</small>';
     k.style.display = P.naga.t.length ? 'flex' : 'none';
+    // tombol yang tidak berfungsi saat menunggang disamarkan
+    ['btn-lompat', 'btn-skill', 'btn-sk0', 'btn-sk1', 'btn-sk2', 'btn-sk3'].forEach(function (id) { var e = $(id); if (e) e.style.opacity = tunggang ? '0.2' : ''; });
   }
   var jamKandang = 0;
   function tutupKandang() { clearInterval(jamKandang); var l = $('layar-naga'); if (l) l.remove(); if (status === 'MENU') { status = 'MAIN'; terakhir = performance.now(); } }
