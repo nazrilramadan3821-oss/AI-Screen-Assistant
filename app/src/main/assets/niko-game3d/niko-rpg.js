@@ -4429,7 +4429,10 @@
     var brK = Math.floor(rw / 4), bzK = Math.floor(rh / 4);   // kereta kuda di bioma sekitar
     for (u = brK - 1; u <= brK + 1; u++) for (v = bzK - 1; v <= bzK + 1; v++) for (var ik = 0; ik < 4; ik++) { var pk = posisiKereta(u, v, ik, hariKe + jam / 24); if (pk && Math.abs(pk.x - P.x) <= jangkau && Math.abs(pk.z - P.z) <= jangkau) tanda(pk.x, pk.z, '🐴', petaBesar ? 14 : 17); }
     musuh.forEach(function (e) { if (e.t.bos && e.bosDunia == null && !e.mati) tanda(e.x, e.z, '💀', 22); });
-    var dn = danau(); if (dn && Math.abs(dn.x - P.x) <= jangkau && Math.abs(dn.z - P.z) <= jangkau) tanda(dn.x, dn.z, '🏞', 20);   // Danau Epicrest
+    var dn = danau(); if (dn) {   // Danau Epicrest selalu ditandai (di tepi peta kalau jauh)
+      var td = tanda(dn.x, dn.z, '🏞', petaBesar ? 22 : 26); c.strokeStyle = '#22d3ee'; c.lineWidth = 3; c.beginPath(); c.arc(td[0], td[1], petaBesar ? 15 : 17, 0, 6.283); c.stroke();
+      if (petaBesar) { c.font = 'bold 11px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText('Danau Epicrest', td[0], td[1] + 25); c.fillStyle = '#a5f3fc'; c.fillText('Danau Epicrest', td[0], td[1] + 25); }
+    }
     var bt = bosTerdekat(); if (bt) tanda(bt.x, bt.z, '💀', 22);   // yang terdekat selalu tampak (di tepi peta kalau jauh)
     bosSekitar(P.x, P.z, Math.ceil(jangkau / PETAK_BOS), function (q) { if (!bosSiap(q.kunci)) return; var t_ = bosAktif[q.kunci] || q; if (Math.abs(t_.x - P.x) <= jangkau && Math.abs(t_.z - P.z) <= jangkau) tanda(t_.x, t_.z, '💀', petaBesar ? 13 : 20); });
     if (petaBesar) { c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(0, N - 22, N, 22); c.fillStyle = '#fff'; c.font = '11px sans-serif'; c.textAlign = 'center'; c.fillText('Ketuk lingkaran biru = teleport (' + BIAYA_TP + ' koin)', tengah, N - 11); }
