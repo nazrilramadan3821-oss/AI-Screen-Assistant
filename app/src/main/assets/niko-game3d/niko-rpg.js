@@ -7131,7 +7131,7 @@
     }
   }
   // ---------- bos dunia: tersebar merata di seluruh dunia, satu bos tiap petak besar (petak kota awal tanpa bos) ----------
-  var bosAktif = {}, bosPulih = {}, bosSisa = {}, posBos = {}, posBenih = null, urutBos = null, PETAK_BOS = 360;
+  var bosAktif = {}, bosPulih = {}, bosSisa = {}, posBos = {}, posBenih = null, urutBos = null, PETAK_BOS = 720;
   function petakBos(v) { return Math.round(v / PETAK_BOS); }
   // nomor petak melingkar dari kota: petak dekat diisi peringkat rendah, makin jauh makin tinggi
   function jenisPetak(u, v) {
