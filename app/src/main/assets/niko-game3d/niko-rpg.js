@@ -41,7 +41,7 @@
     D: ['Laba-laba Raksasa', 'Manusia Serigala', 'Ratu Laba-laba', 'Treant Kuno', 'Panglima Orc'],
     C: ['Troll', 'Ogre', 'Minotaur', 'Cyclops', 'Raksasa Golem', 'Raja Kerangka', 'Raja Tengkorak'],
     B: ['Naga Blok', 'Ratu Naga Ular', 'Basilisk', 'Manticore', 'Griffin', 'Kimera', 'Beholder', 'Cerberus', 'Wraith', 'Ksatria Maut', 'Kura-kura Naga', 'Raksasa Es', 'Elemental Api', 'Monster Lava', 'Titan Es'],
-    A: ['Hydra', 'Wyvern', 'Raja Kraken', 'Lich', 'Raja Vampir'],
+    A: ['Dullahan', 'Hydra', 'Wyvern', 'Raja Kraken', 'Lich', 'Raja Vampir'],
     S: ['Fenrir', 'Naga Es Agung', 'Naga Api Agung', 'Naga Bumi Agung', 'Phoenix', 'Golem Salju Abadi', 'Golem Magma Purba', 'Golem Tanah Kuno', 'Golem Badai', 'Hantu Raksasa', 'Golem Samudra'],
     SPESIAL: ['Raja Naga', 'Raja Iblis', 'Malaikat Maut', 'Penguasa Bayangan', 'Monster Raksasa']
   };
@@ -2900,6 +2900,73 @@
     }
     return { akar: akar, gerak: gerak };
   }
+  // ---------- Dullahan: ksatria maut berkuda hantu dengan api biru (bos peringkat A, 4 bar) ----------
+  function voxDullahan() {
+    var akar = new THREE.Group(), kuda = kelompok(akar, 0, 9.6, 0);
+    var C = { hd: 0x1d222b, hm: 0x2b323f, am: 0x6e819b, al: 0x93aac7, ad: 0x2f3948, at: 0x1c222d, le: 0x6b3e26, ld: 0x452616, tulang: 0xe8e3d3, cape: 0x141922, hilt: 0x2a2421, f1: 0xb8f4ff, f2: 0x35c9ff, f3: 0x1466cc, mata: 0xc4f8ff };
+    function pt() { return { d: {}, kotak: function (cx, cy, cz, w, h, dd, c) {
+      var x, y, z, w2 = Math.max(1, Math.round(w)), h2 = Math.max(1, Math.round(h)), d2 = Math.max(1, Math.round(dd)), x0 = Math.round(cx - w2 / 2), y0 = Math.round(cy - h2 / 2), z0 = Math.round(cz - d2 / 2);
+      for (x = x0; x < x0 + w2; x++) for (y = y0; y < y0 + h2; y++) for (z = z0; z < z0 + d2; z++) this.d[x + ',' + y + ',' + z] = { x: x, y: y, z: z, c: typeof c === 'function' ? c(x, y, z) : c };
+      return this; }, daftar: function () { var o = [], k; for (k in this.d) o.push(this.d[k]); return o; } }; }
+    function dua(a, b) { return function (x, y, z) { return acakVox(x, y, z) < 0.55 ? a : b; }; }
+    var api = [];
+    function nyala(induk, x, y, z, n, ukuran, fase, balik) {   // rantai api biru yang meliuk
+      var g = kelompok(induk, x, y, z), cur = g, segs = [], i, s, sz;
+      if (balik) g.rotation.x = Math.PI;
+      for (i = 0; i < n; i++) { sz = Math.max(1, Math.round(ukuran * Math.pow(0.75, i))); s = kelompok(cur, 0, i ? sz : 0, 0);
+        s.add(buatVox(pt().kotak(0, sz / 2, 0, sz, sz, sz, i === 0 ? C.f1 : i === 1 ? C.f2 : C.f3).daftar())); segs.push(s); cur = s; }
+      api.push({ g: g, segs: segs, fase: fase }); return g;
+    }
+    var m = pt().kotak(0, 0, 0, 5, 5, 11, dua(C.hd, C.hm)).kotak(0, 1, 0.5, 5, 3, 7, dua(C.hm, C.hd)).kotak(0, 0.5, -4.5, 5, 4, 4, C.hd)
+      .kotak(0, 1, 5.8, 6, 2, 2, C.am).kotak(0, -1, 6, 5, 2, 2, C.al).kotak(0, -2.5, 6.2, 4, 2, 2, C.am).kotak(0, -3.8, 6.4, 2, 2, 2, C.ad)
+      .kotak(0, 3, -0.5, 5, 1, 5, C.le).kotak(0, 4, -0.5, 2, 1, 4, C.ld).kotak(3, 2.5, -0.5, 1, 3, 3, C.le).kotak(-3, 2.5, -0.5, 1, 2, 3, C.ld)
+      .kotak(3.6, 4, -2, 1, 1, 1, C.tulang).kotak(3.6, 2.5, 0, 1, 1, 1, C.tulang).kotak(3.6, 3.5, 1.5, 1, 1, 1, C.tulang);
+    kuda.add(buatVox(m.daftar()));
+    var leher = kelompok(kuda, 0, 2.2, 4.6); leher.rotation.x = -0.25;
+    leher.add(buatVox(pt().kotak(0, 2.5, 1, 3, 5, 3, C.hd).kotak(0, 3.5, 1.4, 4, 2, 4, C.am).kotak(0, 0.5, 1, 4, 2, 3, C.ad).daftar()));
+    var kepala = kelompok(leher, 0, 4.5, 2.2), h = pt().kotak(0, 0, 1, 3, 3, 3, C.hd).kotak(0, -1, 3, 2, 2, 3, C.hd).kotak(0, 0.5, 2, 3, 2, 3, C.am).kotak(0, -0.5, 3.6, 2, 2, 3, C.al).kotak(0, -1.3, 5, 2, 1, 2, C.am).kotak(0, 1.5, 1.5, 1, 2, 1, C.ad);
+    [-1, 1].forEach(function (s) { h.kotak(s * 1.8, 0.3, 1.8, 1, 1, 1, C.mata).kotak(s * 1, 2.5, -0.4, 1, 2, 1, C.hd); });
+    kepala.add(buatVox(h.daftar()));
+    var kaki = [[-1, 3.6, true], [1, 3.6, true], [-1, -3.8, false], [1, -3.8, false]].map(function (k) {
+      var depan = k[2], hip = kelompok(kuda, k[0] * 2.4, -1.6, k[1]), lutut = kelompok(hip, 0, -3.8, 0), kuku = kelompok(lutut, 0, -3.2, 0);
+      hip.add(buatVox(pt().kotak(0, -1.9, 0, 2, 4, 2, dua(C.hd, C.hm)).daftar()));
+      lutut.add(buatVox(pt().kotak(0, 0, depan ? 1.2 : -1.2, 1, 1, 1, C.am).kotak(0, -1.5, 0, 2, 3, 2, C.am).kotak(0, -2, depan ? 0.5 : -0.5, 2, 1, 2, C.al).daftar()));
+      kuku.add(buatVox(pt().kotak(0, -0.4, 0.2, 2, 1, 2, C.hd).kotak(0, -1, 0.2, 2, 1, 2, C.at).daftar()));
+      nyala(kuku, 0, -0.5, 1.2, 3, 1, k[0] + (depan ? 1 : 3), false); return { hip: hip, lutut: lutut };
+    });
+    nyala(kuda, 0, 1.5, -6.5, 3, 2, 3.1, false).rotation.x = -2.1;
+    // penunggang
+    var pen = kelompok(kuda, 0, 3, -0.4), badan = kelompok(pen, 0, 0, 0);
+    badan.add(buatVox(pt().kotak(0, 0.8, 0, 4, 2, 3, C.ad).kotak(0, 3, -0.2, 4, 4, 3, C.am).kotak(0, 4.5, 0.2, 3, 2, 3, C.al).kotak(0, 1.7, 0, 5, 1, 3, C.at).daftar()));
+    var topi = kelompok(badan, 0, 6.2, 0.5), th = pt().kotak(0, 0.2, 0, 3, 3, 3, C.ad).kotak(0, 0, 1.6, 3, 2, 1, C.am).kotak(0, 0.4, 2, 2, 1, 1, C.at).kotak(-0.7, 0.4, 2.2, 1, 1, 1, C.mata).kotak(0.7, 0.4, 2.2, 1, 1, 1, C.mata).kotak(0, -1, 1.7, 1, 1, 1, C.am);
+    [-1, 1].forEach(function (s) { th.kotak(s * 2, 1.5, 0, 1, 2, 1, C.at).kotak(s * 2.5, 3, 0, 1, 2, 1, C.at).kotak(s * 2.5, 4.5, 0, 1, 1, 1, C.ad).kotak(s * 1.8, 5.5, 0, 1, 1, 1, C.at); });
+    topi.add(buatVox(th.daftar())); nyala(topi, 0, 1.5, -1.5, 3, 2, 1.9, false).rotation.x = -0.4;
+    var bahu = kelompok(badan, 2.8, 4.4, 0.2); bahu.add(buatVox(pt().kotak(0.4, 0.2, 0, 3, 2, 3, C.am).kotak(0.8, 1.5, 0, 2, 1, 2, C.al).kotak(1.6, 0.8, -0.8, 1, 2, 1, C.al).daftar())); nyala(bahu, 0.5, 2, 0, 4, 3, 0.7, false);
+    var lenganR = kelompok(badan, 2.5, 2.8, 0.4); lenganR.add(buatVox(pt().kotak(0.2, -1, 0.2, 1, 2, 1, C.ad).kotak(0.4, -2.3, 1.2, 1, 2, 2, C.am).daftar()));
+    var lenganL = kelompok(badan, -2.2, 2.8, 0.4); lenganL.add(buatVox(pt().kotak(-0.1, -1, 0.3, 1, 2, 1, C.ad).kotak(0.1, -2, 1.3, 1, 2, 2, C.am).daftar()));
+    var pedang = kelompok(lenganR, 0.6, -3.1, 1.8); pedang.rotation.set(0.25, -0.15, -1.15);
+    pedang.add(buatVox(pt().kotak(0, 0.3, 0, 1, 2, 1, C.hilt).kotak(0, -1, 0, 3, 1, 1, C.ad).kotak(0, -1, 0, 2, 1, 1, C.al).daftar()));
+    var bilah = kelompok(pedang, 0, -1.2, 0); bilah.add(buatVox(pt().kotak(0, -4.1, 0, 2, 8, 1, C.am).kotak(0, -4.1, 0, 1, 8, 1, C.al).kotak(0, -8.6, 0, 1, 1, 1, C.al).daftar()));
+    nyala(bilah, -1, -1, 0, 4, 2, 0.4, false).rotation.z = 0.35; nyala(bilah, 1, -4.5, 0, 3, 2, 2.5, false).rotation.z = -0.3;
+    // jubah compang-camping
+    var jubah = [], cur = kelompok(badan, -0.4, 3.2, -1.8), jr = cur, i, w;
+    for (i = 0; i < 5; i++) { var sg = kelompok(cur, 0, i ? -1.5 : 0, i ? -0.5 : 0); w = 3 + i; sg.add(buatVox(pt().kotak(0, -0.6, 0, w, 2, 1, C.cape).kotak(-w * 0.3, -2, 0, Math.round(w * 0.45), 1, 1, C.cape).kotak(w * 0.3, -2, 0, Math.round(w * 0.35), 1, 1, C.cape).daftar())); jubah.push(sg); cur = sg; }
+    // helm hantu melayang
+    var helm = kelompok(akar, -8, 20.5, 2.5);
+    helm.add(buatVox(pt().kotak(0, 0, 0, 3, 3, 3, C.ad).kotak(0, -2, 0, 2, 2, 2, C.am).kotak(-1.8, 1.5, 0, 1, 2, 1, C.at).kotak(1.8, 1.5, 0, 1, 2, 1, C.at).kotak(-2.2, 3, 0, 1, 2, 1, C.ad).kotak(2.2, 3, 0, 1, 2, 1, C.ad).kotak(-0.8, 0.3, 1.6, 1, 1, 1, C.mata).kotak(0.8, 0.3, 1.6, 1, 1, 1, C.mata).daftar()));
+    nyala(helm, 0, -3, 0, 4, 2, 0.9, true);
+    function gerak(t) {
+      var lg = Math.sin(t * 3.4);
+      kuda.position.y = 9.6 + Math.abs(lg) * 0.35 + Math.sin(t * 1.7) * 0.25; kuda.rotation.z = lg * 0.025; kuda.rotation.x = Math.sin(t * 6.8) * 0.02;
+      leher.rotation.x = -0.25 + Math.sin(t * 1.3) * 0.05; kepala.rotation.x = 0.15 + Math.sin(t * 1.5) * 0.05;
+      badan.position.y = Math.sin(t * 1.7 - 0.4) * 0.2; topi.rotation.y = Math.sin(t * 0.8) * 0.12; lenganR.rotation.x = Math.sin(t * 1.2) * 0.04;
+      kaki.forEach(function (k, j) { var f = (j === 0 || j === 3) ? lg : -lg; k.hip.rotation.x = f * 0.5; k.lutut.rotation.x = Math.max(0, -f) * 0.55; });
+      jubah.forEach(function (sg, j) { sg.rotation.x = 0.2 + Math.sin(t * 3.5 - j * 0.8) * 0.14; sg.rotation.z = Math.cos(t * 2.4 - j * 0.5) * 0.08; });
+      api.forEach(function (a) { a.segs.forEach(function (s, j) { s.rotation.x = Math.sin(t * 5 - j * 0.8 + a.fase) * 0.18; s.rotation.z = Math.cos(t * 4 - j * 0.6 + a.fase) * 0.14; var sc = 0.9 + 0.2 * Math.sin(t * 7 + a.fase + j); s.scale.set(sc, 0.9 + 0.25 * Math.sin(t * 9 + a.fase), sc); }); });
+      helm.position.y = 20.5 + Math.sin(t * 1.8) * 0.8; helm.rotation.y = Math.sin(t * 0.9) * 0.25;
+    }
+    return { akar: akar, gerak: gerak };
+  }
   // ---------- Fenrir: serigala raksasa biru-es dengan kaki merah darah (bos setara naga, peringkat S) ----------
   function voxFenrir() {
     var akar = new THREE.Group(), tubuh = kelompok(akar, 0, 10, 0);
@@ -2959,7 +3026,7 @@
   }
   // tinggi = tinggi model di game sebelum dikali ukuran bos
   function buatBosVox(jenisV, uk) {
-    var model = jenisV === 'hidra' ? voxHydra() : jenisV === 'cerberus' ? voxCerberus() : jenisV === 'griffin' ? voxGriffin() : jenisV === 'fenrir' ? voxFenrir() : voxNaga(PAL_NAGA[jenisV]);
+    var model = jenisV === 'hidra' ? voxHydra() : jenisV === 'cerberus' ? voxCerberus() : jenisV === 'griffin' ? voxGriffin() : jenisV === 'fenrir' ? voxFenrir() : jenisV === 'dullahan' ? voxDullahan() : voxNaga(PAL_NAGA[jenisV]);
     var tinggi = jenisV.length && PAL_NAGA[jenisV] ? 3 : 2.5, kotak = new THREE.Box3(), mt = new THREE.Matrix4(), v = new THREE.Vector3(), i;
     model.gerak(0); model.akar.updateMatrixWorld(true);
     model.akar.traverse(function (o) { if (!o.isInstancedMesh) return; for (i = 0; i < o.count; i++) { o.getMatrixAt(i, mt); v.setFromMatrixPosition(mt).applyMatrix4(o.matrixWorld); kotak.expandByPoint(v); } });
@@ -3004,6 +3071,7 @@
   BOS_BARU.push({ nama: 'Naga Bumi Agung', bar: 10, voxel: 'bumi', warna: '#6b5530', bentuk: 'naga', pola: 'tembak', ukuran: 4.6, kecepatan: 3.4, anak: ['Anak Naga', '#80683a', 'naga', 'lumut'], dasar: ['pancar', 'ledakan', 'garis'], khas: ['retakan', 'akarTanah', 'gempa'], elem: 'Bumi', w: 0x8a6a42 });
   BOS_BARU.push({ nama: 'Raja Naga', bar: 10, voxel: 'raja', warna: '#8e1d1d', bentuk: 'naga', pola: 'tembak', ukuran: 5.6, kecepatan: 3.4, anak: ['Anak Naga', '#ab2626', 'naga', 'api'], dasar: ['pancar', 'ledakan', 'garis'], khas: ['napasApi', 'raungan', 'badaiPetir'], elem: 'Naga', w: 0xff3b1a });
   BOS_BARU.push({ nama: 'Fenrir', bar: 8, voxel: 'fenrir', warna: '#8e9ee6', bentuk: 'serigala', pola: 'terjang', ukuran: 4.2, kecepatan: 4.4, anak: ['Serigala Es', '#aabbf2', 'serigala', 'es'], dasar: ['terjang', 'lompat', 'banting'], khas: ['terkamFenrir', 'cakarFenrir', 'lolongFenrir'], elem: 'Es & Darah', w: 0x8fa4ff });
+  BOS_BARU.push({ nama: 'Dullahan', bar: 4, voxel: 'dullahan', warna: '#2f3948', bentuk: 'manusia', pola: 'terjang', ukuran: 4.0, kecepatan: 4.0, anak: ['Kerangka Biru', '#93aac7', 'manusia', 'zirah'], dasar: ['terjang', 'lompat', 'banting'], khas: ['tebasanBiru', 'terjangKuda', 'sihirApiBiru'], elem: 'Api Biru', w: 0x2ad4ff });
   function tipeBos(i, hp, serangan) {
     var d = BOS_BARU[i % BOS_BARU.length], t = jenis({ nama: d.nama, warna: d.warna, bentuk: d.bentuk, pola: d.pola, ukuran: d.ukuran, kecepatan: d.kecepatan, hp: hp, serangan: serangan, serang: d.pola === 'tembak' ? 'jauh' : 'dekat' }, true);
     t.model = i % BOS_BARU.length; t.kombo = d.kombo || null;
@@ -5901,9 +5969,9 @@
     batuPanas: { jarak: 26, tel: 1.0 }, lavaGaris: { jarak: 17, tel: 0.8 }, letusMagma: { jarak: 18, tel: 0.9 }, gempa: { jarak: 15, tel: 1.0 }, longsor: { jarak: 22, tel: 0.9 }, akarTanah: { jarak: 18, tel: 0.8 },
     badaiPetir: { jarak: 24, tel: 1.0 }, kilat: { jarak: 20, tel: 0.7 }, angin: { jarak: 18, tel: 0.9 }, jerit: { jarak: 14, tel: 0.9 }, sedot: { jarak: 18, tel: 0.9 }, arwah: { jarak: 30, tel: 0.9 },
     tsunami: { jarak: 20, tel: 0.9 }, gelembung: { jarak: 20, tel: 0.9 }, hujanAir: { jarak: 22, tel: 0.9 },
-    terkamFenrir: { jarak: 20, tel: 0.8 }, cakarFenrir: { jarak: 12, tel: 0.7 }, lolongFenrir: { jarak: 16, tel: 1.0 }
+    tebasanBiru: { jarak: 14, tel: 0.8 }, terjangKuda: { jarak: 22, tel: 0.8 }, sihirApiBiru: { jarak: 18, tel: 1.0 }, terkamFenrir: { jarak: 20, tel: 0.8 }, cakarFenrir: { jarak: 12, tel: 0.7 }, lolongFenrir: { jarak: 16, tel: 1.0 }
   };
-  var JNAMA = { terkamFenrir: 'Terkaman Fenrir', cakarFenrir: 'Cakar Darah', lolongFenrir: 'Lolong Es Abadi', banting: 'Banting', tembak: 'Tembakan', terjang: 'Terjangan', panggil: 'Panggil Pasukan', hujan: 'Hujan', ledakan: 'Ledakan', garis: 'Semburan', lompat: 'Terkaman Lompat', teleport: 'Menghilang', pancar: 'Letusan', beruntun: 'Tembakan Beruntun', perisai: 'Perisai Kebal', amuk: 'Amuk', pusaran: 'Pusaran Tarik', lambat: 'Gelombang Pelambat', napasApi: 'Napas Api Neraka', raungan: 'Raungan Kejut', retakan: 'Retakan Tanah', esBeku: 'Pembeku Abadi', duriEs: 'Duri Es', salju: 'Badai Salju', batuPanas: 'Lempar Batu Panas', lavaGaris: 'Semburan Lava', letusMagma: 'Letusan Magma', gempa: 'Gempa Bumi', longsor: 'Longsor Batu', akarTanah: 'Akar Penjerat', badaiPetir: 'Badai Petir', kilat: 'Sambaran Kilat', angin: 'Angin Puyuh', jerit: 'Jeritan Arwah', sedot: 'Sedot Nyawa', arwah: 'Panggil Arwah', tsunami: 'Tsunami', gelembung: 'Gelembung Penjerat', hujanAir: 'Hujan Penyembuh' };
+  var JNAMA = { tebasanBiru: 'Tebasan Api Biru', terjangKuda: 'Terjang Kuda Hantu', sihirApiBiru: 'Sihir Api Biru', terkamFenrir: 'Terkaman Fenrir', cakarFenrir: 'Cakar Darah', lolongFenrir: 'Lolong Es Abadi', banting: 'Banting', tembak: 'Tembakan', terjang: 'Terjangan', panggil: 'Panggil Pasukan', hujan: 'Hujan', ledakan: 'Ledakan', garis: 'Semburan', lompat: 'Terkaman Lompat', teleport: 'Menghilang', pancar: 'Letusan', beruntun: 'Tembakan Beruntun', perisai: 'Perisai Kebal', amuk: 'Amuk', pusaran: 'Pusaran Tarik', lambat: 'Gelombang Pelambat', napasApi: 'Napas Api Neraka', raungan: 'Raungan Kejut', retakan: 'Retakan Tanah', esBeku: 'Pembeku Abadi', duriEs: 'Duri Es', salju: 'Badai Salju', batuPanas: 'Lempar Batu Panas', lavaGaris: 'Semburan Lava', letusMagma: 'Letusan Magma', gempa: 'Gempa Bumi', longsor: 'Longsor Batu', akarTanah: 'Akar Penjerat', badaiPetir: 'Badai Petir', kilat: 'Sambaran Kilat', angin: 'Angin Puyuh', jerit: 'Jeritan Arwah', sedot: 'Sedot Nyawa', arwah: 'Panggil Arwah', tsunami: 'Tsunami', gelembung: 'Gelembung Penjerat', hujanAir: 'Hujan Penyembuh' };
   var ELEM_JR = { banting: 1, tembak: 1, hujan: 1, ledakan: 1, garis: 1, pancar: 1, beruntun: 1, lambat: 1 };
   var ELEMEN = { hutan: { n: 'Duri', w: 0x7ddf64 }, desa: { n: 'Api', w: 0xffb347 }, gua: { n: 'Batu', w: 0xb388ff }, kastil: { n: 'Baja', w: 0xcbd5e1 }, gurun: { n: 'Meteor', w: 0xffa94d }, rawa: { n: 'Racun', w: 0x9be34a }, salju: { n: 'Es', w: 0xbfefff } };
   function hashStr(a) { var h = 7; for (var i = 0; i < a.length; i++) h = (Math.imul(h, 31) + a.charCodeAt(i)) | 0; return h >>> 0; }
@@ -5946,7 +6014,7 @@
       default: if (KHAS[aks]) khasBos(e, aks, dmg, TGt, ux, uz);
     }
   }
-  var KHAS = { terkamFenrir: 1, cakarFenrir: 1, lolongFenrir: 1, napasApi: 1, raungan: 1, retakan: 1, esBeku: 1, duriEs: 1, salju: 1, batuPanas: 1, lavaGaris: 1, letusMagma: 1, gempa: 1, longsor: 1, akarTanah: 1, badaiPetir: 1, kilat: 1, angin: 1, jerit: 1, sedot: 1, arwah: 1, tsunami: 1, gelembung: 1, hujanAir: 1 };
+  var KHAS = { tebasanBiru: 1, terjangKuda: 1, sihirApiBiru: 1, terkamFenrir: 1, cakarFenrir: 1, lolongFenrir: 1, napasApi: 1, raungan: 1, retakan: 1, esBeku: 1, duriEs: 1, salju: 1, batuPanas: 1, lavaGaris: 1, letusMagma: 1, gempa: 1, longsor: 1, akarTanah: 1, badaiPetir: 1, kilat: 1, angin: 1, jerit: 1, sedot: 1, arwah: 1, tsunami: 1, gelembung: 1, hujanAir: 1 };
   // efek khusus pada pemain: beku/akar/gel/kejut = tidak bisa gerak sebentar, bakar = terbakar beberapa detik
   function lukaiLangsung(d) {
     if (P.mati || status !== 'MAIN') return; P.tempurT = 4; d *= 100 / (100 + defTotal()); P.hp -= d; angkaDamage(P.x, 3.2, P.z, '🔥-' + Math.round(d), 'sakit');
@@ -5980,6 +6048,14 @@
       case 'lolongFenrir':
         zonaBahaya(e.x, e.z, 14, 1.1, dmg, w, false, 'beku'); gelombang(e.x, e.z, 14, w); getar(40);
         for (i = 0; i < 6; i++) (function (i) { tunda(0.3 + i * 0.25, function () { if (!e.mati) zonaBahaya(TG.x + rnd(-7, 7), TG.z + rnd(-7, 7), 3, 0.8, dmg * 0.8, 0xdbeafe, true, i % 3 === 2 ? 'beku' : null); }); })(i);
+        if (b >= 2 && musuh.filter(function (q) { return q.anakBos === e.id && !q.mati; }).length < 6) { anakBuah(e); anakBuah(e); } break;
+      case 'tebasanBiru': [-0.45, 0, 0.45].concat(b >= 3 ? [-0.95, 0.95] : []).forEach(function (sd, q) { var v = putarU(ux, uz, sd); for (var j = 0; j < 6; j++) zonaBahaya(e.x + v[0] * (3 + j * 2.5), e.z + v[1] * (3 + j * 2.5), 2.3, 0.65 + j * 0.07, dmg, w, false, q === 1 ? 'bakar' : null); }); break;
+      case 'terjangKuda':
+        for (i = 0; i < 7; i++) zonaBahaya(e.x + ux * (3 + i * 2.8), e.z + uz * (3 + i * 2.8), 2.4, 0.6 + i * 0.07, dmg * 0.8, w, false, 'bakar');
+        zonaBahaya(TG.x, TG.z, 5.5, 1.0, dmg * 1.2, w, false, 'kejut'); break;
+      case 'sihirApiBiru':
+        zonaBahaya(e.x, e.z, 13, 1.1, dmg, w, false, 'bakar'); gelombang(e.x, e.z, 13, w); getar(40);
+        for (i = 0; i < 8; i++) (function (i) { tunda(0.3 + i * 0.22, function () { if (!e.mati) zonaBahaya(TG.x + rnd(-7, 7), TG.z + rnd(-7, 7), 3, 0.8, dmg * 0.85, w, false, i % 3 === 2 ? 'bakar' : null); }); })(i);
         if (b >= 2 && musuh.filter(function (q) { return q.anakBos === e.id && !q.mati; }).length < 6) { anakBuah(e); anakBuah(e); } break;
       case 'raungan': zonaBahaya(e.x, e.z, 13, 1.0, dmg * 1.2, w, false, 'kejut'); gelombang(e.x, e.z, 13, w); getar(40); break;
       case 'retakan': [-0.45, 0, 0.45].forEach(function (sd) { var v = putarU(ux, uz, sd); for (var j = 0; j < 7; j++) zonaBahaya(e.x + v[0] * (4 + j * 3), e.z + v[1] * (4 + j * 3), 2.5, 0.8 + j * 0.1, dmg * 0.9, 0xa21caf); }); break;
@@ -8404,5 +8480,5 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
 
   if (MODE_LARI) { modeLari(); return; }
   bangunDunia(); reset(); buatPetaMini(); requestAnimationFrame(putaran);
-  window.NikoRPG = { status: { buka: function () { bukaStatus(); }, tambah: tambahPoin, sisa: poinSisa }, rakitBos: rakitBos, skn: SKN, guild: masukGuild, matiMusuh: matiMusuh, P: function () { return P; }, musuh: function () { return musuh; }, wilayah: isiWilayah, pindah: function (x, z) { P.x = x; P.z = z; perbaruiDunia(); }, warga: function () { return warga.length; }, barang: { KAT: KAT, DAFTAR: DAFTAR, S: function () { return S; }, tambahTas: tambahTas, pakaiBarang: pakaiBarang, lepasBarang: lepasBarang, pakaiRamuan: pakaiRamuan, jatuhOrb: jatuhOrb, jatuhanMusuh: jatuhanMusuh, pilihJatuhan: pilihJatuhan, bukaTas: bukaTas, bukaToko: bukaToko, dapatKoin: dapatKoin, simpan: simpanProgres, jmlRamuan: jmlRamuan }, keadaan: function () { return { tahap: tahap, chunk: Object.keys(chunks).length, biom: biomDi(P.x, P.z), status: status, hp: P.hp, lv: P.lv, kill: kill, skor: skor, x: P.x, z: P.z, y: P.y, musuh: musuh.length, bos: bosMuncul, misi: misiMulai, orb: orbs.length }; }, uji: { voxFenrir: function () { return voxFenrir(); }, lahirkan: lahirkan, tipeBos: tipeBos, bosBaru: function () { return BOS_BARU; }, tipeSamar: tipeSamar, seranganSamar: seranganSamar, terluka: terluka, kolam: KOLAM_UJI, tipeBos: tipeBos, MINI_T: MINI_T, pilihAksi: pilihAksi, BOS_BARU: BOS_BARU, semuaPem: semuaPemukiman, warga: function () { return warga; }, setJam: function (j) { jam = j; }, status: function () { return status; }, bangkit: function () { bangkitDariKuburan(); }, pulangCd: function (v) { pulangCd = v; }, petaTitik: function () { return petaTitik; }, dg: function () { return dg; }, masukDg: masukDungeon, keluarDg: keluarDungeon, tierDungeon: tierDungeon, mabar: function () { return mabar; }, siar: siar, jmlPemain: jmlPemain, JUMLAH: JUMLAH, jurusBos: jurusBos, JR: JR, JURUS: JURUS, keahlian: keahlian, lahirkan: lahirkan, tinggiDi: tinggiDi, infoSarang: infoSarang, roster: roster, biomChunk: biomChunk, chunks: function () { return chunks; }, TIPE: TIPE, jenis: jenis, dalamKota: dalamKota, warga: function () { return warga; }, kota: function () { return kota; }, biomDi: biomDi, setTahap: function (n) { tahap = n; }, bosTahap: bosTahap, peluru: function () { return peluru; }, tahapBerikut: tahapBerikut, musuh: function () { return musuh; }, P: function () { return P; }, kamera: kamera, lukai: lukai, muncul: munculMusuh, dapatXp: dapatXp, anak: function () { return anak; }, partikel: function () { return partikelAktif.length; }, peta: function () { return petaAktif; }, senjata: function () { return senjataAktif; }, mode: function () { return modeAktif; }, harian: infoHarian } };
+  window.NikoRPG = { status: { buka: function () { bukaStatus(); }, tambah: tambahPoin, sisa: poinSisa }, rakitBos: rakitBos, skn: SKN, guild: masukGuild, matiMusuh: matiMusuh, P: function () { return P; }, musuh: function () { return musuh; }, wilayah: isiWilayah, pindah: function (x, z) { P.x = x; P.z = z; perbaruiDunia(); }, warga: function () { return warga.length; }, barang: { KAT: KAT, DAFTAR: DAFTAR, S: function () { return S; }, tambahTas: tambahTas, pakaiBarang: pakaiBarang, lepasBarang: lepasBarang, pakaiRamuan: pakaiRamuan, jatuhOrb: jatuhOrb, jatuhanMusuh: jatuhanMusuh, pilihJatuhan: pilihJatuhan, bukaTas: bukaTas, bukaToko: bukaToko, dapatKoin: dapatKoin, simpan: simpanProgres, jmlRamuan: jmlRamuan }, keadaan: function () { return { tahap: tahap, chunk: Object.keys(chunks).length, biom: biomDi(P.x, P.z), status: status, hp: P.hp, lv: P.lv, kill: kill, skor: skor, x: P.x, z: P.z, y: P.y, musuh: musuh.length, bos: bosMuncul, misi: misiMulai, orb: orbs.length }; }, uji: { voxFenrir: function () { return voxFenrir(); }, voxDullahan: function () { return voxDullahan(); }, lahirkan: lahirkan, tipeBos: tipeBos, bosBaru: function () { return BOS_BARU; }, tipeSamar: tipeSamar, seranganSamar: seranganSamar, terluka: terluka, kolam: KOLAM_UJI, tipeBos: tipeBos, MINI_T: MINI_T, pilihAksi: pilihAksi, BOS_BARU: BOS_BARU, semuaPem: semuaPemukiman, warga: function () { return warga; }, setJam: function (j) { jam = j; }, status: function () { return status; }, bangkit: function () { bangkitDariKuburan(); }, pulangCd: function (v) { pulangCd = v; }, petaTitik: function () { return petaTitik; }, dg: function () { return dg; }, masukDg: masukDungeon, keluarDg: keluarDungeon, tierDungeon: tierDungeon, mabar: function () { return mabar; }, siar: siar, jmlPemain: jmlPemain, JUMLAH: JUMLAH, jurusBos: jurusBos, JR: JR, JURUS: JURUS, keahlian: keahlian, lahirkan: lahirkan, tinggiDi: tinggiDi, infoSarang: infoSarang, roster: roster, biomChunk: biomChunk, chunks: function () { return chunks; }, TIPE: TIPE, jenis: jenis, dalamKota: dalamKota, warga: function () { return warga; }, kota: function () { return kota; }, biomDi: biomDi, setTahap: function (n) { tahap = n; }, bosTahap: bosTahap, peluru: function () { return peluru; }, tahapBerikut: tahapBerikut, musuh: function () { return musuh; }, P: function () { return P; }, kamera: kamera, lukai: lukai, muncul: munculMusuh, dapatXp: dapatXp, anak: function () { return anak; }, partikel: function () { return partikelAktif.length; }, peta: function () { return petaAktif; }, senjata: function () { return senjataAktif; }, mode: function () { return modeAktif; }, harian: infoHarian } };
 })();
