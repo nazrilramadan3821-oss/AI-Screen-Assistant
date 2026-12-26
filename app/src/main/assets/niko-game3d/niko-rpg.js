@@ -6562,7 +6562,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     for (var q = 1; q <= n; q++) (function (q) { tunda(q * dur / n, function () { var f = q / n; g.position.set(sx + (tx - sx) * f, sy * (1 - f) + Math.sin(f * Math.PI) * 10 + 0.3, sz + (tz - sz) * f); g.rotation.x += 0.35; g.rotation.z += 0.2; if (q === n) { scene.remove(g); bd.geometry.dispose(); bd.material.dispose(); at.geometry.dispose(); at.material.dispose(); partikel(tx, 1.5, tz, 26, 0xb8b8c8); gelombang(tx, tz, 6, 0xff8844); } }); })(q);
   }
   // ---------- Naga rank SS: 4 naga raksasa, 20 bar darah bertumpuk, 20 jurus ----------
-  var SS_KALI = 2.1;            // berapa kali lebih besar dari naga rank S
+  var SS_KALI = 3.15;            // berapa kali lebih besar dari naga rank S
   var SS_PANJANG_LAMA = 12;     // panjang naga rank S (satuan dunia, hasil ukur)
   var SS_LAPIS = 20;
   var NAGA_SS = [
@@ -6576,7 +6576,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function tempatSS(i) { var d = NAGA_SS[i]; return { x: Math.cos(d.a) * d.r, z: Math.sin(d.a) * d.r }; }
   function tipeSS(i) {
     var d = NAGA_SS[i], t = jenis({ nama: d.nama + ' SS', warna: d.warna, bentuk: 'golem', hp: 1000, serangan: 60, kecepatan: 6, ukuran: 3.5 }, true);
-    t.ss = i; t.rank = 'SS'; t.badan = 5; return t;
+    t.ss = i; t.rank = 'SS'; t.badan = 7.5; return t;
   }
   function buatNagaSS(i) {
     var g = new THREE.Group(), b = new THREE.Group(), isi = new THREE.Group();
@@ -6588,7 +6588,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     naga.akar.traverse(function (o) { if (!o.isInstancedMesh) return; for (j = 0; j < o.count; j++) { o.getMatrixAt(j, mt); v.setFromMatrixPosition(mt).applyMatrix4(o.matrixWorld); kotak.expandByPoint(v); } });
     var sk = SS_KALI * SS_PANJANG_LAMA / Math.max(1, kotak.max.x - kotak.min.x);
     geser.position.y = -kotak.min.y; isi.add(geser); isi.scale.setScalar(sk); isi.rotation.y = -Math.PI / 2;   // model menghadap +x, permainan memakai +z
-    return bungkus(g, b, 1, { naga: naga, tinggi: 6, topY: 6, bay: 6 });
+    return bungkus(g, b, 1, { naga: naga, tinggi: 6, topY: 6, bay: 9 });
   }
   function poseSS(e, nama, lama) { e.pose = { n: nama, t: 0, lama: lama }; if (tuan()) siar({ t: 'ssPose', id: e.id, n: nama, l: lama }); }
   function animSS(e, gerak, dt) {
@@ -6647,7 +6647,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (marah && !e.fase2) { e.fase2 = true; angkaDamage(TG.x, 8, TG.z, '💢 ' + e.t.nama + ' MENGAMUK!', 'kritis'); sfx('naik'); }
     hadapi(e, TG.x, TG.z, dt); e.cd -= dt;
     if (jr > 45 || TG.mati) { e.keadaan = 'pulang'; return false; }
-    var jalan = jr > 9 && !e.pose; if (jalan) gerakKe(e, TG.x, TG.z, kec, dt);
+    var jalan = jr > 12 && !e.pose; if (jalan) gerakKe(e, TG.x, TG.z, kec, dt);
     if (e.cd <= 0 && jr < 32 && !(e.pingsan > 0)) { var j = seranganSS(e, TG); e.cd = (j.n === 'Kiamat' ? 6 : 3.6) * (marah ? 0.75 : 1); }
     return jalan;
   }
@@ -9338,11 +9338,11 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (dg) dgTik(dt); else { perbaruiDunia(false); suasanaBiom(dt); } tikWaktu(dt); cekAntar(); catatKunjungan(dt); mabarTik(dt); perbaruiPohon(dt);
     // kamera
     kamera.yaw += (kamera.dyaw || 0); kamera.dyaw = 0;
-    var pk_ = !dg && pemukimanMuat(P.x, P.z, 0), raksasa = musuh.some(function (q) { return q.t.bos && !q.mati && !q.t.samar && q.m.tinggi > 3.5 && jarak(q.x, q.z, P.x, P.z) < 30; }), jk = raksasa ? kamera.jarak * 1.9 : kamera.jarak, kj = dg || (pk_ && pk_.jenis === 'kerajaan') ? jarakKameraDg(jk) : jk, cx, cy, cz; if (tunggang) kj = Math.max(kj, kamera.jarak * 1.7); if (musuh.some(function (q) { return q.t.samar && !q.mati && q.keadaan !== 'patroli' && jarak(q.x, q.z, P.x, P.z) < 34; })) kj = Math.max(kj, kamera.jarak * 1.9); cx = P.x + Math.sin(kamera.yaw) * Math.cos(kamera.pitch) * kj, cy = (P.gy || 0) + P.y + 1.8 + Math.sin(kamera.pitch) * kj, cz = P.z + Math.cos(kamera.yaw) * Math.cos(kamera.pitch) * kj;
+    var pk_ = !dg && pemukimanMuat(P.x, P.z, 0), raksasa = musuh.some(function (q) { return q.t.bos && !q.mati && !q.t.samar && q.m.tinggi > 3.5 && jarak(q.x, q.z, P.x, P.z) < 30; }), jk = raksasa ? kamera.jarak * 1.9 : kamera.jarak, kj = dg || (pk_ && pk_.jenis === 'kerajaan') ? jarakKameraDg(jk) : jk, cx, cy, cz; if (tunggang) kj = Math.max(kj, kamera.jarak * 1.7); var dekatSS = !dg && musuh.some(function (q) { return q.t.ss != null && !q.mati && jarak(q.x, q.z, P.x, P.z) < 34; }); if (dekatSS) kj = Math.max(kj, kamera.jarak * 2.7); if (musuh.some(function (q) { return q.t.samar && !q.mati && q.keadaan !== 'patroli' && jarak(q.x, q.z, P.x, P.z) < 34; })) kj = Math.max(kj, kamera.jarak * 1.9); cx = P.x + Math.sin(kamera.yaw) * Math.cos(kamera.pitch) * kj, cy = (P.gy || 0) + P.y + 1.8 + Math.sin(kamera.pitch) * kj, cz = P.z + Math.cos(kamera.yaw) * Math.cos(kamera.pitch) * kj;
     camera.position.x += (cx - camera.position.x) * Math.min(1, dt * 10); camera.position.y += (Math.max(tinggiDi(cx, cz) + 0.8, cy) - camera.position.y) * Math.min(1, dt * 10); camera.position.z += (cz - camera.position.z) * Math.min(1, dt * 10);
     if (goyang.t > 0) { goyang.t -= dt; var gy_ = goyang.a * Math.min(1, goyang.t * 4); camera.position.x += rnd(-gy_, gy_); camera.position.y += rnd(-gy_, gy_); if (goyang.t <= 0) goyang.a = 0; }
     var jph = dg ? 999 : Math.hypot(P.x - tempatPohon().x, P.z - tempatPohon().z), naikP = 7 * halus(16, 45, jph) * (1 - halus(90, 160, jph));
-    camera.lookAt(P.x, (P.gy || 0) + P.y + 1.7 + (tunggang ? 0 : naikP), P.z);
+    camera.lookAt(P.x, (P.gy || 0) + P.y + 1.7 + (tunggang ? 0 : naikP) + (dekatSS ? 3.5 : 0), P.z);
     for (var kg in chunks) pudarGoa(chunks[kg], dt);
     // bar musuh
     musuh.forEach(function (e2) {
@@ -10581,7 +10581,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   // ----- musuh bayangan (di pemain tamu) -----
   function buatHantuJauh(d) {
     if (!d || !d.tp || mabar.hantu[d.id]) return;
-    var t = jenis(d.tp, !!d.tp.bos); t.elit = !!d.tp.elit; if (d.tp.ss != null) { t.ss = d.tp.ss % 4; t.rank = 'SS'; t.badan = 5; } if (d.tp.model != null) t.model = d.tp.model % BOS_BARU.length; if (d.tp.mini != null) t.mini = d.tp.mini % 20; if (d.tp.kombo) t.kombo = d.tp.kombo; t.rank = d.tp.rank; var si = SAMAR[d.tp.sm]; if (si && d.tp.samar === si.samar) { t.samar = si.samar; t.sm = d.tp.sm; t.lapis = si.lapis; t.badan = BADAN_SAMAR[si.samar]; t.ukuran = 3.5; } var m = buatMonster(t, !!t.bos); if (t.elit) mahkota(m);
+    var t = jenis(d.tp, !!d.tp.bos); t.elit = !!d.tp.elit; if (d.tp.ss != null) { t.ss = d.tp.ss % 4; t.rank = 'SS'; t.badan = 7.5; } if (d.tp.model != null) t.model = d.tp.model % BOS_BARU.length; if (d.tp.mini != null) t.mini = d.tp.mini % 20; if (d.tp.kombo) t.kombo = d.tp.kombo; t.rank = d.tp.rank; var si = SAMAR[d.tp.sm]; if (si && d.tp.samar === si.samar) { t.samar = si.samar; t.sm = d.tp.sm; t.lapis = si.lapis; t.badan = BADAN_SAMAR[si.samar]; t.ukuran = 3.5; } var m = buatMonster(t, !!t.bos); if (t.elit) mahkota(m);
     m.akar.position.set(d.x, 0, d.z); scene.add(m.akar);
     var e = { id: d.id, t: t, m: m, x: d.x, z: d.z, y: 0, vy: 0, hp: 1, hpMax: 1, keadaan: 'patroli', mati: 0, hadap: 0, lompatT: Math.random() * 6, bar: dom('div', 'bar-musuh'), gy: 0, hantu: true, tx: d.x, tz: d.z, th: 0, fl: 0, lair: !!d.lair, sarang: null, terakhir: waktu, aba: 0 };
     e.bar.innerHTML = '<span class="nama"></span><div class="isi"><div></div></div>'; e.bar.firstChild.textContent = t.nama + (t.bos ? ' ★' : ''); e.bar.style.display = 'none'; $('lapisan').appendChild(e.bar);
