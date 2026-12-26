@@ -5961,7 +5961,7 @@
     var pm = C.pemain, kr = KARAKTER[karAktif].w, m = kr ? buatKarakter(karAktif) : buatManusia(warnaHex(warna(pm.warna, '#3b82f6')), warnaHex(warna(pm.kulit, '#f1c27d')), 0x374151, warnaHex(warna(pm.senjata, '#e5e7eb')), 1, false);
     pasangSenjata(m, senjataAktif, warnaHex(warna(pm.senjata, '#e5e7eb'))); if (!kr) rambut(m, 0x3b2a1a, 0xb91c1c); scene.add(m.akar);
     P = { m: m, x: 0, y: 0, z: 6, vy: 0, vx: 0, vz: 0, hadap: Math.PI, hp: 100, hpMax: 100, en: 100, enMax: 100, alok: {}, lv: 1, xp: 0, xpNext: 40, dmg: 16, serangCd: 0, combo: 0, comboT: 0, ayun: 0, hindarT: 0, hindarCd: 0, kebal: 0, skillCd: 0, tanah: true, mati: 0, langkah: 0, terjun: false, sjn: SENJATA[senjataAktif], koin: 0, tas: [], pakai: {}, dmgD: 16, hpD: 100, kuat: 0, pose: null, ayunDur: 0.28, ayunJenis: 'serang', efekT: 0, efekCombo: 1, kilau: null };
-    m.akar.position.set(P.x, 0, P.z); P.jurusBeli = {}; P.misi = []; P.dgJeda = {}; P.rmBeli = null; P.misiSelesai = 0; P.papan = null; P.gelar = []; P.kunj = {}; P.kuburan = null; hapusKuburan(); P.sta = 100; P.staT = 0; P.staKosong = 0; P.tm = 100; P.tahan = false; P.tmT = 0; P.tmPatah = 0; P.rajaT = 0; P.defBuff = 0; hitungStat(); pasangPenampilan(); P.hp = P.hpMax; if (senjataAktif === 'staf') buatKawanSrg();
+    m.akar.position.set(P.x, 0, P.z); P.jurusBeli = {}; P.misi = []; P.dgJeda = {}; P.rmBeli = null; P.buku = {}; P.misiSelesai = 0; P.papan = null; P.gelar = []; P.kunj = {}; P.kuburan = null; hapusKuburan(); P.sta = 100; P.staT = 0; P.staKosong = 0; P.tm = 100; P.tahan = false; P.tmT = 0; P.tmPatah = 0; P.rajaT = 0; P.defBuff = 0; hitungStat(); pasangPenampilan(); P.hp = P.hpMax; if (senjataAktif === 'staf') buatKawanSrg();
     if (npcObj) scene.remove(npcObj.m.akar);
     var n = C.npc || D.npc, nm = buatManusia(warnaHex(warna(n.warna, '#e9c46a')), 0xf1c27d, 0x6b4f2a, 0x8b5a2b, 1, false);
     pasangSenjata(nm, 'tongkat', 0xffd166); rambut(nm, 0xe5e7eb, null); nm.akar.position.set(-4, 0, -2); nm.akar.rotation.y = 0.8; scene.add(nm.akar);
@@ -6810,7 +6810,7 @@
   }
   function matiMusuh(e) {
     catatMisi(e);
-    e.mati = 0.001; e.keadaan = 'mati'; e.m.akar.visible = true; if (tuan()) siarMati(e); if (!e.lair && !e.dg) kill++; skor += e.t.bos ? 50 : e.t.elit ? 15 : 10; sfx('mati'); partikel(e.x, 1, e.z, e.t.bos ? 30 : 14, e.t.bos ? 0xffd166 : warnaHex(e.t.warna));
+    e.mati = 0.001; e.keadaan = 'mati'; e.m.akar.visible = true; catatBuku(e.t.nama); if (tuan()) siarMati(e); if (!e.lair && !e.dg) kill++; skor += e.t.bos ? 50 : e.t.elit ? 15 : 10; sfx('mati'); partikel(e.x, 1, e.z, e.t.bos ? 30 : 14, e.t.bos ? 0xffd166 : warnaHex(e.t.warna));
     var n = e.t.bos ? 8 : (e.t.elit ? 5 : 2); for (var i = 0; i < n; i++) jatuhOrb(e.x + rnd(-1, 1), e.z + rnd(-1, 1), 'xp', e.t.bos ? 30 : (10 + e.t.hp * 0.2) * (e.t.elit ? 1 : 0.5));
     jatuhanMusuh(e);
     if (e.sarang && e.samarDunia == null) sarangSelesai(e);
@@ -7366,7 +7366,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   function muatProgres() { try { var v = JSON.parse(localStorage.getItem(kunciSimpan()) || 'null'); return v && v.lv > 0 ? v : null; } catch (e) { return null; } }
   function simpanProgres() {
     if (modeAktif === 'harian' || modeAktif === 'mabar' || !P) return;
-    try { localStorage.setItem(kunciSimpan(), JSON.stringify({ lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpMax: P.hpD, dmg: P.dmgD, hpD: P.hpD, dmgD: P.dmgD, peta: petaAktif, senjata: senjataDasar, kar: karAktif, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, misi: P.misi, dgJeda: P.dgJeda, misiSelesai: P.misiSelesai, papan: P.papan, gelar: P.gelar, kunj: P.kunj, kuburan: P.kuburan, hari: hariKe, rmBeli: P.rmBeli, alok: P.alok })); } catch (e) { }
+    try { localStorage.setItem(kunciSimpan(), JSON.stringify({ buku: P.buku, lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpMax: P.hpD, dmg: P.dmgD, hpD: P.hpD, dmgD: P.dmgD, peta: petaAktif, senjata: senjataDasar, kar: karAktif, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, misi: P.misi, dgJeda: P.dgJeda, misiSelesai: P.misiSelesai, papan: P.papan, gelar: P.gelar, kunj: P.kunj, kuburan: P.kuburan, hari: hariKe, rmBeli: P.rmBeli, alok: P.alok })); } catch (e) { }
   }
   function infoHarian() {
     var d = new Date(), tgl = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), h = 0, i, str = tgl + C.judul;
@@ -7380,7 +7380,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   function pasangProgres(sv) {
       P.lv = sv.lv; P.xp = sv.xp || 0; P.xpNext = sv.xpNext || 40; P.hpD = sv.hpD || sv.hpMax || 100; P.dmgD = sv.dmgD || sv.dmg || 16; P.koin = Math.max(0, sv.koin | 0); P.alok = muatPoin(sv.alok);
       (Array.isArray(sv.tas) ? sv.tas : []).forEach(function (x) { if (x && KAT[x.id] && P.tas.length < TAS_MAKS && adaTas(x.id) < 0) P.tas.push({ id: x.id, jml: KAT[x.id].jenis === 'ramuan' ? Math.max(1, Math.min(99, x.jml | 0)) : 1 }); });
-      P.misi = muatMisi(sv.misi); P.misiSelesai = sv.misiSelesai | 0; P.papan = sv.papan && Array.isArray(sv.papan.ids) ? sv.papan : null; P.gelar = Array.isArray(sv.gelar) ? sv.gelar.slice(0, 20).map(String) : []; hariKe = sv.hari | 0; P.rmBeli = sv.rmBeli && typeof sv.rmBeli === 'object' ? { hari: sv.rmBeli.hari | 0, n: Math.max(0, sv.rmBeli.n | 0) } : null; P.kunj = sv.kunj && typeof sv.kunj === 'object' ? sv.kunj : {}; P.kuburan = sv.kuburan && sv.kuburan.x !== undefined ? sv.kuburan : null; pasangKuburan(); P.dgJeda = muatJeda(sv.dgJeda);
+      P.misi = muatMisi(sv.misi); P.misiSelesai = sv.misiSelesai | 0; P.buku = muatBuku(sv.buku); P.papan = sv.papan && Array.isArray(sv.papan.ids) ? sv.papan : null; P.gelar = Array.isArray(sv.gelar) ? sv.gelar.slice(0, 20).map(String) : []; hariKe = sv.hari | 0; P.rmBeli = sv.rmBeli && typeof sv.rmBeli === 'object' ? { hari: sv.rmBeli.hari | 0, n: Math.max(0, sv.rmBeli.n | 0) } : null; P.kunj = sv.kunj && typeof sv.kunj === 'object' ? sv.kunj : {}; P.kuburan = sv.kuburan && sv.kuburan.x !== undefined ? sv.kuburan : null; pasangKuburan(); P.dgJeda = muatJeda(sv.dgJeda);
       if (sv.jurus) Object.keys(JURUS).forEach(function (k) { if (sv.jurus[k]) P.jurusBeli[k] = true; });
       var pk = sv.pakai || {}; URUT_SLOT.forEach(function (sl) { var b = KAT[pk[sl]]; if (b && b.jenis === sl && adaTas(b.id) < 0) P.pakai[sl] = b.id; });
       hitungStat(); P.hp = P.hpMax; pasangPenampilan(); P.en = P.enMax; musuh.forEach(function (e) { var k = (1 + (P.lv - 1) * 0.12) * KERAS_HP; if (!e.t.bos) { e.hp = e.hpMax = Math.max(e.t.hp * k, hpSetara(e.t)); } }); perbaruiHud();
@@ -7507,6 +7507,64 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     }
     buka.addEventListener('click', function () { lay.scrollTop = 0; gambar(); lay.classList.remove('sembunyi'); });
     terapkanSetel();
+  })();
+  // ---------- buku histori monster: apa yang sudah dan belum pernah dibunuh ----------
+  function muatBuku(j) { var h = {}; if (j && typeof j === 'object') Object.keys(j).slice(0, 600).forEach(function (k) { var n = j[k] | 0; if (n > 0) h[String(k).slice(0, 60)] = n; }); return h; }
+  function catatBuku(nama) {
+    if (!P) return; var k = String(nama).replace(/^Elit /, ''), buku = P.buku || (P.buku = {});
+    var baru = !buku[k]; buku[k] = (buku[k] || 0) + 1;
+    if (baru) { angkaDamage(P.x, 4.4, P.z, '📖 Tercatat di buku: ' + k, 'kritis'); simpanProgres(); }
+  }
+  function daftarBuku() {
+    var ada = {}, kelompok = [];
+    function isi(judul, nama) { var l = nama.filter(function (n) { if (!n || Object.prototype.hasOwnProperty.call(ada, n)) return false; ada[n] = 1; return true; }); if (l.length) kelompok.push({ judul: judul, nama: l }); }
+    function ambil(t) { return t.nama; }
+    var bioma = { hutan: 'Hutan', desa: 'Desa', gua: 'Gua', kastil: 'Kastil', gurun: 'Gurun', salju: 'Salju', rawa: 'Rawa' };
+    isi('Bos Dunia', BOS_BARU.map(ambil));
+    isi('Bos Samaran', SAMAR.map(function (d, i) { return tipeSamar(i).nama; }));
+    isi('Monster Umum', TIPE.map(ambil).concat(MINI_T.filter(function (t) { return t.nama !== 'Ular Hijau'; }).map(ambil)));
+    Object.keys(FAUNA_DATA).forEach(function (bm) { isi('Monster ' + (bioma[bm] || bm), FAUNA_DATA[bm].m.map(function (a) { return a[0]; })); isi('Bos ' + (bioma[bm] || bm), FAUNA_DATA[bm].b.map(function (a) { return a[0]; })); });
+    isi('Anak Buah Bos', BOS_BARU.map(function (b) { return b.anak && b.anak[0]; }));
+    isi('Lainnya (misi dan lain-lain)', Object.keys(P.buku || {}));
+    return kelompok;
+  }
+  var bukaBuku = (function () {
+    var lay = null, saring = 'semua', jedaSendiri = false;
+    function el(tag, teks, gaya) { var e = document.createElement(tag); if (teks !== undefined) e.textContent = teks; if (gaya) e.style.cssText = gaya; return e; }
+    function tutup() { lay.classList.add('sembunyi'); if (jedaSendiri) { jedaSendiri = false; jeda(false); } }
+    function gambar() {
+      var buku = P.buku || {}, semua = daftarBuku(), total = 0, sudah = 0;
+      semua.forEach(function (k) { k.nama.forEach(function (n) { total++; if (buku[n]) sudah++; }); });
+      lay.innerHTML = '';
+      lay.appendChild(el('div', '📖 Buku Monster', 'font-weight:800;font-size:18px;color:#ffd166'));
+      lay.appendChild(el('div', 'Sudah dibunuh ' + sudah + ' dari ' + total + ' • Belum ' + (total - sudah), 'font-size:13px'));
+      var atas = el('div', undefined, 'display:flex;gap:6px;flex-shrink:0');
+      [['semua', 'Semua'], ['sudah', 'Sudah'], ['belum', 'Belum'], ['tutup', '✕ Tutup']].forEach(function (q) {
+        var b = el('button', q[1], 'padding:8px 14px;border-radius:9px;font-weight:700;color:#fff;background:' + (q[0] === saring ? '#4338ca' : 'rgba(255,255,255,.1)') + ';border:2px solid ' + (q[0] === saring ? '#ffd166' : 'rgba(255,255,255,.2)'));
+        b.id = 'buku-' + q[0]; b.onclick = function () { if (q[0] === 'tutup') tutup(); else { saring = q[0]; gambar(); } }; atas.appendChild(b);
+      });
+      lay.appendChild(atas);
+      semua.forEach(function (k) {
+        var isi = k.nama.filter(function (n) { return saring === 'semua' || (saring === 'sudah') === !!buku[n]; }); if (!isi.length) return;
+        var n_ = k.nama.filter(function (n) { return buku[n]; }).length;
+        lay.appendChild(el('div', k.judul + ' (' + n_ + '/' + k.nama.length + ')', 'font-weight:800;color:#a5f3fc;width:100%;max-width:520px;text-align:left;margin-top:6px'));
+        isi.forEach(function (n) {
+          var r = el('div', undefined, 'display:flex;justify-content:space-between;gap:8px;width:100%;max-width:520px;padding:5px 10px;border-radius:8px;font-size:13px;flex-shrink:0;background:' + (buku[n] ? 'rgba(34,197,94,.18)' : 'rgba(255,255,255,.06)'));
+          r.appendChild(el('span', (buku[n] ? '✅ ' : '⬜ ') + n, 'text-align:left;opacity:' + (buku[n] ? 1 : 0.65))); r.appendChild(el('span', buku[n] ? '×' + buku[n] : 'belum', 'white-space:nowrap;opacity:.8'));
+          lay.appendChild(r);
+        });
+      });
+    }
+    function buka() {
+      if (!P || (status !== 'MAIN' && status !== 'JEDA')) return;
+      if (!lay) { lay = el('div'); lay.id = 'layar-buku'; lay.className = 'layar sembunyi'; lay.style.cssText = 'justify-content:flex-start;gap:6px;overflow-y:auto;padding:12px;z-index:23;background:rgba(5,8,16,.95);touch-action:pan-y'; kotak.appendChild(lay); }
+      if (status === 'MAIN' && !mabar) { jedaSendiri = true; jeda(true); }
+      lay.scrollTop = 0; gambar(); lay.classList.remove('sembunyi');
+    }
+    var ikon = el('div', '📖'); ikon.className = 'ikon'; ikon.id = 'btn-buku'; ikon.addEventListener('click', buka);
+    $('atas-kanan').insertBefore(ikon, $('btn-suara'));
+    var tb = el('button', '📖 BUKU MONSTER'); tb.className = 'btn'; tb.id = 'btn-buku-jeda'; tb.onclick = buka; $('layar-jeda').appendChild(tb);
+    return buka;
   })();
   function jeda(ya) { if (!ya) { if (editTata) aturTata.tutup(); var ls = $('layar-setel'); if (ls) ls.classList.add('sembunyi'); } if (ya && status === 'MAIN') { status = 'JEDA'; tampil('dialog', false); tampil('layar-jeda', true); } else if (!ya && status === 'JEDA') { status = 'MAIN'; tampil('layar-jeda', false); terakhir = performance.now(); } }
   // ---------- kereta kuda antar istana & pasukan patroli kerajaan ----------
@@ -8236,7 +8294,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       // --- khusus tamu (hanya dipercaya dari tuan rumah) ---
       case 'lahir': if (tamu() && dariHost) buatHantuJauh(d); return;
       case 'sn': if (tamu() && dariHost) mabarTerapSn(d); return;
-      case 'mati': if (tamu() && dariHost) { e = mabar.hantu[d.id]; if (e && !e.mati) { if (jarak(e.x, e.z, P.x, P.z) < 80) hadiahHantu(e); e.mati = 0.001; e.keadaan = 'mati'; delete mabar.hantu[d.id]; } } return;
+      case 'mati': if (tamu() && dariHost) { e = mabar.hantu[d.id]; if (e && !e.mati) { if (jarak(e.x, e.z, P.x, P.z) < 80) { hadiahHantu(e); catatBuku(e.t.nama); } e.mati = 0.001; e.keadaan = 'mati'; delete mabar.hantu[d.id]; } } return;
       case 'info': if (tamu() && dariHost) angkaDamage(+d.x, +d.y, +d.z, String(d.teks).slice(0, 40), 'kritis'); return;
       case 'zona': if (tamu() && dariHost) { zonaBahaya(+d.x, +d.z, Math.min(14, +d.r || 3), Math.min(3, +d.d || 1), 0, +d.w || 0xff7a2a, !!d.l); zona[zona.length - 1].visual = true; } return;
       case 'napas': if (tamu() && dariHost) gambarNapas({ x: +d.x || 0, y: +d.y || 0, z: +d.z || 0, bx: +d.bx || 0, bz: +d.bz || 0, ux: +d.ux || 0, uz: +d.uz || 0, es: d.es ? 1 : 0 }); return;
