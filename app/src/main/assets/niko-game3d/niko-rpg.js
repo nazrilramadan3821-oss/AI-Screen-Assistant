@@ -4922,15 +4922,15 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function lebarPohon(nama) {   // jari-jari tajuk dalam satuan kubus
     return POHON_R[nama] || (POHON_R[nama] = pohonVoxel(nama).reduce(function (r, v) { return v[4] === 3 ? r : Math.max(r, Math.hypot(v[0], v[2]) + 0.5); }, 1));
   }
-  // n pohon acak dalam satu chunk; ukuran = besar satu kubus voxel. Tajuk tidak saling menembus, juga antar chunk
+  // n pohon acak dalam satu chunk; ukuran = besar satu kubus voxel. Jarak antar pohon minimal dua kali lebar tajuk, juga antar chunk
   function pohonLapis(grup, ox, oz, nama, n, ukuran) {
     var letak = [], i, c, ada = grup.userData.pohon || (grup.userData.pohon = []);
     for (i = 0; i < n; i++) {
-      var s = ukuran * rnd(0.82, 1.2), ry = rnd(0, 6.283), r = lebarPohon(nama) * s, tepi = UC / 2 - r, x, z, wx, wz, gy;
+      var s = ukuran * rnd(0.82, 1.2), ry = rnd(0, 6.283), r = lebarPohon(nama) * s, tepi = UC / 2 - 2 * r, x, z, wx, wz, gy;
       if (ox === 0 && oz === 0) continue;
       for (c = 0; c < 30; c++) {   // cari tempat yang tidak menempel pohon lain
         x = rnd(-tepi, tepi); z = rnd(-tepi, tepi);
-        if (ada.every(function (q) { return Math.hypot(x - q.x, z - q.z) >= r + q.r; })) break;
+        if (ada.every(function (q) { return Math.hypot(x - q.x, z - q.z) >= (r + q.r) * 2; })) break;
       }
       if (c === 30) continue;
       wx = ox + x; wz = oz + z;
