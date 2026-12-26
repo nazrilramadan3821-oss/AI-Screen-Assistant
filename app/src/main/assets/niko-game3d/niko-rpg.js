@@ -4873,6 +4873,12 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function pohonVoxel(nama) {   // isi voxel -> daftar {x,y,z,warna,jenis}
     var d = POHON_DATA[nama === 'pinusSalju' ? 'pinus' : nama], b = atob(d.d), l = [], i, c;
     for (i = 0; i < b.length; i += 4) { c = d.p[b.charCodeAt(i + 3)]; l.push([b.charCodeAt(i) - 128, b.charCodeAt(i + 1), b.charCodeAt(i + 2) - 128, c[0], c[1]]); }
+    if (nama === 'pinus' || nama === 'pinusSalju') {   // pucuk: buang tongkat batang gundul, ganti daun meruncing
+      var hijau_ = l.filter(function (v) { return v[4] === 1; })[0][3];
+      l = l.filter(function (v) { return v[1] <= 25; });
+      [26, 27].forEach(function (y) { [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (a) { l.push([a[0], y, a[1], hijau_, 1]); }); });
+      [28, 29].forEach(function (y) { l.push([0, y, 0, hijau_, 1]); });
+    }
     if (nama === 'ungu') for (i = 0; i < 30; i++) { var a = i * 2.4, r = 6 + (i * 7) % 6; l.push([Math.round(Math.cos(a) * r), 3 + (i * 5) % 17, Math.round(Math.sin(a) * r), i % 3 ? 0xd060ff : 0xf0c0ff, 3]); }   // kubus cahaya melayang
     return l;
   }
@@ -4912,16 +4918,26 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     };
     return (POHON_MAT[k] = m);
   }
-  // n pohon acak dalam satu chunk; ukuran = besar satu kubus voxel
+  var POHON_R = {};
+  function lebarPohon(nama) {   // jari-jari tajuk dalam satuan kubus
+    return POHON_R[nama] || (POHON_R[nama] = pohonVoxel(nama).reduce(function (r, v) { return v[4] === 3 ? r : Math.max(r, Math.hypot(v[0], v[2]) + 0.5); }, 1));
+  }
+  // n pohon acak dalam satu chunk; ukuran = besar satu kubus voxel. Tajuk tidak saling menembus, juga antar chunk
   function pohonLapis(grup, ox, oz, nama, n, ukuran) {
-    var letak = [], i;
+    var letak = [], i, c, ada = grup.userData.pohon || (grup.userData.pohon = []);
     for (i = 0; i < n; i++) {
-      var x = rnd(-UC / 2, UC / 2), z = rnd(-UC / 2, UC / 2), s = ukuran * rnd(0.82, 1.2), ry = rnd(0, 6.283), wx = ox + x, wz = oz + z, gy;
+      var s = ukuran * rnd(0.82, 1.2), ry = rnd(0, 6.283), r = lebarPohon(nama) * s, tepi = UC / 2 - r, x, z, wx, wz, gy;
       if (ox === 0 && oz === 0) continue;
+      for (c = 0; c < 30; c++) {   // cari tempat yang tidak menempel pohon lain
+        x = rnd(-tepi, tepi); z = rnd(-tepi, tepi);
+        if (ada.every(function (q) { return Math.hypot(x - q.x, z - q.z) >= r + q.r; })) break;
+      }
+      if (c === 30) continue;
+      wx = ox + x; wz = oz + z;
       if (sarangKini && Math.hypot(wx - sarangKini.x, wz - sarangKini.z) < sarangKini.r + 5) continue;
       if (danauDekat(wx, wz, 5) || pemukimanMuat(wx, wz, 6) || diJalan(wx, wz, 3.5)) continue;
       gy = tinggiDi(wx, wz); if (gy > 11) continue;
-      letak.push([x, gy - 0.1, z, s, ry]);
+      ada.push({ x: x, z: z, r: r }); letak.push([x, gy - 0.1, z, s, ry]);
     }
     if (!letak.length) return;
     var m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P3 = new THREE.Vector3(), S3 = new THREE.Vector3();
@@ -4950,13 +4966,10 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var batu = function (n) { L('batu', function () { return new THREE.DodecahedronGeometry(1, 0); }, batuW, n, function (s) { s *= 0.7; return { x: s, y: s * 0.7, z: s, h: s * 0.3 }; }); };
     var gBatang = function () { return new THREE.CylinderGeometry(0.35, 0.45, 2, 6); };
     if (bm === 'hutan' || bm === 'salju') {
-      var jum = bm === 'hutan' ? 10 : 9, rimbun = grafik === 'hemat' ? 0.6 : 1;
+      var rimbun = grafik === 'hemat' ? 0.6 : 1;
       var pk3 = function (nama, n, uk) { pohonLapis(g, ox, oz, nama, Math.round(n * rimbun), uk); };
       if (bm === 'hutan') { pk3('ek', 3, 0.5); pk3('sakura', 2, 0.46); pk3('kuning', 2, 0.46); pk3('birch', 3, 0.46); pk3('pinus', 6, 0.42); pk3('willow', 2, 0.46); }
       else { pk3('pinusSalju', 9, 0.44); pk3('birch', 2, 0.44); }
-      ulang = lapisPasang(function () { L('batang', gBatang, batangW, jum, function (s) { return { x: s, y: s, z: s, h: s }; }); });
-      ulang(function () { L('pinus', function () { return new THREE.ConeGeometry(1.7, 4, 7); }, pohonW, jum, function (s) { return { x: s, y: s, z: s, h: 3.6 * s }; }); }, bm === 'salju');
-      if (bm === 'salju') ulang(function () { L('saljuTopi', function () { return new THREE.ConeGeometry(0.75, 1.6, 7); }, 0xffffff, jum, function (s) { return { x: s, y: s, z: s, h: 4.8 * s }; }); });
       batu(11);
     } else if (bm === 'desa') {
       ulang = lapisPasang(function () { L('kotak', gKotak, 0xe7d3a8, 5, function (s) { return { x: 4 * s * 0.7, y: 3 * s * 0.8, z: 4 * s * 0.7, h: 1.5 * s * 0.8 }; }); });
