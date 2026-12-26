@@ -33,15 +33,16 @@
   }
   // ---------- peringkat kekuatan monster: F (lemah) sampai S, lalu SPESIAL ----------
   var KERAS_HP = 2.2, KERAS_ATK = 1.75;   // pengali kekuatan semua musuh
-  var URUT_R = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SPESIAL'];
-  var KUAT_M = { F: [38, 7], E: [60, 10], D: [85, 13], C: [130, 16], B: [190, 20], A: [300, 26], S: [450, 32], SPESIAL: [600, 38] };
-  var KUAT_B = { F: [320, 13], E: [420, 15], D: [540, 17], C: [760, 21], B: [1100, 26], A: [1600, 31], S: [2200, 37], SPESIAL: [2900, 44] };
+  var URUT_R = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SPESIAL'];
+  var KUAT_M = { F: [38, 7], E: [60, 10], D: [85, 13], C: [130, 16], B: [190, 20], A: [300, 26], S: [450, 32], SS: [520, 35], SPESIAL: [600, 38] };
+  var KUAT_B = { F: [320, 13], E: [420, 15], D: [540, 17], C: [760, 21], B: [1100, 26], A: [1600, 31], S: [2200, 37], SS: [2600, 46], SPESIAL: [2900, 44] };
   var RANK_BOS = {
     E: ['Raja Slime', 'Raja Goblin Agung'],
     D: ['Laba-laba Raksasa', 'Manusia Serigala', 'Ratu Laba-laba', 'Treant Kuno', 'Panglima Orc'],
     C: ['Troll', 'Ogre', 'Minotaur', 'Cyclops', 'Raksasa Golem', 'Raja Kerangka', 'Raja Tengkorak'],
     B: ['Naga Blok', 'Ratu Naga Ular', 'Basilisk', 'Manticore', 'Griffin', 'Kimera', 'Beholder', 'Cerberus', 'Wraith', 'Ksatria Maut', 'Kura-kura Naga', 'Raksasa Es', 'Elemental Api', 'Monster Lava', 'Titan Es'],
-    A: ['Hydra', 'Wyvern', 'Lich', 'Raja Vampir', 'Phoenix', 'Dullahan'],
+    A: ['Hydra', 'Wyvern', 'Lich', 'Raja Vampir', 'Phoenix', 'Dullahan', 'Angel Knight', 'Demon Soldier'],
+    SS: ['Demon Lord', 'Divine Monster'],
     S: ['Fenrir', 'Naga Es Agung', 'Naga Api Agung', 'Naga Bumi Agung', 'Leviathan', 'Raja Kraken', 'Golem Salju Abadi', 'Golem Magma Purba', 'Golem Tanah Kuno', 'Golem Badai', 'Hantu Raksasa', 'Golem Samudra'],
     SPESIAL: ['Raja Naga', 'Raja Iblis', 'Malaikat Maut', 'Penguasa Bayangan', 'Monster Raksasa']
   };
@@ -4457,10 +4458,662 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     }
     return { akar: akar, gerak: gerak };
   }
+  // ---------- 4 bos pasukan langit dan iblis (model voxel dari demo "Demon vs Angel") ----------
+  var LANGIT = null;
+  function modelLangit(jenisV) {
+    if (!LANGIT) LANGIT = (function () {
+      const cubeGeo = new THREE.BoxGeometry(1, 1, 1);
+      const matSolid = new THREE.MeshLambertMaterial();
+      const matGlow = new THREE.MeshBasicMaterial();   // bagian menyala
+      function buildVoxels(list, mat, castShadow = true){
+        if (!list || !list.length) return null;
+        const mesh = new THREE.InstancedMesh(cubeGeo, mat, list.length);
+        const dummy = new THREE.Object3D();
+        const col = new THREE.Color();
+        for (let i = 0; i < list.length; i++){
+          const v = list[i];
+          dummy.position.set(v.x, v.y, v.z);
+          dummy.rotation.set(v.rx || 0, v.ry || 0, v.rz || 0);
+          dummy.scale.set(v.sx || v.s || 1, v.sy || v.s || 1, v.sz || v.s || 1);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+          col.setHex(v.c !== undefined ? v.c : 0xffffff);
+          mesh.setColorAt(i, col);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.frustumCulled = false;
+        mesh.castShadow = castShadow;
+        mesh.receiveShadow = true;
+        return mesh;
+      }
+      class VoxPart {
+        constructor(){
+          this.solid = [];
+          this.glow = [];
+          this.group = new THREE.Group();
+        }
+        box(x, y, z, w, h, d, c){
+          this.solid.push({ x, y, z, sx: w, sy: h, sz: d, c });
+          return this;
+        }
+        vox(x, y, z, c, s = 1){
+          this.solid.push({ x, y, z, sx: s, sy: s, sz: s, c });
+          return this;
+        }
+        glowBox(x, y, z, w, h, d, c){
+          this.glow.push({ x, y, z, sx: w, sy: h, sz: d, c });
+          return this;
+        }
+        glowVox(x, y, z, c, s = 1){
+          this.glow.push({ x, y, z, sx: s, sy: s, sz: s, c });
+          return this;
+        }
+        build(castShadow = true){
+          const m1 = buildVoxels(this.solid, matSolid.clone(), castShadow);
+          const m2 = buildVoxels(this.glow, matGlow.clone(), false);
+          if (m1) this.group.add(m1);
+          if (m2) this.group.add(m2);
+          return this.group;
+        }
+      }
+      function addVoxelRing(part, cx, cy, cz, radius, count, size, color, isGlow = true, tiltX = 0){
+        for (let i = 0; i < count; i++){
+          const a = (i / count) * Math.PI * 2;
+          const x = cx + Math.cos(a) * radius;
+          const z = cz + Math.sin(a) * radius;
+          const y = cy + Math.sin(a) * radius * Math.sin(tiltX);
+          if (isGlow) part.glowVox(x, y, z, color, size);
+          else part.vox(x, y, z, color, size);
+        }
+      }
+      function buildDemonLord(){
+        const root = new THREE.Group();
+        const rig = {};
+        const C = {
+          armor1: 0x1c182c, armor2: 0x2c2644, armor3: 0x3e3660,
+          trim:   0xd8a028, gold:  0xf2c848,
+          red1:   0xc41828, red2:  0x8c0e1c, redBright: 0xff2a3a,
+          purple: 0xe040ff, magenta: 0xff88ff,
+          eye:    0xff2418, obsidian: 0x14111e, bone: 0xe6dcc0
+        };
+        // Legs
+        const legL = new VoxPart(), legR = new VoxPart();
+        [[legL, -4.6], [legR, 4.6]].forEach(([p, sx])=>{
+          p.box(sx, 2.4, 0.4, 5.2, 4.8, 6.2, C.armor1);
+          p.box(sx, 5.2, 1.8, 4.6, 1.8, 2.0, C.trim);
+          p.box(sx, 8.2, 0.2, 4.4, 5.6, 5.2, C.armor2);
+          p.box(sx, 10.6, 2.7, 3.0, 2.2, 1.2, C.armor3);
+          p.glowBox(sx, 10.6, 3.4, 1.6, 1.6, 0.5, C.redBright);
+          p.box(sx, 13.2, 0.2, 5.0, 3.8, 5.6, C.armor1);
+          p.box(sx, 14.0, 2.8, 4.2, 1.4, 0.8, C.trim);
+        });
+        rig.legL = legL.build(); root.add(rig.legL);
+        rig.legR = legR.build(); root.add(rig.legR);
+        // Torso
+        const torso = new VoxPart();
+        torso.box(0, 15.4, 0, 10.4, 2.2, 6.4, C.trim);
+        torso.box(0, 15.4, 3.2, 3.0, 2.6, 1.0, C.gold);
+        torso.box(0, 11.4, 3.6, 4.2, 7.6, 1.2, C.red1);
+        torso.box(0, 7.6, 3.7, 3.4, 1.6, 1.2, C.red2);
+        torso.box(0, 21.4, 0, 11.2, 10.6, 7.0, C.armor1);
+        torso.box(0, 23.4, 3.7, 8.8, 5.2, 1.2, C.armor2);
+        torso.box(0, 25.8, 4.0, 6.2, 1.4, 0.9, C.trim);
+        torso.glowBox(0, 22.6, 4.4, 2.6, 2.6, 0.8, C.purple);
+        torso.glowBox(0, 22.6, 5.0, 1.8, 1.8, 0.6, C.magenta);
+        torso.glowBox(0, 22.6, 5.4, 0.8, 0.8, 0.4, 0xffffff);
+        torso.box(0, 17.6, 0, 9.6, 3.2, 6.2, C.armor2);
+        torso.box(0, 17.6, 3.3, 4.4, 2.4, 0.8, C.armor3);
+        torso.box(0, 27.2, 0, 8.6, 2.4, 6.8, C.armor2);
+        torso.box(0, 27.6, 3.5, 5.2, 1.6, 0.8, C.trim);
+        rig.torso = torso.build(); root.add(rig.torso);
+        // Pauldrons
+        for (const s of [-1, 1]){
+          const p = new VoxPart();
+          p.box(s * 8.4, 25.4, 0, 5.4, 5.2, 7.6, C.armor2);
+          p.box(s * 9.8, 27.6, 0, 4.0, 2.6, 6.8, C.armor3);
+          p.box(s * 10.6, 28.8, 0, 2.2, 1.8, 4.6, C.trim);
+          p.box(s * 11.8, 30.2, 0, 1.5, 3.2, 1.8, C.bone);
+          p.box(s * 13.0, 32.0, 0, 1.3, 2.2, 1.4, C.bone);
+          p.glowBox(s * 8.8, 25.6, 3.8, 1.8, 1.8, 0.6, C.redBright);
+          root.add(p.build());
+        }
+        // Head + Crown
+        const head = new VoxPart();
+        head.box(0, 31.8, 0, 6.4, 6.4, 6.4, C.armor1);
+        head.box(0, 31.2, 3.1, 5.2, 3.2, 0.8, 0x120e1c);
+        head.glowBox(-1.5, 32.0, 3.6, 1.3, 1.1, 0.5, C.eye);
+        head.glowBox( 1.5, 32.0, 3.6, 1.3, 1.1, 0.5, C.eye);
+        head.box(-3.2, 30.6, 1.8, 1.2, 3.2, 3.6, C.armor2);
+        head.box( 3.2, 30.6, 1.8, 1.2, 3.2, 3.6, C.armor2);
+        head.box(0, 29.4, 3.0, 3.6, 1.2, 1.0, C.trim);
+        head.box(0, 35.6, 0, 6.8, 1.4, 6.8, C.trim);
+        head.box(0, 37.6, 0, 1.8, 3.6, 2.2, C.gold);
+        head.box(0, 40.2, 0, 1.4, 2.2, 1.6, C.bone);
+        for (const s of [-1, 1]){
+          head.box(s * 2.4, 37.8, 0.6, 1.6, 3.2, 2.0, C.gold);
+          head.box(s * 3.3, 39.8, 0.6, 1.4, 2.2, 1.6, C.bone);
+        }
+        rig.head = head.build(); root.add(rig.head);
+        // Arms with proper shoulder pivot
+        function makeArm(side){
+          const g = new THREE.Group();
+          g.position.set(side * 8.8, 24.2, 0);
+          const p = new VoxPart();
+          p.box(0, -3.2, 0, 3.8, 6.2, 4.2, C.armor2);
+          p.box(side * 0.4, -7.8, 0.4, 3.6, 4.8, 4.0, C.armor1);
+          p.box(side * 0.6, -11.2, 0.4, 3.8, 2.8, 4.4, C.armor3);
+          p.box(side * 0.6, -9.8, 2.2, 3.0, 1.0, 0.8, C.trim);
+          g.add(p.build());
+          return g;
+        }
+        rig.armL = makeArm(1);  root.add(rig.armL);
+        rig.armR = makeArm(-1); root.add(rig.armR);
+        // Sword — TEGAK KE BAWAH (diputar 90° dari mendatar)
+        const sword = new VoxPart();
+        const swx = -0.6; // local x di tangan kanan
+        sword.box(swx, -10.8, 1.8, 2.0, 1.0, 2.0, C.gold);        // pommel di atas
+        sword.box(swx, -11.9, 1.8, 1.6, 2.0, 1.6, C.obsidian);    // grip
+        sword.box(swx, -13.0, 1.8, 5.4, 1.3, 2.1, C.gold);        // crossguard
+        sword.glowBox(swx, -13.5, 2.2, 1.5, 1.5, 1.5, C.redBright); // gem
+        for (let i = 0; i < 10; i++){
+          const by = -13.8 - i * 0.98;
+          const w = i < 7 ? 3.2 : (i < 9 ? 2.3 : 1.4);
+          sword.box(swx, by, 1.8, w, 1.0, 1.3, C.obsidian);
+          sword.glowBox(swx - w * 0.48, by, 1.8, 0.65, 1.1, 1.35, C.redBright);
+          sword.glowBox(swx + w * 0.48, by, 1.8, 0.65, 1.1, 1.35, C.redBright);
+        }
+        sword.glowBox(swx, -13.8 - 10 * 0.98, 1.8, 1.4, 1.1, 1.5, C.redBright);
+        rig.sword = sword.build();
+        rig.armR.add(rig.sword);
+        // Wings
+        function makeWing(side){
+          const g = new THREE.Group();
+          g.position.set(side * 5.2, 24.6, -3.2);
+          const w = new VoxPart();
+          const s = side;
+          for (let i = 0; i < 9; i++){
+            w.box(s * (i * 2.2), 4.2 + Math.sin(i * 0.3) * 3.2, -i * 0.6, 2.2, 2.0, 2.2, C.obsidian);
+          }
+          w.box(s * 19.6, 9.8, -5.2, 2.2, 5.2, 2.0, C.obsidian);
+          w.box(s * 21.5, 11.2, -5.6, 1.8, 4.2, 1.8, C.armor2);
+          for (let row = 0; row < 6; row++){
+            const y = 2.2 - row * 3.0;
+            const span = 18.5 - row * 2.4;
+            for (let dx = 3; dx <= span; dx += 2.2){
+              const arch = Math.sin((dx / span) * Math.PI) * (4.0 - row * 0.55);
+              const z = -2.2 - (dx / span) * 4.0 - row * 0.35;
+              const c = (dx > span - 3.2) ? C.redBright : ((row + dx) % 2 < 1 ? C.red1 : C.red2);
+              w.box(s * dx, y + arch, z, 2.3, 2.7, 1.5, c);
+            }
+          }
+          w.box(s * 6.0, 8.6, 0.2, 1.6, 3.2, 1.6, C.bone);
+          g.add(w.build());
+          return g;
+        }
+        rig.wingL = makeWing(-1); root.add(rig.wingL);
+        rig.wingR = makeWing( 1); root.add(rig.wingR);
+        // Cape
+        const cape = new THREE.Group();
+        cape.position.set(0, 25.0, -4.2);
+        const cp = new VoxPart();
+        for (let row = 0; row < 10; row++){
+          const y = -row * 2.35;
+          const halfW = 5.8 + row * 0.35;
+          for (let x = -halfW; x <= halfW; x += 2.0){
+            if (row >= 8 && (Math.abs(x) > 3.2 || (Math.round(x) % 2 !== 0))) continue;
+            const c = (row === 0 || Math.abs(x) > halfW - 1.8) ? C.red2 : C.red1;
+            cp.box(x, y, -row * 0.25, 2.1, 2.4, 1.1, c);
+          }
+        }
+        cp.box(0, -7.5, -2.6, 3.2, 3.2, 0.6, C.obsidian);
+        cp.box(-1.6, -5.8, -2.6, 1.2, 2.2, 0.6, C.obsidian);
+        cp.box( 1.6, -5.8, -2.6, 1.2, 2.2, 0.6, C.obsidian);
+        cape.add(cp.build());
+        rig.cape = cape;
+        root.add(cape);
+        // Aura ring
+        const aura = new THREE.Group();
+        const ap = new VoxPart();
+        addVoxelRing(ap, 0, 1.2, 0, 10.5, 28, 0.8, C.purple, true, 0);
+        addVoxelRing(ap, 0, 1.2, 0, 8.2, 20, 0.65, C.magenta, true, 0);
+        aura.add(ap.build(false));
+        aura.position.y = 0.2;
+        root.add(aura);
+        rig.aura = aura;
+        root.userData = { rig, type:'demonLord' };
+        return root;
+      }
+      function buildDivineMonster(){
+        const root = new THREE.Group();
+        const rig = {};
+        const C = {
+          white: 0xf4f6ff, cream: 0xdfe4f4, shadow: 0xb8c0dc,
+          blue:  0x1c3488, blue2: 0x2c52c8,
+          gold:  0xf0b828, goldLight: 0xffe068, goldDark: 0xc08814,
+          cyan:  0x38d8ff, cyanLight: 0x98f4ff,
+          eye:   0x48e8ff, navy: 0x121c48
+        };
+        // Legs
+        const legL = new VoxPart(), legR = new VoxPart();
+        [[legL, -4.2], [legR, 4.2]].forEach(([p, sx])=>{
+          p.box(sx, 2.4, 0.4, 4.6, 4.8, 5.6, C.white);
+          p.box(sx, 1.0, 2.2, 4.4, 2.0, 2.0, C.gold);
+          p.box(sx, 6.8, 0.2, 4.2, 4.4, 4.8, C.blue);
+          p.box(sx, 9.0, 2.2, 3.6, 1.6, 1.2, C.gold);
+          p.box(sx, 12.0, 0.2, 4.6, 3.6, 5.2, C.white);
+          p.box(sx, 12.6, 2.6, 3.8, 1.4, 0.8, C.gold);
+        });
+        rig.legL = legL.build(); root.add(rig.legL);
+        rig.legR = legR.build(); root.add(rig.legR);
+        // Skirt
+        const skirt = new VoxPart();
+        skirt.box(0, 15.2, 0, 10.2, 2.0, 6.4, C.gold);
+        skirt.box(0, 15.2, 3.1, 2.6, 2.2, 1.0, C.cyan);
+        for (const z of [3.4, -3.4]){
+          skirt.box(0, 11.2, z, 5.2, 7.8, 1.1, C.white);
+          skirt.box(-2.4, 11.2, z, 1.2, 7.8, 1.2, C.blue);
+          skirt.box( 2.4, 11.2, z, 1.2, 7.8, 1.2, C.blue);
+          skirt.box(0, 9.2, z * 1.06, 3.4, 2.2, 0.8, C.gold);
+        }
+        skirt.box(-5.4, 11.8, 0, 1.2, 6.8, 4.6, C.blue);
+        skirt.box( 5.4, 11.8, 0, 1.2, 6.8, 4.6, C.blue);
+        rig.skirt = skirt.build(); root.add(rig.skirt);
+        // Torso
+        const torso = new VoxPart();
+        torso.box(0, 17.4, 0, 9.4, 2.8, 6.0, C.white);
+        torso.box(0, 22.0, 0, 10.8, 8.6, 6.8, C.white);
+        torso.box(0, 22.6, 3.5, 7.8, 6.2, 1.1, C.gold);
+        torso.box(0, 22.6, 4.1, 5.8, 4.6, 0.7, C.white);
+        torso.box(0, 18.4, 3.6, 4.2, 1.4, 0.8, C.blue);
+        torso.glowBox(0, 23.2, 4.6, 2.2, 2.2, 0.8, C.cyan);
+        torso.glowBox(0, 23.2, 5.2, 1.4, 1.4, 0.6, C.cyanLight);
+        torso.glowBox(0, 23.2, 5.6, 0.7, 0.7, 0.4, 0xffffff);
+        torso.box(0, 27.0, 0, 8.2, 2.2, 6.2, C.gold);
+        torso.box(0, 27.4, 3.2, 4.6, 1.4, 0.8, C.cyanLight);
+        rig.torso = torso.build(); root.add(rig.torso);
+        // Pauldrons
+        for (const s of [-1, 1]){
+          const p = new VoxPart();
+          p.box(s * 8.2, 25.0, 0, 4.8, 4.6, 6.6, C.white);
+          p.box(s * 9.6, 26.6, 0, 3.6, 3.4, 5.8, C.gold);
+          p.box(s * 11.4, 27.8, 0, 2.6, 2.6, 4.2, C.white);
+          p.box(s * 12.8, 29.0, 0, 1.8, 2.2, 2.8, C.gold);
+          p.glowBox(s * 8.4, 25.2, 3.4, 1.6, 1.6, 0.6, C.cyan);
+          root.add(p.build());
+        }
+        // Head + Halo
+        const head = new VoxPart();
+        head.box(0, 31.6, 0, 6.2, 6.2, 6.2, C.white);
+        head.box(0, 31.6, 2.9, 4.8, 4.2, 0.9, C.navy);
+        head.box(0, 33.8, 3.5, 5.2, 1.2, 0.7, C.gold);
+        head.box(-2.4, 31.4, 3.4, 1.2, 3.2, 0.8, C.gold);
+        head.box( 2.4, 31.4, 3.4, 1.2, 3.2, 0.8, C.gold);
+        head.glowBox(-1.3, 32.2, 3.5, 1.1, 1.0, 0.5, C.eye);
+        head.glowBox( 1.3, 32.2, 3.5, 1.1, 1.0, 0.5, C.eye);
+        head.box(0, 35.2, 0, 6.6, 1.4, 6.6, C.gold);
+        head.box(0, 37.0, 0, 1.8, 2.8, 2.0, C.goldLight);
+        for (const s of [-1, 1]){
+          head.box(s * 2.4, 36.8, 0.4, 1.5, 2.6, 1.8, C.gold);
+          head.box(s * 3.6, 36.0, 0.4, 1.3, 2.0, 1.5, C.goldLight);
+        }
+        head.glowBox(0, 34.4, 3.6, 1.2, 1.2, 0.5, C.cyan);
+        rig.head = head.build(); root.add(rig.head);
+        const halo = new VoxPart();
+        addVoxelRing(halo, 0, 38.8, 0, 4.6, 24, 0.72, C.goldLight, true, 0);
+        addVoxelRing(halo, 0, 38.8, 0, 4.6, 16, 0.55, C.cyanLight, true, 0);
+        rig.halo = halo.build(false);
+        root.add(rig.halo);
+        // Arms with shoulder pivot + staff
+        function makeArm(side){
+          const g = new THREE.Group();
+          g.position.set(side * 8.4, 24.0, 0);
+          const p = new VoxPart();
+          p.box(0, -2.8, 0, 3.6, 5.8, 4.0, C.white);
+          p.box(side * 0.4, -7.2, 0.4, 3.4, 4.4, 3.8, C.blue);
+          p.box(side * 0.6, -10.4, 0.4, 3.6, 2.6, 4.2, C.gold);
+          g.add(p.build());
+          return g;
+        }
+        rig.armL = makeArm(1);  root.add(rig.armL);
+        rig.armR = makeArm(-1); root.add(rig.armR);
+        // Staff (sudah vertikal, dipasang di tangan kanan)
+        const staff = new VoxPart();
+        const stx = -0.8;
+        staff.box(stx, -6.0, 2.4, 1.6, 34.0, 1.6, C.goldDark);
+        staff.box(stx, -5.0, 2.4, 1.9, 4.0, 1.9, C.gold);
+        staff.box(stx, 11.0, 2.4, 1.8, 4.2, 1.8, C.gold);
+        for (const s of [-1, 1]){
+          staff.box(stx + s * 2.2, 12.4, 2.4, 2.2, 2.0, 1.8, C.gold);
+          staff.box(stx + s * 3.6, 14.2, 2.4, 1.8, 2.4, 1.6, C.goldLight);
+          staff.box(stx + s * 2.6, 15.8, 2.4, 1.6, 2.0, 1.5, C.gold);
+        }
+        rig.staff = staff.build();
+        rig.armR.add(rig.staff);
+        // Floating crystal (child armR, berpusat di origin agar rotasi benar)
+        const crystal = new VoxPart();
+        crystal.glowBox(0, 0, 0, 2.2, 2.2, 2.2, C.cyan);
+        crystal.glowBox(0, 0, 1.2, 1.4, 1.4, 0.4, C.cyanLight);
+        crystal.glowBox(0, 0, -1.2, 1.4, 1.4, 0.4, C.cyanLight);
+        crystal.glowBox(1.2, 0, 0, 0.4, 1.4, 1.4, C.cyanLight);
+        crystal.glowBox(-1.2, 0, 0, 0.4, 1.4, 1.4, C.cyanLight);
+        crystal.glowBox(0, 1.2, 0, 1.4, 0.4, 1.4, C.cyanLight);
+        crystal.glowBox(0, -1.2, 0, 1.4, 0.4, 1.4, C.cyanLight);
+        crystal.glowBox(0, 0, 1.4, 0.7, 0.7, 0.3, 0xffffff);
+        rig.crystal = crystal.build(false);
+        rig.crystal.position.set(stx, 16.5, 2.4);
+        rig.crystalBaseY = 16.5;
+        rig.armR.add(rig.crystal);
+        // Ground ring aura
+        const ringAura = new VoxPart();
+        addVoxelRing(ringAura, 0, 1.0, 0, 10.8, 32, 0.75, C.goldLight, true, 0);
+        addVoxelRing(ringAura, 0, 1.0, 0, 8.4, 24, 0.6, C.cyanLight, true, 0);
+        rig.groundRing = ringAura.build(false);
+        root.add(rig.groundRing);
+        // Wings
+        function makeWing(side){
+          const g = new THREE.Group();
+          g.position.set(side * 5.2, 24.8, -3.4);
+          const w = new VoxPart();
+          const s = side;
+          const feathers = [
+            [0, 5.2, 15.5], [1, 4.6, 19.0], [2, 3.4, 21.8],
+            [3, 1.6, 22.8], [4, -0.6, 22.2], [5, -2.8, 20.2],
+            [6, -4.6, 17.5], [7, -6.2, 14.2], [8, -7.4, 10.8]
+          ];
+          feathers.forEach(([row, yOff, span], fi)=>{
+            for (let dx = 2.5; dx <= span; dx += 2.3){
+              const t = dx / span;
+              const y = yOff * (0.35 + 0.65 * t) + Math.sin(t * Math.PI) * 2.4;
+              const z = -2.0 - t * 4.5 - row * 0.15;
+              const c = (dx > span - 3.0 || row === 0) ? C.goldLight : ((fi % 2 === 0) ? C.white : C.cream);
+              w.box(s * dx, y, z, 2.3, 2.4, 1.4, c);
+            }
+          });
+          for (let i = 0; i < 9; i++){
+            w.box(s * (2.4 + i * 2.2), 5.2 + Math.sin(i * 0.25) * 2.2, -1.8 - i * 0.5, 2.2, 2.0, 2.0, C.gold);
+          }
+          g.add(w.build());
+          return g;
+        }
+        rig.wingL = makeWing(-1); root.add(rig.wingL);
+        rig.wingR = makeWing( 1); root.add(rig.wingR);
+        // Floating diamonds
+        const floaters = [];
+        const floaterColors = [C.goldLight, C.gold, C.cyan, C.cyanLight];
+        for (let i = 0; i < 18; i++){
+          const fg = new THREE.Group();
+          const fp = new VoxPart();
+          const col = floaterColors[i % floaterColors.length];
+          fp.box(0, 0, 0, 1.1, 1.1, 1.1, col);
+          fp.glowBox(0, 0, 0, 0.65, 0.65, 0.65, col);
+          fg.add(fp.build(false));
+          root.add(fg);
+          floaters.push({
+            group: fg,
+            ang: (i / 18) * Math.PI * 2,
+            rad: 9.5 + (i % 3) * 3.8,
+            baseY: 6 + (i % 5) * 7.5,
+            speed: 0.55 + (i % 3) * 0.25,
+            phase: i * 1.7
+          });
+        }
+        rig.floaters = floaters;
+        root.userData = { rig, type:'divineMonster' };
+        return root;
+      }
+      function buildAngelKnight(){
+        const root = new THREE.Group();
+        const rig = {};
+        const C = {
+          white: 0xf4f6ff, cream: 0xdce0ee, shadow: 0xb4bcd0,
+          gold:  0xf0bc28, goldLight: 0xffe068,
+          navy:  0x1a2454, blueGem: 0x2890ff, cyanGem: 0x88dcff,
+          swordBlue: 0x389cff, swordLight: 0xb8ecff,
+          eye: 0x58e4ff
+        };
+        // Legs
+        const legL = new VoxPart(), legR = new VoxPart();
+        [[legL, -3.4], [legR, 3.4]].forEach(([p, sx])=>{
+          p.box(sx, 2.0, 0.2, 3.8, 4.0, 4.6, C.white);
+          p.box(sx, 1.2, 1.8, 3.8, 1.4, 1.6, C.gold);
+          p.box(sx, 5.6, 0.2, 3.6, 3.6, 4.2, C.navy);
+          p.box(sx, 7.4, 1.8, 3.2, 1.2, 1.0, C.gold);
+          p.box(sx, 9.8, 0.2, 3.8, 3.2, 4.4, C.white);
+          p.box(sx, 10.4, 2.2, 3.0, 1.2, 0.8, C.gold);
+        });
+        rig.legL = legL.build(); root.add(rig.legL);
+        rig.legR = legR.build(); root.add(rig.legR);
+        // Torso
+        const torso = new VoxPart();
+        torso.box(0, 12.4, 0, 8.2, 1.6, 5.2, C.gold);
+        torso.box(0, 12.4, 2.5, 2.0, 1.8, 0.9, C.blueGem);
+        torso.box(0, 8.8, 2.8, 3.6, 6.2, 1.0, C.white);
+        torso.box(0, 9.2, 3.3, 0.9, 2.8, 0.5, C.gold);
+        torso.box(0, 9.8, 3.3, 2.0, 0.9, 0.5, C.gold);
+        torso.box(0, 17.4, 0, 8.8, 8.2, 5.6, C.white);
+        torso.box(0, 18.8, 2.9, 6.8, 4.4, 1.0, C.gold);
+        torso.box(0, 18.8, 3.4, 5.0, 3.0, 0.7, C.white);
+        torso.box(0, 15.4, 2.8, 3.2, 1.2, 0.7, C.navy);
+        rig.torso = torso.build(); root.add(rig.torso);
+        // Pauldrons
+        for (const s of [-1, 1]){
+          const p = new VoxPart();
+          p.box(s * 6.6, 19.8, 0, 4.0, 3.8, 5.2, C.white);
+          p.box(s * 7.6, 21.0, 0, 3.0, 2.6, 4.6, C.gold);
+          p.box(s * 8.8, 22.2, 0, 1.8, 2.0, 3.0, C.goldLight);
+          root.add(p.build());
+        }
+        // Head + Halo
+        const head = new VoxPart();
+        head.box(0, 24.6, 0, 5.2, 5.2, 5.2, C.white);
+        head.box(0, 24.6, 2.5, 4.0, 3.4, 0.8, C.navy);
+        head.box(0, 26.4, 2.9, 4.4, 1.2, 0.7, C.gold);
+        head.box(-2.4, 26.8, 0.6, 1.4, 2.6, 2.2, C.goldLight);
+        head.box( 2.4, 26.8, 0.6, 1.4, 2.6, 2.2, C.goldLight);
+        head.glowBox(-1.1, 25.0, 3.0, 0.95, 0.85, 0.45, C.eye);
+        head.glowBox( 1.1, 25.0, 3.0, 0.95, 0.85, 0.45, C.eye);
+        rig.head = head.build(); root.add(rig.head);
+        const halo = new VoxPart();
+        addVoxelRing(halo, 0, 29.6, 0, 3.8, 20, 0.62, C.goldLight, true, 0);
+        rig.halo = halo.build(false);
+        root.add(rig.halo);
+        // Arms with shoulder pivot
+        function makeArm(side){
+          const g = new THREE.Group();
+          g.position.set(side * 6.6, 19.2, 0);
+          const p = new VoxPart();
+          p.box(0, -2.4, 0, 3.0, 4.6, 3.4, C.white);
+          p.box(side * 0.5, -5.8, 0.4, 2.8, 3.6, 3.2, C.navy);
+          p.box(side * 0.7, -8.2, 0.4, 3.0, 2.2, 3.6, C.gold);
+          g.add(p.build());
+          return g;
+        }
+        rig.armL = makeArm(1);  root.add(rig.armL);
+        rig.armR = makeArm(-1); root.add(rig.armR);
+        // Sword — TEGAK KE BAWAH
+        const sword = new VoxPart();
+        const swx = -0.7;
+        sword.box(swx, -8.1, 1.4, 1.4, 0.9, 1.4, C.gold);        // pommel
+        sword.box(swx, -9.1, 1.4, 1.2, 1.8, 1.3, C.navy);        // grip
+        sword.box(swx, -10.1, 1.4, 4.2, 1.0, 1.8, C.gold);       // crossguard
+        sword.glowBox(swx, -10.6, 1.9, 1.3, 1.3, 1.4, C.blueGem);
+        for (let i = 0; i < 8; i++){
+          const by = -11.15 - i * 0.92;
+          const w = i < 5 ? 2.4 : (i < 7 ? 1.7 : 1.1);
+          sword.box(swx, by, 1.4, w, 0.94, 1.15, C.gold);
+          sword.glowBox(swx, by, 1.52, w * 0.72, 0.8, 1.05, C.swordBlue);
+          sword.glowBox(swx, by, 1.62, w * 0.34, 0.48, 0.95, C.swordLight);
+        }
+        sword.glowBox(swx, -11.15 - 8 * 0.92, 1.4, 1.1, 1.1, 1.15, C.swordLight);
+        rig.sword = sword.build();
+        rig.armR.add(rig.sword);
+        // Wings
+        function makeWing(side){
+          const g = new THREE.Group();
+          g.position.set(side * 4.2, 19.6, -2.8);
+          const w = new VoxPart();
+          const s = side;
+          const rows = [
+            [0, 4.4, 12.5], [1, 3.8, 15.2], [2, 2.6, 17.4],
+            [3, 0.8, 18.2], [4, -1.2, 17.2], [5, -3.2, 15.2],
+            [6, -5.0, 12.4], [7, -6.6, 9.2]
+          ];
+          rows.forEach(([row, yOff, span], ri)=>{
+            for (let dx = 2.0; dx <= span; dx += 1.9){
+              const t = dx / span;
+              const y = yOff * (0.3 + 0.7 * t) + Math.sin(t * Math.PI) * 1.8;
+              const z = -1.6 - t * 3.6 - row * 0.14;
+              const c = (row === 0 || dx > span - 2.4) ? C.goldLight : ((ri % 2 === 0) ? C.white : C.cream);
+              w.box(s * dx, y, z, 1.95, 2.0, 1.2, c);
+            }
+          });
+          for (let i = 0; i < 7; i++){
+            w.box(s * (2.0 + i * 1.85), 4.4 + Math.sin(i * 0.3) * 1.6, -1.5 - i * 0.45, 1.85, 1.7, 1.7, C.gold);
+          }
+          g.add(w.build());
+          return g;
+        }
+        rig.wingL = makeWing(-1); root.add(rig.wingL);
+        rig.wingR = makeWing( 1); root.add(rig.wingR);
+        const aura = new VoxPart();
+        addVoxelRing(aura, 0, 0.8, 0, 8.2, 24, 0.55, C.goldLight, true, 0);
+        rig.aura = aura.build(false);
+        root.add(rig.aura);
+        root.userData = { rig, type:'angelKnight' };
+        return root;
+      }
+      function buildDemonSoldier(){
+        const root = new THREE.Group();
+        const rig = {};
+        const C = {
+          armor1: 0x1c182c, armor2: 0x2d2748, armor3: 0x3f3864,
+          red: 0xd41c28, redDark: 0x8c0e16, redBright: 0xff2c38,
+          horn: 0xe82028, hornTip: 0xff5c48,
+          eye: 0xff2818, dark: 0x110e1a
+        };
+        // Legs
+        const legL = new VoxPart(), legR = new VoxPart();
+        [[legL, -2.8], [legR, 2.8]].forEach(([p, sx])=>{
+          p.box(sx, 2.2, 0.2, 3.4, 4.4, 4.2, C.armor1);
+          p.box(sx, 6.2, 0.2, 3.2, 3.8, 3.8, C.armor2);
+          p.box(sx, 8.2, 1.9, 2.8, 1.4, 0.8, C.armor3);
+          p.glowBox(sx, 8.2, 2.3, 1.2, 1.0, 0.4, C.redBright);
+        });
+        rig.legL = legL.build(); root.add(rig.legL);
+        rig.legR = legR.build(); root.add(rig.legR);
+        // Torso
+        const torso = new VoxPart();
+        torso.box(0, 9.8, 0, 6.6, 1.6, 4.6, C.armor1);
+        torso.box(0, 9.8, 2.2, 2.0, 1.6, 0.7, C.red);
+        torso.box(0, 13.8, 0, 7.6, 6.4, 5.2, C.armor1);
+        torso.box(0, 14.2, 2.7, 5.2, 3.2, 0.8, C.armor2);
+        torso.box(0, 15.0, 3.1, 3.4, 1.6, 0.6, C.red);
+        rig.torso = torso.build(); root.add(rig.torso);
+        // Pauldrons
+        for (const s of [-1, 1]){
+          const p = new VoxPart();
+          p.box(s * 5.4, 16.2, 0, 3.4, 3.4, 4.8, C.armor2);
+          p.box(s * 6.4, 17.4, 0, 2.2, 2.0, 3.8, C.armor3);
+          p.box(s * 5.4, 16.6, 2.5, 2.0, 1.6, 0.6, C.red);
+          root.add(p.build());
+        }
+        // Head
+        const head = new VoxPart();
+        head.box(0, 20.2, 0, 5.4, 5.4, 5.4, C.armor1);
+        head.box(0, 19.6, 2.6, 4.2, 2.8, 0.8, C.dark);
+        head.glowBox(-1.2, 20.2, 3.1, 1.1, 0.9, 0.45, C.eye);
+        head.glowBox( 1.2, 20.2, 3.1, 1.1, 0.9, 0.45, C.eye);
+        head.box(0, 17.8, 2.2, 3.6, 1.2, 1.6, C.red);
+        for (const s of [-1, 1]){
+          head.box(s * 2.4, 23.4, 0.2, 1.5, 2.8, 1.8, C.horn);
+          head.box(s * 2.6, 25.6, 0.2, 1.3, 2.0, 1.5, C.hornTip);
+          head.glowBox(s * 2.6, 26.6, 0.2, 0.9, 0.9, 1.0, C.hornTip);
+        }
+        rig.head = head.build(); root.add(rig.head);
+        // Arms with shoulder pivot
+        function makeArm(side){
+          const g = new THREE.Group();
+          g.position.set(side * 4.8, 15.7, 0);
+          const p = new VoxPart();
+          p.box(0, -2.3, 0, 2.8, 4.6, 3.4, C.armor2);
+          p.box(side * 0.4, -5.5, 0.4, 2.8, 3.2, 3.2, C.armor1);
+          g.add(p.build());
+          return g;
+        }
+        rig.armL = makeArm(1);  root.add(rig.armL);
+        rig.armR = makeArm(-1); root.add(rig.armR);
+        // Sword — TEGAK KE BAWAH
+        const sword = new VoxPart();
+        const swx = -0.4;
+        sword.box(swx, -6.1, 1.3, 1.3, 0.8, 1.3, C.dark);         // pommel
+        sword.box(swx, -7.0, 1.3, 1.1, 1.6, 1.2, C.dark);         // grip
+        sword.box(swx, -7.9, 1.3, 3.6, 1.0, 1.7, C.red);          // guard
+        for (let i = 0; i < 7; i++){
+          const by = -8.8 - i * 0.9;
+          const w = i < 4 ? 2.2 : (i < 6 ? 1.6 : 1.1);
+          sword.box(swx, by, 1.3, w, 0.92, 0.95, C.dark);
+          sword.glowBox(swx, by + 0.22, 1.3, w * 0.85, 0.62, 0.95, C.redBright);
+        }
+        sword.glowBox(swx, -8.8 - 7 * 0.9, 1.3, 1.0, 1.0, 0.95, C.redBright);
+        rig.sword = sword.build();
+        rig.armR.add(rig.sword);
+        // Cape
+        const cape = new THREE.Group();
+        cape.position.set(0, 16.2, -3.0);
+        const cp = new VoxPart();
+        for (let row = 0; row < 6; row++){
+          const y = -row * 2.0;
+          const halfW = 3.4 + row * 0.25;
+          for (let x = -halfW; x <= halfW; x += 1.8){
+            if (row === 5 && Math.abs(x) > 2.2) continue;
+            cp.box(x, y, -row * 0.22, 1.9, 2.05, 0.95, row === 0 ? C.redDark : C.red);
+          }
+        }
+        cp.box(0, -4.2, -2.1, 2.6, 2.6, 0.5, C.dark);
+        cape.add(cp.build());
+        rig.cape = cape;
+        root.add(cape);
+        root.userData = { rig, type:'demonSoldier' };
+        return root;
+      }
+      const SPOTS = [
+        { build: buildDemonLord,     x: -34, z: -24, scale: 1.42, rot:  0.22, theme: 'demon'     },
+        { build: buildDivineMonster, x:  34, z: -24, scale: 1.42, rot: -0.22, theme: 'celestial' },
+        { build: buildDemonSoldier,  x: -34, z:  20, scale: 1.38, rot:  0.30, theme: 'soldier'   },
+        { build: buildAngelKnight,   x:  34, z:  20, scale: 1.42, rot: -0.30, theme: 'angel'     }
+      ];
+      return { demonlord: buildDemonLord, divine: buildDivineMonster, angel: buildAngelKnight, soldier: buildDemonSoldier };
+    })();
+    var root = LANGIT[jenisV](), R = root.userData.rig, P0 = {}, k;
+    for (k in R) if (R[k] && R[k].position) P0[k] = R[k].position.clone();
+    function gerak(t, o) {
+      o = o || {}; var an = o.ancang || 0, pk = o.pukul || 0, jl = o.jalan || 0, w = (o.fase || t) * 1, i, a, q;
+      var napas = Math.sin(t * 2) * 0.35, kepak = Math.sin(t * (o.terbang ? 6 : 2.4)) * (o.terbang ? 0.45 : 0.22);
+      if (R.torso) R.torso.position.y = P0.torso.y + napas;
+      if (R.head) R.head.position.y = P0.head.y + napas * 0.7;
+      if (R.wingL) { R.wingL.rotation.y = 0.18 + kepak + an * 0.35; R.wingL.rotation.z = 0.1 + Math.cos(t * 2.4) * 0.1; }
+      if (R.wingR) { R.wingR.rotation.y = -0.18 - kepak - an * 0.35; R.wingR.rotation.z = -0.1 - Math.cos(t * 2.4) * 0.1; }
+      if (R.cape) { R.cape.rotation.x = 0.08 + Math.sin(t * 2.1) * 0.06 + jl * 0.25; }
+      if (R.halo) { R.halo.rotation.y = t * 0.9; R.halo.position.y = P0.halo.y + Math.sin(t * 2.4) * 0.45; }
+      if (R.crystal) { R.crystal.position.y = R.crystalBaseY + Math.sin(t * 3) * 0.65 + an * 3; R.crystal.rotation.y = t * 1.6; }
+      if (R.floaters) for (i = 0; i < R.floaters.length; i++) { q = R.floaters[i]; a = q.ang + t * q.speed * (1 + an * 3); q.group.position.set(Math.cos(a) * q.rad, q.baseY + Math.sin(t * 2.2 + q.phase) * 1.4, Math.sin(a) * q.rad); q.group.rotation.set(t * 1.2, t * 1.8, 0); }
+      if (R.aura) R.aura.rotation.y = t * 0.55;
+      if (R.groundRing) R.groundRing.rotation.y = t * 0.45;
+      // lengan: angkat tinggi saat ancang-ancang, tebas ke depan saat memukul; kaki melangkah
+      var ayun = Math.sin(w * 3) * jl;
+      if (R.armR) R.armR.rotation.set(-an * 2.5 - pk * 0.7 + ayun * 0.35, 0, -0.06 - an * 0.2);
+      if (R.armL) R.armL.rotation.set(-an * 1.4 - pk * 0.4 - ayun * 0.35, 0, 0.06 + an * 0.3);
+      if (R.legL) R.legL.position.z = P0.legL.z + ayun * 1.2;
+      if (R.legR) R.legR.position.z = P0.legR.z - ayun * 1.2;
+    }
+    return { akar: root, gerak: gerak };
+  }
   function buatBosVox(jenisV, uk) {
     var BLOK = { lizard: [modelLizard, 2.2], dullahan: [modelDullahan, 3.0], phoenix: [modelPhoenix, 2.6], leviathan: [modelLeviathan, 2.3], kraken: [modelKraken, 2.6] }[jenisV];
-    var model = BLOK ? BLOK[0]() : jenisV === 'hidra' ? voxHydra() : jenisV === 'cerberus' ? voxCerberus() : jenisV === 'griffin' ? voxGriffin() : jenisV === 'fenrir' ? voxFenrir() : voxNaga(PAL_NAGA[jenisV]);
-    var tinggi = BLOK ? BLOK[1] : PAL_NAGA[jenisV] ? 3 : 2.5, kotak = new THREE.Box3(), mt = new THREE.Matrix4(), v = new THREE.Vector3(), i;
+    var LG = { demonlord: 3.4, divine: 3.6, angel: 2.7, soldier: 2.4 }[jenisV];
+    var model = LG ? modelLangit(jenisV) : BLOK ? BLOK[0]() : jenisV === 'hidra' ? voxHydra() : jenisV === 'cerberus' ? voxCerberus() : jenisV === 'griffin' ? voxGriffin() : jenisV === 'fenrir' ? voxFenrir() : voxNaga(PAL_NAGA[jenisV]);
+    var tinggi = LG ? LG : BLOK ? BLOK[1] : PAL_NAGA[jenisV] ? 3 : 2.5, kotak = new THREE.Box3(), mt = new THREE.Matrix4(), v = new THREE.Vector3(), i;
     if (PAL_NAGA[jenisV]) uk *= SKALA_NAGA;
     model.gerak(0); model.akar.updateMatrixWorld(true);
     model.akar.traverse(function (o) { if (BLOK && o.isMesh) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); kotak.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); return; } if (!o.isInstancedMesh) return; for (i = 0; i < o.count; i++) { o.getMatrixAt(i, mt); v.setFromMatrixPosition(mt).applyMatrix4(o.matrixWorld); kotak.expandByPoint(v); } });
@@ -4507,10 +5160,14 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   BOS_BARU.push({ nama: 'Fenrir', bar: 8, voxel: 'fenrir', warna: '#8e9ee6', bentuk: 'serigala', pola: 'terjang', ukuran: 4.2, kecepatan: 4.4, anak: ['Serigala Es', '#aabbf2', 'serigala', 'es'], dasar: ['terjang', 'lompat', 'banting'], khas: ['terkamFenrir', 'cakarFenrir', 'lolongFenrir'], elem: 'Es & Darah', w: 0x8fa4ff });
   BOS_BARU.push({ nama: 'Dullahan', bar: 4, voxel: 'dullahan', warna: '#1466cc', bentuk: 'manusia', pola: 'terjang', ukuran: 3.0, kecepatan: 4.4, anak: ['Prajurit Arwah', '#35507a', 'manusia', 'tulang'], dasar: ['terjang', 'garis', 'banting', 'lompat'], khas: ['angin', 'arwah', 'kilat'], elem: 'Arwah', w: 0x38d6ff });
   BOS_BARU.push({ nama: 'Leviathan', danau: true, bar: 5, voxel: 'leviathan', warna: '#19e3ff', bentuk: 'ular', pola: 'tembak', ukuran: 3.5, kecepatan: 3.2, anak: ['Anak Leviathan', '#0e8ab0', 'ular', 'es'], dasar: ['pancar', 'garis', 'ledakan', 'teleport'], khas: ['plasma', 'orbAir', 'ekorTitan'], elem: 'Samudra', w: 0x19e3ff });
+  BOS_BARU.push({ nama: 'Demon Lord', bar: 50, hpTotal: 30000, voxel: 'demonlord', terbang: true, tetap: '-1,1', di: [-392, 392], warna: '#7a1fa8', bentuk: 'manusia', pola: 'terjang', ukuran: 3.2, kecepatan: 3.6, anak: ['Prajurit Iblis', '#6a1a8a', 'manusia', 'tanduk'], dasar: ['terjang', 'garis', 'banting', 'lompat'], khas: ['lavaGaris', 'sedot', 'badaiPetir'], elem: 'Kegelapan', w: 0xb026ff });
+  BOS_BARU.push({ nama: 'Divine Monster', bar: 50, hpTotal: 32000, voxel: 'divine', terbang: true, tetap: '1,-1', di: [380, -380], warna: '#cfe8ff', bentuk: 'manusia', pola: 'tembak', ukuran: 3.2, kecepatan: 3.4, anak: ['Prajurit Langit', '#e8f0ff', 'manusia', ''], dasar: ['pancar', 'ledakan', 'garis', 'teleport'], khas: ['kilat', 'plasma', 'badaiPetir'], elem: 'Cahaya', w: 0x60e8ff });
+  BOS_BARU.push({ nama: 'Angel Knight', bar: 10, hpTotal: 9000, voxel: 'angel', terbang: true, tetap: '1,0', di: [330, 40], warna: '#ffd848', bentuk: 'manusia', pola: 'terjang', ukuran: 1.9, kecepatan: 4.2, anak: ['Prajurit Langit', '#e8f0ff', 'manusia', ''], dasar: ['terjang', 'garis', 'lompat', 'banting'], khas: ['angin', 'kilat', 'jerit'], elem: 'Cahaya', w: 0xffd848 });
+  BOS_BARU.push({ nama: 'Demon Soldier', bar: 10, hpTotal: 8000, voxel: 'soldier', tetap: '-1,0', di: [-330, -40], warna: '#a01830', bentuk: 'manusia', pola: 'terjang', ukuran: 1.6, kecepatan: 4.0, anak: ['Prajurit Iblis', '#8a1a3a', 'manusia', 'tanduk'], dasar: ['terjang', 'banting', 'garis', 'lompat'], khas: ['arwah', 'angin', 'jerit'], elem: 'Iblis', w: 0xff2038 });
   function tipeBos(i, hp, serangan) {
     var d = BOS_BARU[i % BOS_BARU.length], t = jenis({ nama: d.nama, warna: d.warna, bentuk: d.bentuk, pola: d.pola, ukuran: d.ukuran, kecepatan: d.kecepatan, hp: hp, serangan: serangan, serang: d.pola === 'tembak' ? 'jauh' : 'dekat' }, true);
     t.model = i % BOS_BARU.length; t.kombo = d.kombo || null;
-    if (d.khas) { t.hp *= 2.2; t.lapis = d.bar || 3; if (d.bar) t.hp *= d.bar / 3; t.khas = d.khas; t.dasar = d.dasar; t.jurus = d.dasar.concat(d.khas); t.elem = { n: d.elem, w: d.w }; } t.rank = rankDari(d.nama, true); return t;
+    if (d.khas) { t.hp *= 2.2; t.lapis = d.bar || 3; if (d.bar) t.hp *= d.bar / 3; if (d.hpTotal) t.hp = d.hpTotal; t.khas = d.khas; t.dasar = d.dasar; t.jurus = d.dasar.concat(d.khas); t.elem = { n: d.elem, w: d.w }; } t.rank = rankDari(d.nama, true); return t;
   }
   // anak buah: muncul mengelilingi bosnya
   function anakBuah(bos) {
@@ -4654,6 +5311,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   // ---------- danau: tempat tinggal Raja Kraken atau Leviathan (satu danau hanya satu penghuni) ----------
   var DANAU = {}, danauBenih = null, R_DANAU = 28;
   function danauPetak(u, v) {
+    if ((v === 0 && (u === 1 || u === -1)) || (u === -1 && v === 1) || (u === 1 && v === -1)) return null;   // petak bos langit & iblis
     if (danauBenih !== dunSeed) { DANAU = {}; danauBenih = dunSeed; }
     var k = u + ',' + v; if (k in DANAU) return DANAU[k];
     var h = hash2(u * 53 + 7 + (dunSeed % 997), v * 71 + 13), pasti = u === 1 && v === 1 ? 'Raja Kraken' : u === -1 && v === -1 ? 'Leviathan' : null, r = null, n, x, z;
@@ -9071,7 +9729,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function petakBos(v) { return Math.round(v / PETAK_BOS); }
   // nomor petak melingkar dari kota: petak dekat diisi peringkat rendah, makin jauh makin tinggi
   function jenisPetak(u, v) {
-    if (!urutBos) urutBos = BOS_BARU.map(function (b, j) { return j; }).filter(function (j) { return !BOS_BARU[j].bukanBos && !BOS_BARU[j].danau; }).sort(function (a, b) { return URUT_R.indexOf(rankDari(BOS_BARU[a].nama, true)) - URUT_R.indexOf(rankDari(BOS_BARU[b].nama, true)) || a - b; });
+    if (!urutBos) urutBos = BOS_BARU.map(function (b, j) { return j; }).filter(function (j) { return !BOS_BARU[j].bukanBos && !BOS_BARU[j].danau && !BOS_BARU[j].tetap; }).sort(function (a, b) { return URUT_R.indexOf(rankDari(BOS_BARU[a].nama, true)) - URUT_R.indexOf(rankDari(BOS_BARU[b].nama, true)) || a - b; });
     var k = Math.max(Math.abs(u), Math.abs(v)), pos = v === -k ? u + k : u === k ? 2 * k + v + k : v === k ? 4 * k + k - u : 6 * k + k - v;
     var no = (2 * k - 1) * (2 * k - 1) - 1 + pos, n = urutBos.length, h = n >> 1;
     return no < n ? no : h + (no - n) % (n - h);
@@ -9081,6 +9739,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (kunci in posBos) return posBos[kunci];
     var q = kunci.split(','), u = +q[0], v = +q[1];
     if (!u && !v) return (posBos[kunci] = null);
+    for (var t_ = 0; t_ < BOS_BARU.length; t_++) if (BOS_BARU[t_].tetap === kunci) return (posBos[kunci] = { x: BOS_BARU[t_].di[0], z: BOS_BARU[t_].di[1], i: t_, kunci: kunci });   // 4 bos langit & iblis: tempat tetap
     var dn = danauPetak(u, v);
     if (dn) return (posBos[kunci] = { x: dn.x, z: dn.z, i: BOS_BARU.map(function (b) { return b.nama; }).indexOf(dn.bos), kunci: kunci });
     var h = hash2(u * 31 + 17 + (dunSeed % 1000), v * 37 + 29), jarakAcak = PETAK_BOS * 0.36, n, x, z;
@@ -9106,9 +9765,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function bosSiap(i) { return waktu >= (bosPulih[i] || 0); }
   // ---------- bos tier S ke atas: berkeliling map; yang bersayap terbang ----------
   var RANK_JELAJAH = ['S', 'SS', 'SSS', 'SPESIAL'];
-  function bosKeliling(i) { return !BOS_BARU[i].danau && RANK_JELAJAH.indexOf(rankDari(BOS_BARU[i].nama, true)) >= 0; }
+  function bosKeliling(i) { return !BOS_BARU[i].danau && !BOS_BARU[i].tetap && RANK_JELAJAH.indexOf(rankDari(BOS_BARU[i].nama, true)) >= 0; }
   function bisaTerbang(t) {   // hanya monster bersayap
-    if (t.model != null) { var d = BOS_BARU[t.model]; return !!d && (/^(es|api|bumi|raja|griffin|phoenix)$/.test(d.voxel || '') || d.nama === 'Wyvern' || d.nama === 'Naga Blok'); }
+    if (t.model != null) { var d = BOS_BARU[t.model]; return !!d && (!!d.terbang || /^(es|api|bumi|raja|griffin|phoenix)$/.test(d.voxel || '') || d.nama === 'Wyvern' || d.nama === 'Naga Blok'); }
     if (t.mini != null) return /^(Elit )?(Kelelawar|Gagak|Imp Api)$/.test(t.nama);
     return t.bentuk === 'naga';
   }
@@ -9191,10 +9850,10 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var e = status === 'MAIN' && P && !P.mati ? bosDihadapi() : null; barBos.style.display = e ? 'block' : 'none'; if (!e) return;
     barBos.firstChild.textContent = '💀 ' + (e.t.rank ? '[' + e.t.rank + '] ' : '') + e.t.nama + (e.fase2 ? ' • MENGAMUK' : '');
     var isi = barBos.children[1], lp = barBos.children[2], n = e.t.lapis || 0, i;
-    if (e.t.ss != null) {   // satu bar, warnanya bertumpuk: di bawah warna yang sedang terkuras sudah kelihatan warna bar berikutnya
-      var f = Math.max(0, e.hp / e.hpMax) * SS_LAPIS, sisa = Math.max(1, Math.ceil(f - 1e-6)), lebar = Math.max(0, Math.min(1, f - (sisa - 1)));
-      isi.style.display = ''; lp.style.display = 'none'; isi.style.background = sisa > 1 ? WARNA_LAPIS[(sisa - 2) % SS_LAPIS] : 'rgba(0,0,0,.65)';
-      isi.firstChild.style.background = WARNA_LAPIS[(sisa - 1) % SS_LAPIS]; isi.firstChild.style.width = lebar * 100 + '%'; isi.lastChild.textContent = '×' + sisa + ' bar'; isi.lastChild.style.cssText = 'font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000';
+    if (e.t.ss != null || n > 12) {   // satu bar, warnanya bertumpuk: di bawah warna yang sedang terkuras sudah kelihatan warna bar berikutnya
+      var jl = e.t.ss != null ? SS_LAPIS : n, f = Math.max(0, e.hp / e.hpMax) * jl, sisa = Math.max(1, Math.ceil(f - 1e-6)), lebar = Math.max(0, Math.min(1, f - (sisa - 1)));
+      isi.style.display = ''; lp.style.display = 'none'; isi.style.background = sisa > 1 ? WARNA_LAPIS[(sisa - 2) % WARNA_LAPIS.length] : 'rgba(0,0,0,.65)';
+      isi.firstChild.style.background = WARNA_LAPIS[(sisa - 1) % WARNA_LAPIS.length]; isi.firstChild.style.width = lebar * 100 + '%'; isi.lastChild.textContent = '×' + sisa + ' bar'; isi.lastChild.style.cssText = 'font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000';
       return;
     }
     isi.style.background = ''; isi.firstChild.style.background = ''; isi.lastChild.style.cssText = '';
@@ -9644,7 +10303,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   function gerakKe(e, x, z, kec, dt) { var dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz) || 1; e.x += dx / d * kec * dt; e.z += dz / d * kec * dt; hadapi(e, x, z, dt); }
   // monster biasa setara dengan pemain: tahan sekitar 7 pukulan dan tiap pukulannya sekitar 9% nyawa maksimum (peringkat tinggi lebih kuat)
   var SETARA_PUKULAN = 7, SETARA_SAKIT = 0.09;
-  function faktorRank(t) { var i = URUT_R.indexOf(t.rank); return 0.8 + 0.08 * Math.max(0, i); }
+  function faktorRank(t) { var i = URUT_R.indexOf(t.rank); return 0.8 + 0.08 * Math.max(0, Math.min(7, i)); }
   function hpSetara(t) { var kr = Math.min(100, (S && S.krit) || 0) / 100; return (P.dmg || P.dmgD || 16) * (1 + kr * (critKali() - 1)) * SETARA_PUKULAN * faktorRank(t) * (t.elit ? 2 : 1); }
   var NAGA_SAKIT = { S: 0.3, SS: 0.38, SPESIAL: 0.38 };
   function seranganM(e) {
