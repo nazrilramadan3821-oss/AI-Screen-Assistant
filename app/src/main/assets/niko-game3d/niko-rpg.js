@@ -9170,8 +9170,12 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   var SETARA_PUKULAN = 7, SETARA_SAKIT = 0.09;
   function faktorRank(t) { var i = URUT_R.indexOf(t.rank); return 0.8 + 0.08 * Math.max(0, i); }
   function hpSetara(t) { var kr = Math.min(100, (S && S.krit) || 0) / 100; return (P.dmg || P.dmgD || 16) * (1 + kr * (critKali() - 1)) * SETARA_PUKULAN * faktorRank(t) * (t.elit ? 2 : 1); }
+  var NAGA_SAKIT = { S: 0.3, SS: 0.38, SPESIAL: 0.38 };
   function seranganM(e) {
     var dasar = e.t.serangan * mulDmg();
+    // naga raksasa: sekali kena minimal sekian bagian darah penuh, zirah hanya meredam setengahnya
+    var naga = e.t.bos && e.t.bentuk === 'naga' && NAGA_SAKIT[e.t.rank];
+    if (naga) return Math.max(dasar, P.hpMax * naga * (1 + defTotal() / 200));
     return e.t.bos ? dasar : Math.max(dasar, P.hpMax * SETARA_SAKIT * faktorRank(e.t) * (e.t.elit ? 1.3 : 1));
   }
   function mulDmg() { return KERAS_ATK * multMusuh * (1 + (tahap - 1) * 0.08) * (1 + ((P ? P.lv : 1) - 1) * 0.2) * (malamKah() ? 1.3 : 1); }
