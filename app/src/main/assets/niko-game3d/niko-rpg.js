@@ -9417,23 +9417,31 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   }
 
   // ---------- telur naga & naga tunggangan ----------
-  var TELUR_BUTUH = 30, NAGA_MAKS = 12, TINGGI_TERBANG = 11, DUDUK = 1.4;
+  var TELUR_BUTUH = 100, TUNGGU_S = 30 * 60000, TUNGGU_SS = 60 * 60000, NAGA_MAKS = 12, TINGGI_TERBANG = 11, DUDUK = 1.4;
   var NAGA_TG = {
     es: { nama: 'Naga Es', warna: '#6fc3ea', uk: 3.6, kuat: 1.6, napas: [0xffffff, 0xbfefff, 0x7dd3fc] },
     api: { nama: 'Naga Api', warna: '#ff5a14', uk: 3.6, kuat: 1.6, napas: [0xffe066, 0xff8c1a, 0xff3b1a] },
     bumi: { nama: 'Naga Bumi', warna: '#80683a', uk: 3.6, kuat: 1.6, napas: [0xcbbd8a, 0x80683a, 0x5f7a2a] },
-    raja: { nama: 'Raja Naga', warna: '#ab2626', uk: 4.2, kuat: 2.2, napas: [0xffd23f, 0xff3b1a, 0x8e1d1d] },
-    hampa: { nama: 'Naga Kehampaan', warna: '#8a4aff', uk: 4.2, kuat: 2.2, napas: [0xe9d5ff, 0x8a4aff, 0x3a1a5a] }
+    raja: { nama: 'Raja Naga', warna: '#ab2626', uk: 4.2, kuat: 2.2, ss: true, napas: [0xffd23f, 0xff3b1a, 0x8e1d1d] },
+    hampa: { nama: 'Naga Kehampaan', warna: '#8a4aff', uk: 4.2, kuat: 2.2, ss: true, napas: [0xe9d5ff, 0x8a4aff, 0x3a1a5a] }
   };
   // bos naga -> [jenis telur, peluang]: tier S 25%, yang lebih kuat 5%
   var TELUR_BOS = { 'Naga Es Agung': ['es', 0.25], 'Naga Api Agung': ['api', 0.25], 'Naga Bumi Agung': ['bumi', 0.25], 'Raja Naga': ['raja', 0.05], 'Naga Kehampaan': ['hampa', 0.05] };
   var tunggang = null;
   function muatNaga(j) {
     var h = { t: [], p: 0 };
-    (j && Array.isArray(j.t) ? j.t : []).slice(0, NAGA_MAKS).forEach(function (x) { if (x && NAGA_TG[x.j]) h.t.push({ j: x.j, k: Math.max(0, Math.min(TELUR_BUTUH, x.k | 0)) }); });
+    (j && Array.isArray(j.t) ? j.t : []).slice(0, NAGA_MAKS).forEach(function (x) { if (x && NAGA_TG[x.j]) h.t.push({ j: x.j, k: Math.max(0, Math.min(TELUR_BUTUH, x.k | 0)), w: Math.min(Date.now(), +x.w || Date.now()), n: x.n ? 1 : 0 }); });
     h.p = Math.max(0, Math.min(h.t.length - 1, (j && j.p) | 0)); return h;
   }
-  function menetas(x) { return x.k >= TELUR_BUTUH; }
+  function sisaTunggu(x) { return Math.max(0, x.w + (NAGA_TG[x.j].ss ? TUNGGU_SS : TUNGGU_S) - Date.now()); }
+  function menetas(x) { return !!x.n || (x.k >= TELUR_BUTUH && !sisaTunggu(x)); }
+  function jamTunggu(ms) { var d = Math.ceil(ms / 1000); return Math.floor(d / 60) + ':' + ('0' + d % 60).slice(-2); }
+  // telur menetas kalau monsternya cukup DAN waktunya sudah lewat (waktu tetap berjalan saat game ditutup)
+  function cekMenetas() {
+    var berubah = false;
+    P.naga.t.forEach(function (x) { if (!x.n && menetas(x)) { x.n = 1; berubah = true; angkaDamage(P.x, 4.4, P.z, '🐣 ' + NAGA_TG[x.j].nama + ' menetas!', 'kritis'); sfx('naik'); } });
+    if (berubah) simpanProgres();
+  }
   function nagaDipilih() {
     var l = P.naga.t, x = l[P.naga.p], i;
     if (x && menetas(x)) return x;
@@ -9445,16 +9453,15 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     if (!P || !P.naga || modeAktif === 'harian' || modeAktif === 'mabar') return;
     var berubah = false;
     P.naga.t.forEach(function (x) {
-      if (menetas(x)) return; x.k++; berubah = true;
-      if (menetas(x)) { angkaDamage(P.x, 4.4, P.z, '🐣 ' + NAGA_TG[x.j].nama + ' menetas!', 'kritis'); sfx('naik'); }
-      else if (x.k % 10 === 0) angkaDamage(P.x, 4.4, P.z, '🥚 ' + x.k + '/' + TELUR_BUTUH, 'sembuh');
+      if (x.n || x.k >= TELUR_BUTUH) return; x.k++; berubah = true;
+      if (x.k % 25 === 0) angkaDamage(P.x, 4.4, P.z, '🥚 ' + x.k + '/' + TELUR_BUTUH, 'sembuh');
     });
     var d = e.t.bos && TELUR_BOS[e.t.nama];
     if (d && P.naga.t.length < NAGA_MAKS && Math.random() < d[1]) {
-      P.naga.t.push({ j: d[0], k: 0 }); berubah = true;
+      P.naga.t.push({ j: d[0], k: 0, w: Date.now(), n: 0 }); berubah = true;
       angkaDamage(e.x, 5.4, e.z, '🥚 Telur ' + NAGA_TG[d[0]].nama + '!', 'kritis'); sfx('naik'); partikel(e.x, 1.5, e.z, 24, warnaHex(NAGA_TG[d[0]].warna));
     }
-    if (berubah) simpanProgres();
+    if (berubah) { simpanProgres(); cekMenetas(); }
   }
   function laranganNaik() {
     if (mabar) return 'Naga belum bisa dipakai saat mabar';
@@ -9492,6 +9499,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     });
   }
   function perbaruiNaga(dt) {
+    cekMenetas();
     if (tunggang) {
       var alasan = laranganNaik();
       if (P.mati) turunNaga(''); else if (alasan) turunNaga(alasan);
@@ -9513,22 +9521,24 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     $('btn-serang').innerHTML = tunggang ? '🔥<small>Sembur</small>' : '⚔<small>Serang</small>';
     k.style.display = P.naga.t.length ? 'flex' : 'none';
   }
-  function tutupKandang() { var l = $('layar-naga'); if (l) l.remove(); if (status === 'MENU') { status = 'MAIN'; terakhir = performance.now(); } }
+  var jamKandang = 0;
+  function tutupKandang() { clearInterval(jamKandang); var l = $('layar-naga'); if (l) l.remove(); if (status === 'MENU') { status = 'MAIN'; terakhir = performance.now(); } }
   function bukaKandang() {
     if ($('layar-naga')) { tutupKandang(); return; }
     if (status !== 'MAIN') return; status = 'MENU'; masuk.x = masuk.y = 0; masuk.serang = false;
     var l = document.createElement('div'); l.id = 'layar-naga'; l.className = 'layar'; l.style.cssText = 'justify-content:flex-start;overflow-y:auto;touch-action:pan-y;pointer-events:auto';
     function el(tag, teks, css, induk) { var e = document.createElement(tag); e.textContent = teks; if (css) e.style.cssText = css; (induk || l).appendChild(e); return e; }
     function gambar() {
-      l.innerHTML = ''; el('h1', '🐉 Kandang Naga'); el('p', 'Kalahkan ' + TELUR_BUTUH + ' monster untuk menetaskan telur.');
+      l.innerHTML = ''; el('h1', '🐉 Kandang Naga'); el('p', 'Telur menetas setelah ' + TELUR_BUTUH + ' monster dikalahkan dan waktu tunggunya habis (S 30 menit, SS 60 menit).'); cekMenetas();
       P.naga.t.forEach(function (x, i) {
         var d = NAGA_TG[x.j], siap = menetas(x), pakai = siap && i === P.naga.p;
-        var b = el('button', (siap ? '🐉 ' : '🥚 Telur ') + d.nama + (siap ? (pakai ? ' ✔ dipilih' : ' — pilih') : ' ' + x.k + '/' + TELUR_BUTUH), 'flex:none;width:min(300px,90%);padding:11px;border-radius:11px;border:2px solid ' + d.warna + ';background:' + (pakai ? '#3b3170' : '#161c2e') + ';color:#fff;font-weight:700;font-size:14px;touch-action:pan-y');
+        var b = el('button', (siap ? '🐉 ' : '🥚 Telur ') + d.nama + (siap ? (pakai ? ' ✔ dipilih' : ' — pilih') : ' ⚔ ' + x.k + '/' + TELUR_BUTUH + (sisaTunggu(x) ? ' · ⏳ ' + jamTunggu(sisaTunggu(x)) : ' · ⏳ ✔')), 'flex:none;width:min(300px,90%);padding:11px;border-radius:11px;border:2px solid ' + d.warna + ';background:' + (pakai ? '#3b3170' : '#161c2e') + ';color:#fff;font-weight:700;font-size:14px;touch-action:pan-y');
         b.disabled = !siap; b.onclick = function () { if (tunggang) { turunNaga(''); } P.naga.p = i; simpanProgres(); gambar(); };
       });
       var t = el('button', 'TUTUP'); t.className = 'btn'; t.style.flex = 'none'; t.onclick = tutupKandang;
     }
     gambar(); kotak.appendChild(l);
+    jamKandang = setInterval(function () { if (!l.isConnected) { clearInterval(jamKandang); return; } if (P.naga.t.some(function (x) { return !x.n; })) { var y = l.scrollTop; gambar(); l.scrollTop = y; } }, 1000);
   }
   function buatTombolNaga() {
     var n = document.createElement('div'); n.className = 'tbl'; n.id = 'btn-naik'; n.style.cssText = 'right:14px;top:60px;width:52px;height:52px;background:rgba(168,85,247,.5);display:none'; kotak.appendChild(n);
