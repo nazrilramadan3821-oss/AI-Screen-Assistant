@@ -6,6 +6,7 @@ Dibuat dengan AI Screen Assistant. Sudut pandang orang ketiga, musuh dengan kece
 - Joystick kiri: jalan. Geser layar kanan: putar kamera.
 - ⚔ Serang (kombo 3 kali), ⬆ Lompat, 💨 Hindar (kebal sesaat), ✨ Jurus (butuh energi), 💬 Bicara dekat penduduk.
 - Di komputer: WASD jalan, J serang, Spasi lompat, Shift hindar, K jurus, E bicara, Q/R putar kamera.
+- 🐉 Naga tunggangan: bos naga bisa menjatuhkan telur (tier S 25%, Raja Naga dan Naga Kehampaan 5%). Kalahkan 30 monster untuk menetaskannya, lalu tombol 🐉 Naik (di komputer: N). Ketuk 🥚 untuk memilih naga. Tidak berlaku di kota, ruangan dalam, mabar, dan tantangan harian.
 
 ## Mengubah game
 Edit `game-config.js` (judul, cerita, musuh, tema, misi). Mesinnya ada di `niko-rpg.js`.
