@@ -7528,6 +7528,41 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     isi('Lainnya (misi dan lain-lain)', Object.keys(P.buku || {}));
     return kelompok;
   }
+  // gambar monster untuk buku: model aslinya dipotret sekali lalu disimpan; yang belum dibunuh dihitamkan lewat CSS
+  var fotoCache = {}, fotoMesin = null;
+  function tipeBuku(n) {
+    var i, bm, l;
+    for (i = 0; i < BOS_BARU.length; i++) if (BOS_BARU[i].nama === n) return tipeBos(i, 100, 10);
+    for (i = 0; i < SAMAR.length; i++) if (tipeSamar(i).nama === n) return tipeSamar(i);
+    l = TIPE.concat(MINI_T); for (i = 0; i < l.length; i++) if (l[i].nama === n) return l[i];
+    for (bm in FAUNA_DATA) { l = roster(bm).m.concat(roster(bm).b); for (i = 0; i < l.length; i++) if (l[i].nama === n) return l[i]; }
+    for (i = 0; i < BOS_BARU.length; i++) { var d = BOS_BARU[i].anak; if (d && d[0] === n) return jenis({ nama: d[0], warna: d[1], bentuk: d[2], hias: d[3], ukuran: UKR_M[d[2]] * 1.1, hp: 45, serangan: 7 }, false); }
+    return jenis({ nama: n, warna: '#8a6fb0', bentuk: /serigala|anjing/i.test(n) ? 'serigala' : /laba/i.test(n) ? 'laba' : /naga/i.test(n) ? 'naga' : /ular/i.test(n) ? 'ular' : /golem/i.test(n) ? 'golem' : /slime/i.test(n) ? 'slime' : 'manusia', ukuran: 1, hp: 45, serangan: 7 }, false);
+  }
+  function fotoMonster(n) {
+    if (n in fotoCache) return fotoCache[n];
+    var url = '';
+    try {
+      if (!fotoMesin) {
+        var r = new THREE.WebGLRenderer({ alpha: true, antialias: true }); r.setSize(128, 128); r.outputEncoding = renderer.outputEncoding;
+        var sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x666666, 1)); var mt = new THREE.DirectionalLight(0xffffff, 0.5); mt.position.set(3, 5, 4); sc.add(mt);
+        fotoMesin = { r: r, sc: sc, cam: new THREE.PerspectiveCamera(30, 1, 0.1, 2000) };
+      }
+      var t = tipeBuku(n), m = buatMonster(t, !!t.bos), f = fotoMesin;
+      if (m.khusus) m.khusus(0);
+      if (m.akar.children[1]) m.akar.children[1].visible = false;   // tanpa bayangan lantai
+      fotoMesin.sc.add(m.akar); m.akar.updateMatrixWorld(true);
+      var kotak3 = new THREE.Box3(), satu = new THREE.Box3(), mx = new THREE.Matrix4();
+      m.akar.children[0].traverseVisible(function (o) {   // model voxel memakai instance, jadi dihitung per balok
+        if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        for (var i = 0, j = o.isInstancedMesh ? o.count : 1; i < j; i++) { if (o.isInstancedMesh) { o.getMatrixAt(i, mx); mx.premultiply(o.matrixWorld); } else mx.copy(o.matrixWorld); kotak3.union(satu.copy(o.geometry.boundingBox).applyMatrix4(mx)); }
+      });
+      var c = kotak3.getCenter(new THREE.Vector3()), rad = kotak3.getSize(new THREE.Vector3()).length() / 2 || 1, jr = rad * 3.6, arah = new THREE.Vector3(0.75, 0.3, 0.6).normalize();
+      f.cam.position.copy(c).addScaledVector(arah, jr); f.cam.lookAt(c); f.r.render(f.sc, f.cam);
+      url = f.r.domElement.toDataURL(); f.sc.remove(m.akar);
+    } catch (e) { if (fotoMesin) while (fotoMesin.sc.children.length > 2) fotoMesin.sc.remove(fotoMesin.sc.children[2]); }
+    return (fotoCache[n] = url);
+  }
   var bukaBuku = (function () {
     var lay = null, saring = 'semua', jedaSendiri = false;
     function el(tag, teks, gaya) { var e = document.createElement(tag); if (teks !== undefined) e.textContent = teks; if (gaya) e.style.cssText = gaya; return e; }
@@ -7541,25 +7576,44 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       var atas = el('div', undefined, 'display:flex;gap:6px;flex-shrink:0');
       [['semua', 'Semua'], ['sudah', 'Sudah'], ['belum', 'Belum'], ['tutup', '✕ Tutup']].forEach(function (q) {
         var b = el('button', q[1], 'padding:8px 14px;border-radius:9px;font-weight:700;color:#fff;background:' + (q[0] === saring ? '#4338ca' : 'rgba(255,255,255,.1)') + ';border:2px solid ' + (q[0] === saring ? '#ffd166' : 'rgba(255,255,255,.2)'));
-        b.id = 'buku-' + q[0]; b.onclick = function () { if (q[0] === 'tutup') tutup(); else { saring = q[0]; gambar(); } }; atas.appendChild(b);
+        b.id = 'buku-' + q[0]; b.onclick = function () { if (q[0] === 'tutup') tutup(); else { saring = q[0]; gambar(); muatFoto(); } }; atas.appendChild(b);
       });
       lay.appendChild(atas);
       semua.forEach(function (k) {
         var isi = k.nama.filter(function (n) { return saring === 'semua' || (saring === 'sudah') === !!buku[n]; }); if (!isi.length) return;
         var n_ = k.nama.filter(function (n) { return buku[n]; }).length;
         lay.appendChild(el('div', k.judul + ' (' + n_ + '/' + k.nama.length + ')', 'font-weight:800;color:#a5f3fc;width:100%;max-width:520px;text-align:left;margin-top:6px'));
+        var kisi = el('div', undefined, 'display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;width:100%;max-width:640px;flex-shrink:0');
         isi.forEach(function (n) {
-          var r = el('div', undefined, 'display:flex;justify-content:space-between;gap:8px;width:100%;max-width:520px;padding:5px 10px;border-radius:8px;font-size:13px;flex-shrink:0;background:' + (buku[n] ? 'rgba(34,197,94,.18)' : 'rgba(255,255,255,.06)'));
-          r.appendChild(el('span', (buku[n] ? '✅ ' : '⬜ ') + n, 'text-align:left;opacity:' + (buku[n] ? 1 : 0.65))); r.appendChild(el('span', buku[n] ? '×' + buku[n] : 'belum', 'white-space:nowrap;opacity:.8'));
-          lay.appendChild(r);
+          var kartu = el('div', undefined, 'display:flex;flex-direction:column;align-items:center;padding:4px;border-radius:10px;font-size:11px;text-align:center;border:2px solid ' + (buku[n] ? '#22c55e' : 'rgba(255,255,255,.18)') + ';background:rgba(255,255,255,.08)');
+          var img = el('img', undefined, 'width:100%;aspect-ratio:1;border-radius:7px;background:#cfd8e8;' + (buku[n] ? '' : 'filter:brightness(0);'));
+          // filter menghitamkan seluruh elemen, jadi latar terang diletakkan di bungkusnya
+          var bingkai = el('div', undefined, 'width:100%;aspect-ratio:1;border-radius:7px;background:#cfd8e8;overflow:hidden'); img.style.background = 'transparent'; img.alt = ''; img.dataset.n = n; img.className = 'buku-foto';
+          bingkai.appendChild(img); kartu.appendChild(bingkai); kartu.appendChild(el('div', n, 'font-weight:700;margin-top:3px')); kartu.appendChild(el('div', buku[n] ? '✅ ×' + buku[n] : 'belum', 'opacity:.75'));
+          kisi.appendChild(kartu);
         });
+        lay.appendChild(kisi);
       });
+    }
+    var antre = [], jalan = false, pengintai = null;
+    function potret() {
+      if (lay.classList.contains('sembunyi')) { antre = []; jalan = false; return; }
+      for (var i = 0; i < 2 && antre.length; i++) { var img = antre.shift(), u = fotoMonster(img.dataset.n); if (u) img.src = u; }
+      if (antre.length) setTimeout(potret, 30); else jalan = false;
+    }
+    function muatFoto() {
+      if (pengintai) pengintai.disconnect(); antre = [];
+      pengintai = new IntersectionObserver(function (l) {
+        l.forEach(function (x) { if (x.isIntersecting) { pengintai.unobserve(x.target); antre.push(x.target.firstChild); } });
+        if (!jalan && antre.length) { jalan = true; setTimeout(potret, 0); }
+      }, { root: lay, rootMargin: '150px' });
+      Array.prototype.forEach.call(lay.querySelectorAll('.buku-foto'), function (img) { if (fotoCache[img.dataset.n]) img.src = fotoCache[img.dataset.n]; else pengintai.observe(img.parentNode); });
     }
     function buka() {
       if (!P || (status !== 'MAIN' && status !== 'JEDA')) return;
       if (!lay) { lay = el('div'); lay.id = 'layar-buku'; lay.className = 'layar sembunyi'; lay.style.cssText = 'justify-content:flex-start;gap:6px;overflow-y:auto;padding:12px;z-index:23;background:rgba(5,8,16,.95);touch-action:pan-y'; kotak.appendChild(lay); }
       if (status === 'MAIN' && !mabar) { jedaSendiri = true; jeda(true); }
-      lay.scrollTop = 0; gambar(); lay.classList.remove('sembunyi');
+      lay.scrollTop = 0; gambar(); lay.classList.remove('sembunyi'); muatFoto();
     }
     var ikon = el('div', '📖'); ikon.className = 'ikon'; ikon.id = 'btn-buku'; ikon.addEventListener('click', buka);
     $('atas-kanan').insertBefore(ikon, $('btn-suara'));
