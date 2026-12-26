@@ -41,8 +41,8 @@
     D: ['Laba-laba Raksasa', 'Manusia Serigala', 'Ratu Laba-laba', 'Treant Kuno', 'Panglima Orc'],
     C: ['Troll', 'Ogre', 'Minotaur', 'Cyclops', 'Raksasa Golem', 'Raja Kerangka', 'Raja Tengkorak'],
     B: ['Naga Blok', 'Ratu Naga Ular', 'Basilisk', 'Manticore', 'Griffin', 'Kimera', 'Beholder', 'Cerberus', 'Wraith', 'Ksatria Maut', 'Kura-kura Naga', 'Raksasa Es', 'Elemental Api', 'Monster Lava', 'Titan Es'],
-    A: ['Hydra', 'Wyvern', 'Raja Kraken', 'Lich', 'Raja Vampir'],
-    S: ['Fenrir', 'Naga Es Agung', 'Naga Api Agung', 'Naga Bumi Agung', 'Phoenix', 'Golem Salju Abadi', 'Golem Magma Purba', 'Golem Tanah Kuno', 'Golem Badai', 'Hantu Raksasa', 'Golem Samudra'],
+    A: ['Hydra', 'Wyvern', 'Raja Kraken', 'Lich', 'Raja Vampir', 'Phoenix', 'Dullahan'],
+    S: ['Fenrir', 'Naga Es Agung', 'Naga Api Agung', 'Naga Bumi Agung', 'Leviathan', 'Golem Salju Abadi', 'Golem Magma Purba', 'Golem Tanah Kuno', 'Golem Badai', 'Hantu Raksasa', 'Golem Samudra'],
     SPESIAL: ['Raja Naga', 'Raja Iblis', 'Malaikat Maut', 'Penguasa Bayangan', 'Monster Raksasa']
   };
   function rankDari(nama, boss) {
@@ -121,6 +121,7 @@
   function bosTahap() {
     var k = tahap - 1, rawaKini = P && biomDi(P.x, P.z) === 'rawa', idx = rawaKini ? BOS_RAWA[k % 3] : k % BOS_BARU.length;
     if (!rawaKini && BOS_BARU[idx].voxel === 'hidra') idx = (idx + 1) % BOS_BARU.length;
+    while (BOS_BARU[idx].bukanBos || (!rawaKini && BOS_BARU[idx].voxel === 'leviathan')) idx = (idx + 1) % BOS_BARU.length;
     var v = tipeBos(idx, Math.min(3000, BOS.hp * (1 + 0.06 * (k % 10)) * (1 + 0.3 * k)), Math.min(80, BOS.serangan * (1 + 0.08 * k)));
     return v;
   }
@@ -145,7 +146,7 @@
     { nama: 'Minotaur', warna: '#4a2a1a', bentuk: 'manusia', pola: 'terjang', ukuran: 2.6, kecepatan: 3.8, anak: ['Prajurit Banteng', '#7c2d12', 'manusia', 'tanduk'] },
     { nama: 'Manusia Serigala', warna: '#4a2a1a', bentuk: 'serigala', pola: 'terjang', ukuran: 2.6, kecepatan: 4.2, anak: ['Serigala Buas', '#44403c', 'serigala', ''] },
     { nama: 'Beholder', warna: '#8833aa', bentuk: 'hantu', pola: 'tembak', ukuran: 2.6, kecepatan: 3.0, anak: ['Mata Melayang', '#a855f7', 'hantu', ''], kombo: [{ n: 'Sinar Mata', a: ['tembak', 'beruntun', 'garis'] }, { n: 'Kutukan Antisihir', a: ['perisai', 'pusaran', 'ledakan'] }, { n: 'Tatapan Memikat', a: ['lambat', 'teleport', 'tembak'] }] },
-    { nama: 'Basilisk', warna: '#338833', bentuk: 'ular', pola: 'terjang', ukuran: 2.5, kecepatan: 3.9, anak: ['Kadal Racun', '#4d7c0f', 'ular', ''], kombo: [{ n: 'Tatapan Batu', a: ['lambat', 'garis', 'terjang'] }, { n: 'Gigitan Racun', a: ['terjang', 'banting', 'hujan'] }, { n: 'Cambuk Ekor', a: ['banting', 'lompat', 'amuk'] }] },
+    { nama: 'Basilisk', bukanBos: true, warna: '#338833', bentuk: 'ular', pola: 'terjang', ukuran: 2.5, kecepatan: 3.9, anak: ['Kadal Racun', '#4d7c0f', 'ular', ''], kombo: [{ n: 'Tatapan Batu', a: ['lambat', 'garis', 'terjang'] }, { n: 'Gigitan Racun', a: ['terjang', 'banting', 'hujan'] }, { n: 'Cambuk Ekor', a: ['banting', 'lompat', 'amuk'] }] },
     { nama: 'Manticore', warna: '#c2761f', bentuk: 'serigala', pola: 'terjang', ukuran: 2.6, kecepatan: 4.1, anak: ['Singa Muda', '#a16207', 'serigala', ''], kombo: [{ n: 'Hujan Duri', a: ['hujan', 'beruntun', 'tembak'] }, { n: 'Raungan Teror', a: ['lambat', 'pusaran', 'terjang'] }, { n: 'Sengat Maut', a: ['lompat', 'terjang', 'ledakan'] }] },
     { nama: 'Wyvern', warna: '#2f6f4f', bentuk: 'naga', pola: 'tembak', ukuran: 2.6, kecepatan: 3.8, anak: ['Anak Wyvern', '#3f8f5f', 'naga', ''], kombo: [{ n: 'Sambaran Udara', a: ['lompat', 'garis', 'hujan'] }, { n: 'Napas Api', a: ['garis', 'pancar', 'ledakan'] }, { n: 'Sengat Racun', a: ['tembak', 'terjang', 'banting'] }] },
     { nama: 'Troll', warna: '#4a7a3a', bentuk: 'golem', pola: 'banting', ukuran: 2.7, kecepatan: 3.0, anak: ['Troll Kecil', '#5a8a4a', 'golem', ''], kombo: [{ n: 'Pukulan Gada', a: ['banting', 'banting', 'ledakan'] }, { n: 'Regenerasi', a: ['perisai', 'amuk', 'banting'] }, { n: 'Raungan Ganas', a: ['lambat', 'terjang', 'banting'] }] },
@@ -157,7 +158,7 @@
     { nama: 'Wraith', warna: '#3a3a5a', bentuk: 'hantu', pola: 'terjang', ukuran: 2.6, kecepatan: 3.6, anak: ['Roh Gentayangan', '#94a3b8', 'hantu', ''], kombo: [{ n: 'Sedot Nyawa', a: ['pusaran', 'garis', 'amuk'] }, { n: 'Geser Dimensi', a: ['teleport', 'teleport', 'terjang'] }, { n: 'Ratapan', a: ['lambat', 'hujan', 'pancar'] }] },
     { nama: 'Treant Kuno', warna: '#4a3a1a', bentuk: 'golem', pola: 'banting', ukuran: 2.8, kecepatan: 2.7, anak: ['Tunas Hidup', '#4d7c0f', 'jamur', ''], kombo: [{ n: 'Akar Menjerat', a: ['lambat', 'pusaran', 'banting'] }, { n: 'Tumbuh Kembali', a: ['perisai', 'panggil', 'amuk'] }, { n: 'Biji Murka', a: ['hujan', 'tembak', 'ledakan'] }] },
     { nama: 'Ratu Naga Ular', warna: '#2a7a6a', bentuk: 'ular', pola: 'tembak', ukuran: 2.6, kecepatan: 3.6, anak: ['Ular Penjaga', '#15803d', 'ular', ''], kombo: [{ n: 'Semburan Bisa', a: ['tembak', 'garis', 'hujan'] }, { n: 'Tatapan Hipnotis', a: ['lambat', 'pusaran', 'terjang'] }, { n: 'Panggil Ular', a: ['panggil', 'banting', 'beruntun'] }] },
-    { nama: 'Phoenix', warna: '#ff6a1a', bentuk: 'naga', pola: 'tembak', ukuran: 2.5, kecepatan: 4.0, anak: ['Anak Api', '#f97316', 'hantu', 'api'], kombo: [{ n: 'Badai Api', a: ['hujan', 'pancar', 'ledakan'] }, { n: 'Bangkit dari Abu', a: ['perisai', 'amuk', 'garis'] }, { n: 'Terjun Bom', a: ['lompat', 'ledakan', 'beruntun'] }] },
+    { nama: 'Phoenix', voxel: 'phoenix', bar: 6, dasar: ['pancar', 'ledakan', 'garis', 'hujan'], khas: ['napasApi', 'lavaGaris', 'letusMagma'], elem: 'Api', w: 0xff7a1f, warna: '#ff6a1a', bentuk: 'naga', pola: 'tembak', ukuran: 2.5, kecepatan: 4.0, anak: ['Anak Api', '#f97316', 'hantu', 'api'], kombo: [{ n: 'Badai Api', a: ['hujan', 'pancar', 'ledakan'] }, { n: 'Bangkit dari Abu', a: ['perisai', 'amuk', 'garis'] }, { n: 'Terjun Bom', a: ['lompat', 'ledakan', 'beruntun'] }] },
     { nama: 'Cerberus', voxel: 'cerberus', warna: '#4a1a1a', bentuk: 'serigala', pola: 'terjang', ukuran: 3.4, kecepatan: 4.2, anak: ['Anjing Neraka', '#7f1d1d', 'serigala', 'api'], kombo: [{ n: 'Gigit Tiga', a: ['terjang', 'terjang', 'banting'] }, { n: 'Napas Neraka', a: ['garis', 'pancar', 'hujan'] }, { n: 'Lolong Jiwa', a: ['lambat', 'pusaran', 'amuk'] }] },
     { nama: 'Laba-laba Raksasa', warna: '#2a1a3a', bentuk: 'laba', pola: 'panggil', ukuran: 2.6, kecepatan: 4.2, anak: ['Anak Laba', '#4c1d95', 'laba', ''], kombo: [{ n: 'Jaring Lengket', a: ['lambat', 'pusaran', 'terjang'] }, { n: 'Gigitan Bisa', a: ['lompat', 'terjang', 'banting'] }, { n: 'Sarang Anak', a: ['panggil', 'hujan', 'beruntun'] }] },
     { nama: 'Elemental Api', warna: '#ff4a1a', bentuk: 'golem', pola: 'tembak', ukuran: 2.6, kecepatan: 3.2, anak: ['Percikan Api', '#fb923c', 'hantu', 'api'], kombo: [{ n: 'Bola Api', a: ['tembak', 'beruntun', 'ledakan'] }, { n: 'Tubuh Membara', a: ['amuk', 'pancar', 'perisai'] }, { n: 'Gelombang Magma', a: ['garis', 'hujan', 'pancar'] }] },
@@ -3041,12 +3042,1117 @@
   }
   // tinggi = tinggi model di game sebelum dikali ukuran bos
   var SKALA_NAGA = 0.4;   // ukuran naga besar; kecilkan bila terpotong layar, besarkan bila kurang megah
+  // ---------- model blok besar: Lizardman, Dullahan, Phoenix, Leviathan (balok per sendi digabung agar ringan di HP) ----------
+  function bahanVox(o) { var m = new THREE.MeshLambertMaterial({ color: o.color }); m.userData.sinar = (o.emissive !== undefined && (o.emissiveIntensity === undefined || o.emissiveIntensity >= 1)) || o.blending !== undefined; return m; }
+  var geoVoxCache = {};
+  function padatkan(akar, kunci) {
+    var daftar = []; akar.updateMatrixWorld(true); akar.traverse(function (o) { if (!o.isMesh) daftar.push(o); });
+    daftar.forEach(function (g, no) {
+      var isi = g.children.filter(function (c) { return c.isMesh && !c.children.length; }); if (!isi.length) return;
+      [false, true].forEach(function (sinar) {
+        var bagi = isi.filter(function (c) { return !!c.material.userData.sinar === sinar; }); if (!bagi.length) return;
+        var k = kunci + ':' + no + (sinar ? 's' : ''), geo = geoVoxCache[k];
+        if (!geo) {
+          var pos = [], nor = [], war = [];
+          bagi.forEach(function (c) {
+            c.updateMatrix(); var q = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); q.applyMatrix4(c.matrix);
+            var p = q.attributes.position, n = q.attributes.normal, w = c.material.color, i;
+            for (i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); war.push(w.r, w.g, w.b); }
+          });
+          geo = geoVoxCache[k] = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(war, 3));
+          geo.computeBoundingBox(); geo.computeBoundingSphere();
+        }
+        var m = new THREE.Mesh(geo, sinar ? new THREE.MeshBasicMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true })); m.userData.gabung = true;
+        bagi.forEach(function (c) { g.remove(c); }); g.add(m);
+      });
+    });
+  }
+  function modelLizard() {
+const scaleMain   = bahanVox({ color: 0x377a45, roughness: 0.72 }); // hijau kadal
+const scaleMid    = bahanVox({ color: 0x4c9658, roughness: 0.68 });
+const scaleDark   = bahanVox({ color: 0x1f4a29, roughness: 0.8 });
+const bellyMat    = bahanVox({ color: 0xc2d678, roughness: 0.75 }); // perut kuning-hijau
+const crestMat    = bahanVox({ color: 0x285e34, roughness: 0.7 });
+const membraneMat = bahanVox({ color: 0x6bbd6e, roughness: 0.7, side: THREE.DoubleSide });
+
+const boneMat     = bahanVox({ color: 0xe8e2cc, roughness: 0.55 });
+const boneDark    = bahanVox({ color: 0x9e9580, roughness: 0.65 });
+const clawMat     = bahanVox({ color: 0x1e241c, roughness: 0.35, metalness: 0.25 });
+const leatherMat  = bahanVox({ color: 0x5e3a22, roughness: 0.88 });
+const leatherDark = bahanVox({ color: 0x3a2213, roughness: 0.9 });
+const clothMat    = bahanVox({ color: 0x7a2420, roughness: 0.88 }); // kain perang merah
+const warPaint    = bahanVox({ color: 0xc82e22, roughness: 0.7 });
+const woodMat     = bahanVox({ color: 0x4a3220, roughness: 0.85 });
+
+const fangMat     = bahanVox({ color: 0xf2eed8, roughness: 0.3 });
+const tongueMat   = bahanVox({ color: 0xb82c42, roughness: 0.55 });
+const eyeMat      = bahanVox({ color: 0xffdd33, emissive: 0xff9900, emissiveIntensity: 2.8 });
+const poisonMat   = bahanVox({ color: 0x9cff44, emissive: 0x44ff00, emissiveIntensity: 2.8, roughness: 0.25 });
+
+function addBox(parent, w, h, d, mat, x=0, y=0, z=0, rx=0, ry=0, rz=0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, ry, rz);
+  parent.add(m);
+  return m;
+}
+
+// ===== ROOT =====
+const lizard = new THREE.Group();
+
+// ===== PELVIS & TORSO =====
+const pelvis = new THREE.Group();
+pelvis.position.set(0, 8.6, 0);
+lizard.add(pelvis);
+
+// Pinggul
+addBox(pelvis, 4.2, 2.2, 3.0, scaleMain, 0, 0, 0);
+addBox(pelvis, 3.6, 1.6, 2.4, scaleDark, 0, -0.7, 0);
+
+// Cawat / Kain pinggang suku & ikat pinggang kulit
+addBox(pelvis, 4.5, 0.65, 3.3, leatherDark, 0, 0.95, 0);
+addBox(pelvis, 1.2, 0.85, 0.5, boneMat, 0, 0.95, 1.75); // gesper tulang
+// Kain depan & belakang compang-camping
+const loinFront = new THREE.Group();
+loinFront.position.set(0, 0.7, 1.5);
+pelvis.add(loinFront);
+addBox(loinFront, 2.4, 2.6, 0.35, clothMat, 0, -1.4, 0);
+addBox(loinFront, 1.1, 1.8, 0.32, clothMat, -0.5, -3.0, 0, 0.1, 0, 0.12);
+addBox(loinFront, 0.9, 1.5, 0.32, clothMat,  0.6, -2.9, 0, -0.1, 0, -0.15);
+
+const loinBack = new THREE.Group();
+loinBack.position.set(0, 0.7, -1.5);
+pelvis.add(loinBack);
+addBox(loinBack, 2.6, 3.0, 0.35, leatherMat, 0, -1.5, 0);
+addBox(loinBack, 1.2, 2.0, 0.3, clothMat, -0.4, -3.2, 0, 0.1, 0, 0.1);
+addBox(loinBack, 1.0, 1.7, 0.3, clothMat,  0.5, -3.1, 0, -0.1, 0, -0.12);
+
+// ===== UPPER BODY / CHEST =====
+const torso = new THREE.Group();
+torso.position.set(0, 1.0, 0);
+pelvis.add(torso);
+
+// Perut berotot (belly)
+addBox(torso, 4.2, 2.4, 3.4, scaleMain, 0, 0.8, 0);
+addBox(torso, 3.4, 2.2, 0.7, bellyMat, 0, 0.8, 1.75);
+// Pelat perut (abs)
+for (let i = 0; i < 3; i++) {
+  addBox(torso, 2.6, 0.45, 0.5, scaleDark, 0, 0.0 + i * 0.75, 1.95);
+}
+
+// Dada lebar V-shape
+addBox(torso, 5.4, 3.2, 3.8, scaleMain, 0, 3.3, 0.1);
+addBox(torso, 4.6, 2.2, 1.2, scaleMid, 0, 3.6, 1.75);
+addBox(torso, 3.2, 1.8, 0.6, bellyMat, 0, 3.2, 2.15);
+// Punggung & otot belakang
+addBox(torso, 4.8, 3.4, 1.2, scaleDark, 0, 3.2, -1.75);
+// Garis perang merah di dada/bahu
+addBox(torso, 0.55, 2.4, 0.3, warPaint, -1.6, 3.5, 2.22, 0, 0, 0.22);
+addBox(torso, 0.55, 2.4, 0.3, warPaint,  1.6, 3.5, 2.22, 0, 0, -0.22);
+
+// Duri tulang belakang (back spines)
+for (let i = 0; i < 4; i++) {
+  const h = 1.7 - i * 0.15;
+  addBox(torso, 0.65, h, 0.95, crestMat, 0, 4.8 + h * 0.3, -1.2 - i * 0.7, -0.3, 0, 0);
+  addBox(torso, 0.38, h * 0.6, 0.65, boneMat, 0, 5.1 + h * 0.4, -1.3 - i * 0.7, -0.45, 0, 0);
+}
+
+// Sabuk/pita kulit menyilang dada
+addBox(torso, 0.75, 5.2, 4.1, leatherDark, 0, 3.2, 0, 0, 0, 0.58);
+addBox(torso, 0.65, 3.0, 2.2, leatherMat, -2.1, 3.3, 1.2, 0, 0, 0.52);
+
+// ===== NECK & REPTILE HEAD =====
+const neck = new THREE.Group();
+neck.position.set(0, 5.0, 0.5);
+torso.add(neck);
+
+addBox(neck, 2.4, 2.2, 2.4, scaleMain, 0, 0.8, 0.3, 0.08, 0, 0);
+addBox(neck, 1.8, 1.8, 0.7, bellyMat, 0, 0.7, 1.45);
+
+const head = new THREE.Group();
+head.position.set(0, 2.2, 0.5);
+neck.add(head);
+
+// Tengkorak kepala kadal
+addBox(head, 3.0, 2.4, 3.2, scaleMain, 0, 0.3, 0.6);
+addBox(head, 2.6, 1.3, 2.6, scaleDark, 0, 1.2, 0.8, -0.12, 0, 0);
+
+// Jengger/Mahkota kepala (crest)
+for (let i = 0; i < 4; i++) {
+  const h = 1.8 - i * 0.22;
+  addBox(head, 0.55, h, 1.1, crestMat, 0, 2.0 + h * 0.25, 1.2 - i * 0.85, -0.35 - i * 0.08, 0, 0);
+  addBox(head, 0.32, h * 0.6, 0.75, boneMat, 0, 2.25 + h * 0.35, 1.05 - i * 0.85, -0.5, 0, 0);
+}
+// Tanduk samping belakang rahang
+for (const s of [-1, 1]) {
+  addBox(head, 0.65, 1.9, 0.75, boneDark, s * 1.55, 0.9, -0.7, -0.65, 0, -s * 0.35);
+  addBox(head, 0.45, 1.1, 0.55, boneMat, s * 1.75, 1.75, -1.15, -0.95, 0, -s * 0.45);
+}
+
+// Moncong atas memanjang
+const snout = new THREE.Group();
+snout.position.set(0, 0.1, 2.0);
+head.add(snout);
+addBox(snout, 2.3, 1.45, 2.6, scaleMain, 0, 0, 0.9);
+addBox(snout, 1.9, 0.7, 2.2, scaleDark, 0, 0.75, 0.8, 0.12, 0, 0);
+addBox(snout, 1.7, 0.65, 2.1, bellyMat, 0, -0.35, 1.1);
+// Lubang hidung
+addBox(snout, 0.35, 0.3, 0.35, scaleDark, -0.55, 0.45, 2.1);
+addBox(snout, 0.35, 0.3, 0.35, scaleDark,  0.55, 0.45, 2.1);
+
+// Mata reptil menyala + kelopak/alis keras
+for (const s of [-1, 1]) {
+  addBox(head, 0.65, 0.6, 0.65, eyeMat, s * 1.45, 0.75, 1.85);
+  // Pupil celah vertikal
+  addBox(head, 0.2, 0.52, 0.68, scaleDark, s * 1.45, 0.75, 1.88);
+  // Alis keras menonjol
+  addBox(head, 1.25, 0.55, 1.7, scaleDark, s * 1.25, 1.3, 1.65, 0.08, 0, -s * 0.25);
+  // Sisik pipi/tulang pipi
+  addBox(head, 0.85, 1.2, 1.6, scaleMid, s * 1.65, 0.0, 0.7, 0, 0, s * 0.15);
+}
+
+// Taring atas
+for (const s of [-1, 1]) {
+  addBox(head, 0.32, 1.05, 0.32, fangMat, s * 0.85, -0.85, 3.45, 0.08, 0, 0);
+  addBox(head, 0.24, 0.65, 0.24, fangMat, s * 0.35, -0.75, 3.65);
+  addBox(head, 0.22, 0.5, 0.22, fangMat, s * 1.2, -0.6, 3.0);
+}
+
+// Rahang bawah terartikulasi
+const jaw = new THREE.Group();
+jaw.position.set(0, -0.75, 1.7);
+head.add(jaw);
+
+addBox(jaw, 2.0, 0.85, 3.1, scaleMain, 0, -0.35, 1.2);
+addBox(jaw, 1.65, 0.55, 2.7, bellyMat, 0, -0.42, 1.35);
+// Taring bawah
+for (const s of [-1, 1]) {
+  addBox(jaw, 0.28, 0.85, 0.28, fangMat, s * 0.72, 0.2, 2.6);
+  addBox(jaw, 0.22, 0.55, 0.22, fangMat, s * 0.32, 0.16, 2.75);
+}
+
+// Lidah bercabang menjulur
+const tongue = new THREE.Group();
+tongue.position.set(0, -0.1, 2.2);
+jaw.add(tongue);
+addBox(tongue, 0.42, 0.2, 2.6, tongueMat, 0, 0, 1.2);
+addBox(tongue, 0.22, 0.16, 1.0, tongueMat, -0.28, 0, 2.75, 0, -0.35, 0);
+addBox(tongue, 0.22, 0.16, 1.0, tongueMat,  0.28, 0, 2.75, 0,  0.35, 0);
+
+// ===== ARMS & CLAWS =====
+function buildArm(side) {
+  const shoulder = new THREE.Group();
+
+  // Bahu berotot + pelindung tulang
+  addBox(shoulder, 2.0, 2.0, 2.2, scaleMain, 0, 0, 0);
+  addBox(shoulder, 2.3, 1.1, 2.5, leatherDark, side * 0.2, 0.8, 0, 0, 0, side * -0.25);
+  addBox(shoulder, 1.2, 1.6, 1.6, boneMat, side * 0.7, 1.3, 0, 0, 0, side * -0.5);
+  addBox(shoulder, 0.65, 1.4, 0.65, boneDark, side * 1.15, 2.1, 0, 0, 0, side * -0.85);
+
+  // Lengan atas
+  addBox(shoulder, 1.45, 2.8, 1.5, scaleMain, side * 0.35, -1.5, 0, 0, 0, side * -0.12);
+  addBox(shoulder, 1.6, 0.7, 1.65, leatherMat, side * 0.5, -2.2, 0); // ikat lengan
+
+  const elbow = new THREE.Group();
+  elbow.position.set(side * 0.55, -2.9, 0);
+  shoulder.add(elbow);
+
+  // Lengan bawah bersisik + gelang tulang
+  addBox(elbow, 1.35, 2.7, 1.4, scaleMid, 0, -1.3, 0.1);
+  addBox(elbow, 1.65, 0.75, 1.7, boneDark, 0, -1.7, 0.1);
+  addBox(elbow, 0.35, 0.5, 1.75, boneMat, -0.4, -2.2, 0.1);
+  addBox(elbow, 0.35, 0.5, 1.75, boneMat,  0.4, -2.2, 0.1);
+
+  const hand = new THREE.Group();
+  hand.position.set(0, -2.7, 0.1);
+  elbow.add(hand);
+
+  // Telapak tangan & 3 jari bercakar
+  addBox(hand, 1.5, 0.9, 1.3, scaleMain, 0, -0.3, 0.2);
+  for (let i = -1; i <= 1; i++) {
+    addBox(hand, 0.42, 0.85, 0.65, scaleMid, i * 0.48, -0.65, 0.85);
+    addBox(hand, 0.32, 0.7, 0.55, clawMat, i * 0.48, -1.15, 1.15, 0.55, 0, 0);
+  }
+  // Jempol
+  addBox(hand, 0.42, 0.65, 0.6, scaleMid, side * 0.85, -0.35, 0.65, 0, side * 0.5, 0);
+  addBox(hand, 0.3, 0.55, 0.5, clawMat, side * 1.05, -0.65, 1.0, 0.45, side * 0.5, 0);
+
+  return { shoulder, elbow, hand };
+}
+
+const armL = buildArm(-1); armL.shoulder.position.set(-3.3, 4.3, 0.1); torso.add(armL.shoulder);
+const armR = buildArm( 1); armR.shoulder.position.set( 3.3, 4.3, 0.1); torso.add(armR.shoulder);
+
+// ===== PRIMITIVE SPEAR (Tombak Tulang) =====
+const spear = new THREE.Group();
+spear.position.set(0, -0.4, 0.4);
+armR.hand.add(spear);
+
+// Gagang kayu panjang
+addBox(spear, 0.55, 11.5, 0.55, woodMat, 0, 1.6, 0);
+// Ikat tali & bulu
+addBox(spear, 0.72, 0.65, 0.72, leatherMat, 0, 0.6, 0);
+addBox(spear, 0.75, 0.55, 0.75, clothMat, 0, 0.0, 0);
+addBox(spear, 0.6, 1.1, 0.75, boneMat, 0, -0.9, 0, 0, 0, 0.25);
+// Bilah tombak batu/tulang bergerigi
+addBox(spear, 0.95, 2.4, 0.55, boneMat, 0, 7.8, 0);
+addBox(spear, 0.62, 1.6, 0.65, boneDark, 0, 8.6, 0);
+addBox(spear, 0.5, 1.2, 0.4, boneMat, 0, 9.9, 0, 0, 0, Math.PI/4);
+// Gerigi samping
+addBox(spear, 0.75, 0.5, 0.45, boneDark, -0.6, 7.5, 0, 0, 0, 0.45);
+addBox(spear, 0.75, 0.5, 0.45, boneDark,  0.6, 8.1, 0, 0, 0, -0.45);
+addBox(spear, 0.5, 1.2, 0.55, warPaint, 0, 7.2, 0); // olesan merah perang
+
+// ===== LEGS (Digitigrade / Kekar) =====
+function buildLeg(side) {
+  const hip = new THREE.Group();
+
+  // Paha besar kadal
+  addBox(hip, 2.1, 3.4, 2.5, scaleMain, side * 0.15, -1.4, 0.1);
+  addBox(hip, 1.8, 2.2, 1.6, scaleDark, side * 0.1, -1.2, -1.0);
+  // Pelat pinggul
+  addBox(hip, 1.6, 1.4, 1.8, leatherDark, side * 0.55, -0.5, 0.2, 0, 0, side * -0.2);
+
+  const knee = new THREE.Group();
+  knee.position.set(side * 0.15, -3.3, 0.1);
+  hip.add(knee);
+
+  // Lutut & betis bersisik
+  addBox(knee, 1.55, 1.0, 1.7, scaleDark, 0, 0, 0.1);
+  addBox(knee, 1.6, 2.9, 1.75, scaleMain, 0, -1.55, -0.15, 0.22, 0, 0);
+  addBox(knee, 1.35, 2.4, 0.65, bellyMat, 0, -1.5, 0.72, 0.18, 0, 0);
+
+  const foot = new THREE.Group();
+  foot.position.set(0, -3.1, 0.35);
+  knee.add(foot);
+
+  // Telapak kaki reptil lebar
+  addBox(foot, 1.95, 0.85, 2.4, scaleMain, 0, -0.35, 0.45);
+  addBox(foot, 1.65, 0.55, 1.5, bellyMat, 0, -0.45, 0.8);
+  // 3 jari kaki depan bercakar
+  for (let i = -1; i <= 1; i++) {
+    addBox(foot, 0.55, 0.65, 1.35, scaleMid, i * 0.62, -0.45, 1.55, 0, i * 0.15, 0);
+    addBox(foot, 0.4, 0.55, 1.05, clawMat, i * 0.68, -0.55, 2.35, 0.35, i * 0.15, 0);
+  }
+  // Cakar belakang (spur)
+  addBox(foot, 0.5, 0.55, 0.95, clawMat, 0, -0.45, -0.85, -0.5, 0, 0);
+
+  return { hip, knee, foot };
+}
+
+const legL = buildLeg(-1); legL.hip.position.set(-1.45, -0.9, 0); pelvis.add(legL.hip);
+const legR = buildLeg( 1); legR.hip.position.set( 1.45, -0.9, 0); pelvis.add(legR.hip);
+
+// ===== LONG MUSCULAR TAIL (7 Segmen) =====
+const tailRoot = new THREE.Group();
+tailRoot.position.set(0, 0.1, -1.5);
+pelvis.add(tailRoot);
+
+const tailParts = [];
+let tailCur = tailRoot;
+let tailSize = 2.3;
+
+for (let i = 0; i < 7; i++) {
+  const seg = new THREE.Group();
+  if (i > 0) {
+    seg.position.set(0, 0, -tailSize * 1.18);
+    seg.rotation.x = -0.08;
+  }
+  tailCur.add(seg);
+
+  addBox(seg, tailSize * 0.95, tailSize * 0.85, tailSize * 1.3, i % 2 === 0 ? scaleMain : scaleMid, 0, 0, -tailSize * 0.45);
+  addBox(seg, tailSize * 0.68, tailSize * 0.35, tailSize * 1.2, bellyMat, 0, -tailSize * 0.48, -tailSize * 0.45);
+
+  // Duri ekor
+  const spH = tailSize * 0.85;
+  addBox(seg, 0.55, spH, 0.85, crestMat, 0, tailSize * 0.58 + spH * 0.28, -tailSize * 0.45, -0.22, 0, 0);
+  addBox(seg, 0.35, spH * 0.6, 0.55, boneMat, 0, tailSize * 0.78 + spH * 0.42, -tailSize * 0.48, -0.4, 0, 0);
+
+  if (i === 6) {
+    addBox(seg, 0.85, 0.75, 1.8, scaleDark, 0, 0, -tailSize * 1.05, 0.1, 0, 0);
+    addBox(seg, 0.45, 0.45, 1.2, boneDark, 0, 0.15, -tailSize * 1.55, 0.35, 0, 0);
+  }
+
+  tailParts.push({ seg, baseX: seg.rotation.x });
+  tailCur = seg;
+  tailSize *= 0.8;
+}
+    function gerak(t, o) {
+      o = o || {}; var j = o.jalan || 0, a = o.ancang || 0, p = o.pukul || 0, w = t * 2.8, L = Math.sin(w) * j;
+      pelvis.position.y = 8.6 + Math.abs(Math.cos(w)) * 0.55 * j + Math.sin(t * 1.7) * 0.12;
+      torso.rotation.x = 0.14 + 0.2 * j + 0.4 * p - 0.15 * a; torso.rotation.y = -0.5 * a + 0.35 * p;
+      neck.rotation.x = -0.1 - 0.15 * j; head.rotation.x = 0.08 + Math.sin(t * 1.3) * 0.05; head.rotation.y = Math.sin(t * 0.7) * 0.15 * (1 - j);
+      legL.hip.rotation.x = 0.12 - L * 0.65; legR.hip.rotation.x = 0.12 + L * 0.65;
+      legL.knee.rotation.x = -0.24 + Math.max(0, Math.sin(w)) * 0.7 * j; legR.knee.rotation.x = -0.24 + Math.max(0, -Math.sin(w)) * 0.7 * j;
+      legL.foot.rotation.x = legR.foot.rotation.x = 0.14;
+      armL.shoulder.rotation.set(0.15 + L * 0.5 - 0.4 * a, 0, -0.18); armL.elbow.rotation.x = -0.45 - 0.3 * a;
+      armR.shoulder.rotation.set(0.12 - L * 0.35 + 0.8 * a - 1.35 * p, 0, 0.22); armR.elbow.rotation.x = -0.55 - 0.8 * a + 0.45 * p;
+      tailParts.forEach(function (q, i) { q.seg.rotation.y = Math.sin(t * 2 - i * 0.55) * (0.1 + 0.08 * j); });
+    }
+    padatkan(lizard, 'lizard');
+    return { akar: lizard, gerak: gerak };
+  }
+  function modelDullahan() {
+const horseDark   = bahanVox({ color: 0x1d222b, roughness: 0.85 });
+const horseMid    = bahanVox({ color: 0x2b323f, roughness: 0.8 });
+const armorMain   = bahanVox({ color: 0x6e819b, roughness: 0.45, metalness: 0.55 });
+const armorLight  = bahanVox({ color: 0x93aac7, roughness: 0.38, metalness: 0.6 });
+const armorDark   = bahanVox({ color: 0x2f3948, roughness: 0.55, metalness: 0.65 });
+const armorTrim   = bahanVox({ color: 0x1c222d, roughness: 0.6, metalness: 0.5 });
+const leatherMat  = bahanVox({ color: 0x6b3e26, roughness: 0.88 });
+const leatherDark = bahanVox({ color: 0x452616, roughness: 0.9 });
+const boneMat     = bahanVox({ color: 0xe8e3d3, roughness: 0.7 });
+const capeMat     = bahanVox({ color: 0x141922, roughness: 0.95 });
+const hiltMat     = bahanVox({ color: 0x2a2421, roughness: 0.7, metalness: 0.3 });
+
+// Cyan / Blue Flame Materials
+const flameCore   = bahanVox({ color: 0xb8f4ff, emissive: 0x38d6ff, emissiveIntensity: 3.2, roughness: 0.2 });
+const flameMid    = bahanVox({ color: 0x35c9ff, emissive: 0x0d8cff, emissiveIntensity: 2.4, roughness: 0.3 });
+const flameOuter  = bahanVox({ color: 0x1466cc, emissive: 0x073d99, emissiveIntensity: 1.5, roughness: 0.4 });
+const eyeGlowMat  = bahanVox({ color: 0xc4f8ff, emissive: 0x2ad4ff, emissiveIntensity: 4.0 });
+
+function addBox(parent, w, h, d, mat, x=0, y=0, z=0, rx=0, ry=0, rz=0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, ry, rz);
+  parent.add(m);
+  return m;
+}
+
+// ===== ROOT =====
+const unit = new THREE.Group();
+
+// ===== HORSE BODY =====
+const horse = new THREE.Group();
+unit.add(horse);
+
+const hTorso = new THREE.Group();
+hTorso.position.set(0, 9.6, 0);
+horse.add(hTorso);
+
+// Inti badan kuda
+addBox(hTorso, 5.0, 5.0, 11.5, horseDark, 0, 0, 0);
+addBox(hTorso, 5.4, 4.2, 7.5, horseMid, 0, 0.5, 0.5);
+// Pinggul & punggung
+addBox(hTorso, 4.8, 4.4, 4.2, horseDark, 0, 0.2, -4.2);
+
+// --- Zirah Dada Berlapis (V-Chevron Armor) ---
+const chestArmor = new THREE.Group();
+chestArmor.position.set(0, -0.5, 5.2);
+hTorso.add(chestArmor);
+addBox(chestArmor, 5.6, 2.2, 1.6, armorMain, 0, 1.2, 0.2, 0.1, 0, 0);
+addBox(chestArmor, 5.0, 2.0, 1.5, armorLight, 0, -0.3, 0.5, 0.15, 0, 0);
+addBox(chestArmor, 4.2, 1.8, 1.4, armorMain, 0, -1.7, 0.8, 0.15, 0, 0);
+// Pelat tengah runcing ke bawah
+addBox(chestArmor, 2.2, 2.4, 1.2, armorDark, 0, -2.5, 1.1, 0.2, 0, Math.PI/4);
+// Trim gelap
+addBox(chestArmor, 5.8, 0.45, 1.7, armorTrim, 0, 2.25, 0.1);
+addBox(chestArmor, 5.2, 0.4, 1.6, armorTrim, 0, 0.5, 0.4);
+
+// --- Pelana Kulit Cokelat & 3 Tengkorak ---
+const saddle = new THREE.Group();
+saddle.position.set(0, 2.6, -0.5);
+hTorso.add(saddle);
+addBox(saddle, 4.8, 1.0, 5.2, leatherMat, 0, 0, 0);
+addBox(saddle, 2.0, 1.6, 4.6, leatherDark, 0, 0.6, 0);
+// Tas pelana samping kanan & kiri
+addBox(saddle, 1.4, 2.6, 3.4, leatherMat, 2.9, -0.4, -0.5);
+addBox(saddle, 1.4, 2.2, 2.8, leatherDark, -2.8, -0.3, -0.5);
+
+// 3 Tengkorak di sisi kanan pelana
+function buildSkull(parent, x, y, z, s=0.65) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  parent.add(g);
+  addBox(g, 1.2*s, 1.1*s, 1.1*s, boneMat, 0, 0, 0);
+  addBox(g, 0.9*s, 0.5*s, 0.9*s, boneMat, 0, -0.7*s, 0.1*s);
+  // Rongga mata gelap
+  addBox(g, 0.3*s, 0.32*s, 0.2*s, armorTrim, -0.28*s, 0.05*s, 0.52*s);
+  addBox(g, 0.3*s, 0.32*s, 0.2*s, armorTrim,  0.28*s, 0.05*s, 0.52*s);
+  return g;
+}
+buildSkull(saddle, 3.25, 0.9, -1.8, 0.7);
+buildSkull(saddle, 3.1, -0.4, 0.2, 0.65);
+buildSkull(saddle, 2.95, 0.5, 1.4, 0.6);
+
+// ===== HORSE NECK & HEAD =====
+const hNeck = new THREE.Group();
+hNeck.position.set(0, 2.2, 4.6);
+hTorso.add(hNeck);
+
+addBox(hNeck, 3.2, 5.2, 3.4, horseDark, 0, 2.0, 1.0, -0.25, 0, 0);
+// Zirah leher
+addBox(hNeck, 3.6, 1.6, 3.8, armorMain, 0, 2.8, 1.2, -0.25, 0, 0);
+
+const hHead = new THREE.Group();
+hHead.position.set(0, 4.4, 2.2);
+hNeck.add(hHead);
+
+// Tengkorak kepala kuda
+addBox(hHead, 2.6, 3.0, 3.2, horseDark, 0, 0, 0.6, 0.2, 0, 0);
+addBox(hHead, 2.1, 2.6, 2.6, horseDark, 0, -0.7, 2.6, 0.42, 0, 0);
+// Telinga kuda
+addBox(hHead, 0.7, 1.8, 0.7, horseDark, -1.0, 2.0, -0.4, -0.2, 0, 0.15);
+addBox(hHead, 0.7, 1.8, 0.7, horseDark,  1.0, 2.0, -0.4, -0.2, 0, -0.15);
+
+// --- Chamfron (Topeng Zirah Kepala Kuda) ---
+addBox(hHead, 2.5, 1.6, 2.4, armorMain, 0, 0.45, 1.6, 0.22, 0, 0);
+addBox(hHead, 1.8, 1.5, 2.3, armorLight, 0, -0.45, 3.1, 0.42, 0, 0);
+// Pelat hidung runcing
+addBox(hHead, 1.4, 1.1, 1.5, armorMain, 0, -1.1, 4.1, 0.48, 0, 0);
+addBox(hHead, 0.6, 2.8, 0.6, armorDark, 0, 0.6, 1.7, 0.22, 0, 0);
+// Mata kuda menyala biru
+addBox(hHead, 0.35, 0.6, 0.8, eyeGlowMat, -1.32, 0.3, 1.6, 0, 0, 0);
+addBox(hHead, 0.35, 0.6, 0.8, eyeGlowMat,  1.32, 0.3, 1.6, 0, 0, 0);
+// Tali kekang
+addBox(hHead, 2.7, 0.3, 0.4, leatherDark, 0, -0.3, 2.2, 0.3, 0, 0);
+
+// ===== HORSE LEGS =====
+function buildHorseLeg(isFront) {
+  const hip = new THREE.Group();
+
+  // Paha atas gelap
+  addBox(hip, 1.9, 3.8, 2.2, horseDark, 0, -1.7, 0);
+  addBox(hip, 1.7, 2.4, 2.0, horseMid, 0, -2.6, 0);
+
+  const knee = new THREE.Group();
+  knee.position.set(0, -3.8, 0);
+  hip.add(knee);
+
+  // Pelat lutut berlian (kite shield)
+  addBox(knee, 1.3, 1.3, 0.6, armorMain, 0, 0, isFront ? 0.9 : -0.9, 0, 0, Math.PI/4);
+  addBox(knee, 0.8, 0.8, 0.7, armorLight, 0, 0, isFront ? 1.05 : -1.05, 0, 0, Math.PI/4);
+
+  // Betis berzirah
+  addBox(knee, 1.5, 2.8, 1.7, horseDark, 0, -1.4, 0);
+  addBox(knee, 1.7, 2.2, 1.9, armorMain, 0, -1.5, 0);
+  addBox(knee, 1.4, 1.2, 1.6, armorLight, 0, -2.1, isFront ? 0.2 : -0.2);
+
+  const hoof = new THREE.Group();
+  hoof.position.set(0, -3.2, 0);
+  knee.add(hoof);
+
+  // Kuku gelap
+  addBox(hoof, 1.85, 1.0, 2.1, horseDark, 0, -0.35, 0.1);
+  addBox(hoof, 1.65, 0.6, 1.8, armorTrim, 0, -0.75, 0.15);
+
+  return { hip, knee, hoof };
+}
+
+const hLegFL = buildHorseLeg(true);  hLegFL.hip.position.set(-2.1, -1.6, 3.6);  hTorso.add(hLegFL.hip);
+const hLegFR = buildHorseLeg(true);  hLegFR.hip.position.set( 2.1, -1.6, 3.6);  hTorso.add(hLegFR.hip);
+const hLegBL = buildHorseLeg(false); hLegBL.hip.position.set(-2.0, -1.5, -3.8); hTorso.add(hLegBL.hip);
+const hLegBR = buildHorseLeg(false); hLegBR.hip.position.set( 2.0, -1.5, -3.8); hTorso.add(hLegBR.hip);
+
+// ===== RIDER (DEATH KNIGHT) =====
+const rider = new THREE.Group();
+rider.position.set(0, 3.0, -0.4);
+hTorso.add(rider);
+
+// Pinggul & Torso zirah
+const rTorso = new THREE.Group();
+rider.add(rTorso);
+
+addBox(rTorso, 3.6, 2.2, 2.6, armorDark, 0, 0.8, 0);
+addBox(rTorso, 4.0, 3.8, 3.0, armorMain, 0, 3.0, -0.2, -0.15, 0, 0);
+addBox(rTorso, 3.4, 2.0, 2.6, armorLight, 0, 3.8, 0.2, -0.2, 0, 0);
+addBox(rTorso, 4.4, 0.5, 3.2, armorTrim, 0, 1.7, -0.1);
+
+// ===== HEAD / HORNED HELM (dengan api biru) =====
+const rHead = new THREE.Group();
+rHead.position.set(0.2, 5.6, 0.5);
+rTorso.add(rHead);
+
+// Helm baja gelap
+addBox(rHead, 2.5, 2.4, 2.6, armorDark, 0, 0.2, 0);
+addBox(rHead, 2.2, 2.2, 0.8, armorMain, 0, 0.1, 1.1);
+// Celah visor & mata biru
+addBox(rHead, 1.8, 0.45, 0.3, armorTrim, 0, 0.35, 1.45);
+addBox(rHead, 0.45, 0.35, 0.2, eyeGlowMat, -0.55, 0.35, 1.52);
+addBox(rHead, 0.45, 0.35, 0.2, eyeGlowMat,  0.55, 0.35, 1.52);
+// Pelindung dagu runcing
+addBox(rHead, 1.1, 1.2, 0.7, armorMain, 0, -0.9, 1.15, 0.25, 0, Math.PI/4);
+
+// Tanduk melengkung kiri & kanan helm
+for (const s of [-1, 1]) {
+  const horn = new THREE.Group();
+  horn.position.set(s * 1.1, 1.3, 0.1);
+  rHead.add(horn);
+  addBox(horn, 0.65, 1.5, 0.65, armorTrim, s * 0.3, 0.5, 0, 0, 0, -s * 0.4);
+  addBox(horn, 0.55, 1.4, 0.55, armorTrim, s * 0.8, 1.5, 0, 0, 0, -s * 0.2);
+  addBox(horn, 0.42, 1.3, 0.42, armorDark, s * 0.75, 2.5, 0, 0, 0, s * 0.45);
+  addBox(horn, 0.3, 1.0, 0.3, armorTrim, s * 0.2, 3.1, 0, 0, 0, s * 0.85);
+}
+
+// ===== PAULDRON BESAR + API BIRU =====
+const pauldronR = new THREE.Group();
+pauldronR.position.set(2.4, 4.2, 0.2);
+rTorso.add(pauldronR);
+addBox(pauldronR, 2.2, 1.5, 2.8, armorMain, 0.4, 0.2, 0, 0, 0, -0.2);
+addBox(pauldronR, 1.8, 1.1, 2.4, armorLight, 0.6, 0.9, 0, 0, 0, -0.35);
+// Sirip pauldron
+addBox(pauldronR, 0.5, 1.6, 1.2, armorLight, 1.3, 0.6, -0.5, 0.2, 0, -0.5);
+addBox(pauldronR, 0.4, 1.2, 0.9, armorMain, 1.2, 0.4, 0.5, -0.2, 0, -0.4);
+
+// ===== ARMS & GREATSWORD =====
+const armR = new THREE.Group();
+armR.position.set(2.5, 2.8, 0.4);
+rTorso.add(armR);
+addBox(armR, 1.3, 2.4, 1.3, armorDark, 0.2, -1.0, 0.2, -0.4, 0, 0);
+addBox(armR, 1.2, 2.0, 1.2, armorMain, 0.4, -2.5, 1.1, -0.85, 0, 0);
+
+// Tangan kiri memegang kekang
+const armL = new THREE.Group();
+armL.position.set(-2.2, 2.8, 0.4);
+rTorso.add(armL);
+addBox(armL, 1.3, 2.2, 1.3, armorDark, -0.1, -1.0, 0.3, -0.5, 0, 0.1);
+addBox(armL, 1.1, 1.8, 1.1, armorMain, 0.1, -2.1, 1.3, -0.9, 0, 0.15);
+
+// Pedang Besar (Greatsword) di tangan kanan
+const sword = new THREE.Group();
+sword.position.set(0.6, -3.1, 1.8);
+armR.add(sword);
+
+// Gagang & pangkal
+addBox(sword, 0.65, 2.2, 0.65, hiltMat, 0, 0.3, 0);
+addBox(sword, 2.6, 0.55, 0.85, armorDark, 0, -1.0, 0);
+addBox(sword, 1.8, 0.35, 0.95, armorLight, 0, -1.0, 0);
+
+// Bilah pedang panjang berlapis
+const bladeGroup = new THREE.Group();
+bladeGroup.position.set(0, -1.2, 0);
+sword.add(bladeGroup);
+addBox(bladeGroup, 1.9, 8.2, 0.55, armorMain, 0, -4.1, 0);
+addBox(bladeGroup, 1.25, 8.0, 0.7, armorLight, 0, -4.1, 0);
+addBox(bladeGroup, 0.45, 8.2, 0.82, armorDark, 0, -4.1, 0);
+// Ujung runcing
+addBox(bladeGroup, 1.4, 1.4, 0.55, armorMain, 0, -8.6, 0, 0, 0, Math.PI/4);
+addBox(bladeGroup, 0.9, 1.0, 0.7, armorLight, 0, -8.8, 0, 0, 0, Math.PI/4);
+
+// ===== CAPE COMPANG-CAMPING =====
+const capeRoot = new THREE.Group();
+capeRoot.position.set(-0.4, 3.2, -1.8);
+rTorso.add(capeRoot);
+const capeParts = [];
+let capeCur = capeRoot;
+for (let i = 0; i < 5; i++) {
+  const seg = new THREE.Group();
+  if (i > 0) {
+    seg.position.set(0, -1.5, -0.5);
+    seg.rotation.x = 0.18;
+  }
+  capeCur.add(seg);
+  const w = 2.8 + i * 0.35;
+  addBox(seg, w, 1.9, 0.35, capeMat, 0, -0.6, 0);
+  // Robekan compang-camping
+  addBox(seg, w * 0.45, 1.2, 0.32, capeMat, -w * 0.3, -1.6, 0, 0, 0, 0.15);
+  addBox(seg, w * 0.35, 1.0, 0.32, capeMat, w * 0.3, -1.5, 0, 0, 0, -0.15);
+  capeParts.push(seg);
+  capeCur = seg;
+}
+
+// ===== BLUE FLAME PLUME CHAINS =====
+const flames = [];
+
+function createFlamePlume(parent, opts) {
+  const {
+    x=0, y=0, z=0,
+    rx=0, ry=0, rz=0,
+    segments=4,
+    baseSize=1.1,
+    taper=0.72,
+    curveX=-0.15,
+    curveZ=0,
+    waveAmp=0.18,
+    waveSpeed=4.5,
+    phase=0
+  } = opts;
+
+  const root = new THREE.Group();
+  root.position.set(x, y, z);
+  root.rotation.set(rx, ry, rz);
+  parent.add(root);
+
+  let cur = root;
+  const parts = [];
+  let size = baseSize;
+
+  for (let i = 0; i < segments; i++) {
+    const seg = new THREE.Group();
+    if (i > 0) {
+      seg.position.set(0, size * 0.75, 0);
+      seg.rotation.x = curveX;
+      seg.rotation.z = curveZ * 0.4;
+    }
+    cur.add(seg);
+
+    const mat = (i === 0) ? flameCore : (i === 1 ? flameMid : flameOuter);
+    addBox(seg, size, size * 0.9, size, mat, 0, size * 0.45, 0);
+    if (i === 0) {
+      // Inti lebih terang
+      addBox(seg, size * 0.5, size * 0.7, size * 0.5, flameCore, 0, size * 0.35, 0);
+    }
+
+    parts.push({ seg, baseX: seg.rotation.x, baseZ: seg.rotation.z });
+    cur = seg;
+    size *= taper;
+  }
+
+  // Percikan api lepas di ujung
+  const tip = new THREE.Group();
+  tip.position.set(0, size * 1.1, 0);
+  cur.add(tip);
+  addBox(tip, size * 0.45, size * 0.45, size * 0.45, flameCore, 0, 0, 0, 0, 0, Math.PI/4);
+
+  flames.push({ root, parts, tip, waveAmp, waveSpeed, phase, baseRX: rx, baseRY: ry, baseRZ: rz });
+  return root;
+}
+
+// Api pada 4 kuku kuda
+createFlamePlume(hLegFL.hoof, { x:0, y:-0.5, z:0.6, rx:0.8, segments:3, baseSize:0.85, waveSpeed:5.0, phase:0.2 });
+createFlamePlume(hLegFR.hoof, { x:0, y:-0.5, z:0.6, rx:0.8, segments:3, baseSize:0.85, waveSpeed:5.4, phase:1.4 });
+createFlamePlume(hLegBL.hoof, { x:0, y:-0.5, z:0.6, rx:0.8, segments:3, baseSize:0.85, waveSpeed:4.8, phase:2.6 });
+createFlamePlume(hLegBR.hoof, { x:0, y:-0.5, z:0.6, rx:0.8, segments:3, baseSize:0.85, waveSpeed:5.2, phase:3.8 });
+// Api di betis belakang & depan
+createFlamePlume(hLegBL.knee, { x:-0.9, y:-0.5, z:0.2, rx:0, rz:0.8, segments:3, baseSize:0.65, waveSpeed:4.0, phase:1.0 });
+createFlamePlume(hLegBR.knee, { x:0.9, y:-0.5, z:0.2, rx:0, rz:-0.8, segments:3, baseSize:0.65, waveSpeed:4.2, phase:2.2 });
+
+// Api besar di bahu kanan ksatria (sesuai gambar)
+createFlamePlume(pauldronR, { x:0.5, y:1.3, z:0, rx:-0.15, rz:-0.2, segments:5, baseSize:1.45, taper:0.78, waveSpeed:4.8, phase:0.7 });
+
+// Api di leher/helm ksatria
+createFlamePlume(rHead, { x:0, y:1.1, z:-0.8, rx:-0.3, segments:4, baseSize:1.15, taper:0.72, waveSpeed:5.6, phase:1.9 });
+
+// Api di sepanjang bilah pedang
+createFlamePlume(bladeGroup, { x:-0.95, y:-0.5, z:0, rx:0, rz:0.35, segments:5, baseSize:0.8, taper:0.78, waveSpeed:6.2, phase:0.4 });
+createFlamePlume(bladeGroup, { x:0.95, y:-4.2, z:0, rx:0, rz:-0.3, segments:4, baseSize:0.75, taper:0.75, waveSpeed:5.8, phase:2.5 });
+
+// Api ekor kuda
+createFlamePlume(hTorso, { x:0, y:1.5, z:-6.0, rx:-0.6, segments:4, baseSize:1.0, waveSpeed:4.5, phase:3.1 });
+
+// ===== FLOATING SPECTRAL HELM & EMBERS (Ciri khas gambar) =====
+const spectralHelm = new THREE.Group();
+spectralHelm.position.set(-7.5, 20.5, 2.5);
+unit.add(spectralHelm);
+
+addBox(spectralHelm, 2.6, 2.4, 2.6, armorDark, 0, 0, 0);
+addBox(spectralHelm, 2.2, 2.4, 2.2, armorMain, 0, -1.8, 0);
+for (const s of [-1, 1]) {
+  addBox(spectralHelm, 0.65, 1.6, 0.65, armorTrim, s * 1.3, 1.3, 0, 0, 0, -s * 0.35);
+  addBox(spectralHelm, 0.5, 1.5, 0.5, armorDark, s * 1.65, 2.6, 0, 0, 0, s * 0.45);
+}
+createFlamePlume(spectralHelm, { x:0, y:-2.8, z:0, rx:Math.PI, segments:5, baseSize:1.15, waveSpeed:5.2, phase:0.9 });
+
+    sword.rotation.set(0.25, -0.15, -1.15);
+    function gerak(t, o) {
+      o = o || {}; var j = o.jalan || 0, a = o.ancang || 0, p = o.pukul || 0, w = t * 2.6, L = Math.sin(w) * j;
+      hTorso.position.y = 9.6 + Math.abs(Math.sin(w)) * 0.5 * j + Math.sin(t * 1.5) * 0.08; hTorso.rotation.x = Math.sin(w * 2) * 0.03 * j - 0.18 * a + 0.08 * p;
+      hNeck.rotation.x = -0.25 + Math.sin(w * 2) * 0.1 * j + Math.sin(t * 1.2) * 0.04; hHead.rotation.x = 0.15;
+      hLegFL.hip.rotation.x = 0.05 + L * 0.55 - 0.7 * a; hLegFR.hip.rotation.x = 0.05 - L * 0.55 - 0.9 * a;
+      hLegBL.hip.rotation.x = -0.08 - L * 0.55; hLegBR.hip.rotation.x = -0.08 + L * 0.55;
+      hLegFL.knee.rotation.x = Math.max(0, -L) * 0.6 + 0.9 * a; hLegFR.knee.rotation.x = Math.max(0, L) * 0.6 + 1.1 * a;
+      hLegBL.knee.rotation.x = 0.12 + Math.max(0, L) * 0.5; hLegBR.knee.rotation.x = 0.12 + Math.max(0, -L) * 0.5;
+      rTorso.rotation.y = -0.3 * a + 0.4 * p; rHead.rotation.y = Math.sin(t * 0.8) * 0.2;
+      armR.rotation.x = -2.2 * a + 0.9 * p; sword.rotation.z = -1.15 + 0.9 * a + 0.5 * p;
+      capeParts.forEach(function (g, i) { if (i) g.rotation.x = 0.18 + 0.12 * j + Math.sin(t * 2.4 - i * 0.8) * 0.1; });
+      flames.forEach(function (f) { f.parts.forEach(function (q, i) { q.seg.rotation.x = q.baseX + Math.sin(t * f.waveSpeed - i * 0.7 + f.phase) * 0.16; q.seg.rotation.z = q.baseZ + Math.cos(t * f.waveSpeed * 0.8 - i * 0.6 + f.phase) * 0.14; }); });
+      spectralHelm.position.y = 20.5 + Math.sin(t * 1.6) * 0.6; spectralHelm.rotation.y = Math.sin(t * 0.6) * 0.4;
+    }
+    padatkan(unit, 'dullahan');
+    return { akar: unit, gerak: gerak };
+  }
+  function modelPhoenix() {
+const featherCrimson = bahanVox({ color: 0x9e1c18, roughness: 0.72 });
+const featherRed     = bahanVox({ color: 0xc92e16, roughness: 0.68 });
+const featherOrange  = bahanVox({ color: 0xeb6414, roughness: 0.62 });
+const featherGold    = bahanVox({ color: 0xffb528, roughness: 0.55 });
+const featherCream   = bahanVox({ color: 0xffe58a, roughness: 0.5 });
+const beakGold       = bahanVox({ color: 0xe6a628, roughness: 0.35, metalness: 0.45 });
+const beakDark       = bahanVox({ color: 0x2a1c16, roughness: 0.45, metalness: 0.35 });
+const talonMat       = bahanVox({ color: 0x2b201c, roughness: 0.4, metalness: 0.4 });
+const clawGold       = bahanVox({ color: 0xd99722, roughness: 0.3, metalness: 0.5 });
+
+const flameCore  = bahanVox({ color: 0xfff7c2, emissive: 0xffcc22, emissiveIntensity: 3.8, roughness: 0.2 });
+const flameMid   = bahanVox({ color: 0xff9226, emissive: 0xff5500, emissiveIntensity: 2.8, roughness: 0.3 });
+const flameOuter = bahanVox({ color: 0xd6280c, emissive: 0x991800, emissiveIntensity: 1.8, roughness: 0.4 });
+const eyeMat     = bahanVox({ color: 0xfff7cc, emissive: 0xffaa00, emissiveIntensity: 4.5 });
+
+const ashMat     = bahanVox({ color: 0x262220, roughness: 0.95 });
+const emberMat   = bahanVox({ color: 0xffcc44, emissive: 0xff6600, emissiveIntensity: 3.5 });
+const pillarMat  = bahanVox({ color: 0xffaa22, emissive: 0xff5500, emissiveIntensity: 3.2, transparent:true, opacity:0.72 });
+const ringMat    = bahanVox({ color: 0xffe066, emissive: 0xff8800, emissiveIntensity: 3.5, transparent:true, opacity:0.85 });
+
+function addBox(parent, w, h, d, mat, x=0, y=0, z=0, rx=0, ry=0, rz=0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.rotation.set(rx, ry, rz);
+  parent.add(m);
+  return m;
+}
+
+// ===== ROOTS =====
+const phoenix = new THREE.Group();
+
+// Rig contains all bird parts (so Rebirth can scale toward ground origin)
+const rig = new THREE.Group();
+phoenix.add(rig);
+
+// ===== TORSO / BODY =====
+const torso = new THREE.Group();
+torso.position.set(0, 9.2, 0);
+rig.add(torso);
+
+// Inti badan burung
+addBox(torso, 4.2, 4.2, 7.4, featherRed, 0, 0, 0);
+addBox(torso, 4.6, 2.8, 5.2, featherCrimson, 0, 0.9, -0.4);
+// Dada berlapis emas & krem
+addBox(torso, 4.0, 3.6, 2.2, featherOrange, 0, 0.2, 3.1);
+addBox(torso, 3.2, 2.8, 1.6, featherGold, 0, 0.1, 4.1);
+addBox(torso, 2.2, 2.0, 1.2, featherCream, 0, -0.1, 4.8);
+// Perut bawah
+addBox(torso, 3.4, 1.4, 5.8, featherCrimson, 0, -2.0, 0.3);
+
+// Bahu berlapis bulu api
+for (const s of [-1, 1]) {
+  addBox(torso, 1.8, 2.2, 3.6, featherOrange, s * 2.4, 1.2, 1.0, 0, 0, s * -0.2);
+  addBox(torso, 1.4, 1.8, 2.8, featherGold, s * 2.8, 1.6, 0.6, 0, 0, s * -0.3);
+}
+
+// ===== NECK & HEAD =====
+const neck = new THREE.Group();
+neck.position.set(0, 2.0, 3.6);
+torso.add(neck);
+
+addBox(neck, 2.4, 4.2, 2.6, featherRed, 0, 1.2, 0.9, -0.45, 0, 0);
+addBox(neck, 2.0, 3.2, 2.2, featherOrange, 0, 1.3, 1.5, -0.42, 0, 0);
+addBox(neck, 1.5, 2.0, 1.5, featherGold, 0, 1.7, 2.1, -0.4, 0, 0);
+
+const head = new THREE.Group();
+head.position.set(0, 2.7, 2.4);
+neck.add(head);
+
+// Tengkorak kepala elang/firebird
+addBox(head, 2.6, 2.4, 2.8, featherOrange, 0, 0.2, 0.8);
+addBox(head, 2.2, 1.6, 2.2, featherGold, 0, 0.8, 1.1, -0.12, 0, 0);
+addBox(head, 1.6, 1.4, 1.5, featherCream, 0, 0.1, 1.9);
+
+// Paruh bengkok emas & ujung gelap
+const beakUpper = new THREE.Group();
+beakUpper.position.set(0, 0.1, 2.4);
+head.add(beakUpper);
+addBox(beakUpper, 1.2, 1.0, 1.8, beakGold, 0, 0.1, 0.6);
+addBox(beakUpper, 0.85, 0.8, 1.0, beakGold, 0, -0.35, 1.45, 0.55, 0, 0);
+addBox(beakUpper, 0.62, 0.65, 0.65, beakDark, 0, -0.85, 1.85, 0.85, 0, 0);
+
+const beakLower = new THREE.Group();
+beakLower.position.set(0, -0.55, 2.2);
+head.add(beakLower);
+addBox(beakLower, 0.95, 0.55, 1.5, beakGold, 0, -0.15, 0.6, 0.1, 0, 0);
+addBox(beakLower, 0.65, 0.4, 0.8, beakDark, 0, -0.35, 1.3, 0.25, 0, 0);
+
+// Mata menyala + garis alis tajam
+for (const s of [-1, 1]) {
+  addBox(head, 0.6, 0.55, 0.5, eyeMat, s * 1.05, 0.45, 1.95);
+  addBox(head, 1.1, 0.35, 1.4, featherCrimson, s * 1.05, 0.95, 1.6, 0.15, 0, -s * 0.28);
+  // Pipi runcing bulu
+  addBox(head, 0.9, 1.2, 1.2, featherOrange, s * 1.5, -0.15, 0.8, 0, 0, -s * 0.35);
+}
+
+// ===== CREST (JAMBUL API) =====
+const crestRoot = new THREE.Group();
+crestRoot.position.set(0, 1.3, 0.2);
+head.add(crestRoot);
+
+const plumeGroups = [];
+function createFlamePlume(parent, opts) {
+  const {
+    x=0, y=0, z=0,
+    rx=0, ry=0, rz=0,
+    segments=4,
+    baseSize=1.2,
+    taper=0.76,
+    curveX=-0.2,
+    curveZ=0,
+    waveAmp=0.18,
+    waveSpeed=4.5,
+    phase=0
+  } = opts;
+
+  const root = new THREE.Group();
+  root.position.set(x, y, z);
+  root.rotation.set(rx, ry, rz);
+  parent.add(root);
+
+  let cur = root;
+  const parts = [];
+  let size = baseSize;
+
+  for (let i = 0; i < segments; i++) {
+    const seg = new THREE.Group();
+    if (i > 0) {
+      seg.position.set(0, size * 0.55, -size * 0.5);
+      seg.rotation.x = curveX;
+      seg.rotation.z = curveZ * 0.4;
+    }
+    cur.add(seg);
+
+    const mat = (i === 0) ? flameCore : (i === 1 ? flameMid : flameOuter);
+    addBox(seg, size * 0.85, size * 0.8, size * 1.3, mat, 0, 0, -size * 0.45);
+    if (i === 0) {
+      addBox(seg, size * 0.45, size * 0.45, size * 0.9, flameCore, 0, size * 0.35, -size * 0.3);
+    }
+    parts.push({ seg, baseX: seg.rotation.x, baseZ: seg.rotation.z });
+    cur = seg;
+    size *= taper;
+  }
+  const tip = new THREE.Group();
+  tip.position.set(0, size * 0.2, -size * 0.85);
+  cur.add(tip);
+  addBox(tip, size * 0.55, size * 0.55, size * 0.55, flameCore, 0, 0, 0, 0, 0, Math.PI/4);
+
+  plumeGroups.push({ root, parts, tip, waveAmp, waveSpeed, phase, baseRX: rx, baseRY: ry, baseRZ: rz });
+  return root;
+}
+
+// 5 bulu jambul melengkung ke belakang
+createFlamePlume(crestRoot, { x:0, y:0, z:0, rx:-0.45, rz:0, segments:4, baseSize:1.15, waveSpeed:5.2, phase:0.2 });
+createFlamePlume(crestRoot, { x:-0.7, y:-0.1, z:0, rx:-0.55, ry:0.35, rz:0.35, segments:4, baseSize:1.0, waveSpeed:5.0, phase:1.1 });
+createFlamePlume(crestRoot, { x: 0.7, y:-0.1, z:0, rx:-0.55, ry:-0.35, rz:-0.35, segments:4, baseSize:1.0, waveSpeed:5.4, phase:2.0 });
+createFlamePlume(crestRoot, { x:-1.1, y:-0.4, z:0.3, rx:-0.35, ry:0.65, rz:0.55, segments:3, baseSize:0.85, waveSpeed:5.8, phase:2.8 });
+createFlamePlume(crestRoot, { x: 1.1, y:-0.4, z:0.3, rx:-0.35, ry:-0.65, rz:-0.55, segments:3, baseSize:0.85, waveSpeed:5.6, phase:3.5 });
+
+// ===== WINGS (SAYAP BESAR BERLAPIS BULU API) =====
+function buildWing(side) {
+  const wingRoot = new THREE.Group();
+  wingRoot.position.set(side * 2.1, 1.6, 1.2);
+  torso.add(wingRoot);
+
+  // Bahu sayap
+  addBox(wingRoot, 2.2, 1.8, 3.2, featherOrange, side * 0.8, 0, 0);
+  addBox(wingRoot, 1.8, 1.4, 2.4, featherGold, side * 1.4, 0.4, -0.2);
+
+  // Segmen dalam (Inner wing)
+  const inner = new THREE.Group();
+  inner.position.set(side * 2.4, 0, 0);
+  wingRoot.add(inner);
+
+  addBox(inner, 5.2, 1.1, 3.2, featherRed, side * 2.4, 0, 0);
+  addBox(inner, 4.6, 0.9, 2.4, featherCrimson, side * 2.2, -0.4, -0.3);
+  addBox(inner, 3.6, 0.8, 1.6, featherOrange, side * 2.0, 0.4, 0.2);
+  // Bulu sekunder belakang (secondary feathers)
+  for (let i = 0; i < 3; i++) {
+    addBox(inner, 2.2, 0.5, 1.4, featherCrimson, side * (1.2 + i * 1.2), -0.2, -2.2 - i*0.25, 0.15, side * -0.2, 0);
+  }
+
+  // Segmen luar (Outer wing)
+  const outer = new THREE.Group();
+  outer.position.set(side * 5.0, 0, 0);
+  inner.add(outer);
+
+  addBox(outer, 5.8, 0.95, 2.8, featherRed, side * 2.8, 0, 0);
+  addBox(outer, 5.0, 0.8, 2.2, featherOrange, side * 2.6, 0.3, 0.2);
+  addBox(outer, 4.0, 0.65, 1.6, featherGold, side * 2.4, 0.55, 0.1);
+
+  // Bulu primer panjang berujung api (Primary flight feathers)
+  const primaries = [];
+  for (let i = 0; i < 5; i++) {
+    const pGroup = new THREE.Group();
+    pGroup.position.set(side * (5.2 - i * 0.65), 0, 0.4 - i * 0.85);
+    pGroup.rotation.y = side * (0.12 + i * 0.14);
+    outer.add(pGroup);
+
+    const len = 4.8 - i * 0.45;
+    addBox(pGroup, len, 0.55, 1.15, i % 2 === 0 ? featherGold : featherOrange, side * len * 0.45, 0.1, 0);
+    addBox(pGroup, len * 0.65, 0.42, 0.85, featherCrimson, side * len * 0.88, -0.05, -0.15, 0, side * 0.08, 0);
+
+    // Ujung bulu menyala (flame tip)
+    const fRoot = createFlamePlume(pGroup, {
+      x: side * len * 1.15, y: 0.1, z: 0,
+      rx: 0, ry: 0, rz: side * 0.15,
+      segments: 3, baseSize: 0.72, taper: 0.72,
+      curveX: 0, curveZ: 0, waveSpeed: 6.0 + i * 0.3, phase: i * 0.9 + (side > 0 ? 1.5 : 0)
+    });
+    fRoot.rotation.z = side * (Math.PI / 2 + 0.15);
+    primaries.push(pGroup);
+  }
+
+  return { wingRoot, inner, outer, primaries };
+}
+
+const wingL = buildWing(-1);
+const wingR = buildWing( 1);
+
+// ===== TAIL (EKOR PANJANG MENJUNTAI) =====
+const tailRoot = new THREE.Group();
+tailRoot.position.set(0, 0.5, -3.6);
+torso.add(tailRoot);
+
+// Pangkal kipas ekor
+addBox(tailRoot, 3.4, 1.4, 2.2, featherRed, 0, 0, -0.8);
+addBox(tailRoot, 2.6, 1.0, 1.6, featherOrange, 0, 0.3, -1.2);
+addBox(tailRoot, 1.8, 0.8, 1.2, featherGold, 0, 0.5, -1.5);
+
+// 5 helai bulu ekor panjang berlapis api
+const tailPlumes = [];
+const tailOffsets = [
+  { x: 0,     rz: 0,     ry: 0,     size: 1.65, segs: 6 },
+  { x: -1.0,  rz: 0.28,  ry: 0.22,  size: 1.45, segs: 5 },
+  { x:  1.0,  rz: -0.28, ry: -0.22, size: 1.45, segs: 5 },
+  { x: -1.7,  rz: 0.52,  ry: 0.42,  size: 1.20, segs: 4 },
+  { x:  1.7,  rz: -0.52, ry: -0.42, size: 1.20, segs: 4 }
+];
+
+tailOffsets.forEach((o, idx) => {
+  // Batang bulu ekor padat (bukan api transparan) + ujung api
+  const stem = new THREE.Group();
+  stem.position.set(o.x, 0.2, -1.6);
+  stem.rotation.set(-0.28, o.ry, o.rz);
+  tailRoot.add(stem);
+
+  let cur = stem;
+  const parts = [];
+  let sz = o.size;
+
+  for (let i = 0; i < o.segs; i++) {
+    const seg = new THREE.Group();
+    if (i > 0) {
+      seg.position.set(0, 0, -sz * 1.15);
+      seg.rotation.x = -0.14;
+    }
+    cur.add(seg);
+
+    const mat = (i === 0) ? featherGold : (i === 1 ? featherOrange : (i % 2 === 0 ? featherRed : flameMid));
+    addBox(seg, sz * 0.8, sz * 0.55, sz * 1.35, mat, 0, 0, -sz * 0.45);
+    addBox(seg, sz * 0.45, sz * 0.35, sz * 1.1, i < 2 ? featherCream : flameCore, 0, sz * 0.25, -sz * 0.45);
+
+    parts.push({ seg, baseX: seg.rotation.x });
+    cur = seg;
+    sz *= 0.82;
+  }
+
+  // Ujung lidah api
+  createFlamePlume(cur, {
+    x: 0, y: 0, z: -sz * 0.8,
+    rx: -0.25, segments: 3, baseSize: sz * 0.75, taper: 0.72,
+    waveSpeed: 5.0 + idx * 0.4, phase: idx * 1.1
+  });
+
+  tailPlumes.push({ stem, parts, baseRX: -0.28, baseRY: o.ry, baseRZ: o.rz, phase: idx * 0.9 });
+});
+
+// ===== LEGS & TALONS =====
+function buildLeg(side) {
+  const hip = new THREE.Group();
+  hip.position.set(side * 1.55, -1.7, 0.4);
+
+  // Paha berbulu
+  addBox(hip, 1.6, 2.4, 2.0, featherOrange, 0, -0.9, 0.1);
+  addBox(hip, 1.4, 1.5, 1.7, featherGold, 0, -1.1, 0.2);
+
+  const shin = new THREE.Group();
+  shin.position.set(0, -2.1, 0);
+  hip.add(shin);
+
+  // Betis bersisik gelap
+  addBox(shin, 1.05, 2.4, 1.1, talonMat, 0, -1.1, -0.1);
+  addBox(shin, 1.25, 0.6, 1.3, beakGold, 0, -0.4, -0.1);
+
+  const foot = new THREE.Group();
+  foot.position.set(0, -2.4, 0);
+  shin.add(foot);
+
+  // Telapak & 3 jari depan mencengkeram
+  addBox(foot, 1.4, 0.65, 1.4, talonMat, 0, -0.3, 0.2);
+  for (let i = -1; i <= 1; i++) {
+    addBox(foot, 0.5, 0.55, 1.6, talonMat, i * 0.55, -0.35, 1.3, 0.1, i * 0.18, 0);
+    // Cakar emas melengkung
+    addBox(foot, 0.36, 0.5, 0.9, clawGold, i * 0.62, -0.62, 2.25, 0.65, i * 0.18, 0);
+  }
+  // Jari belakang
+  addBox(foot, 0.5, 0.5, 1.3, talonMat, 0, -0.35, -0.9, -0.15, 0, 0);
+  addBox(foot, 0.36, 0.45, 0.75, clawGold, 0, -0.6, -1.7, -0.6, 0, 0);
+
+  return { hip, shin, foot };
+}
+
+const legL = buildLeg(-1); torso.add(legL.hip);
+const legR = buildLeg( 1); torso.add(legR.hip);
+
+    function sayapPose(side, lift, sweep, dalam, luar) {
+      var w = side < 0 ? wingL : wingR;
+      w.wingRoot.rotation.z = side * lift; w.wingRoot.rotation.y = side * sweep; w.inner.rotation.z = side * dalam; w.inner.rotation.y = side * sweep * 0.35; w.outer.rotation.z = side * luar; w.outer.rotation.y = side * sweep * 0.25;
+    }
+    function gerak(t, o) {
+      o = o || {}; var j = o.jalan || 0, a = o.ancang || 0, p = o.pukul || 0, terbang = !!o.terbang, w = t * 2.6, L = Math.sin(w) * j, f = Math.sin(t * 5);
+      torso.position.y = 9.2 + (terbang ? f * 0.45 : Math.abs(L) * 0.35 + Math.sin(t * 1.5) * 0.12); torso.rotation.x = terbang ? 0.25 : -0.15 * a + 0.3 * p;
+      neck.rotation.x = -0.35 - 0.35 * a + 0.75 * p + Math.sin(t * 1.3) * 0.05; head.rotation.x = 0.15 - 0.1 * a; head.rotation.y = Math.sin(t * 0.7) * 0.2 * (1 - a - p);
+      beakLower.rotation.x = 0.35 * Math.max(a, p);
+      [-1, 1].forEach(function (s) {
+        if (terbang) sayapPose(s, 0.32 + f * 0.72, 0.08, 0.08 + f * 0.08, 0.06 + f * 0.12);
+        else sayapPose(s, 0.22 + Math.sin(t * 1.8) * 0.12 + 0.8 * a - 0.6 * p, 0.42 - 0.35 * Math.max(a, p), 0.18, 0.25);
+      });
+      [legL, legR].forEach(function (k, i) { var g = i ? -L : L; k.hip.rotation.x = terbang ? 0.95 : 0.18 + g * 0.6; k.shin.rotation.x = terbang ? -1.25 : -0.32 + Math.max(0, g) * 0.5; k.foot.rotation.x = terbang ? 0.55 : 0; });
+      tailPlumes.forEach(function (e) { e.parts.forEach(function (q, i) { q.seg.rotation.x = q.baseX + Math.sin(t * 3 - i * 0.6 + e.phase) * 0.12; }); });
+      plumeGroups.forEach(function (e) { e.parts.forEach(function (q, i) { q.seg.rotation.z = q.baseZ + Math.sin(t * e.waveSpeed - i * 0.7 + e.phase) * 0.14; }); });
+    }
+    padatkan(phoenix, 'phoenix');
+    return { akar: phoenix, gerak: gerak };
+  }
+  function modelLeviathan() {
+    var V = 0.58, SEG = 1.65, akar = new THREE.Group(), badan = [], ekor = [], sirip = [], benih = 9;
+    var gelap = bahanVox({ color: 0x062a4a }), tengah = bahanVox({ color: 0x0e5f8a }), cyan = bahanVox({ color: 0x19e3ff, emissive: 0x00b8d4 }), gigi = bahanVox({ color: 0xd8f6ff }), mata = bahanVox({ color: 0xffffff, emissive: 0x00e5ff });
+    function acak() { benih = (benih * 16807) % 2147483647; return benih / 2147483647; }
+    function kel(induk, x, y, z) { var g = new THREE.Group(); g.position.set(x, y, z); induk.add(g); return g; }
+    function taruh(induk, geo, mat, x, y, z, rx, ry, rz) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); induk.add(m); return m; }
+    function ruas(induk, lebar, tinggi, utama, aksen) {
+      var W = lebar * V, H = tinggi * V, n = Math.min(lebar, 5), sd, i, sp;
+      taruh(induk, new THREE.BoxGeometry(W * 0.72, H * 0.72, SEG * 1.05), utama, 0, 0, SEG * 0.5);
+      for (sd = -1; sd <= 1; sd += 2) for (i = 0; i < n; i++) { var u = V * (0.85 + acak() * 0.3); taruh(induk, new THREE.BoxGeometry(u, u, u), i % 3 === 0 ? aksen : utama, sd * (W * 0.3 + i * V * 0.16), (acak() - 0.5) * H * 0.55, SEG * 0.5 + (i - n / 2) * V * 0.6); }
+      if (acak() > 0.35) { sp = 1.2 + acak() * 1.6; taruh(induk, new THREE.ConeGeometry(V * 0.55, sp, 4), cyan, 0, H * 0.45 + sp * 0.3, SEG * 0.5, 0, 0.785); }
+    }
+    var kepala = kel(akar, 0, 9.5, 4), sd, i, prev = kepala;
+    ruas(kepala, 6, 4, gelap, tengah);
+    taruh(kepala, new THREE.BoxGeometry(2.6, 1.2, 2.2), gelap, 0, 0, 2.6);
+    var rahang = kel(kepala, 0, -1.1, 1.6);
+    taruh(rahang, new THREE.BoxGeometry(2.8, 0.5, 3.0), tengah, 0, 0, 1.3);
+    for (sd = -1; sd <= 1; sd += 2) {
+      for (i = 0; i < 5; i++) { taruh(rahang, new THREE.ConeGeometry(0.14, 0.75, 4), gigi, sd * (0.9 + i * 0.1), 0.45, 0.4 + i * 0.55); taruh(kepala, new THREE.ConeGeometry(0.13, 0.6, 4), gigi, sd * (0.85 + i * 0.09), -0.75, 1.7 + i * 0.4, Math.PI); }
+      taruh(kepala, new THREE.SphereGeometry(0.36, 8, 6), mata, sd * 1.6, 0.55, 2.0);
+      taruh(kepala, new THREE.ConeGeometry(0.35, 2.4, 5), cyan, sd * 1.3, 1.7, -0.4, -0.35, 0, -sd * 0.45);
+    }
+    var tekukX = [-0.35, -0.35, -0.35, -0.35, 0.35, 0.35, 0.35, 0.35];
+    for (i = 0; i < 14; i++) {
+      var b = kel(prev, 0, -0.1, i ? -SEG : -1.0);
+      ruas(b, i < 3 ? 5 : 6, i < 3 ? 3.5 : 4, i % 3 === 0 ? gelap : tengah, cyan);
+      if (i % 2 === 0 && i < 12) taruh(b, new THREE.ConeGeometry(0.5, 1.8, 4), cyan, 0, 2.0, SEG * 0.5, -0.5);
+      if (i === 2) for (sd = -1; sd <= 1; sd += 2) { var sg = kel(b, sd * 1.9, -0.2, 0.6); taruh(sg, new THREE.BoxGeometry(3.8, 0.35, 2.6), cyan, sd * 1.9, 0, 0); sirip.push(sg); }
+      badan.push(b); prev = b;
+    }
+    for (i = 0; i < 9; i++) {
+      var k = i / 8, e = kel(prev, 0, -0.05, -SEG * (i ? 0.9 : 1));
+      ruas(e, Math.max(2, Math.round(5 - k * 3)), Math.max(1.5, Math.round(3.5 - k * 2.2)), gelap, cyan);
+      ekor.push(e); prev = e;
+    }
+    taruh(prev, new THREE.ConeGeometry(0.8, 3.2, 4), cyan, 0, 0, -1.6, -Math.PI / 2);
+    function gerak(t, o) {
+      o = o || {}; var j = o.jalan || 0, a = o.ancang || 0, p = o.pukul || 0, s = t * (1.5 + j * 0.8), buka = Math.max(a, p);
+      badan.forEach(function (b, i) { b.rotation.x = (tekukX[i] || 0) + Math.sin(s * 0.7 + i * 0.33) * 0.03; b.rotation.y = (i > 6 ? 0.3 : 0) + Math.sin(s + i * 0.55) * (0.04 + i * 0.008); });
+      ekor.forEach(function (b, i) { b.rotation.y = 0.2 + Math.sin(s * 1.15 + i * 0.75 + 1.2) * (0.1 + i * 0.025) + p * 0.18; });
+      kepala.position.y = 9.5 + Math.sin(s * 0.8) * 0.35; kepala.rotation.x = Math.sin(s * 0.5) * 0.06 - 0.3 * a + 0.3 * p; kepala.rotation.y = Math.sin(s * 0.8) * 0.12;
+      rahang.rotation.x = 0.1 + 0.55 * buka;
+      sirip.forEach(function (g, i) { g.rotation.z = Math.sin(s * 1.6 + i * Math.PI) * 0.35 + (i ? 0.15 : -0.15); });
+    }
+    padatkan(akar, 'leviathan');
+    return { akar: akar, gerak: gerak };
+  }
   function buatBosVox(jenisV, uk) {
-    var model = jenisV === 'hidra' ? voxHydra() : jenisV === 'cerberus' ? voxCerberus() : jenisV === 'griffin' ? voxGriffin() : jenisV === 'fenrir' ? voxFenrir() : voxNaga(PAL_NAGA[jenisV]);
-    var tinggi = jenisV.length && PAL_NAGA[jenisV] ? 3 : 2.5, kotak = new THREE.Box3(), mt = new THREE.Matrix4(), v = new THREE.Vector3(), i;
+    var BLOK = { lizard: [modelLizard, 2.2], dullahan: [modelDullahan, 3.0], phoenix: [modelPhoenix, 2.6], leviathan: [modelLeviathan, 2.3] }[jenisV];
+    var model = BLOK ? BLOK[0]() : jenisV === 'hidra' ? voxHydra() : jenisV === 'cerberus' ? voxCerberus() : jenisV === 'griffin' ? voxGriffin() : jenisV === 'fenrir' ? voxFenrir() : voxNaga(PAL_NAGA[jenisV]);
+    var tinggi = BLOK ? BLOK[1] : PAL_NAGA[jenisV] ? 3 : 2.5, kotak = new THREE.Box3(), mt = new THREE.Matrix4(), v = new THREE.Vector3(), i;
     if (PAL_NAGA[jenisV]) uk *= SKALA_NAGA;
     model.gerak(0); model.akar.updateMatrixWorld(true);
-    model.akar.traverse(function (o) { if (!o.isInstancedMesh) return; for (i = 0; i < o.count; i++) { o.getMatrixAt(i, mt); v.setFromMatrixPosition(mt).applyMatrix4(o.matrixWorld); kotak.expandByPoint(v); } });
+    model.akar.traverse(function (o) { if (BLOK && o.isMesh) { kotak.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); return; } if (!o.isInstancedMesh) return; for (i = 0; i < o.count; i++) { o.getMatrixAt(i, mt); v.setFromMatrixPosition(mt).applyMatrix4(o.matrixWorld); kotak.expandByPoint(v); } });
     var s = tinggi / Math.max(1, kotak.max.y - kotak.min.y), isi = new THREE.Group(), g = new THREE.Group(), b = new THREE.Group();
     isi.add(model.akar); isi.scale.setScalar(s); isi.position.y = -kotak.min.y * s; b.add(isi); g.add(b);
     return bungkus(g, b, uk, { khusus: model.gerak, mulut: model.mulut, tinggi: tinggi, topY: tinggi, bay: 1.8 });
@@ -3088,6 +4194,8 @@
   BOS_BARU.push({ nama: 'Naga Bumi Agung', bar: 10, voxel: 'bumi', warna: '#6b5530', bentuk: 'naga', pola: 'tembak', ukuran: 4.6, kecepatan: 3.4, anak: ['Anak Naga', '#80683a', 'naga', 'lumut'], dasar: ['pancar', 'ledakan', 'garis', 'duriBumi'], khas: ['retakan', 'akarTanah', 'gempa'], elem: 'Bumi', w: 0x8a6a42 });
   BOS_BARU.push({ nama: 'Raja Naga', bar: 10, voxel: 'raja', warna: '#8e1d1d', bentuk: 'naga', pola: 'tembak', ukuran: 5.6, kecepatan: 3.4, anak: ['Anak Naga', '#ab2626', 'naga', 'api'], dasar: ['pancar', 'ledakan', 'garis', 'injak', 'ekor'], khas: ['napasApi', 'raungan', 'badaiPetir'], elem: 'Naga', w: 0xff3b1a });
   BOS_BARU.push({ nama: 'Fenrir', bar: 8, voxel: 'fenrir', warna: '#8e9ee6', bentuk: 'serigala', pola: 'terjang', ukuran: 4.2, kecepatan: 4.4, anak: ['Serigala Es', '#aabbf2', 'serigala', 'es'], dasar: ['terjang', 'lompat', 'banting'], khas: ['terkamFenrir', 'cakarFenrir', 'lolongFenrir'], elem: 'Es & Darah', w: 0x8fa4ff });
+  BOS_BARU.push({ nama: 'Dullahan', bar: 4, voxel: 'dullahan', warna: '#1466cc', bentuk: 'manusia', pola: 'terjang', ukuran: 3.0, kecepatan: 4.4, anak: ['Prajurit Arwah', '#35507a', 'manusia', 'tulang'], dasar: ['terjang', 'garis', 'banting', 'lompat'], khas: ['angin', 'arwah', 'kilat'], elem: 'Arwah', w: 0x38d6ff });
+  BOS_BARU.push({ nama: 'Leviathan', bar: 8, voxel: 'leviathan', warna: '#19e3ff', bentuk: 'ular', pola: 'tembak', ukuran: 3.5, kecepatan: 3.2, anak: ['Anak Leviathan', '#0e8ab0', 'ular', 'es'], dasar: ['pancar', 'garis', 'ledakan', 'teleport'], khas: ['plasma', 'orbAir', 'ekorTitan'], elem: 'Samudra', w: 0x19e3ff });
   function tipeBos(i, hp, serangan) {
     var d = BOS_BARU[i % BOS_BARU.length], t = jenis({ nama: d.nama, warna: d.warna, bentuk: d.bentuk, pola: d.pola, ukuran: d.ukuran, kecepatan: d.kecepatan, hp: hp, serangan: serangan, serang: d.pola === 'tembak' ? 'jauh' : 'dekat' }, true);
     t.model = i % BOS_BARU.length; t.kombo = d.kombo || null;
@@ -3571,7 +4679,7 @@
     var d = dg, tier = d.tier, ros = d.ros, si = d.si, j, t, elit, k = r.i, akhir = k === d.akhir, sk = { x: r.cx, z: r.cz, leash: 40, key: 'dg' + k }, daun = r.tetangga.length === 1 && k !== 0, bosSemua = tier >= 9, kali = (P.dgKali && P.dgKali[kunciDg(si)]) || 0;
     r.lahir = true; r.musuh = [];
     function taruh(tp, bos, el, ops) { var u = lahirkan(tp, r.cx + rnd(-7.5, 7.5), r.cz + rnd(-7.5, 7.5), bos, el, ops); u.dg = true; u.dgR = k; u.keadaan = 'patroli'; r.musuh.push(u); return u; }
-    function jagoan(idxB, tierB, akh) { var tb = ros.b[(idxB + kali * 3) % 10]; if (d.bm === 'rawa') tb = tipeBos(BOS_RAWA[(idxB + tier + kali) % 3], tb.hp, tb.serangan); else if (akh) { var ib = (idxB + tier * 7 + kali * 5 + hashStr(d.bm)) % BOS_BARU.length; if (BOS_BARU[ib].voxel === 'hidra') ib = (ib + 1) % BOS_BARU.length; tb = tipeBos(ib, tb.hp, tb.serangan); } if (akh && tier === 10) tb = nagaSS(tb); if (!tb.jurus) buatJurus(tb, d.bm); var u = taruh(dgTipe(tb, tierB, false), true, false, { sarang: { x: r.cx, z: r.cz, leash: 40, key: 'dgB' + k }, lair: true }); if (akh) u.dgAkhir = true; else u.dgMini = true; return u; }
+    function jagoan(idxB, tierB, akh) { var tb = ros.b[(idxB + kali * 3) % 10]; if (d.bm === 'rawa') tb = tipeBos(BOS_RAWA[(idxB + tier + kali) % 3], tb.hp, tb.serangan); else if (akh) { var ib = (idxB + tier * 7 + kali * 5 + hashStr(d.bm)) % BOS_BARU.length; while (BOS_BARU[ib].bukanBos || BOS_BARU[ib].voxel === 'leviathan') ib = (ib + 1) % BOS_BARU.length; if (BOS_BARU[ib].voxel === 'hidra') ib = (ib + 1) % BOS_BARU.length; tb = tipeBos(ib, tb.hp, tb.serangan); } if (akh && tier === 10) tb = nagaSS(tb); if (!tb.jurus) buatJurus(tb, d.bm); var u = taruh(dgTipe(tb, tierB, false), true, false, { sarang: { x: r.cx, z: r.cz, leash: 40, key: 'dgB' + k }, lair: true }); if (akh) u.dgAkhir = true; else u.dgMini = true; return u; }
     if (akhir) {
       var bs = jagoan(si.idx, tier, true); bs.x = r.cx; bs.z = r.cz + 5; bs.m.akar.position.set(bs.x, 0, bs.z);
       if (tier === 10) { }   // Naga SS bertarung sendirian
@@ -4907,6 +6015,7 @@
   function buatMonster(t, bos) { var m = buatMonsterDasar(t, bos); if (t.hias) hiasi(m, t.hias, warnaHex(t.warna)); return m; }
   function buatMonsterDasar(t, bos) {
     if (t.samar) return buatSamar(t.samar, t.ukuran);
+    if (t.vox || /Lizardman/i.test(t.nama)) return buatBosVox('lizard', t.ukuran);
     if (t.model != null) return buatBosBaru(t.model, t.ukuran);
     if (t.mini != null) return buatMiniBaru(t.mini, t.ukuran);
     var wr = warnaHex(t.warna), u = t.ukuran, m;
@@ -4958,7 +6067,7 @@
     e.jalanK = (e.jalanK || 0) + ((gerak ? 1 : 0) - (e.jalanK || 0)) * Math.min(1, dt * 8);
     badan.position.z = st.pukul * 0.55 - st.ancang * 0.25;   // tubuh mundur lalu menerkam
     if (e.m.khusus) {
-      e.m.khusus(e.lompatT * 0.35 + e.id, { fase: e.lompatT, jalan: e.jalanK, ancang: st.ancang, pukul: st.pukul, maju: st.maju, jurus: st.jurus });
+      e.m.khusus(e.lompatT * 0.35 + e.id, { fase: e.lompatT, jalan: e.jalanK, ancang: st.ancang, pukul: st.pukul, terbang: (e.alt || 0) > 0.6, maju: st.maju, jurus: st.jurus });
       if (e.m.tulang) animTulang(e.m.tulang, e.lompatT, e.jalanK, st);
       badan.position.y = Math.abs(Math.sin(e.lompatT * 0.9)) * 0.1 * e.jalanK;
       badan.rotation.z = Math.sin(e.lompatT * 0.9) * 0.05 * e.jalanK;
@@ -4996,7 +6105,7 @@
       if (nag) { var fl = 0.25 + Math.sin(w * 0.9) * 0.45; m.sayap[0].rotation.z = -fl; m.sayap[1].rotation.z = fl; m.api.visible = bid; }
     } else if (b === 'kelelawar') {
       var f1 = Math.sin(w * 2.6); m.sayap[0].rotation.z = -f1 * 0.9; m.sayap[1].rotation.z = f1 * 0.9;
-      m.akar.position.y = m.hover + Math.sin(w * 0.7) * 0.25 - (bid ? 0.4 : 0); ke(m.badan, 'x', bid ? 0.8 : (gerak ? 0.35 : 0));
+      m.akar.position.y = m.hover * (diLuarTarung(e) ? 1.6 : 0.2) + Math.sin(w * 0.7) * 0.25; ke(m.badan, 'x', bid ? 0.8 : (gerak ? 0.35 : 0));
     } else if (b === 'laba') {
       for (i = 0; i < m.kaki.length; i++) { var kq = m.kaki[i]; kq.p.rotation.y = kq.base + (gerak ? Math.sin(w * 1.8 + kq.fase) * 0.4 : 0); }
       m.badan.position.y = gerak ? Math.abs(Math.sin(w * 1.8)) * 0.06 : Math.sin(w * 0.6) * 0.02; ke(m.badan, 'x', bid ? -0.5 : 0);
@@ -6114,10 +7223,11 @@
     badaiPetir: { jarak: 24, tel: 1.0 }, kilat: { jarak: 20, tel: 0.7 }, angin: { jarak: 18, tel: 0.9 }, jerit: { jarak: 14, tel: 0.9 }, sedot: { jarak: 18, tel: 0.9 }, arwah: { jarak: 30, tel: 0.9 },
     tsunami: { jarak: 20, tel: 0.9 }, gelembung: { jarak: 20, tel: 0.9 }, hujanAir: { jarak: 22, tel: 0.9 },
     terkamFenrir: { jarak: 20, tel: 0.8 }, cakarFenrir: { jarak: 12, tel: 0.7 }, lolongFenrir: { jarak: 16, tel: 1.0 },
+    plasma: { jarak: 20, tel: 1.1 }, orbAir: { jarak: 22, tel: 0.9 }, ekorTitan: { jarak: 14, tel: 1.1 },
     injak: { jarak: 9, tel: 1.0 }, ekor: { jarak: 10, tel: 1.1 },
     napasEs: { jarak: 18, tel: 1.0 }, semburApi: { jarak: 18, tel: 1.0 }, duriBumi: { jarak: 20, tel: 1.0 }
   };
-  var JNAMA = { terkamFenrir: 'Terkaman Fenrir', cakarFenrir: 'Cakar Darah', lolongFenrir: 'Lolong Es Abadi', banting: 'Banting', tembak: 'Tembakan', terjang: 'Terjangan', panggil: 'Panggil Pasukan', hujan: 'Hujan', ledakan: 'Ledakan', garis: 'Semburan', lompat: 'Terkaman Lompat', teleport: 'Menghilang', pancar: 'Letusan', beruntun: 'Tembakan Beruntun', perisai: 'Perisai Kebal', amuk: 'Amuk', pusaran: 'Pusaran Tarik', lambat: 'Gelombang Pelambat', napasApi: 'Napas Api Neraka', raungan: 'Raungan Kejut', retakan: 'Retakan Tanah', esBeku: 'Pembeku Abadi', duriEs: 'Duri Es', salju: 'Badai Salju', batuPanas: 'Lempar Batu Panas', lavaGaris: 'Semburan Lava', letusMagma: 'Letusan Magma', gempa: 'Gempa Bumi', longsor: 'Longsor Batu', akarTanah: 'Akar Penjerat', badaiPetir: 'Badai Petir', kilat: 'Sambaran Kilat', angin: 'Angin Puyuh', jerit: 'Jeritan Arwah', sedot: 'Sedot Nyawa', arwah: 'Panggil Arwah', tsunami: 'Tsunami', gelembung: 'Gelembung Penjerat', hujanAir: 'Hujan Penyembuh', injak: 'Injakan Raksasa', ekor: 'Sabetan Ekor', napasEs: 'Napas Es Pembeku', semburApi: 'Semburan Api', duriBumi: 'Duri Bumi' };
+  var JNAMA = { plasma: 'Nafas Plasma', orbAir: 'Bola Samudra', ekorTitan: 'Hantaman Ekor Titan', terkamFenrir: 'Terkaman Fenrir', cakarFenrir: 'Cakar Darah', lolongFenrir: 'Lolong Es Abadi', banting: 'Banting', tembak: 'Tembakan', terjang: 'Terjangan', panggil: 'Panggil Pasukan', hujan: 'Hujan', ledakan: 'Ledakan', garis: 'Semburan', lompat: 'Terkaman Lompat', teleport: 'Menghilang', pancar: 'Letusan', beruntun: 'Tembakan Beruntun', perisai: 'Perisai Kebal', amuk: 'Amuk', pusaran: 'Pusaran Tarik', lambat: 'Gelombang Pelambat', napasApi: 'Napas Api Neraka', raungan: 'Raungan Kejut', retakan: 'Retakan Tanah', esBeku: 'Pembeku Abadi', duriEs: 'Duri Es', salju: 'Badai Salju', batuPanas: 'Lempar Batu Panas', lavaGaris: 'Semburan Lava', letusMagma: 'Letusan Magma', gempa: 'Gempa Bumi', longsor: 'Longsor Batu', akarTanah: 'Akar Penjerat', badaiPetir: 'Badai Petir', kilat: 'Sambaran Kilat', angin: 'Angin Puyuh', jerit: 'Jeritan Arwah', sedot: 'Sedot Nyawa', arwah: 'Panggil Arwah', tsunami: 'Tsunami', gelembung: 'Gelembung Penjerat', hujanAir: 'Hujan Penyembuh', injak: 'Injakan Raksasa', ekor: 'Sabetan Ekor', napasEs: 'Napas Es Pembeku', semburApi: 'Semburan Api', duriBumi: 'Duri Bumi' };
   var JURUS_ANIM = { injak: 1, ekor: 1, napasEs: 1, semburApi: 1, duriBumi: 1 };   // jurus naga dengan animasi sendiri
   var ELEM_JR = { banting: 1, tembak: 1, hujan: 1, ledakan: 1, garis: 1, pancar: 1, beruntun: 1, lambat: 1 };
   var ELEMEN = { hutan: { n: 'Duri', w: 0x7ddf64 }, desa: { n: 'Api', w: 0xffb347 }, gua: { n: 'Batu', w: 0xb388ff }, kastil: { n: 'Baja', w: 0xcbd5e1 }, gurun: { n: 'Meteor', w: 0xffa94d }, rawa: { n: 'Racun', w: 0x9be34a }, salju: { n: 'Es', w: 0xbfefff } };
@@ -6165,7 +7275,7 @@
       default: if (KHAS[aks]) khasBos(e, aks, dmg, TGt, ux, uz);
     }
   }
-  var KHAS = { terkamFenrir: 1, cakarFenrir: 1, lolongFenrir: 1, napasApi: 1, raungan: 1, retakan: 1, esBeku: 1, duriEs: 1, salju: 1, batuPanas: 1, lavaGaris: 1, letusMagma: 1, gempa: 1, longsor: 1, akarTanah: 1, badaiPetir: 1, kilat: 1, angin: 1, jerit: 1, sedot: 1, arwah: 1, tsunami: 1, gelembung: 1, hujanAir: 1 };
+  var KHAS = { plasma: 1, orbAir: 1, ekorTitan: 1, terkamFenrir: 1, cakarFenrir: 1, lolongFenrir: 1, napasApi: 1, raungan: 1, retakan: 1, esBeku: 1, duriEs: 1, salju: 1, batuPanas: 1, lavaGaris: 1, letusMagma: 1, gempa: 1, longsor: 1, akarTanah: 1, badaiPetir: 1, kilat: 1, angin: 1, jerit: 1, sedot: 1, arwah: 1, tsunami: 1, gelembung: 1, hujanAir: 1 };
   // efek khusus pada pemain: beku/akar/gel/kejut = tidak bisa gerak sebentar, bakar = terbakar beberapa detik
   function lukaiLangsung(d) {
     if (P.mati || status !== 'MAIN') return; P.tempurT = 4; d *= 100 / (100 + defTotal()); P.hp -= d; angkaDamage(P.x, 3.2, P.z, '🔥-' + Math.round(d), 'sakit');
@@ -6249,6 +7359,16 @@
     function sebar(n, pusat, jr, r, tg, efek, lambat, w2) { for (var j = 0; j < n; j++) { var a = rng() * 6.283, d = rnd(1, jr); zonaBahaya(pusat.x + Math.cos(a) * d, pusat.z + Math.sin(a) * d, r, tg + j * 0.1, dmg * 0.85, w2 || w, lambat, efek); } }
     function sembuh(p) { e.hp = Math.min(e.hpMax, e.hp + e.hpMax * p); }
     switch (aks) {
+      case 'plasma':   // sinar plasma lurus dari mulut
+        for (i = 0; i < 10; i++) zonaBahaya(e.x + ux * (3 + i * 2.6), e.z + uz * (3 + i * 2.6), 2.8, 0.55 + i * 0.05, dmg * 1.1, w);
+        tunda(0.55, function () { if (e.mati) return; var p = 27, m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.5, p, 8), new THREE.MeshBasicMaterial({ color: 0x7ffcff, transparent: true, opacity: 0.75 })); m.position.set(e.x + ux * p / 2, tinggiDi(e.x, e.z) + 2.2, e.z + uz * p / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(ux, 0, uz)); scene.add(m); getar(60); sfx('hantam'); tunda(0.6, function () { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); }); break;
+      case 'orbAir':   // bola air besar lalu gelombang: yang kena terperangkap
+        var ax = TG.x, az = TG.z, bola = new THREE.Mesh(new THREE.SphereGeometry(1.8, 14, 10), new THREE.MeshBasicMaterial({ color: 0x35c9ff, transparent: true, opacity: 0.7 })); bola.position.set(ax, tinggiDi(ax, az) + 9, az); scene.add(bola);
+        for (i = 1; i <= 7; i++) (function (i) { tunda(i * 0.14, function () { bola.position.y = tinggiDi(ax, az) + 9 - i * 1.2; }); })(i);
+        zonaBahaya(ax, az, 10, 1.1, dmg, w, false, 'gel'); tunda(1.1, function () { scene.remove(bola); bola.geometry.dispose(); bola.material.dispose(); gelombang(ax, az, 10, w); partikel(ax, 1, az, 30, w); }); break;
+      case 'ekorTitan':
+        zonaBahaya(e.x, e.z, 9, 0.8, dmg * 1.2, w, false, 'kejut'); tunda(0.8, function () { if (e.mati) return; getar(80); sfx('hantam'); gelombang(e.x, e.z, 16, w); });
+        for (i = 0; i < 10; i++) zonaBahaya(e.x + Math.cos(i * 0.628) * 13, e.z + Math.sin(i * 0.628) * 13, 3.4, 1.4, dmg, w); break;
       case 'napasApi': for (i = 0; i < 9; i++) zonaBahaya(e.x + ux * (3 + i * 2.6), e.z + uz * (3 + i * 2.6), 2.7, 0.7 + i * 0.1, dmg, w, false, 'bakar'); if (b >= 3) [-0.5, 0.5].forEach(function (sd) { var v = putarU(ux, uz, sd); for (var j = 0; j < 7; j++) zonaBahaya(e.x + v[0] * (3 + j * 2.6), e.z + v[1] * (3 + j * 2.6), 2.4, 0.9 + j * 0.1, dmg, w, false, 'bakar'); }); break;
       case 'terkamFenrir':   // melompat menerkam: jejak bahaya sampai ke pemain, hantaman membekukan di titik tujuan
         for (i = 0; i < 6; i++) zonaBahaya(e.x + ux * (3 + i * 2.6), e.z + uz * (3 + i * 2.6), 2.2, 0.6 + i * 0.08, dmg * 0.7, w);
@@ -6286,8 +7406,18 @@
     if (!e.babak) { e.babak = bb; return; }
     if (bb <= e.babak) return;
     e.babak = bb; e.kantong = null; e.amuk = 3.5; e.antri = [t.khas[bb - 1]];
-    angkaDamage(e.x, e.m.tinggi + 2.8, e.z, '💥 Bar ' + (4 - bb) + ' lagi! ' + JNAMA[t.khas[bb - 1]], 'kritis'); if (tuan()) siar({ t: 'info', x: r1(e.x), y: r1(e.m.tinggi + 2.8), z: r1(e.z), teks: '💥 ' + JNAMA[t.khas[bb - 1]] });
+    angkaDamage(e.x, e.m.tinggi + 2.8, e.z, '💥 Bar ' + Math.max(1, Math.ceil(e.hp / e.hpMax * t.lapis)) + ' lagi! ' + JNAMA[t.khas[bb - 1]], 'kritis'); if (tuan()) siar({ t: 'info', x: r1(e.x), y: r1(e.m.tinggi + 2.8), z: r1(e.z), teks: '💥 ' + JNAMA[t.khas[bb - 1]] });
     gelombang(e.x, e.z, 12, t.elem.w); sfx('naik'); getar(70);
+  }
+  // Lizardman (lincah, berkelompok, bertombak) dan Basilisk (monster biasa yang tebal, bukan bos)
+  function tipeLizard() { var t = jenis({ nama: 'Lizardman', warna: '#377a45', bentuk: 'manusia', hp: 300, serangan: 21, kecepatan: 5.4, ukuran: 1.3, serang: 'dekat' }, false); t.rank = 'B'; t.pola = 'terjang'; t.tebal = 1.7; t.vox = 'lizard'; return t; }
+  function tipeBasilisk() { var i = BOS_BARU.map(function (b) { return b.nama; }).indexOf('Basilisk'), t = jenis({ nama: 'Basilisk', warna: BOS_BARU[i].warna, bentuk: 'ular', hp: 520, serangan: 24, kecepatan: 3.4, ukuran: 2.0, serang: 'dekat' }, false); t.rank = 'B'; t.model = i; t.tebal = 2.6; return t; }
+  function pilihKhusus(bm, x, z) {
+    if (Math.hypot(x, z) < 330) return null;
+    var r = rng(), hidup = function (n) { return musuh.filter(function (q) { return !q.mati && q.t.nama.indexOf(n) >= 0; }).length; };
+    if (r < ({ rawa: 0.22, hutan: 0.07, gurun: 0.07 }[bm] || 0) && hidup('Lizardman') < 4) return tipeLizard();
+    if (r > 1 - ({ rawa: 0.07, gua: 0.08, gurun: 0.07 }[bm] || 0) && hidup('Basilisk') < 1) return tipeBasilisk();
+    return null;
   }
   function pilihTipe(bm, x, z) {
     var daftar;
@@ -6302,11 +7432,13 @@
       a = rng() * 6.283; r = rnd(22, 46); x = pc.x + Math.cos(a) * r; z = pc.z + Math.sin(a) * r;
       if (musuh.every(function (q) { return q.mati || jarak(q.x, q.z, x, z) >= 11; })) break;
     }
-    if (bos) t = bosTahap(); else t = pilihTipe(biomDi(x, z), x, z);
+    if (bos) t = bosTahap(); else t = pilihKhusus(biomDi(x, z), x, z) || pilihTipe(biomDi(x, z), x, z);
     var elit = !bos && (t.elit || (kill >= 2 && rng() < 0.12));
-    if (elit) { t = { nama: 'Elit ' + t.nama, warna: t.warna, hp: t.hp * 2, serangan: t.serangan * 1.3, kecepatan: t.kecepatan * 1.05, ukuran: t.ukuran * 1.3, bentuk: t.bentuk, serang: t.serang, bos: false, elit: true, hias: t.hias, mini: t.mini, model: t.model, rank: t.rank }; }
+    if (elit) { t = { nama: 'Elit ' + t.nama, warna: t.warna, hp: t.hp * 2, serangan: t.serangan * 1.3, kecepatan: t.kecepatan * 1.05, ukuran: t.ukuran * 1.3, bentuk: t.bentuk, serang: t.serang, bos: false, elit: true, hias: t.hias, mini: t.mini, model: t.model, rank: t.rank, tebal: t.tebal, pola: t.pola, vox: t.vox }; }
     var tmp = { x: x, z: z }; luarKota(tmp);
-    return lahirkan(t, tmp.x, tmp.z, bos, elit, null);
+    var u = lahirkan(t, tmp.x, tmp.z, bos, elit, null);
+    if (!bos && t.vox === 'lizard') for (var k = 0; k < 2; k++) { var kw = { x: tmp.x + (k ? 3.5 : -3.5), z: tmp.z + rnd(-3, 3) }; luarKota(kw); lahirkan(tipeLizard(), kw.x, kw.z, false, false, null); }
+    return u;
   }
   function lahirkan(t, x, z, bos, elit, ops) {
     var skala = 1 + (P.lv - 1) * 0.12 + (tahap - 1) * 0.25, lair = !!(ops && ops.lair);
@@ -6314,7 +7446,7 @@
     if (bos && !t.jurus && !t.samar) buatJurus(t, biomDi(x, z));
     var m = buatMonster(t, bos);
     if (elit) mahkota(m); m.akar.position.set(x, 0, z); scene.add(m.akar);
-    var hpAwal = t.hp * hk; if (!bos && !t.bos && !t.samar) hpAwal = Math.max(hpAwal, hpSetara(t));
+    var hpAwal = t.hp * hk; if (!bos && !t.bos && !t.samar) hpAwal = Math.max(hpAwal, hpSetara(t) * (t.tebal || 1));
     var e = { t: t, m: m, x: x, z: z, y: 0, vy: 0, hp: hpAwal, hpMax: hpAwal, tj: 0, tjx: 0, tjz: 0, kenaT: false, keadaan: 'patroli', tujuanX: x, tujuanZ: z, tunggu: rnd(0.2, 2), aba: 0, cd: rnd(0.5, 1.5), kx: 0, kz: 0, mati: 0, hadap: 0, lompatT: rng() * 6, bar: dom('div', 'bar-musuh'), gy: 0, sarang: ops && ops.sarang || null, lair: lair, aksi: null, id: ++idMusuh };
     if (bos && t.jurus) { e.aksi = pilihAksi(e); }
     e.bar.innerHTML = '<span class="nama"></span><div class="isi"><div></div></div>'; e.bar.firstChild.textContent = (elit ? '♛ ' : '') + (t.rank ? '[' + t.rank + '] ' : '') + t.nama + (bos ? ' ★' : ''); if (t.samar) e.cd = 0.8;
@@ -7086,7 +8218,7 @@
   function petakBos(v) { return Math.round(v / PETAK_BOS); }
   // nomor petak melingkar dari kota: petak dekat diisi peringkat rendah, makin jauh makin tinggi
   function jenisPetak(u, v) {
-    if (!urutBos) urutBos = BOS_BARU.map(function (b, j) { return j; }).sort(function (a, b) { return URUT_R.indexOf(rankDari(BOS_BARU[a].nama, true)) - URUT_R.indexOf(rankDari(BOS_BARU[b].nama, true)) || a - b; });
+    if (!urutBos) urutBos = BOS_BARU.map(function (b, j) { return j; }).filter(function (j) { return !BOS_BARU[j].bukanBos && BOS_BARU[j].voxel !== 'leviathan'; }).sort(function (a, b) { return URUT_R.indexOf(rankDari(BOS_BARU[a].nama, true)) - URUT_R.indexOf(rankDari(BOS_BARU[b].nama, true)) || a - b; });
     var k = Math.max(Math.abs(u), Math.abs(v)), pos = v === -k ? u + k : u === k ? 2 * k + v + k : v === k ? 4 * k + k - u : 6 * k + k - v;
     var no = (2 * k - 1) * (2 * k - 1) - 1 + pos, n = urutBos.length, h = n >> 1;
     return no < n ? no : h + (no - n) % (n - h);
@@ -7104,6 +8236,7 @@
     }
     var no = jenisPetak(u, v), i = urutBos[no];
     if (BOS_BARU[i].voxel === 'hidra' && biomDi(x, z) !== 'rawa') i = urutBos[(no + 1) % urutBos.length];   // Hydra hanya di rawa
+    if (biomDi(x, z) === 'rawa' && h % 3 === 0) i = BOS_BARU.map(function (b) { return b.voxel; }).indexOf('leviathan');   // Leviathan menghuni rawa
     return (posBos[kunci] = { x: x, z: z, i: i, kunci: kunci });
   }
   // panggil fn untuk setiap bos yang petaknya berada dalam radius (petak) dari titik x,z
@@ -7119,7 +8252,12 @@
   // ---------- bos tier S ke atas: berkeliling map; yang bersayap terbang ----------
   var RANK_JELAJAH = ['S', 'SS', 'SSS', 'SPESIAL'];
   function bosKeliling(i) { return RANK_JELAJAH.indexOf(rankDari(BOS_BARU[i].nama, true)) >= 0; }
-  function bisaTerbang(t) { var d = t.model != null && BOS_BARU[t.model]; return !!d && RANK_JELAJAH.indexOf(t.rank) >= 0 && (/^(es|api|bumi|raja)$/.test(d.voxel || '') || d.nama === 'Phoenix'); }
+  function bisaTerbang(t) {   // hanya monster bersayap
+    if (t.model != null) { var d = BOS_BARU[t.model]; return !!d && (/^(es|api|bumi|raja|griffin|phoenix)$/.test(d.voxel || '') || d.nama === 'Wyvern' || d.nama === 'Naga Blok'); }
+    if (t.mini != null) return /^(Elit )?(Kelelawar|Gagak|Imp Api)$/.test(t.nama);
+    return t.bentuk === 'naga';
+  }
+  function diLuarTarung(e) { return e.keadaan === 'patroli' || e.keadaan === 'pulang'; }
   function tujuanBaru(p) {   // titik berikutnya: memutari map pada jarak yang kira-kira sama dari kota awal (tingkat kesulitan wilayah tetap)
     var n, x, z, a, r;
     if (p.r0 === undefined) p.r0 = Math.max(200, Math.hypot(p.x, p.z));
@@ -7131,7 +8269,7 @@
     p.tx = x; p.tz = z; p.batas = waktu + 40;
   }
   function aturTerbang(e, naik, dt) {
-    var tuju = naik ? 4 : 0, a = e.alt || 0;
+    var tuju = naik ? (e.t.bos ? 4 : 2.6) : 0, a = e.alt || 0;
     e.alt = a < tuju ? Math.min(tuju, a + 4 * dt) : Math.max(tuju, a - 6 * dt);
     e.m.akar.children[0].position.y = e.alt;
   }
@@ -7388,7 +8526,7 @@
       // animasi
       e.lompatT += dt * (langkahE ? 9 : 3);
       e.m.akar.position.y = 0; animMusuh(e, langkahE, dt); dorongKeluar(e, 0.7 + t.ukuran * 0.4); e.gy = tinggiDi(e.x, e.z); e.m.akar.position.y += e.gy;
-      if (bisaTerbang(t)) aturTerbang(e, e.keadaan === 'patroli' && langkahE, dt);
+      if (bisaTerbang(t)) aturTerbang(e, e.keadaan === 'pulang' || (e.keadaan === 'patroli' && !(e.jelajah && (waktu + e.id * 3) % 18 > 14)), dt);
       luarKota(e); e.m.akar.position.x = e.x; e.m.akar.position.z = e.z; e.m.akar.rotation.y = e.hadap + Math.PI; terapkanKilat(e.m, dt);
     }
     if (!tamu()) jelajahJauh(dt);
@@ -7811,9 +8949,9 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     function isi(judul, nama) { var l = nama.filter(function (n) { if (!n || Object.prototype.hasOwnProperty.call(ada, n)) return false; ada[n] = 1; return true; }); if (l.length) kelompok.push({ judul: judul, nama: l }); }
     function ambil(t) { return t.nama; }
     var bioma = { hutan: 'Hutan', desa: 'Desa', gua: 'Gua', kastil: 'Kastil', gurun: 'Gurun', salju: 'Salju', rawa: 'Rawa' };
-    isi('Bos Dunia', BOS_BARU.map(ambil));
+    isi('Bos Dunia', BOS_BARU.filter(function (b) { return !b.bukanBos; }).map(ambil));
     isi('Bos Samaran', SAMAR.map(function (d, i) { return tipeSamar(i).nama; }));
-    isi('Monster Umum', TIPE.map(ambil).concat(MINI_T.filter(function (t) { return t.nama !== 'Ular Hijau'; }).map(ambil)));
+    isi('Monster Umum', ['Lizardman', 'Basilisk'].concat(TIPE.map(ambil)).concat(MINI_T.filter(function (t) { return t.nama !== 'Ular Hijau'; }).map(ambil)));
     Object.keys(FAUNA_DATA).forEach(function (bm) { isi('Monster ' + (bioma[bm] || bm), FAUNA_DATA[bm].m.map(function (a) { return a[0]; })); isi('Bos ' + (bioma[bm] || bm), FAUNA_DATA[bm].b.map(function (a) { return a[0]; })); });
     isi('Anak Buah Bos', BOS_BARU.map(function (b) { return b.anak && b.anak[0]; }));
     isi('Lainnya (misi dan lain-lain)', Object.keys(P.buku || {}));
@@ -7823,6 +8961,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   var fotoCache = {}, fotoMesin = null;
   function tipeBuku(n) {
     var i, bm, l;
+    if (n === 'Lizardman') return tipeLizard(); if (n === 'Basilisk') return tipeBasilisk();
     for (i = 0; i < BOS_BARU.length; i++) if (BOS_BARU[i].nama === n) return tipeBos(i, 100, 10);
     for (i = 0; i < SAMAR.length; i++) if (tipeSamar(i).nama === n) return tipeSamar(i);
     l = TIPE.concat(MINI_T); for (i = 0; i < l.length; i++) if (l[i].nama === n) return l[i];
@@ -8554,7 +9693,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     if (waktu - e.terakhir > 4) { scene.remove(e.m.akar); e.bar.remove(); var ix = musuh.indexOf(e); if (ix >= 0) musuh.splice(ix, 1); delete mabar.hantu[e.id]; return; }
     var k = Math.min(1, dt * 10), ox = e.x, oz = e.z; e.x += (e.tx - e.x) * k; e.z += (e.tz - e.z) * k;
     var gerak = Math.hypot(e.x - ox, e.z - oz) / Math.max(dt, 0.001) > 0.6, sel = ((e.th - e.hadap + Math.PI * 3) % (Math.PI * 2)) - Math.PI; e.hadap += sel * Math.min(1, dt * 10);
-    e.lompatT += dt * (gerak ? 9 : 3); e.m.akar.position.y = 0; animMusuh(e, gerak, dt); e.gy = tinggiDi(e.x, e.z); if (bisaTerbang(e.t)) aturTerbang(e, gerak && jarak(e.x, e.z, P.x, P.z) > 15, dt); e.m.akar.position.set(e.x, e.m.akar.position.y + e.gy, e.z); e.m.akar.rotation.y = e.hadap + Math.PI; terapkanKilat(e.m, dt);
+    e.lompatT += dt * (gerak ? 9 : 3); e.m.akar.position.y = 0; animMusuh(e, gerak, dt); e.gy = tinggiDi(e.x, e.z); if (bisaTerbang(e.t)) aturTerbang(e, jarak(e.x, e.z, P.x, P.z) > 13, dt); e.m.akar.position.set(e.x, e.m.akar.position.y + e.gy, e.z); e.m.akar.rotation.y = e.hadap + Math.PI; terapkanKilat(e.m, dt);
     if ((e.fl & 1) && ((waktu * 4) | 0) % 2) kilat(e.m, 0x60a5fa); if ((e.fl & 2) && ((waktu * 4) | 0) % 2) kilat(e.m, 0xff4d4d); e.m.akar.visible = !(e.fl & 4);
   }
   function hantuKena(e, dmg, dorong, kr) {
