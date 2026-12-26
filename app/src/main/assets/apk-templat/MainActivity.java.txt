@@ -22,6 +22,8 @@ public class MainActivity extends Activity {
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     String html = baca("game.html");
     if (html == null) { finish(); return; }
+    // DNS operator yang memblokir server mabar dilewati, sama seperti di aplikasi asisten
+    try { NikoJaringan.mulai(getApplication()); } catch (Throwable ignored) { }
     web = new WebView(this);
     web.setBackgroundColor(Color.BLACK);
     WebSettings s = web.getSettings();
