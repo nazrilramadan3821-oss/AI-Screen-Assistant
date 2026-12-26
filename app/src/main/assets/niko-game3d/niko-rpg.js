@@ -3236,7 +3236,7 @@
     if (danauBenih === dunSeed) return DANAU;
     danauBenih = dunSeed; DANAU = null;
     var rr, k, a, x, z, h, i, j;
-    for (rr = 210; rr <= 2400 && !DANAU; rr += 70) for (k = 0; k < 24; k++) {
+    for (rr = 1500; rr <= 4000 && !DANAU; rr += 70) for (k = 0; k < 24; k++) {
       a = (k + (dunSeed % 24)) / 24 * 6.283; x = Math.round(Math.cos(a) * rr); z = Math.round(Math.sin(a) * rr);
       h = lahanDatar(x, z, R_DANAU); if (h === null || diJalan(x, z, R_DANAU + 8)) continue;
       var wx = wilDari(chunkDari(x)), wz = wilDari(chunkDari(z)), bentrok = false;
