@@ -8631,7 +8631,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (dash) { L.tl = 0.3; L.tr = 1.3; L.sl = -0.9; L.sr = -0.9; }
     else if (P.terjun) { L.tl = 0.7; L.tr = 0.7; L.sl = -0.2; L.sr = -0.2; }
     else if (air) { L.tl = P.vy > 0 ? 1.2 : 0.35; L.tr = P.vy > 0 ? 0.6 : 0.7; L.sl = -0.7; L.sr = -0.7; }
-    if (tunggang) { L.kk = L.kn = -1.45; L.tl = L.tr = 1.45; L.lkx = L.rkx = -0.7; L.lkz = -0.15; L.rkz = 0.15; L.bx = 0.1; L.by = L.bz = 0; L.bpy = 0; L.sl = L.sr = -0.9; }
+    var buka = 0;
+    if (tunggang) { buka = 0.62; L.kk = L.kn = gerak ? -0.6 : -0.95; L.tl = L.tr = gerak ? 1.6 : 1.35;   // duduk mengangkang, betis ke belakang (lebih jauh saat melaju)
+      L.lkx = L.rkx = -0.7; L.lkz = -0.15; L.rkz = 0.15; L.bx = 0.1; L.by = L.bz = 0; L.bpy = 0; L.sl = L.sr = -0.9; }
     var F = L, kf, A = null, bl = 0;
     if (P.ayun > 0 && !P.terjun) {
       var u = 1 - P.ayun / (P.ayunDur || 0.28); bl = Math.min(1, (1 - u) / 0.22);
@@ -8646,7 +8648,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     }
     var q = P.pose || (P.pose = {}), r = Math.min(1, dt * 18);
     for (kf in F) { if (kf === 'by') q.by = F.by; else q[kf] = (q[kf] === undefined ? F[kf] : q[kf] + (F[kf] - q[kf]) * r); }
-    M.kk.rotation.x = q.kk; M.kn.rotation.x = q.kn; M.lk.rotation.x = q.lkx; M.lk.rotation.z = q.lkz; M.rk.rotation.x = q.rkx; M.rk.rotation.z = q.rkz;
+    M.kk.rotation.x = q.kk; M.kn.rotation.x = q.kn; M.kk.rotation.z = -buka; M.kn.rotation.z = buka; M.kk.position.x = tunggang ? -tunggang.pinggul : -0.2; M.kn.position.x = tunggang ? tunggang.pinggul : 0.2; M.lk.rotation.x = q.lkx; M.lk.rotation.z = q.lkz; M.rk.rotation.x = q.rkx; M.rk.rotation.z = q.rkz;
     M.badan.rotation.x = q.bx; M.badan.rotation.y = q.by; M.badan.rotation.z = q.bz; M.badan.position.y = q.bpy;
     if (M.sikuL) { M.sikuL.rotation.x = q.sl; M.sikuR.rotation.x = q.sr; M.lututL.rotation.x = q.tl; M.lututR.rotation.x = q.tr;
       if (!air && !dash) {   // lutut ditekuk: pinggul ikut turun agar telapak tetap di tanah
@@ -9973,7 +9975,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (P.efekT > 0) { P.efekT -= dt; if (P.efekT <= 0) { var hx = -Math.sin(P.hadap), hz = -Math.cos(P.hadap); tebasan(P.x + hx * 1.6, 1.4, P.z + hz * 1.6, P.hadap, P.efekCombo); if (P.kilau) partikel(P.x + hx * 2.2, 1.4, P.z + hz * 2.2, 6, P.kilau); } }
     }
     P.lx = P.x; P.lz = P.z; P.m.akar.position.set(P.x, (P.gy || 0) + P.y, P.z); P.m.akar.rotation.y = P.hadap + Math.PI; terapkanKilat(P.m, dt);
-    perbaruiNaga(dt); if (tunggang) P.m.akar.position.y += DUDUK;
+    perbaruiNaga(dt); if (tunggang) P.m.akar.position.y += tunggang.duduk + Math.sin(tunggang.t * 3.4) * 0.15;
     // NPC
     npcObj.m.akar.rotation.y = Math.atan2(P.x - npcObj.x, P.z - npcObj.z); npcObj.m.rk.rotation.x = Math.sin(waktu * 2) * 0.1;
     tampil('btn-bicara', !!terdekatBicara()); tombolKeluarDg(); healCd = Math.max(0, healCd - dt); pulangCd = Math.max(0, pulangCd - dt); perbaruiWarga(dt); perbaruiPapan(dt);
@@ -10329,7 +10331,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   }
 
   // ---------- telur naga & naga tunggangan ----------
-  var TELUR_BUTUH = 100, TUNGGU_S = 30 * 60000, TUNGGU_SS = 60 * 60000, NAGA_MAKS = 12, TINGGI_TERBANG = 11, DUDUK = 1.4;
+  var TELUR_BUTUH = 100, TUNGGU_S = 30 * 60000, TUNGGU_SS = 60 * 60000, NAGA_MAKS = 12, TINGGI_TERBANG = 11;
   var NAGA_TG = {
     es: { nama: 'Naga Es', warna: '#6fc3ea', uk: 3.6, kuat: 1.6, napas: [0xffffff, 0xbfefff, 0x7dd3fc] },
     api: { nama: 'Naga Api', warna: '#ff5a14', uk: 3.6, kuat: 1.6, napas: [0xffe066, 0xff8c1a, 0xff3b1a] },
@@ -10388,7 +10390,18 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     var alasan = laranganNaik(); if (alasan) { angkaDamage(P.x, 3, P.z, alasan, 'sakit'); return; }
     var model = buatBosVox(x.j, NAGA_TG[x.j].uk); scene.add(model.akar);
     tunggang = { j: x.j, m: model, cd: 0, sembur: 0, t: 0, bayangY: model.akar.children[1] ? model.akar.children[1].position.y : 0 };
+    ukurPelana(tunggang);
     P.tahan = false; P.terjun = false; P.tanah = false; P.vy = 0; sfx('naik'); partikel(P.x, 1.5, P.z, 20, warnaHex(NAGA_TG[x.j].warna)); tombolNaga();
+  }
+  // tinggi punggung dan lebar badan naga di tempat duduk, diukur dari voxelnya (sayap di samping tidak dihitung)
+  function ukurPelana(g) {
+    var a = g.m.akar, mt = new THREE.Matrix4(), v = new THREE.Vector3(), titik = [], atas = 0, lebar = 0;
+    a.position.set(0, 0, 0); a.rotation.y = 0; a.updateMatrixWorld(true);
+    a.traverse(function (o) { if (!o.isInstancedMesh) return; for (var i = 0; i < o.count; i++) { o.getMatrixAt(i, mt); v.setFromMatrixPosition(mt).applyMatrix4(o.matrixWorld); if (Math.abs(v.z) < 0.35 && Math.abs(v.x) < 1.3) titik.push([Math.abs(v.x), v.y]); } });
+    titik.forEach(function (t) { if (t[0] < 0.3 && t[1] > atas) atas = t[1]; });
+    titik.forEach(function (t) { if (t[1] < atas - 0.25 && t[1] > atas - 0.9 && t[0] > lebar) lebar = t[0]; });
+    g.pinggul = Math.max(0.32, Math.min(0.68, lebar + 0.05));   // pinggul dibuka selebar badan naga
+    g.duduk = (atas || 2.3) + 0.14 - 0.9 * (P.m.badan.parent ? P.m.badan.parent.scale.y : 1);
   }
   function turunNaga(alasan) {
     if (!tunggang) return;
