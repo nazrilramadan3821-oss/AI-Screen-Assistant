@@ -6140,15 +6140,15 @@
     } catch (e) { }
   }
   // suara buatan sendiri (tanpa file): nada meluncur dan desis yang disaring
-  var bisingBuf = null, sfxLalu = {};
+  var bisingBuf = null, sfxLalu = {}, tujuan = null;
   function nada(t, jenis, dari, ke, lama, keras) {
     var o = ac.createOscillator(), g = ac.createGain(); o.type = jenis; o.frequency.setValueAtTime(dari, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, ke), t + lama);
-    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(keras, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + lama); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + lama + 0.02);
+    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(keras, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + lama); o.connect(g); g.connect(tujuan || ac.destination); o.start(t); o.stop(t + lama + 0.02);
   }
   function desis(t, saring, dari, ke, lama, keras) {
     if (!bisingBuf) { bisingBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); var d = bisingBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     var s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = bisingBuf; s.loop = true; f.type = saring; f.frequency.setValueAtTime(dari, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, ke), t + lama);
-    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(keras, t + Math.min(0.04, lama / 3)); g.gain.exponentialRampToValueAtTime(0.001, t + lama); s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t); s.stop(t + lama + 0.02);
+    g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(keras, t + Math.min(0.04, lama / 3)); g.gain.exponentialRampToValueAtTime(0.001, t + lama); s.connect(f); f.connect(g); g.connect(tujuan || ac.destination); s.start(t); s.stop(t + lama + 0.02);
   }
   var RAGAM = {
     pedang: function (t) { desis(t, 'bandpass', 3000, 700, 0.16, 0.25); nada(t, 'triangle', 1400, 500, 0.1, 0.04); },
@@ -6169,6 +6169,97 @@
     hujan: function (t) { for (var i = 0; i < 4; i++) desis(t + i * 0.06, 'bandpass', 4000, 1500, 0.1, 0.14); },
     langkah: function (t) { desis(t, 'lowpass', 500, 120, 0.07, 0.09); }
   };
+
+  // ---------- suara monster & musik latar (buatan sendiri, tanpa file kecuali naga) ----------
+  function siapAc() { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) { } return ac; }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { window.addEventListener(ev, siapAc, { passive: true }); });
+  var SUARA_NAGA = ['suara/naga-es.mp3', 'suara/naga-2.mp3'], nagaMain = null;
+  function adaNaga(e) { return e.t.bentuk === 'naga' || /Naga|Wyvern|Hydra/.test(e.t.nama || ''); }
+  function suaraNaga(e, vol, paksa) {
+    try {
+      if (nagaMain && !nagaMain.ended && !nagaMain.paused) { if (!paksa) return; nagaMain.pause(); }
+      var es = /Es|Salju|Beku/.test(e.t.nama || ''), a = new Audio(SUARA_NAGA[es ? (Math.random() < 0.75 ? 0 : 1) : (Math.random() < 0.5 ? 0 : 1)]);
+      a.volume = Math.max(0.05, Math.min(1, vol)); nagaMain = a; var p = a.play(); if (p && p.catch) p.catch(function () { });
+    } catch (x) { }
+  }
+  var SUARA_BENTUK = {
+    slime: function (t) { nada(t, 'sine', 200, 420, 0.18, 0.2); nada(t + 0.12, 'sine', 380, 160, 0.16, 0.14); },
+    serigala: function (t) { nada(t, 'sawtooth', 240, 130, 0.35, 0.12); desis(t, 'bandpass', 700, 300, 0.35, 0.12); },
+    kelelawar: function (t) { nada(t, 'square', 3200, 5200, 0.1, 0.05); nada(t + 0.1, 'square', 4800, 2600, 0.12, 0.05); },
+    laba: function (t) { desis(t, 'highpass', 4500, 6500, 0.25, 0.14); nada(t, 'square', 900, 700, 0.05, 0.05); nada(t + 0.08, 'square', 900, 700, 0.05, 0.05); },
+    golem: function (t) { nada(t, 'sine', 90, 38, 0.6, 0.3); desis(t, 'lowpass', 500, 80, 0.55, 0.28); },
+    hantu: function (t) { nada(t, 'sine', 500, 900, 0.7, 0.1); nada(t, 'sine', 507, 905, 0.7, 0.1); desis(t, 'bandpass', 1400, 600, 0.6, 0.05); },
+    ular: function (t) { desis(t, 'highpass', 5000, 3000, 0.6, 0.2); },
+    jamur: function (t) { nada(t, 'triangle', 160, 360, 0.12, 0.18); desis(t + 0.05, 'bandpass', 1200, 500, 0.12, 0.1); },
+    manusia: function (t) { nada(t, 'sawtooth', 180, 110, 0.22, 0.12); desis(t, 'bandpass', 900, 500, 0.18, 0.1); },
+    naga: function (t) { nada(t, 'sawtooth', 120, 50, 0.9, 0.2); desis(t, 'lowpass', 900, 100, 0.9, 0.22); }
+  };
+  var suaraMsT = 0, suaraTipe = {};
+  function bunyiMonster(e, jenis) {
+    if (!sfxNyala || !siapAc()) return;
+    var d = Math.hypot(e.x - P.x, e.z - P.z); if (d > 38) return;
+    var v = Math.max(0.08, 1 - d / 38); if (e.t.bos) v = Math.min(1, v * 1.4);
+    var n = adaNaga(e), b = n ? 'naga' : (SUARA_BENTUK[e.t.bentuk] ? e.t.bentuk : 'manusia');
+    var now = ac.currentTime; if (now - suaraMsT < 0.1) return; var kunci = b + jenis; if (suaraTipe[kunci] && now - suaraTipe[kunci] < (jenis === 'ambien' ? 3 : 0.35)) return;
+    suaraMsT = now; suaraTipe[kunci] = now;
+    if (n && jenis !== 'sakit') { suaraNaga(e, v, jenis === 'mati'); return; }
+    var kenceng = jenis === 'ambien' ? 0.45 : jenis === 'sakit' ? 0.6 : 1, tuning = e.t.bos ? 0.75 : 1;
+    var g = ac.createGain(); g.gain.value = v * kenceng; g.connect(ac.destination); tujuan = g;
+    try {
+      if (jenis === 'mati') { SUARA_BENTUK[b](now); nada(now + 0.05, 'sawtooth', 220 * tuning, 40, 0.5, 0.1); }
+      else if (jenis === 'sakit') nada(now, 'square', 360 * tuning, 180 * tuning, 0.1, 0.12);
+      else { SUARA_BENTUK[b](now); if (e.t.bos) nada(now, 'sawtooth', 90, 45, 0.7, 0.18); }
+    } catch (x) { } tujuan = null;
+  }
+  function suaraMusuhPerBingkai(dt) {
+    for (var i = 0; i < musuh.length; i++) {
+      var e = musuh[i]; if (e.mati && e._kd === 'mati') continue;
+      var kd = e.keadaan;
+      if (kd !== e._kd) {
+        if (kd === 'bidik' || kd === 'terjang') bunyiMonster(e, 'serang');
+        else if (kd === 'mati') bunyiMonster(e, 'mati');
+        e._kd = kd;
+      }
+      if (!e.mati) { e._sn = (e._sn == null ? Math.random() * 8 : e._sn) - dt; if (e._sn <= 0) { e._sn = 7 + Math.random() * 9; if (Math.hypot(e.x - P.x, e.z - P.z) < 24) bunyiMonster(e, 'ambien'); } }
+    }
+  }
+  // musik latar: dibuat langsung oleh kode, suasananya mengikuti keadaan (siang, malam, gua, bos)
+  var musikNyala = true; try { musikNyala = localStorage.getItem('niko-rpg-musik') !== '0'; } catch (e) { }
+  var musMaster = null, musT = 0, musLangkah = 0, musNada = 2;
+  var MUSIK = {
+    siang: { skala: [0, 2, 4, 7, 9], akor: [0, 5, 7, 5], langkah: 0.34, ml: 0.55, jenisM: 'triangle' },
+    malam: { skala: [0, 3, 5, 7, 10], akor: [0, -4, -2, -5], langkah: 0.5, ml: 0.3, jenisM: 'sine' },
+    gua: { skala: [0, 1, 5, 7, 8], akor: [0, 0, -2, 1], langkah: 0.6, ml: 0.22, jenisM: 'sine' },
+    bos: { skala: [0, 3, 5, 6, 7, 10], akor: [0, 0, -2, 1], langkah: 0.2, ml: 0.6, jenisM: 'sawtooth' }
+  };
+  function suasanaMusik() { if (bosDihadapi()) return 'bos'; if (dg && !dg.guild) return 'gua'; return malamKah() ? 'malam' : 'siang'; }
+  function jadwalMusik(t, k, M) {
+    var lb = k % 8, bar = Math.floor(k / 8), akar = 55 * Math.pow(2, 3 + M.akor[bar % M.akor.length] / 12);
+    var f = function (st) { return akar * Math.pow(2, st / 12); };
+    if (lb === 0) {
+      var bl = M.langkah * 8;
+      [0, M.skala[2], 7].forEach(function (st, i) { var o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = f(st); o.detune.value = (i - 1) * 4;
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.03, t + bl * 0.3); g.gain.linearRampToValueAtTime(0.0001, t + bl * 0.98); o.connect(g); g.connect(tujuan); o.start(t); o.stop(t + bl); });
+    }
+    if (lb === 0 || lb === 4) nada(t, 'sine', f(-12), f(-12) * 0.98, M.langkah * 3.2, 0.09);
+    if (M === MUSIK.bos) { if (lb % 2 === 0) nada(t, 'sine', 130, 42, 0.18, 0.2); else desis(t, 'highpass', 7000, 8000, 0.05, 0.05); }
+    else if (M === MUSIK.gua && lb === 3) desis(t, 'lowpass', 600, 200, M.langkah * 4, 0.04);
+    if (Math.random() < M.ml) {
+      musNada = Math.max(0, Math.min(M.skala.length * 2 - 1, musNada + Math.floor(Math.random() * 5) - 2));
+      var oct = musNada >= M.skala.length ? 12 : 0, st2 = M.skala[musNada % M.skala.length] + oct + 12;
+      nada(t, M.jenisM, f(st2), f(st2) * 0.995, M.langkah * (M === MUSIK.bos ? 1.6 : 2.6), M === MUSIK.bos ? 0.03 : 0.05);
+    }
+  }
+  setInterval(function () {
+    if (!musikNyala || !sfxNyala || status !== 'MAIN' || !ac || ac.state !== 'running' || document.hidden) { musT = 0; return; }
+    try {
+      if (!musMaster) { musMaster = ac.createGain(); musMaster.gain.value = 0.55; musMaster.connect(ac.destination); }
+      if (!musT || musT < ac.currentTime - 0.3) musT = ac.currentTime + 0.05;
+      var M = MUSIK[suasanaMusik()] || MUSIK.siang;
+      tujuan = musMaster;
+      while (musT < ac.currentTime + 0.5) { jadwalMusik(musT, musLangkah++, M); musT += M.langkah; }
+    } catch (e) { } tujuan = null;
+  }, 150);
   function getar(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { } }
 
   // ---------- HUD ----------
@@ -6740,7 +6831,7 @@
     if (e.mati) return; P.tempurT = 4; var kr = Math.random() * 100 < S.krit + bonusKrit(); if (kr) dmg *= critKali(); if (e.perisai > 0) dmg *= 0.25; dmg = Math.round(dmg * rnd(0.9, 1.1)); if (e.hantu) return hantuKena(e, dmg, dorong, kr); e.hp -= dmg; kilat(e.m, 0xffffff);
     if (S.hisap > 0 && !P.mati) P.hp = Math.min(P.hpMax, P.hp + Math.max(1, Math.round(dmg * S.hisap / 100)));
     var dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1; var ks = e.t.samar ? 0 : e.t.bos ? 0.25 : 1; e.kx = dx / d * dorong * ks; e.kz = dz / d * dorong * ks; if (e.keadaan !== 'mati' && e.keadaan !== 'bidik' && e.keadaan !== 'terjang') e.keadaan = 'kejar';
-    angkaDamage(e.x, e.m.tinggi + 0.6, e.z, '' + dmg + (kr ? '!' : ''), (kr || dmg > P.dmg * 1.3) ? 'kritis' : ''); sfx('kena'); partikel(e.x, 1.2, e.z, 4, e.t.elit ? 0xffd166 : warnaHex(e.t.warna));
+    angkaDamage(e.x, e.m.tinggi + 0.6, e.z, '' + dmg + (kr ? '!' : ''), (kr || dmg > P.dmg * 1.3) ? 'kritis' : ''); sfx('kena'); bunyiMonster(e, 'sakit'); partikel(e.x, 1.2, e.z, 4, e.t.elit ? 0xffd166 : warnaHex(e.t.warna));
     if (e.hp <= 0) matiMusuh(e);
   }
   function matiMusuh(e) {
@@ -6949,7 +7040,7 @@
 
   // ---------- pembaruan ----------
   function perbarui(dt) {
-    waktu += dt;
+    waktu += dt; suaraMusuhPerBingkai(dt);
     // pemain
     if (P.mati) { P.mati += dt; P.m.akar.rotation.x = Math.min(1.4, P.mati * 2.2); }
     else {
@@ -7463,6 +7554,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       var at = el('button', 'btn', '✥ ATUR POSISI & UKURAN TOMBOL'); at.id = 'btn-atur'; at.style.cssText = 'flex-shrink:0;padding:9px 16px;font-size:13px'; at.onclick = aturTata; lay.appendChild(at);
       judul('Suara');
       baris('Efek suara', YATIDAK, sfxNyala ? 'ya' : 'tidak', function (k) { sfxNyala = k === 'ya'; $('btn-suara').textContent = sfxNyala ? '🔊' : '🔇'; });
+      baris('Musik latar', YATIDAK, musikNyala ? 'ya' : 'tidak', function (k) { musikNyala = k === 'ya'; try { localStorage.setItem('niko-rpg-musik', musikNyala ? '1' : '0'); } catch (e) { } });
       var t = el('button', 'btn', '← KEMBALI'); t.style.flexShrink = '0'; t.onclick = function () { lay.classList.add('sembunyi'); }; lay.appendChild(t);
       lay.scrollTop = gulir;
     }
@@ -8117,7 +8209,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   }
   function hantuKena(e, dmg, dorong, kr) {
     kilat(e.m, 0xffffff); if (S.hisap > 0 && !P.mati) P.hp = Math.min(P.hpMax, P.hp + Math.max(1, Math.round(dmg * S.hisap / 100)));
-    angkaDamage(e.x, e.m.tinggi + 0.6, e.z, '' + dmg + (kr ? '!' : ''), kr ? 'kritis' : ''); sfx('kena'); partikel(e.x, 1.2, e.z, 4, warnaHex(e.t.warna));
+    angkaDamage(e.x, e.m.tinggi + 0.6, e.z, '' + dmg + (kr ? '!' : ''), kr ? 'kritis' : ''); sfx('kena'); bunyiMonster(e, 'sakit'); partikel(e.x, 1.2, e.z, 4, warnaHex(e.t.warna));
     kirimKe(mabar.hostId, { t: 'hit', id: e.id, d: dmg, r: dorong, x: r1(P.x), z: r1(P.z) });
   }
   function lukaiJauh(e, dmg, dorong, ax, az) {
