@@ -1,0 +1,25 @@
+name: Uji APK ekspor
+on:
+  push:
+    branches: [apk-ekspor-dns]
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Rakit proyek dari templat lalu build
+        run: |
+          T=app/src/main/assets/apk-templat; P=$RUNNER_TEMP/p
+          mkdir -p $P/app/src/main/java/niko/game $P/app/src/main/assets $P/app/src/main/res/drawable-nodpi
+          for f in settings.gradle build.gradle gradle.properties; do cp $T/$f.txt $P/$f; done
+          sed 's/@@PAKET@@/niko.guji/; s/@@VERSI@@/1/' $T/app_build.gradle.txt > $P/app/build.gradle
+          sed 's/@@JUDUL@@/Uji/; s/@@ARAH@@/sensorLandscape/' $T/AndroidManifest.xml.txt > $P/app/src/main/AndroidManifest.xml
+          for f in MainActivity NikoJaringan NikoProxy NikoDns; do cp $T/$f.java.txt $P/app/src/main/java/niko/game/$f.java; done
+          echo '<p>uji</p>' > $P/app/src/main/assets/game.html
+          printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' | base64 -d > $P/app/src/main/res/drawable-nodpi/ic_launcher.png
+          keytool -genkeypair -keystore $P/app/kunci.jks -storetype PKCS12 -storepass niko-game -keypass niko-game -alias niko -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Uji"
+          cd $P && gradle assembleDebug --stacktrace

@@ -124,6 +124,8 @@ final class ApkGame {
     taruh(c, repo, "app/build.gradle", templat(c, "app_build.gradle").replace("@@PAKET@@", paket).replace("@@VERSI@@", String.valueOf(System.currentTimeMillis() / 60000)).getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "app/src/main/AndroidManifest.xml", templat(c, "AndroidManifest.xml").replace("@@JUDUL@@", xml(label)).replace("@@ARAH@@", game3d(html) ? "sensorLandscape" : "unspecified").getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "app/src/main/java/niko/game/MainActivity.java", templat(c, "MainActivity.java").getBytes(StandardCharsets.UTF_8), pesan);
+    for (String kelas : new String[]{"NikoJaringan.java", "NikoProxy.java", "NikoDns.java"})
+      taruh(c, repo, "app/src/main/java/niko/game/" + kelas, templat(c, kelas).getBytes(StandardCharsets.UTF_8), pesan);
     k.tahap("Mengunggah logo dan game...", "", false, false, 30);
     taruh(c, repo, "app/src/main/res/drawable-nodpi/ic_launcher.png", ikonPng(logo, label), pesan);
     taruh(c, repo, "app/src/main/assets/game.html", html.getBytes(StandardCharsets.UTF_8), pesan);
