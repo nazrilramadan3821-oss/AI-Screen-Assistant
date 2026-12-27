@@ -2882,6 +2882,7 @@
     es: { s: [0x6fc3ea, 0x4a9fd0, 0x9bdcf7, 0x3a86b8], perut: [0xeef9ff, 0xd5eefa], sayap: [0xbfe9ff, 0x9fd8f5], tulang: 0x2d6a92, tanduk: 0xe8fbff, mata: 0x1747ff, gigi: 0xffffff, cakar: 0xdff6ff },
     bumi: { s: [0x6b5530, 0x54421f, 0x80683a, 0x46591f], perut: [0xb9a46a, 0x9c884f], sayap: [0x5f7a2a, 0x4a621f], tulang: 0x33240f, tanduk: 0xcbbd8a, mata: 0x7dff5a, gigi: 0xe8dcb0, cakar: 0x2a1f10 },
     wyvern: { s: [0x2f6f4f, 0x245a3f, 0x3f8f5f, 0x1c4630], perut: [0xc9d88a, 0xa9bc6a], sayap: [0x4a3a5a, 0x352a44], tulang: 0x1a2a1f, tanduk: 0xd8d0a8, mata: 0xffd23f, gigi: 0xf0e6d0, cakar: 0x0f1a12 },
+    muda: { s: [0xc2562f, 0xa84524, 0xd46a3c, 0x8c3a1e], perut: [0xf0cf8a, 0xd8b26c], sayap: [0xe08a3a, 0xc06c28], tulang: 0x4a2412, tanduk: 0xf0e0b0, mata: 0xffe66a, gigi: 0xfff3d0, cakar: 0x2a140a },
     hampa: { s: [0x3a1a5a, 0x2a1048, 0x4a2478, 0x1c0a30], perut: [0x8a4aff, 0x6d32d8], sayap: [0x5a2a9a, 0x3f1a70], tulang: 0x12061f, tanduk: 0xc9a8ff, mata: 0xff3bd0, gigi: 0xeadcff, cakar: 0x0c0416 }
   };
   var DIAM_VOX = { fase: 0, jalan: 0, ancang: 0, pukul: 0 };
@@ -3000,6 +3001,42 @@
       kepala.rotation.y = Math.sin(t * 0.82) * 0.15; kepala.rotation.x = -0.45 * st.ancang + 0.55 * st.pukul;
       sayap.forEach(function (w) { w.bahu.rotation.z = w.s * (0.15 + Math.sin(t * 1.6) * 0.45 + 0.45 * st.ancang - 0.5 * st.pukul); w.siku.rotation.z = -w.s * (0.25 + Math.sin(t * 1.6 - 0.6) * 0.35); });
       ekor.forEach(function (g, i) { g.rotation.y = Math.sin(t * 1.15 - i * 0.55) * 0.22; });
+      langkahVox(kaki, t, st);
+    }
+    return { akar: akar, gerak: gerak };
+  }
+  // ---------- tunggangan dari monster biasa: kelelawar dan serigala ----------
+  function voxKelelawar() {
+    var P_ = { s: [0x4b3a6a, 0x3a2c55, 0x5c4a80, 0x2e2244], perut: [0x8a78a8, 0x756490] }, warnaF = sisik(P_), akar = new THREE.Group(), tubuh = kelompok(akar, 0, 0, 0), x, y, s;
+    tubuh.add(buatVox(geserV(tabung('z', 12, 3, 3, warnaF), -6)));
+    var ekor = rantai(tubuh, 3, 3, 0, -6, 1.8, 0.45, warnaF, true);
+    var kepala = kelompok(akar, 0, 1.5, 6), v = tengkorak({ len: 6, lebar: 3, tinggi: 3, moncong: 0.5, warna: warnaF, mata: 0xff3b2f, gigi: 0xf5ead6 });
+    for (s = -1; s <= 1; s += 2) for (y = 0; y < 5; y++) for (x = 0; x < 3 - Math.floor(y / 2); x++) v.push({ x: s * (1 + x), y: 3 + y, z: 1, c: x ? 0x3a2c55 : 0xc98aa8 });
+    kepala.add(buatVox(v));
+    var kaki = [[1, 2, 3], [-1, 2, 3], [1, 2.2, -3], [-1, 2.2, -3]].map(function (k) { return kakiVox(akar, k[0], k[1], -2, k[2], 1.1, 0.8, 3, warnaF, 0x15100c); });
+    var kulit = function (a, b, c) { return acakVox(a, b, c) < 0.5 ? 0x6b4a8a : 0x55386f; };
+    var sayap = [1, -1].map(function (k) { return sayapVox(akar, k, 9, 11, 9, 10, 2.5, 1.5, 0, kulit, 0x241a36, 0x15100c); });
+    function gerak(t, st) {
+      st = st || DIAM_VOX;
+      kepala.rotation.y = Math.sin(t * 0.9) * 0.12; kepala.rotation.x = -0.3 * st.ancang + 0.4 * st.pukul;
+      sayap.forEach(function (w) { w.bahu.rotation.z = w.s * (0.12 + Math.sin(t * 3) * 0.45); w.siku.rotation.z = -w.s * (0.2 + Math.sin(t * 3 - 0.7) * 0.35); });
+      ekor.forEach(function (g, i) { g.rotation.y = Math.sin(t * 1.2 - i * 0.6) * 0.25; });
+      langkahVox(kaki, t, st);
+    }
+    return { akar: akar, gerak: gerak };
+  }
+  function voxSerigala() {
+    var P_ = { s: [0x8a8a92, 0x76767e, 0x9c9ca4, 0x62626a], perut: [0xd8d4cc, 0xc4c0b8] }, warnaF = sisik(P_), akar = new THREE.Group(), tubuh = kelompok(akar, 0, 0, 0), y, s;
+    tubuh.add(buatVox(geserV(tabung('z', 15, 3.4, 3.8, warnaF), -7)));
+    var ekor = rantai(tubuh, 3, 4, 1, -7, 2.2, 0.4, warnaF, true);
+    var kepala = kelompok(akar, 0, 3, 8), v = tengkorak({ len: 7, lebar: 2.8, tinggi: 2.8, moncong: 0.45, warna: warnaF, mata: 0xffd23f, gigi: 0xf5ead6 });
+    for (s = -1; s <= 1; s += 2) for (y = 0; y < 4; y++) v.push({ x: s * 2, y: 3 + y, z: 1, c: 0x4a4a52 }, { x: s * (y < 2 ? 1 : 2), y: 3 + y, z: 1, c: 0x62626a });
+    kepala.add(buatVox(v));
+    var kaki = [[1, 2.6, 5], [-1, 2.6, 5], [1, 2.8, -5], [-1, 2.8, -5]].map(function (k) { return kakiVox(akar, k[0], k[1], -2, k[2], 1.5, 1.1, 6, warnaF, 0x15100c); });
+    function gerak(t, st) {
+      st = st || DIAM_VOX;
+      kepala.rotation.y = Math.sin(t * 0.8) * 0.15; kepala.rotation.x = -0.3 * st.ancang + 0.4 * st.pukul;
+      ekor.forEach(function (g, i) { g.rotation.x = 0.18; g.rotation.y = Math.sin(t * 2 - i * 0.6) * 0.22; });
       langkahVox(kaki, t, st);
     }
     return { akar: akar, gerak: gerak };
@@ -5114,7 +5151,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function buatBosVox(jenisV, uk) {
     var BLOK = { lizard: [modelLizard, 2.2], dullahan: [modelDullahan, 3.0], phoenix: [modelPhoenix, 2.6], leviathan: [modelLeviathan, 2.3], kraken: [modelKraken, 2.6] }[jenisV];
     var LG = { demonlord: 3.4, divine: 3.6, angel: 2.7, soldier: 2.4 }[jenisV];
-    var model = LG ? modelLangit(jenisV) : BLOK ? BLOK[0]() : jenisV === 'hidra' ? voxHydra() : jenisV === 'cerberus' ? voxCerberus() : jenisV === 'griffin' ? voxGriffin() : jenisV === 'fenrir' ? voxFenrir() : voxNaga(PAL_NAGA[jenisV]);
+    var model = LG ? modelLangit(jenisV) : BLOK ? BLOK[0]() : jenisV === 'hidra' ? voxHydra() : jenisV === 'cerberus' ? voxCerberus() : jenisV === 'griffin' ? voxGriffin() : jenisV === 'fenrir' ? voxFenrir() : jenisV === 'kelelawar' ? voxKelelawar() : jenisV === 'serigala' ? voxSerigala() : voxNaga(PAL_NAGA[jenisV]);
     var tinggi = LG ? LG : BLOK ? BLOK[1] : PAL_NAGA[jenisV] ? 3 : 2.5, kotak = new THREE.Box3(), mt = new THREE.Matrix4(), v = new THREE.Vector3(), i;
     if (PAL_NAGA[jenisV]) uk *= SKALA_NAGA;
     model.gerak(0); model.akar.updateMatrixWorld(true);
@@ -10389,7 +10426,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
 
   // ---------- telur naga & naga tunggangan ----------
-  var TELUR_BUTUH = 100, TUNGGU_S = 30 * 60000, TUNGGU_SS = 60 * 60000, NAGA_MAKS = 12, TINGGI_TERBANG = 11;
+  var TELUR_BUTUH = 100, TUNGGU_S = 30 * 60000, TUNGGU_SS = 60 * 60000, NAGA_MAKS = 24, TINGGI_TERBANG = 11;
   var NAGA_TG = {
     es: { nama: 'Naga Es', warna: '#6fc3ea', uk: 3.6, kuat: 1.6, napas: [0xffffff, 0xbfefff, 0x7dd3fc] },
     api: { nama: 'Naga Api', warna: '#ff5a14', uk: 3.6, kuat: 1.6, napas: [0xffe066, 0xff8c1a, 0xff3b1a] },
@@ -10400,19 +10437,33 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     griffin: { nama: 'Griffin', ikon: '🦅', warna: '#d0aa50', uk: 2.0, kuat: 1.5, napas: [0xffffff, 0xf2e2b0, 0xb08a3a] },
     wyvern: { nama: 'Wyvern', ikon: '🦇', warna: '#3f8f5f', uk: 4.0, kuat: 1.5, napas: [0xd9ff7a, 0x7ddc3a, 0x2f6f4f] },
     fenrir: { nama: 'Fenrir', ikon: '🐺', warna: '#8e9ee6', uk: 1.8, kuat: 1.6, darat: true, napas: [0xffffff, 0xaabbf2, 0x8fa4ff] },
-    cerberus: { nama: 'Cerberus', ikon: '🐕', warna: '#a8321f', uk: 1.8, kuat: 1.6, darat: true, napas: [0xffe066, 0xff5a14, 0x8e1d1d] }
+    cerberus: { nama: 'Cerberus', ikon: '🐕', warna: '#a8321f', uk: 1.8, kuat: 1.6, darat: true, napas: [0xffe066, 0xff5a14, 0x8e1d1d] },
+    // dari monster biasa: lebih lemah, telurnya lebih cepat menetas
+    kelelawar: { nama: 'Kelelawar Raksasa', ikon: '🦇', warna: '#8a6ab8', uk: 1.2, kuat: 1, butuh: 40, tunggu: 10, leher: 0.9, napas: [0xe9d5ff, 0x8a6ab8, 0x3a2c55] },
+    serigala: { nama: 'Serigala', ikon: '🐺', warna: '#9c9ca4', uk: 1.2, kuat: 1, butuh: 40, tunggu: 10, leher: 1.2, darat: true, napas: [0xffffff, 0xd8d4cc, 0x8a8a92] },
+    muda: { nama: 'Naga Muda', ikon: '🐲', warna: '#d46a3c', uk: 2.4, kuat: 1.1, butuh: 40, tunggu: 10, leher: 1.4, napas: [0xfff7c2, 0xff9226, 0xd6280c] }
   };
+  var TELUR_BIASA = { kelelawar: 'kelelawar', serigala: 'serigala', naga: 'muda' };   // bentuk monster biasa -> jenis telur
+  function butuhTelur(x) { return NAGA_TG[x.j].butuh || TELUR_BUTUH; }
   var HARGA_TELUR_FONIX = 10000;
+  var HARGA_GACA = 1000, GACA_TELUR = [['kelelawar', 40], ['serigala', 40], ['muda', 20]];   // [jenis, persen]
+  function gacaTelur() {   // hasil yang sudah dimiliki tidak ditambahkan: separuh koin dikembalikan
+    var r = Math.random() * 100, i = 0; while (i < GACA_TELUR.length - 1 && r >= GACA_TELUR[i][1]) r -= GACA_TELUR[i++][1];
+    var j = GACA_TELUR[i][0], nama = NAGA_TG[j].nama;
+    P.koin -= HARGA_GACA;
+    if (P.naga.t.some(function (x) { return x.j === j; })) { P.koin += HARGA_GACA / 2; return 'Dapat telur ' + nama + ', tapi sudah punya. 🪙 ' + HARGA_GACA / 2 + ' dikembalikan.'; }
+    P.naga.t.push({ j: j, k: 0, w: Date.now(), n: 0 }); return '🎉 Dapat telur ' + nama + '! Ketuk 🥚 untuk melihatnya.';
+  }
   // bos naga -> [jenis telur, peluang]: tier S 25%, yang lebih kuat 5%
   var TELUR_BOS = { 'Naga Es Agung': ['es', 0.25], 'Naga Api Agung': ['api', 0.25], 'Naga Bumi Agung': ['bumi', 0.25], 'Raja Naga': ['raja', 0.05], 'Naga Kehampaan': ['hampa', 0.05], 'Griffin': ['griffin', 0.25], 'Wyvern': ['wyvern', 0.25], 'Fenrir': ['fenrir', 0.1], 'Cerberus': ['cerberus', 0.15] };
   var tunggang = null;
   function muatNaga(j) {
     var h = { t: [], p: 0 };
-    (j && Array.isArray(j.t) ? j.t : []).slice(0, NAGA_MAKS).forEach(function (x) { if (x && NAGA_TG[x.j]) h.t.push({ j: x.j, k: Math.max(0, Math.min(TELUR_BUTUH, x.k | 0)), w: Math.min(Date.now(), +x.w || Date.now()), n: x.n ? 1 : 0 }); });
+    (j && Array.isArray(j.t) ? j.t : []).slice(0, NAGA_MAKS).forEach(function (x) { if (x && NAGA_TG[x.j]) h.t.push({ j: x.j, k: Math.max(0, Math.min(butuhTelur(x), x.k | 0)), w: Math.min(Date.now(), +x.w || Date.now()), n: x.n ? 1 : 0 }); });
     h.p = Math.max(0, Math.min(h.t.length - 1, (j && j.p) | 0)); return h;
   }
-  function sisaTunggu(x) { return Math.max(0, x.w + (NAGA_TG[x.j].ss ? TUNGGU_SS : TUNGGU_S) - Date.now()); }
-  function menetas(x) { return !!x.n || (x.k >= TELUR_BUTUH && !sisaTunggu(x)); }
+  function sisaTunggu(x) { var d = NAGA_TG[x.j]; return Math.max(0, x.w + (d.tunggu ? d.tunggu * 60000 : d.ss ? TUNGGU_SS : TUNGGU_S) - Date.now()); }
+  function menetas(x) { return !!x.n || (x.k >= butuhTelur(x) && !sisaTunggu(x)); }
   function jamTunggu(ms) { var d = Math.ceil(ms / 1000); return Math.floor(d / 60) + ':' + ('0' + d % 60).slice(-2); }
   // telur menetas kalau monsternya cukup DAN waktunya sudah lewat (waktu tetap berjalan saat game ditutup)
   function cekMenetas() {
@@ -10431,10 +10482,12 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (!P || !P.naga || modeAktif === 'harian' || modeAktif === 'mabar') return;
     var berubah = false;
     P.naga.t.forEach(function (x) {
-      if (x.n || x.k >= TELUR_BUTUH) return; x.k++; berubah = true;
-      if (x.k % 25 === 0) angkaDamage(P.x, 4.4, P.z, '🥚 ' + x.k + '/' + TELUR_BUTUH, 'sembuh');
+      if (x.n || x.k >= butuhTelur(x)) return; x.k++; berubah = true;
+      if (x.k % 25 === 0) angkaDamage(P.x, 4.4, P.z, '🥚 ' + x.k + '/' + butuhTelur(x), 'sembuh');
     });
     var d = e.t.bos && TELUR_BOS[e.t.nama];
+    var biasa = !e.t.bos && TELUR_BIASA[e.t.bentuk];   // monster biasa: 4%, satu telur saja tiap jenis agar kandang tidak penuh
+    if (biasa && !P.naga.t.some(function (x) { return x.j === biasa; })) d = [biasa, 0.04];
     if (d && P.naga.t.length < NAGA_MAKS && Math.random() < d[1]) {
       P.naga.t.push({ j: d[0], k: 0, w: Date.now(), n: 0 }); berubah = true;
       angkaDamage(e.x, 5.4, e.z, '🥚 Telur ' + NAGA_TG[d[0]].nama + '!', 'kritis'); sfx('naik'); partikel(e.x, 1.5, e.z, 24, warnaHex(NAGA_TG[d[0]].warna));
@@ -10505,7 +10558,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   // tali kekang: ikat leher di tunggangan dan dua tali ke tangan penunggang
   var geoTali = null;
   function pasangKekang(g) {
-    var a = g.m.akar, zl = g.j === 'phoenix' ? 2.15 : NAGA_TG[g.j].ss ? 2.8 : 2.5, mt = new THREE.Matrix4(), v = new THREE.Vector3();
+    var a = g.m.akar, zl = NAGA_TG[g.j].leher || (g.j === 'phoenix' ? 2.15 : NAGA_TG[g.j].ss ? 2.8 : 2.5), mt = new THREE.Matrix4(), v = new THREE.Vector3();
     var bawah = 1e9, atas = -1e9, lebar = 0, isi = [], induk = null;
     a.position.set(0, 0, 0); a.rotation.y = 0; a.updateMatrixWorld(true);
     a.children[0].traverse(function (o) {
@@ -10612,10 +10665,10 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var l = document.createElement('div'); l.id = 'layar-naga'; l.className = 'layar'; l.style.cssText = 'justify-content:flex-start;overflow-y:auto;touch-action:pan-y;pointer-events:auto';
     function el(tag, teks, css, induk) { var e = document.createElement(tag); e.textContent = teks; if (css) e.style.cssText = css; (induk || l).appendChild(e); return e; }
     function gambar() {
-      l.innerHTML = ''; el('h1', '🐉 Kandang Tunggangan'); el('p', 'Telur menetas setelah ' + TELUR_BUTUH + ' monster dikalahkan dan waktu tunggunya habis (30 menit, Naga SS 60 menit). Telur didapat dari bos Naga, Griffin, Wyvern, Fenrir, dan Cerberus. Telur Phoenix dijual di toko. Tombol 🐾 mengeluarkan hewan untuk berjalan bersamamu.'); cekMenetas();
+      l.innerHTML = ''; el('h1', '🐉 Kandang Tunggangan'); el('p', 'Telur menetas setelah ' + TELUR_BUTUH + ' monster dikalahkan dan waktu tunggunya habis (30 menit, Naga SS 60 menit). Telur didapat dari bos Naga, Griffin, Wyvern, Fenrir, dan Cerberus. Kelelawar, serigala, dan naga biasa juga bisa menjatuhkan telur (cukup 40 monster dan 10 menit). Telur Phoenix dijual di toko. Tombol 🐾 mengeluarkan hewan untuk berjalan bersamamu.'); cekMenetas();
       P.naga.t.forEach(function (x, i) {
         var d = NAGA_TG[x.j], siap = menetas(x), pakai = siap && i === P.naga.p;
-        var b = el('button', (siap ? (d.ikon || '🐉') + ' ' : '🥚 Telur ') + d.nama + (siap ? (pakai ? ' ✔ dipilih' : ' — pilih') : ' ⚔ ' + x.k + '/' + TELUR_BUTUH + (sisaTunggu(x) ? ' · ⏳ ' + jamTunggu(sisaTunggu(x)) : ' · ⏳ ✔')), 'flex:none;width:min(300px,90%);padding:11px;border-radius:11px;border:2px solid ' + d.warna + ';background:' + (pakai ? '#3b3170' : '#161c2e') + ';color:#fff;font-weight:700;font-size:14px;touch-action:pan-y');
+        var b = el('button', (siap ? (d.ikon || '🐉') + ' ' : '🥚 Telur ') + d.nama + (siap ? (pakai ? ' ✔ dipilih' : ' — pilih') : ' ⚔ ' + x.k + '/' + butuhTelur(x) + (sisaTunggu(x) ? ' · ⏳ ' + jamTunggu(sisaTunggu(x)) : ' · ⏳ ✔')), 'flex:none;width:min(300px,90%);padding:11px;border-radius:11px;border:2px solid ' + d.warna + ';background:' + (pakai ? '#3b3170' : '#161c2e') + ';color:#fff;font-weight:700;font-size:14px;touch-action:pan-y');
         b.disabled = !siap; b.onclick = function () { if (tunggang) { turunNaga(''); } P.naga.p = i; simpanProgres(); gambar(); };
       });
       var t = el('button', 'TUTUP'); t.className = 'btn'; t.style.flex = 'none'; t.onclick = tutupKandang;
@@ -11366,6 +11419,15 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
           else { P.koin -= HARGA_TELUR_FONIX; P.naga.t.push({ j: 'phoenix', k: 0, w: Date.now(), n: 0 }); sfx('koin'); pesan = 'Telur Phoenix dibeli! Ketuk 🥚 untuk melihatnya.'; simpanProgres(); tombolNaga(); perbaruiHud(); }
           gambarToko();
         };
+        var penuh = GACA_TELUR.every(function (g) { return P.naga.t.some(function (x) { return x.j === g[0]; }); });
+        var tg = el('button', 'pb' + (penuh || tanpa || P.koin < HARGA_GACA ? ' m' : ' h'), penuh ? 'Lengkap' : '🪙 ' + HARGA_GACA);
+        if (!penuh) tg.onclick = function () {
+          if (tanpa) pesan = 'Telur tidak bisa dibeli di mode ini.'; else if (P.naga.t.length >= NAGA_MAKS) pesan = 'Kandang penuh.'; else if (P.koin < HARGA_GACA) pesan = 'Koin tidak cukup.';
+          else { pesan = gacaTelur(); sfx('koin'); simpanProgres(); tombolNaga(); perbaruiHud(); }
+          gambarToko();
+        };
+        var rg = el('div', 'bs'); rg.style.borderColor = '#8a6ab8'; rg.appendChild(el('div', 'ik', '🎁'));
+        var xg = el('div', 'tx'); xg.appendChild(el('b', null, 'Gacha Telur')); xg.appendChild(el('span', null, GACA_TELUR.map(function (g) { return NAGA_TG[g[0]].nama + ' ' + g[1] + '%'; }).join(', ') + '. Menetas setelah ' + NAGA_TG.kelelawar.butuh + ' monster dan ' + NAGA_TG.kelelawar.tunggu + ' menit.')); rg.appendChild(xg); rg.appendChild(tg); isi.appendChild(rg);
         var rf = el('div', 'bs'); rf.style.borderColor = '#eb6414'; rf.appendChild(el('div', 'ik', '🥚'));
         var xf = el('div', 'tx'); xf.appendChild(el('b', null, 'Telur Phoenix')); xf.appendChild(el('span', null, 'Burung api yang bisa ditunggangi. Menetas setelah ' + TELUR_BUTUH + ' monster dan 30 menit.')); rf.appendChild(xf); rf.appendChild(tf); isi.appendChild(rf);
       }
