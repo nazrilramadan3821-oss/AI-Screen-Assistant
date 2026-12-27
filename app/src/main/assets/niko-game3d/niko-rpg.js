@@ -5288,7 +5288,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   var dunia = new THREE.Group(); scene.add(dunia); var dg = null, kol = null;
   var camera = new THREE.PerspectiveCamera(60, 1, 0.1, 150);
   // r = ketajaman, awan = jumlah gumpalan, jauh = jarak pandang; Bagus juga punya bayangan asli, rumput, dan bunga
-  var GRAFIK = { hemat: { ikon: '🔋', nama: 'Hemat', r: 1, awan: 0, jauh: 0.75 }, normal: { ikon: '⚖', nama: 'Normal', r: 2, awan: 9, jauh: 1 }, bagus: { ikon: '✨', nama: 'Bagus', r: 2.6, awan: 22, jauh: 1.3, bayang: true, rumput: true } }, grafik = 'normal';
+  var GRAFIK = { hemat: { ikon: '🔋', nama: 'Hemat', r: 1, awan: 0, jauh: 0.75 }, normal: { ikon: '⚖', nama: 'Normal', r: 2.6, awan: 14, jauh: 1.15, bayang: true, rumput: true, petak: 16, peta: 1024 }, bagus: { ikon: '✨', nama: 'Bagus', r: 4, lebih: 1.35, awan: 22, jauh: 1.3, bayang: true, rumput: true, petak: 26, peta: 2048 } }, grafik = 'normal';
   try { var gs = localStorage.getItem('niko-rpg-grafik'); if (GRAFIK[gs]) grafik = gs; } catch (e) { }
   var renderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: grafik !== 'hemat', powerPreference: 'high-performance' }); }
@@ -5301,8 +5301,10 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   var YATIDAK = { tidak: { nama: 'Mati' }, ya: { nama: 'Nyala' } };
   var setel = { peka: 'normal', tombol: 'normal', pandang: 'normal', jarak: 'normal', balik: 'tidak' };
   try { var ss = JSON.parse(localStorage.getItem('niko-rpg-setel')) || {}; [['peka', PEKA], ['tombol', TOMBOL], ['pandang', PANDANG], ['jarak', JARAKK], ['balik', YATIDAK]].forEach(function (a) { if (Object.prototype.hasOwnProperty.call(a[1], ss[a[0]])) setel[a[0]] = ss[a[0]]; }); } catch (e) { }
-  function pasangGrafik() { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, GRAFIK[grafik].r) * skalaDin); if (typeof ukur === 'function') ukur(); }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, GRAFIK[grafik].r));
+  // Bagus merender di atas resolusi layar (lebih: 1.35x) supaya tepi balok halus
+  function tajamGrafik() { var G = GRAFIK[grafik]; return Math.min((window.devicePixelRatio || 1) * (G.lebih || 1), G.r); }
+  function pasangGrafik() { renderer.setPixelRatio(tajamGrafik() * skalaDin); if (typeof ukur === 'function') ukur(); }
+  renderer.setPixelRatio(tajamGrafik());
   kotak.insertBefore(renderer.domElement, kotak.firstChild);
   renderer.domElement.id = 'kanvas3d';
   function ukur() {
@@ -6478,7 +6480,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       for (var ox = -1; ox <= 1; ox++) for (var oy = -1; oy <= 1; oy++) ac.drawImage(tiles[n], tx * CS + PAD + ox * TS, ty * CS + PAD + oy * TS);
       ac.restore();
     }
-    var tex = new THREE.CanvasTexture(atlas); tex.anisotropy = 4; return tex;
+    var tex = new THREE.CanvasTexture(atlas); tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); return tex;
   }
   function buatTanah() {
     var n = SPAN * SPAN * 6, gm = new THREE.BufferGeometry();
@@ -11231,14 +11233,20 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     }
     function bungkus(v, pusat) { return ((v - pusat) % LEBAR + LEBAR * 1.5) % LEBAR - LEBAR / 2 + pusat; }
     // rumput dan bunga mengisi sekitar pemain (posisi tetap per petak, jadi tidak berkedip saat berjalan)
-    var N = 700, geoR = new THREE.ConeGeometry(0.13, 0.5, 4); geoR.translate(0, 0.22, 0);
-    var rumput = new THREE.InstancedMesh(geoR, new THREE.MeshLambertMaterial({ color: 0xffffff }), N); rumput.frustumCulled = false; rumput.userData.awan = true; rumput.instanceColor = new THREE.BufferAttribute(new Float32Array(N * 3), 3); rumput.count = 0; scene.add(rumput);
+    var N = 1800, geoR = new THREE.BufferGeometry();
+    (function () {   // serumpun helai rumput tipis (bukan kerucut)
+      var v = [], nr = [], i, a, cx, cz, dx, dz;
+      for (i = 0; i < 5; i++) { a = i * 1.2566; cx = Math.cos(a) * 0.11; cz = Math.sin(a) * 0.11; dx = -Math.sin(a) * 0.035; dz = Math.cos(a) * 0.035;
+        v.push(cx - dx, 0, cz - dz, cx + dx, 0, cz + dz, cx * 2.1, 0.34 + (i % 3) * 0.09, cz * 2.1); nr.push(0, 1, 0, 0, 1, 0, 0, 1, 0); }
+      geoR.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geoR.setAttribute('normal', new THREE.Float32BufferAttribute(nr, 3));
+    })();
+    var rumput = new THREE.InstancedMesh(geoR, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), N); rumput.frustumCulled = false; rumput.userData.awan = true; rumput.instanceColor = new THREE.BufferAttribute(new Float32Array(N * 3), 3); rumput.count = 0; scene.add(rumput);
     var bantu = new THREE.Object3D(), warnaR = new THREE.Color(), kunci = '';
     var BUNGA = [0xffe066, 0xff8fab, 0xffffff, 0xb197fc];
     function tanamRumput() {
-      var bm = biomDi(P.x, P.z), cx = Math.round(P.x / 6), cz = Math.round(P.z / 6), k = cx + ',' + cz + ',' + bm + ',' + !!dg;
+      var bm = biomDi(P.x, P.z), cx = Math.round(P.x / 6), cz = Math.round(P.z / 6), k = cx + ',' + cz + ',' + bm + ',' + !!dg + ',' + grafik;
       if (k === kunci) return; kunci = k;
-      var n = 0, JARAK = 1.7, R2 = 16;
+      var n = 0, JARAK = 1.4, R2 = GRAFIK[grafik].petak || 16;
       if (!dg && bm !== 'gua' && bm !== 'salju' && bm !== 'gurun') {
         var dasar = new THREE.Color(warna(temaBiom(bm).tanah, '#6aa84f'));
         for (var a = -R2; a <= R2 && n < N; a++) for (var b = -R2; b <= R2 && n < N; b++) {
@@ -11249,7 +11257,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
           var bunga = r < 0.05;
           bantu.position.set(x, tinggiDi(x, z), z); bantu.rotation.set(0, r * 40, 0); bantu.scale.set(1, bunga ? 0.8 : 0.6 + r, 1); bantu.updateMatrix();
           rumput.setMatrixAt(n, bantu.matrix);
-          if (bunga) warnaR.setHex(BUNGA[Math.floor(r * 80) % 4]); else warnaR.copy(dasar).multiplyScalar(0.7 + r * 0.9);
+          if (bunga) warnaR.setHex(BUNGA[Math.floor(r * 80) % 4]); else warnaR.copy(dasar).multiplyScalar(0.95 + r * 0.6);
           rumput.setColorAt(n, warnaR); n++;
         }
       }
@@ -11257,7 +11265,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     }
     function aturBayangan(ya) {
       bayangAktif = ya; renderer.shadowMap.enabled = ya; renderer.shadowMap.type = THREE.PCFSoftShadowMap; matahari.castShadow = ya;
-      if (ya) { var c = matahari.shadow.camera; c.left = c.bottom = -24; c.right = c.top = 24; c.near = 1; c.far = 90; c.updateProjectionMatrix(); matahari.shadow.mapSize.set(1024, 1024); matahari.shadow.bias = -0.0015; scene.add(matahari.target); }
+      if (ya) { var c = matahari.shadow.camera; c.left = c.bottom = -24; c.right = c.top = 24; c.near = 1; c.far = 90; c.updateProjectionMatrix(); var up = GRAFIK[grafik].peta || 1024; matahari.shadow.mapSize.set(up, up); if (matahari.shadow.map) { matahari.shadow.map.dispose(); matahari.shadow.map = null; } matahari.shadow.bias = -0.0015; scene.add(matahari.target); }
       else { matahari.position.set(30, 50, 20); matahari.target.position.set(0, 0, 0); matahari.target.updateMatrixWorld(); }
       scene.traverse(function (o) { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { m.needsUpdate = true; }); });
       tandai = 0;
@@ -11282,7 +11290,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         a.g.position.set(x, a.y, z); a.t.position.set(x, tinggiDi(x, z) + 0.08, z);
       }
       rumput.visible = !!G.rumput && luar; if (rumput.visible) tanamRumput();
-      if (!!G.bayang !== bayangAktif) aturBayangan(!!G.bayang);
+      if (!!G.bayang !== bayangAktif || (bayangAktif && matahari.shadow.mapSize.x !== (G.peta || 1024))) aturBayangan(!!G.bayang);
       if (bayangAktif && P) {
         matahari.position.set(P.x + 14, 24, P.z + 9); matahari.target.position.set(P.x, 0, P.z); matahari.target.updateMatrixWorld();
         matahari.intensity = 0.8 * f; lampuLangit.intensity = 0.56 * (0.45 + 0.55 * f);
