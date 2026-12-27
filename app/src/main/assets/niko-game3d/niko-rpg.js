@@ -8647,8 +8647,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     else if (P.terjun) { L.tl = 0.7; L.tr = 0.7; L.sl = -0.2; L.sr = -0.2; }
     else if (air) { L.tl = P.vy > 0 ? 1.2 : 0.35; L.tr = P.vy > 0 ? 0.6 : 0.7; L.sl = -0.7; L.sr = -0.7; }
     var buka = 0;
-    if (tunggang) { buka = 0.62; L.kk = L.kn = gerak ? -0.6 : -0.95; L.tl = L.tr = gerak ? 1.6 : 1.35;   // duduk mengangkang, betis ke belakang (lebih jauh saat melaju)
-      L.lkx = L.rkx = -0.75; L.lkz = 0.04; L.rkz = -0.04; L.bx = 0.14; L.by = L.bz = 0; L.bpy = 0; L.sl = L.sr = -0.8; L.sx = 0; }
+    if (tunggang) { buka = 0.62; L.kk = L.kn = gerak ? 0.12 : -0.3; L.tl = L.tr = gerak ? 1.3 : 1.25;   // duduk mengangkang, paha turun dan kaki ke belakang (lebih jauh saat melaju)
+      L.lkx = L.rkx = -0.8; L.lkz = -0.3; L.rkz = 0.3; L.bx = 0.14; L.by = L.bz = 0; L.bpy = 0; L.sl = L.sr = -0.8; L.sx = 0; }
     var F = L, kf, A = null, bl = 0;
     if (P.ayun > 0 && !P.terjun && !tunggang) {
       var u = 1 - P.ayun / (P.ayunDur || 0.28); bl = Math.min(1, (1 - u) / 0.22);
@@ -10489,12 +10489,12 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     });
     isi.sort(function (x, y) { return y[0] - x[0]; }); induk = isi.length ? isi[0][1] : a.children[0];
     if (atas < bawah) { bawah = 1.7; atas = 2.6; lebar = 0.4; }
-    var kulit = bahan(0x7a3e12), emas = bahan(0xf2c14e), rx = lebar + 0.1, ry = (atas - bawah) / 2 + 0.1, kalung = new THREE.Group();
+    var kulit = bahan(0x3a1c0a), emas = bahan(0xf2c14e), rx = lebar + 0.1, ry = (atas - bawah) / 2 + 0.1, kalung = new THREE.Group();
     for (var i = 0; i < 24; i++) {   // ikat leher: lingkaran balok mengelilingi leher
       var s1 = i / 24 * 6.283, s2 = (i + 1) / 24 * 6.283, x1 = Math.cos(s1) * rx, y1 = Math.sin(s1) * ry, x2 = Math.cos(s2) * rx, y2 = Math.sin(s2) * ry;
       var q = new THREE.Mesh(geoKotak, i % 6 === 3 ? emas : kulit); q.scale.set(Math.hypot(x2 - x1, y2 - y1) + 0.06, 0.16, 0.26); q.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0); q.rotation.z = Math.atan2(y2 - y1, x2 - x1); kalung.add(q);
     }
-    g.ikat = [-1, 1].map(function (sisi) { var t = new THREE.Object3D(); t.position.set(sisi * rx, ry * 0.35, 0); kalung.add(t); var cincin = new THREE.Mesh(geoKotak, emas); cincin.scale.set(0.16, 0.22, 0.22); t.add(cincin); return t; });
+    g.ikat = [-1, 1].map(function (sisi) { var t = new THREE.Object3D(); t.position.set(sisi * (rx + 0.3), ry * 0.35, 0); kalung.add(t); var cincin = new THREE.Mesh(geoKotak, emas); cincin.scale.set(0.16, 0.22, 0.22); t.add(cincin); return t; });
     kalung.position.set(0, (atas + bawah) / 2, zl); a.add(kalung); a.updateMatrixWorld(true); induk.attach(kalung);
     geoTali = geoTali || new THREE.BoxGeometry(1, 1, 1);
     g.tali = [0, 1, 2, 3].map(function () { var t = new THREE.Mesh(geoTali, kulit); scene.add(t); return t; });
@@ -10505,7 +10505,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var g = tunggang; if (!g || !g.tali) return;
     var M = P.m, tangan = new THREE.Vector3(), leher = new THREE.Vector3(), tengah = new THREE.Vector3();
     M.akar.updateMatrixWorld(true); g.m.akar.updateMatrixWorld(true);
-    function ruas(t, a, b) { t.position.copy(a).add(b).multiplyScalar(0.5); t.scale.set(0.055, 0.055, a.distanceTo(b) + 0.02); t.lookAt(b); }
+    function ruas(t, a, b) { t.position.copy(a).add(b).multiplyScalar(0.5); t.scale.set(0.11, 0.11, a.distanceTo(b) + 0.02); t.lookAt(b); }
     [0, 1].forEach(function (k) {   // k 0 = sisi x negatif tunggangan
       var kiriTunggangan = g.ikat[k], lengan = M.sikuL ? [M.sikuL, M.sikuR] : [M.lk, M.rk];
       kiriTunggangan.getWorldPosition(leher);
