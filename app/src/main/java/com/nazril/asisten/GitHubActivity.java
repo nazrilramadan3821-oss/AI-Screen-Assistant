@@ -424,6 +424,42 @@ public class GitHubActivity extends Activity {
         });
     }
 
+    /** Menimpa file mesin di repo game yang sudah ada dengan versi aplikasi; game-config.js tidak disentuh. */
+    private void perbaruiMesin3d() {
+        kerja("Memperbarui mesin game...", () -> {
+            int n = 0;
+            // index.html terakhir, supaya script baru sudah ada saat halaman memanggilnya
+            for (String nama : new String[]{"niko-rpg.js", "naga-ss.js", "ui-epicrest.js", "index.html"}) {
+                byte[] isi;
+                try (java.io.InputStream in = getAssets().open("niko-game3d/" + nama)) {
+                    java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[8192]; int r;
+                    while ((r = in.read(b)) > 0) o.write(b, 0, r);
+                    isi = o.toByteArray();
+                }
+                String lama = null;
+                try {
+                    lama = new JSONObject(GitHubAkun.api(this, "GET", api("/contents/" + urlJalur(nama) + "?ref=" + Uri.encode(cabang)), null)).getString("sha");
+                } catch (Exception e) {
+                    if (!String.valueOf(e.getMessage()).contains("(404)")) throw e;
+                }
+                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+                md.update(("blob " + isi.length + "\0").getBytes(StandardCharsets.UTF_8));
+                StringBuilder sha = new StringBuilder();
+                for (byte x : md.digest(isi)) sha.append(String.format("%02x", x & 255));
+                if (sha.toString().equals(lama)) continue;
+                JSONObject o = new JSONObject().put("message", "Perbarui mesin game 3D: " + nama)
+                    .put("content", Base64.encodeToString(isi, Base64.NO_WRAP)).put("branch", cabang);
+                if (lama != null) o.put("sha", lama);
+                GitHubAkun.api(this, "PUT", api("/contents/" + urlJalur(nama)), o);
+                n++;
+            }
+            return String.valueOf(n);
+        }, x -> {
+            kabar("Mesin game", "0".equals(x) ? "Mesin game sudah versi terbaru." : x + " file diperbarui. Ketuk \"▶ Mainkan di aplikasi\" untuk mencoba. Kalau game ini diposting ke Galeri atau dibuat APK, posting atau buat ulang.");
+            layarFolder("");
+        });
+    }
+
     /** Mengganti file lokal (script, css) dalam index.html dengan isinya, supaya game multi-file jadi satu halaman. Panggil dari thread latar. */
     private String inlineLokal(String htm) {
         StringBuffer o = new StringBuffer();
@@ -488,6 +524,12 @@ public class GitHubActivity extends Activity {
                 LinearLayout workflow = baris();
                 tombolDi(workflow, "🔨 Build APK", () -> konfirmasiDispatch("build-apk.yml", "Build APK"));
                 tombolDi(workflow, "🚀 Deploy Server", () -> konfirmasiDispatch("deploy-server.yml", "Deploy Server"));
+            }
+            if (p.isEmpty()) for (int i = 0; i < a.length(); i++) if ("niko-rpg.js".equals(a.optJSONObject(i).optString("name"))) {
+                tombol("⬆ Perbarui mesin game (cerita tetap)", () -> tanya("Perbarui mesin game",
+                    "File mesin game di repo ini diganti dengan versi bawaan aplikasi. Cerita (game-config.js) tidak diubah. Perubahan buatanmu atau AI pada file mesin akan hilang.",
+                    "Perbarui", this::perbaruiMesin3d));
+                break;
             }
             if (p.isEmpty()) tombol("🔧 Cek build", this::cekBuildTerakhir);
             if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", () -> otomatis(null));
