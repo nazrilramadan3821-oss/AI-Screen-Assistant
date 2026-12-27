@@ -8555,7 +8555,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     return df.length ? df[Math.floor(Math.random() * df.length)] : null;
   }
   var skV = null;
-  function skPercik(m) { if (!m.sj || !m.skPart) return; skV = skV || new THREE.Vector3(); skV.set(0, rnd(0.2, 1.9), 0); m.sj.localToWorld(skV); partikel(skV.x, skV.y, skV.z, 1, m.skPart); }
+  function skPercik(m) { if (!m.sj || !m.sj.visible || !m.skPart) return; skV = skV || new THREE.Vector3(); skV.set(0, rnd(0.2, 1.9), 0); m.sj.localToWorld(skV); partikel(skV.x, skV.y, skV.z, 1, m.skPart); }
   function pilihSkin(elit) {
     var pool = DAFTAR.filter(function (b) { return b.sk >= 0 && b.bos && cocokSenjata(b) && !punya(b.id); }), tot = 0, r, i, w = [];
     pool.forEach(function (b) { var x = (b.langka === 'langka' ? 60 : b.langka === 'epik' ? 30 : 10) * (elit && b.langka !== 'langka' ? 1.6 : 1) * (b.untuk === senjataDasar ? 1 : 0.5); w.push(x); tot += x; });
@@ -8633,9 +8633,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     else if (air) { L.tl = P.vy > 0 ? 1.2 : 0.35; L.tr = P.vy > 0 ? 0.6 : 0.7; L.sl = -0.7; L.sr = -0.7; }
     var buka = 0;
     if (tunggang) { buka = 0.62; L.kk = L.kn = gerak ? -0.6 : -0.95; L.tl = L.tr = gerak ? 1.6 : 1.35;   // duduk mengangkang, betis ke belakang (lebih jauh saat melaju)
-      L.lkx = L.rkx = -0.7; L.lkz = -0.15; L.rkz = 0.15; L.bx = 0.1; L.by = L.bz = 0; L.bpy = 0; L.sl = L.sr = -0.9; }
+      L.lkx = L.rkx = -0.75; L.lkz = 0.04; L.rkz = -0.04; L.bx = 0.14; L.by = L.bz = 0; L.bpy = 0; L.sl = L.sr = -0.8; L.sx = 0; }
     var F = L, kf, A = null, bl = 0;
-    if (P.ayun > 0 && !P.terjun) {
+    if (P.ayun > 0 && !P.terjun && !tunggang) {
       var u = 1 - P.ayun / (P.ayunDur || 0.28); bl = Math.min(1, (1 - u) / 0.22);
       var kar = P.ayunJenis === 'k' && P.sk && P.sk.k === senjataAktif;
       if (kar) bl = Math.min(1, u / 0.1, (1 - u) / 0.14);
@@ -8653,8 +8653,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (M.sikuL) { M.sikuL.rotation.x = q.sl; M.sikuR.rotation.x = q.sr; M.lututL.rotation.x = q.tl; M.lututR.rotation.x = q.tr;
       if (!air && !dash) {   // lutut ditekuk: pinggul ikut turun agar telapak tetap di tanah
         var dl = 0.45 * Math.cos(q.kk) + 0.45 * Math.cos(q.kk + q.tl), dr = 0.45 * Math.cos(q.kn) + 0.45 * Math.cos(q.kn + q.tr); M.badan.position.y -= Math.max(0, 0.9 - Math.max(dl, dr)); } }
+    [M.sj, M.sjKiri, M.skPerisai].forEach(function (o) { if (o) o.visible = !tunggang; });   // saat menunggang: senjata disimpan
     if (M.sj) { M.sj.rotation.x = (M.sjRX === undefined ? 1.25 : M.sjRX) + (M.sjIkut ? 0 : q.sx - (M.sikuR ? q.sr : 0)); M.sj.position.y = (M.sjY === undefined ? -0.82 : M.sjY) + q.sy;
-      var tl = P.ayunDur - P.ayun; M.sj.visible = !(P.ayun > 0 && P.ayunJenis === 'k' && P.sk && P.sk.k === 'tombak' && P.sk.i === 1 && tl > 0.45 && tl < 1.08); }
+      var tl = P.ayunDur - P.ayun; M.sj.visible = !tunggang && !(P.ayun > 0 && P.ayunJenis === 'k' && P.sk && P.sk.k === 'tombak' && P.sk.i === 1 && tl > 0.45 && tl < 1.08); }
     if (M.jubahM) M.jubahM.rotation.x = 0.08 + lari * 0.5 + (gerak ? 0.15 : 0) + Math.sin(waktu * 7 + w) * (gerak ? 0.12 : 0.03) + (air ? 0.35 : 0) + (dash ? 0.8 : 0);
   }
 
@@ -8669,7 +8670,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (P) scene.remove(P.m.akar); musuh.forEach(function (e) { if (e.bar) e.bar.remove(); });
     zona.forEach(function (q) { scene.remove(q.mesh); }); zona = []; jadwal = [];
     tahap = 1; musuh = []; peluru = []; anak.forEach(function (q) { scene.remove(q.mesh); }); anak = []; orbs = []; efek = []; partikelAktif.forEach(function (q) { q.mesh.visible = false; kolam.push(q); }); partikelAktif = []; skor = 0; kill = 0; bosMuncul = false; bosKalah = false; tungguTahap = 0; bosAktif = {}; bosPulih = {}; bosSisa = {}; samarAktif = {}; samarPulih = {}; samarSisa = {}; misiMulai = false; npcBicara = 0;
-    hapusKawanSrg(); if (tunggang) { scene.remove(tunggang.m.akar); tunggang = null; } kunciTombolNaga = '';
+    hapusKawanSrg(); if (tunggang) { lepasKekang(tunggang); scene.remove(tunggang.m.akar); tunggang = null; } kunciTombolNaga = '';
     var pm = C.pemain, kr = KARAKTER[karAktif].w, m = kr ? buatKarakter(karAktif) : buatManusia(warnaHex(warna(pm.warna, '#3b82f6')), warnaHex(warna(pm.kulit, '#f1c27d')), 0x374151, warnaHex(warna(pm.senjata, '#e5e7eb')), 1, false);
     pasangSenjata(m, senjataAktif, warnaHex(warna(pm.senjata, '#e5e7eb'))); if (!kr) rambut(m, 0x3b2a1a, 0xb91c1c); scene.add(m.akar);
     P = { m: m, x: 0, y: 0, z: 6, vy: 0, vx: 0, vz: 0, hadap: Math.PI, hp: 100, hpMax: 100, en: 100, enMax: 100, alok: {}, lv: 1, xp: 0, xpNext: 40, dmg: 16, serangCd: 0, combo: 0, comboT: 0, ayun: 0, hindarT: 0, hindarCd: 0, kebal: 0, skillCd: 0, tanah: true, mati: 0, langkah: 0, terjun: false, sjn: SENJATA[senjataAktif], koin: 0, tas: [], pakai: {}, dmgD: 16, hpD: 100, kuat: 0, pose: null, ayunDur: 0.28, ayunJenis: 'serang', efekT: 0, efekCombo: 1, kilau: null };
@@ -10392,7 +10393,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     var alasan = laranganNaik(); if (alasan) { angkaDamage(P.x, 3, P.z, alasan, 'sakit'); return; }
     var model = buatBosVox(x.j, NAGA_TG[x.j].uk); scene.add(model.akar);
     tunggang = { j: x.j, m: model, cd: 0, sembur: 0, t: 0, bayangY: model.akar.children[1] ? model.akar.children[1].position.y : 0 };
-    ukurPelana(tunggang);
+    ukurPelana(tunggang); pasangKekang(tunggang);
     P.tahan = false; P.terjun = false; P.tanah = false; P.vy = 0; sfx('naik'); partikel(P.x, 1.5, P.z, 20, warnaHex(NAGA_TG[x.j].warna)); tombolNaga();
   }
   // tinggi punggung dan lebar badan naga di tempat duduk, diukur dari voxelnya (sayap di samping tidak dihitung)
@@ -10409,9 +10410,59 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     g.pinggul = g.j === 'phoenix' ? 0.82 : Math.max(0.32, Math.min(0.68, lebar + 0.05));   // pinggul dibuka selebar badan naga
     g.duduk = (atas || 2.3) + (g.j === 'phoenix' ? 0.34 : 0.14) - 0.9 * (P.m.badan.parent ? P.m.badan.parent.scale.y : 1);
   }
+  // tali kekang: ikat leher di tunggangan dan dua tali ke tangan penunggang
+  var geoTali = null;
+  function pasangKekang(g) {
+    var a = g.m.akar, zl = g.j === 'phoenix' ? 2.15 : NAGA_TG[g.j].ss ? 2.8 : 2.5, mt = new THREE.Matrix4(), v = new THREE.Vector3();
+    var bawah = 1e9, atas = -1e9, lebar = 0, isi = [], induk = null;
+    a.position.set(0, 0, 0); a.rotation.y = 0; a.updateMatrixWorld(true);
+    a.children[0].traverse(function (o) {
+      if (!o.isMesh) return;
+      if (!o.isInstancedMesh) {   // model kotak (Phoenix): titik sudut saja tidak cukup, pakai kotak pembatas yang memotong leher
+        var bk = new THREE.Box3().setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld);
+        if (bk.min.z > zl || bk.max.z < zl || Math.abs(bk.min.x + bk.max.x) > 0.5 || bk.max.x - bk.min.x > 2) return;
+        bawah = Math.min(bawah, bk.min.y); atas = Math.max(atas, bk.max.y); lebar = Math.max(lebar, bk.max.x); isi.push([(bk.max.x - bk.min.x) * (bk.max.y - bk.min.y), o]); return;
+      }
+      var n = 0, i, jml = o.count;
+      for (i = 0; i < jml; i++) {
+        o.getMatrixAt(i, mt); v.setFromMatrixPosition(mt);
+        v.applyMatrix4(o.matrixWorld);
+        if (Math.abs(v.z - zl) > 0.3 || Math.abs(v.x) > 1) continue;
+        n++; bawah = Math.min(bawah, v.y); atas = Math.max(atas, v.y); lebar = Math.max(lebar, Math.abs(v.x));
+      }
+      if (n) isi.push([n, o]);
+    });
+    isi.sort(function (x, y) { return y[0] - x[0]; }); induk = isi.length ? isi[0][1] : a.children[0];
+    if (atas < bawah) { bawah = 1.7; atas = 2.6; lebar = 0.4; }
+    var kulit = bahan(0x7a3e12), emas = bahan(0xf2c14e), rx = lebar + 0.1, ry = (atas - bawah) / 2 + 0.1, kalung = new THREE.Group();
+    for (var i = 0; i < 24; i++) {   // ikat leher: lingkaran balok mengelilingi leher
+      var s1 = i / 24 * 6.283, s2 = (i + 1) / 24 * 6.283, x1 = Math.cos(s1) * rx, y1 = Math.sin(s1) * ry, x2 = Math.cos(s2) * rx, y2 = Math.sin(s2) * ry;
+      var q = new THREE.Mesh(geoKotak, i % 6 === 3 ? emas : kulit); q.scale.set(Math.hypot(x2 - x1, y2 - y1) + 0.06, 0.16, 0.26); q.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0); q.rotation.z = Math.atan2(y2 - y1, x2 - x1); kalung.add(q);
+    }
+    g.ikat = [-1, 1].map(function (sisi) { var t = new THREE.Object3D(); t.position.set(sisi * rx, ry * 0.35, 0); kalung.add(t); var cincin = new THREE.Mesh(geoKotak, emas); cincin.scale.set(0.16, 0.22, 0.22); t.add(cincin); return t; });
+    kalung.position.set(0, (atas + bawah) / 2, zl); a.add(kalung); a.updateMatrixWorld(true); induk.attach(kalung);
+    geoTali = geoTali || new THREE.BoxGeometry(1, 1, 1);
+    g.tali = [0, 1, 2, 3].map(function () { var t = new THREE.Mesh(geoTali, kulit); scene.add(t); return t; });
+  }
+  function lepasKekang(g) { (g.tali || []).forEach(function (t) { scene.remove(t); }); g.tali = null; }
+  // dipanggil tiap bingkai sesudah pose: tali mengikuti genggaman tangan dan leher, sedikit melengkung ke bawah
+  function perbaruiKekang() {
+    var g = tunggang; if (!g || !g.tali) return;
+    var M = P.m, tangan = new THREE.Vector3(), leher = new THREE.Vector3(), tengah = new THREE.Vector3();
+    M.akar.updateMatrixWorld(true); g.m.akar.updateMatrixWorld(true);
+    function ruas(t, a, b) { t.position.copy(a).add(b).multiplyScalar(0.5); t.scale.set(0.055, 0.055, a.distanceTo(b) + 0.02); t.lookAt(b); }
+    [0, 1].forEach(function (k) {   // k 0 = sisi x negatif tunggangan
+      var kiriTunggangan = g.ikat[k], lengan = M.sikuL ? [M.sikuL, M.sikuR] : [M.lk, M.rk];
+      kiriTunggangan.getWorldPosition(leher);
+      var pa = new THREE.Vector3(0, -0.82 - (M.sikuL ? SIKU_Y : 0), 0.06), a1 = lengan[0].localToWorld(pa.clone()), a2 = lengan[1].localToWorld(pa.clone());
+      tangan.copy(a1.distanceToSquared(leher) < a2.distanceToSquared(leher) ? a1 : a2);
+      tengah.copy(tangan).add(leher).multiplyScalar(0.5); tengah.y -= 0.18;
+      ruas(g.tali[k * 2], tangan, tengah); ruas(g.tali[k * 2 + 1], tengah, leher);
+    });
+  }
   function turunNaga(alasan) {
     if (!tunggang) return;
-    scene.remove(tunggang.m.akar); tunggang = null; masuk.serang = false;
+    lepasKekang(tunggang); scene.remove(tunggang.m.akar); tunggang = null; masuk.serang = false;
     P.tanah = false; P.vy = 0; P.gy = tinggiDi(P.x, P.z); P.kebal = Math.max(P.kebal, 0.8);
     if (alasan) angkaDamage(P.x, 3.4, P.z, alasan, 'sakit');
     tombolNaga();
@@ -10972,7 +11023,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     if (status === 'MAIN') perbarui(dt);
     else if (status === 'JUDUL') { kamera.yaw += dt * 0.3; if (P) { camera.position.set(P.x + Math.sin(kamera.yaw) * 11, 5, P.z + Math.cos(kamera.yaw) * 11); camera.lookAt(P.x, 1.5, P.z); } }
     KERETA(dt); VIS(dt);
-    renderer.render(scene, camera);
+    perbaruiKekang(); renderer.render(scene, camera);
   }
 
   // ---------- kontrol ----------
