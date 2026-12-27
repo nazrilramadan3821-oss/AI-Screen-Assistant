@@ -11973,6 +11973,120 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       '@media (orientation:landscape){#layar-judul.rapi{flex-direction:row;flex-wrap:wrap;align-content:safe center;align-items:stretch}#layar-judul.rapi>h1,#layar-judul.rapi>p{width:100%;max-width:none}#layar-judul.rapi .pilih{width:calc(50% - 6px);align-content:start}#layar-judul.rapi .baris{max-width:none;width:100%;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}#layar-judul.rapi .baris .btn{grid-column:auto!important;font-size:12px}}'
     ].join(''); document.head.appendChild(gaya);
     kecil.textContent = 'Hari ini: peta ' + PETA[petaKunci || hari.peta].nama + ' (kelas pilihanmu; musuh lebih kuat, bos lebih tebal).'; j.appendChild(kecil);
+    // ---------- menu EPICREST: gambar dipakai utuh, tombol dan tulisan diletakkan di atasnya ----------
+    if (window.UI_EPICREST) menuEpicrest();
+    function menuEpicrest() {
+      var kunciR = 'niko-rpg-riwayat-' + String(C.judul).slice(0, 30), catatan = null;
+      function bacaR() { try { var v = JSON.parse(localStorage.getItem(kunciR) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+      function simpanR() {   // catat permainan yang sedang berjalan (online/offline)
+        if (status !== 'MAIN' || !P) return;
+        var baru = !catatan || catatan.jenis !== modeAktif;
+        if (baru) catatan = { id: Date.now(), jenis: modeAktif };
+        catatan.net = online || modeAktif === 'mabar' ? 'online' : 'offline'; catatan.kar = karAktif; catatan.lv = P.lv; catatan.skor = Math.max(0, Math.floor(skor)); catatan.kill = kill;
+        var l = bacaR().filter(function (x) { return x.id !== catatan.id; }); l.unshift(catatan);
+        try { localStorage.setItem(kunciR, JSON.stringify(l.slice(0, 50))); } catch (e) { }
+      }
+      setInterval(simpanR, 3000); document.addEventListener('visibilitychange', simpanR);
+      ['btn-mulai', 'btn-ulang'].forEach(function (id) { var b = $(id); if (b) b.addEventListener('click', function () { catatan = null; }); });
+      var st = dom('style'); st.textContent = [
+        '#layar-judul.epik{overflow:hidden!important;padding:0!important;background:#0c0730!important}#layar-judul.epik>:not(.ep){display:none!important}',
+        '.ep{position:absolute;inset:0}.ep-panggung{position:absolute;background-size:100% 100%;font-weight:800;color:#fff}',
+        '.ep-t{position:absolute;border:0;background:transparent;color:#fff;font:inherit;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:1em;line-height:1.15;text-align:center}',
+        '.ep-t:active{background-color:rgba(255,255,255,.22)}.ep-pilih{box-shadow:0 0 0 .3em #ffd54a,0 0 1.4em #ffd54a}.ep-pilih:after{content:"✔";position:absolute;right:-.3em;top:-.5em;font-size:1.7em;color:#ffd54a;text-shadow:0 0 4px #000}',
+        '.ep-lembar{position:absolute;inset:4% 12%;background:rgba(14,9,48,.97);border:2px solid #9b6bff;border-radius:14px;display:flex;flex-direction:column;gap:8px;padding:12px;z-index:3;font-size:14px;font-weight:600}',
+        '.ep-isi{flex:1;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:6px;text-align:left}.ep-isi>*{touch-action:pan-y;flex-shrink:0;background:rgba(255,255,255,.08);border-radius:9px;padding:8px 10px}',
+        '.ep-lembar button{border:0;border-radius:10px;padding:9px 14px;background:#6d28d9;color:#fff;font-weight:800;font-size:14px}'
+      ].join(''); document.head.appendChild(st);
+      var j = $('layar-judul'); j.classList.add('epik');
+      var akarEp = dom('div', 'ep'), panggung = dom('div', 'ep-panggung'); akarEp.appendChild(panggung); j.appendChild(akarEp);
+      var layar = 'menu', W = 1672, H = 941;
+      function ukurEp() {
+        var lw = j.clientWidth || window.innerWidth, lh = j.clientHeight || window.innerHeight, s = Math.min(lw / W, lh / H);
+        panggung.style.width = W * s + 'px'; panggung.style.height = H * s + 'px'; panggung.style.left = (lw - W * s) / 2 + 'px'; panggung.style.top = (lh - H * s) / 2 + 'px'; panggung.style.fontSize = (W * s / 100) + 'px';
+      }
+      window.addEventListener('resize', ukurEp);
+      function el(x1, y1, x2, y2, teks, fn, gaya, label) {   // koordinat mengikuti gambar 1672x941
+        var b = dom(fn ? 'button' : 'div', 'ep-t'); b.style.cssText = 'left:' + x1 / W * 100 + '%;top:' + y1 / H * 100 + '%;width:' + (x2 - x1) / W * 100 + '%;height:' + (y2 - y1) / H * 100 + '%;' + (gaya || '');
+        if (teks) b.innerHTML = teks; if (label) b.setAttribute('aria-label', label);
+        if (fn) b.addEventListener('click', function () { sfx('klik'); fn(); });
+        panggung.appendChild(b); return b;
+      }
+      function lembar(judul, isi) {
+        var l = dom('div', 'ep-lembar'), h = dom('div'); h.textContent = judul; h.style.cssText = 'font-size:18px;color:#ffd54a'; l.appendChild(h);
+        var w = dom('div', 'ep-isi'); l.appendChild(w); isi(w, l);
+        var t = dom('button'); t.textContent = 'TUTUP'; t.addEventListener('click', function () { sfx('klik'); l.remove(); }); l.appendChild(t); akarEp.appendChild(l);
+      }
+      function baris(w, teks) { var d = dom('div'); d.textContent = teks; w.appendChild(d); return d; }
+      function namaKar(k) { var n = { merah: 'Swordsman', biru: 'Archer', ungu: 'Mage', oranye: 'Monk', hutan: 'Beast Tamer', putih: 'Fighter', emas: 'Healer', hitam: 'Tanker', bayangan: 'Assassin' }; return KARAKTER[k] ? KARAKTER[k].ikon + ' ' + n[k.split('-')[1]] : ''; }
+      function teksR(x) {
+        var J = { baru: 'Main baru', lanjut: 'Lanjutan', harian: 'Tantangan harian', mabar: 'Mabar' };
+        return (x.net === 'online' ? '🌐 Online' : '✈ Offline') + ' • ' + (J[x.jenis] || x.jenis) + ' • ' + namaKar(x.kar) + '\nLv ' + x.lv + ' • Skor ' + x.skor + ' • ' + x.kill + ' monster • ' + new Date(x.id).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+      }
+      function riwayat() {
+        lembar('📜 History Game', function (w, l) {
+          var s = muatProgres(); if (s) { var b = dom('button'); b.textContent = '⏩ Lanjutkan permainan (Lv ' + s.lv + ')'; b.addEventListener('click', function () { l.remove(); catatan = null; mulai('lanjut'); }); l.insertBefore(b, w); }
+          var d = bacaR(); if (!d.length) baris(w, 'Belum ada riwayat permainan.');
+          d.forEach(function (x) { baris(w, teksR(x)).style.whiteSpace = 'pre-line'; });
+        });
+      }
+      function pengaturan() {
+        lembar('⚙ Pengaturan', function (w) {
+          var a = baris(w, ''), b = dom('button'); function t() { b.textContent = sfxNyala ? '🔊 Suara: nyala' : '🔇 Suara: mati'; } t(); b.addEventListener('click', function () { $('btn-suara').click(); t(); }); a.appendChild(b);
+          var p = baris(w, petaKunci ? 'Peta: ' + PETA[petaKunci].nama : 'Peta awal:');
+          if (!petaKunci) Object.keys(PETA_PILIH).forEach(function (k) {
+            var c = dom('button'); c.textContent = PETA_PILIH[k].ikon + ' ' + PETA_PILIH[k].nama; c.style.cssText = 'margin:4px;background:' + (pilihPeta === k ? '#b45309' : '#374151');
+            c.addEventListener('click', function () { sfx('klik'); pilihPeta = k; petaAktif = k; rng = Math.random; bangunDunia(); Array.prototype.forEach.call(p.querySelectorAll('button'), function (q) { q.style.background = '#374151'; }); c.style.background = '#b45309'; }); p.appendChild(c);
+          });
+        });
+      }
+      function gambar() {
+        panggung.innerHTML = ''; panggung.style.backgroundImage = 'url(' + window.UI_EPICREST[layar] + ')';
+        if (layar === 'menu') menu(); else kelas();
+      }
+      function menu() {
+        el(1180, 30, 1258, 115, '', pengaturan, '', 'Pengaturan');
+        el(1278, 30, 1352, 115, '', function () { lembar('ℹ Info', function (w) { baris(w, String(C.deskripsi || '')); baris(w, 'Geser layar kiri untuk berjalan, layar kanan untuk memutar kamera. Kalahkan monster, bicara dengan penduduk, tumbangkan bos.'); }); }, '', 'Info');
+        el(1372, 30, 1450, 115, '', function () { lembar('🎁 Hadiah', function (w) { baris(w, 'Belum ada hadiah untuk diambil.'); }); }, '', 'Hadiah');
+        el(1468, 30, 1545, 115, '', function () { lembar('🏆 Ranking (di HP ini)', function (w) { var d = bacaR().sort(function (a, b) { return b.skor - a.skor; }).slice(0, 10); if (!d.length) baris(w, 'Belum ada skor.'); d.forEach(function (x, i) { baris(w, '#' + (i + 1) + '  ' + teksR(x)).style.whiteSpace = 'pre-line'; }); }); }, '', 'Ranking');
+        el(1562, 30, 1640, 115, '', function () { simpanR(); try { window.close(); } catch (e) { } lembar('Keluar', function (w) { baris(w, 'Tekan tombol Kembali di HP untuk keluar.'); }); }, '', 'Keluar');
+        [['cowok', 1095, 292, 1352, 355], ['cewek', 1375, 292, 1628, 355]].forEach(function (a) { el(a[1], a[2], a[3], a[4], '', function () { pilihJK = a[0]; setKar(); gambar(); }, '', a[0]).classList.toggle('ep-pilih', pilihJK === a[0]); });
+        [[true, 1095, 472, 1352, 532], [false, 1375, 472, 1628, 532]].forEach(function (a) { el(a[1], a[2], a[3], a[4], '', function () { online = a[0]; try { localStorage.setItem('niko-rpg-online', online ? '1' : '0'); } catch (e) { } gambar(); }, '', a[0] ? 'Online' : 'Offline').classList.toggle('ep-pilih', online === a[0]); });
+        [['hemat', 1095, 633, 1260, 695], ['normal', 1278, 633, 1445, 695], ['bagus', 1465, 633, 1630, 695]].forEach(function (a) { el(a[1], a[2], a[3], a[4], '', function () { grafik = a[0]; try { localStorage.setItem('niko-rpg-grafik', grafik); } catch (e) { } pasangGrafik(); gambar(); }, '', a[0]).classList.toggle('ep-pilih', grafik === a[0]); });
+        el(78, 782, 420, 838, '📜 HISTORY GAME', riwayat, 'background:linear-gradient(#017a52,#008a59);font-size:1.75em;border-radius:.3em');
+        el(462, 755, 850, 860, '', function () { layar = 'kelas'; gambar(); }, '', 'Main Baru');
+        el(865, 755, 1232, 860, '', function () { catatan = null; bmb.click(); }, '', 'Mabar');
+        el(1250, 755, 1645, 860, '', function () { catatan = null; mulai('harian'); }, '', 'Tantangan Harian');
+        el(440, 878, 1230, 916, 'ⓘ Hari ini: peta ' + PETA[petaKunci || hari.peta].nama + ' (musuh lebih kuat, bos lebih tebal).', null, 'background:#0d0848;font-size:1.05em;font-weight:600');
+      }
+      function kelas() {
+        var K = {
+          merah: [60, 185, 372, 482], biru: [388, 190, 678, 478], ungu: [695, 190, 980, 478], oranye: [1002, 190, 1296, 478], hutan: [1312, 192, 1605, 478],
+          putih: [95, 490, 470, 785], emas: [478, 492, 848, 785], hitam: [858, 492, 1228, 785], bayangan: [1238, 495, 1605, 785] };
+        var INFO = {
+          merah: ['Swordsman', 'Kuasai pedang dan taklukkan musuh dengan kekuatanmu!', 'Serangan Tinggi', 'Cocok untuk semua mode'],
+          biru: ['Archer', 'Panah musuh dari jarak jauh sebelum mereka mendekat.', 'Serangan Jarak Jauh', 'Aman untuk menjaga jarak'],
+          ungu: ['Mage', 'Hancurkan musuh dengan kekuatan sihir.', 'Serangan Sihir', 'Menyerang dari jauh'],
+          oranye: ['Monk', 'Hajar musuh dengan tangan kosong yang cepat.', 'Pukulan Cepat', 'Seimbang'],
+          hutan: ['Beast Tamer', 'Bertarung bersama kawan dari alam.', 'Memanggil Kawan', 'Kekuatan Alam'],
+          putih: ['Fighter', 'Tusuk musuh dengan tombak berjangkauan panjang.', 'Jangkauan Panjang', 'Serangan Cepat'],
+          emas: ['Healer', 'Pulihkan HP dan bertahan lebih lama.', 'Penyembuhan', 'Serangan Jarak Jauh'],
+          hitam: ['Tanker', 'Tahan serangan dengan perisai yang kuat.', 'Pertahanan Kuat', 'Pukulan Berat'],
+          bayangan: ['Assassin', 'Serang cepat dari balik bayangan.', 'Serangan Sangat Cepat', 'Lincah'] };
+        // tulisan yang salah di gambar ditutup dengan tulisan yang benar
+        el(112, 682, 455, 774, '<div><div style="font-size:1.45em">✳ Fighter</div><div style="font-size:1.03em;font-weight:600">Petarung tombak dengan<br>jangkauan panjang.</div></div>', null, 'background:#052770;border-radius:.4em');
+        el(950, 683, 1138, 718, 'Tanker', null, 'background:#052770;font-size:1.45em;border-radius:.3em;justify-content:flex-start;padding-left:2%;box-sizing:border-box');
+        el(1340, 683, 1500, 718, 'Assassin', null, 'background:#1d0a45;font-size:1.45em;border-radius:.3em');
+        Object.keys(K).forEach(function (k) { var a = K[k]; el(a[0], a[1], a[2], a[3], '', function () { pilihKode = k; setKar(); gambar(); }, '', INFO[k][0]).classList.toggle('ep-pilih', pilihKode === k); });
+        if (pilihKode !== 'merah') {
+          var i = INFO[pilihKode] || INFO.merah;
+          el(48, 812, 800, 928, '<div style="text-align:left;width:100%;padding-left:3%"><div style="font-size:2em">' + KARAKTER[pilihJK + '-' + pilihKode].ikon + ' ' + i[0] + '</div><div style="font-size:1.15em;font-weight:600">' + i[1] + '</div></div>', null, 'background:#2a0630;border-radius:.6em');
+          el(825, 818, 1232, 925, '<div style="text-align:left;width:100%;padding-left:3%;font-size:1.1em"><div style="color:#ffd54a">Keunggulan :</div>◆ ' + i[2] + '<br>◆ ' + i[3] + '</div>', null, 'background:#0b0324;border-radius:.5em');
+        }
+        el(15, 15, 240, 92, '', function () { layar = 'menu'; gambar(); }, '', 'Kembali');
+        el(1275, 815, 1648, 925, '', function () { setKar(); catatan = null; layar = 'menu'; gambar(); mulai('baru'); }, '', 'Pilih Kelas');
+      }
+      ukurEp(); gambar(); setTimeout(ukurEp, 300);
+    }
   })();
 
   // ---------- MODE LARI: satu jalan lurus, kadang bercabang, penuh rintangan, monster mengejar ----------
