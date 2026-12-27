@@ -8647,7 +8647,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     else if (P.terjun) { L.tl = 0.7; L.tr = 0.7; L.sl = -0.2; L.sr = -0.2; }
     else if (air) { L.tl = P.vy > 0 ? 1.2 : 0.35; L.tr = P.vy > 0 ? 0.6 : 0.7; L.sl = -0.7; L.sr = -0.7; }
     var buka = 0;
-    if (tunggang) { buka = 0.62; L.kk = L.kn = gerak ? 0.12 : -0.3; L.tl = L.tr = gerak ? 1.3 : 1.25;   // duduk mengangkang, paha turun dan kaki ke belakang (lebih jauh saat melaju)
+    if (tunggang) { buka = 0.6; L.kk = L.kn = gerak ? 0.55 : 0.35; L.tl = L.tr = gerak ? 0.3 : 0.3;   // kaki menjulur turun-belakang di samping badan tunggangan
       L.lkx = L.rkx = -0.8; L.lkz = -0.3; L.rkz = 0.3; L.bx = 0.14; L.by = L.bz = 0; L.bpy = 0; L.sl = L.sr = -0.8; L.sx = 0; }
     var F = L, kf, A = null, bl = 0;
     if (P.ayun > 0 && !P.terjun && !tunggang) {
@@ -8663,7 +8663,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     }
     var q = P.pose || (P.pose = {}), r = Math.min(1, dt * 18);
     for (kf in F) { if (kf === 'by') q.by = F.by; else q[kf] = (q[kf] === undefined ? F[kf] : q[kf] + (F[kf] - q[kf]) * r); }
-    M.kk.rotation.x = q.kk; M.kn.rotation.x = q.kn; M.kk.rotation.z = -buka; M.kn.rotation.z = buka; M.kk.position.x = tunggang ? -tunggang.pinggul : -0.2; M.kn.position.x = tunggang ? tunggang.pinggul : 0.2; M.lk.rotation.x = q.lkx; M.lk.rotation.z = q.lkz; M.rk.rotation.x = q.rkx; M.rk.rotation.z = q.rkz;
+    M.kk.rotation.x = q.kk; M.kn.rotation.x = q.kn; M.kk.rotation.z = -buka; M.kn.rotation.z = buka; M.kk.position.x = tunggang ? -tunggang.pinggul : -0.2; M.kn.position.x = tunggang ? tunggang.pinggul : 0.2; M.kk.scale.y = M.kn.scale.y = tunggang ? 1.75 : 1; M.lk.rotation.x = q.lkx; M.lk.rotation.z = q.lkz; M.rk.rotation.x = q.rkx; M.rk.rotation.z = q.rkz;
     M.badan.rotation.x = q.bx; M.badan.rotation.y = q.by; M.badan.rotation.z = q.bz; M.badan.position.y = q.bpy;
     if (M.sikuL) { M.sikuL.rotation.x = q.sl; M.sikuR.rotation.x = q.sr; M.lututL.rotation.x = q.tl; M.lututR.rotation.x = q.tr;
       if (!air && !dash) {   // lutut ditekuk: pinggul ikut turun agar telapak tetap di tanah
