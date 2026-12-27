@@ -12205,7 +12205,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     kirimKe(e.pid, { t: 'kst', k: k, v: Math.min(3, Math.max(0.3, +v || 1)) });
   }
   function kolTerimaStatus(d) {
-    var k = kol; if (!k || k.state !== 'tarung' || k.penonton || P.mati || P.kebal > 0 || kolPeran(d.dari) === 'P') return; var v = Math.min(3, Math.max(0, +d.v || 0));
+    var k = kol; if (!k || k.state !== 'tarung' || k.penonton || P.mati || P.kebal > 0.15 || kolPeran(d.dari) === 'P') return; var v = Math.min(3, Math.max(0, +d.v || 0));
     if (d.k === 'pingsan') { if (P.bekuKebal > 0 || P.beku > 0) return; P.beku = Math.min(2, v); P.bekuW = 0xffe066; angkaDamage(P.x, 3.8, P.z, '💫 Pingsan!', 'sakit'); partikel(P.x, 1.4, P.z, 10, 0xffe066); }
     else if (d.k === 'bakar') { P.bakar = Math.max(P.bakar || 0, Math.min(3, v)); P.bakarD = P.hpMax * 0.012; P.bakarT = 0.1; angkaDamage(P.x, 3.8, P.z, '🔥 Terbakar!', 'sakit'); }
     else if (d.k === 'lambat') { P.lambat = Math.max(P.lambat || 0, Math.min(3, v)); angkaDamage(P.x, 3.8, P.z, '🐌 Lambat!', 'sakit'); }
