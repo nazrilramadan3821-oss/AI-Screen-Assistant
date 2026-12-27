@@ -5288,10 +5288,10 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   var dunia = new THREE.Group(); scene.add(dunia); var dg = null;
   var camera = new THREE.PerspectiveCamera(60, 1, 0.1, 150);
   // r = ketajaman, awan = jumlah gumpalan, jauh = jarak pandang; Bagus juga punya bayangan asli, rumput, dan bunga
-  var GRAFIK = { hemat: { ikon: '🔋', nama: 'Hemat', r: 0.8, awan: 0, jauh: 0.75 }, normal: { ikon: '⚖', nama: 'Normal', r: 1.3, awan: 9, jauh: 1 }, bagus: { ikon: '✨', nama: 'Bagus', r: 2, awan: 22, jauh: 1.3, bayang: true, rumput: true } }, grafik = 'normal';
+  var GRAFIK = { hemat: { ikon: '🔋', nama: 'Hemat', r: 1, awan: 0, jauh: 0.75 }, normal: { ikon: '⚖', nama: 'Normal', r: 2, awan: 9, jauh: 1 }, bagus: { ikon: '✨', nama: 'Bagus', r: 2.6, awan: 22, jauh: 1.3, bayang: true, rumput: true } }, grafik = 'normal';
   try { var gs = localStorage.getItem('niko-rpg-grafik'); if (GRAFIK[gs]) grafik = gs; } catch (e) { }
   var renderer;
-  try { renderer = new THREE.WebGLRenderer({ antialias: grafik === 'bagus', powerPreference: 'high-performance' }); }
+  try { renderer = new THREE.WebGLRenderer({ antialias: grafik !== 'hemat', powerPreference: 'high-performance' }); }
   catch (e) { $('pesan-gagal').style.display = 'flex'; return; }
   // pengaturan dari menu jeda, disimpan di perangkat
   var PEKA = { pelan: { nama: 'Pelan', f: 0.6 }, normal: { nama: 'Normal', f: 1 }, cepat: { nama: 'Cepat', f: 1.6 } };
@@ -5310,8 +5310,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', ukur); ukur();
-  var lampuLangit = new THREE.HemisphereLight(0xffffff, 0x556655, 0.85); scene.add(lampuLangit);
-  var matahari = new THREE.DirectionalLight(0xfff3d6, 0.8); matahari.position.set(30, 50, 20); scene.add(matahari);
+  var lampuLangit = new THREE.HemisphereLight(0xffffff, 0x556655, 0.72); scene.add(lampuLangit);
+  var matahari = new THREE.DirectionalLight(0xfff3d6, 0.55); matahari.position.set(30, 50, 20); scene.add(matahari);
 
   // ---------- dunia tanpa batas: wilayah (chunk) dibuat sendiri saat pemain maju ----------
   var geoKotak = new THREE.BoxGeometry(1, 1, 1);
@@ -6748,7 +6748,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function terang() { var d = Math.sin((jam - 6) / 12 * Math.PI); return 0.38 + 0.62 * Math.max(0, Math.min(1, d * 1.6)); }
   function tikWaktu(dt) {
     var jl = jam; jam = (jam + dt * 24 / DETIK_HARI) % 24; if (jam < jl) hariKe++; var f = dg ? 1 : terang();
-    lampuLangit.intensity = 0.85 * (0.45 + 0.55 * f); matahari.intensity = 0.8 * f;
+    lampuLangit.intensity = 0.72 * (0.45 + 0.55 * f); matahari.intensity = 0.55 * f;
   }
   // ---------- kuburan: barang di tas jatuh ke satu kuburan bertanda, bukan hilang ----------
   var kuburanMesh = null;
@@ -11281,7 +11281,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       if (!!G.bayang !== bayangAktif) aturBayangan(!!G.bayang);
       if (bayangAktif && P) {
         matahari.position.set(P.x + 14, 24, P.z + 9); matahari.target.position.set(P.x, 0, P.z); matahari.target.updateMatrixWorld();
-        matahari.intensity = 1.1 * f; lampuLangit.intensity = 0.62 * (0.45 + 0.55 * f);
+        matahari.intensity = 0.8 * f; lampuLangit.intensity = 0.56 * (0.45 + 0.55 * f);
         tandai -= dt; if (tandai <= 0) { tandai = 0.7; tandaiBayangan(); }
       }
     };
@@ -11301,7 +11301,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var raw = now - terakhir, dt = Math.min(0.05, raw / 1000); terakhir = now;
     if (raw < 400 && status === 'MAIN') {   // HP berat (dekat naga/bos): turunkan resolusi bertahap, naikkan lagi kalau sudah lancar
       emaMs += (raw - emaMs) * 0.08;
-      if (emaMs > 50) { lambatS += raw; cepatS = 0; if (lambatS > 1500 && skalaDin > 0.5) { skalaDin = Math.max(0.5, skalaDin - 0.15); lambatS = 0; emaMs = 35; pasangGrafik(); } }
+      if (emaMs > 50) { lambatS += raw; cepatS = 0; if (lambatS > 1500 && skalaDin > 0.75) { skalaDin = Math.max(0.75, skalaDin - 0.1); lambatS = 0; emaMs = 35; pasangGrafik(); } }
       else if (emaMs < 26) { cepatS += raw; lambatS = 0; if (cepatS > 8000 && skalaDin < 1) { skalaDin = Math.min(1, skalaDin + 0.1); cepatS = 0; pasangGrafik(); } }
       else { lambatS = cepatS = 0; }
     }
