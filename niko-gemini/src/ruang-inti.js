@@ -1,6 +1,6 @@
 // Inti ruang mabar: relai pesan antar pemain dalam satu ruang. Tidak bergantung pada Cloudflare,
 // jadi bisa diuji di Node. Server TIDAK memahami isi game; hanya meneruskan pesan JSON kecil.
-export const MAKS_PEMAIN = 4;
+export const MAKS_PEMAIN = 9;
 export const MAKS_PESAN = 6000;      // karakter per pesan
 export const MAKS_LAJU = 60;         // pesan per detik per pemain
 
