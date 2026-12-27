@@ -10083,7 +10083,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (masuk.serang) serangPemain();
       // animasi
       var kecP = Math.hypot(P.vx, P.vz), gerak = kecP > 0.5 && P.tanah && P.hindarT <= 0; P.langkah += dt * (gerak ? 5 + kecP * 1.0 : 0);
-      animPemain(dt, gerak, kecP);
+      animPemain(dt, gerak, kecP); emoteTik(dt, gerak);
       var injak = Math.floor(P.langkah / Math.PI); if (gerak && injak !== P.injak) sfx('langkah'); P.injak = injak;
       if (P.kuat > 0) { P.kuat -= dt; if (P.kuat <= 0) { P.kuat = 0; hitungStat(); } }
       if (P.efekT > 0) { P.efekT -= dt; if (P.efekT <= 0) { var hx = -Math.sin(P.hadap), hz = -Math.cos(P.hadap); tebasan(P.x + hx * 1.6, 1.4, P.z + hz * 1.6, P.hadap, P.efekCombo); if (P.kilau) partikel(P.x + hx * 2.2, 1.4, P.z + hz * 2.2, 6, P.kilau); } }
@@ -11749,7 +11749,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     r.fase += dt * (v > 0.5 ? 9 : 0); var ay = v > 0.5 ? Math.sin(r.fase) * 0.8 : 0; M.kk.rotation.x = ay; M.kn.rotation.x = -ay; M.lk.rotation.x = -ay; M.rk.rotation.x = ay;
     if (M.sikuL) { M.lututL.rotation.x = Math.max(0, -ay) + 0.05; M.lututR.rotation.x = Math.max(0, ay) + 0.05; M.sikuL.rotation.x = M.sikuR.rotation.x = -0.25 - Math.abs(ay) * 0.4; }
     if (r.ayun > 0) { r.ayun -= dt; M.rk.rotation.x = -1.7 + (1 - r.ayun / 0.35) * 2.4; }
-    M.akar.position.set(r.x, r.gy + r.y, r.z); M.akar.rotation.y = r.hadap + Math.PI; M.akar.rotation.x = r.mati ? 1.4 : 0;
+    emoteAvatar(r, dt, v > 0.5 || r.ayun > 0); M.akar.position.set(r.x, r.gy + r.y, r.z); M.akar.rotation.y = r.hadap + Math.PI; M.akar.rotation.x = r.mati ? 1.4 : 0;
     var pp = proyeksi(new THREE.Vector3(r.x, r.gy + r.y + 3.2, r.z)), jr = jarak(r.x, r.z, P.x, P.z);
     if (!pp || jr > 70 || r.kolMusuh) r.bar.style.display = 'none'; else { r.bar.style.display = 'block'; r.bar.style.transform = 'translate(' + pp.x + 'px,' + pp.y + 'px) translate(-50%,-100%)'; r.bar.querySelector('.isi div').style.width = Math.max(0, r.hp) + '%'; }
   }
@@ -11797,9 +11797,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     Object.keys(mabar.pemain).concat(mabar.id).forEach(function (i) { if (+i < +id && nm(+i) === nm(id)) n++; });
     return '@' + nm(id) + (n > 1 ? '#' + n : '');
   }
-  function dataMabar() { return { kar: karAktif, lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpD: P.hpD, dmgD: P.dmgD, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, alok: P.alok }; }
+  function dataMabar() { return { kar: karAktif, lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpD: P.hpD, dmgD: P.dmgD, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, alok: P.alok, naga: P.naga }; }
   function catatPemain(id, d) {
-    if (!mabar.rek || !d || !(d.lv > 0) || JSON.stringify(d).length > 4000) return;
+    if (!mabar.rek || !d || !(d.lv > 0) || JSON.stringify(d).length > 5500) return;
     var kp = kunciPemain(id); mabar.rek.pemain[kp] = d; if (mabar.host) siar({ t: 'rek', k: kp, d: d });
   }
   function simpanMabar() {
@@ -11832,16 +11832,18 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       case 'masuk': tambahPemain(d.id, d.nama); mabar.hostId = d.host; panelMabar(); return;
       case 'keluar':
         if (d.id === mabar.hostId && !mabar.host) { mabarTutup('Tuan rumah keluar, ruangan ditutup.'); return; }
-        kolPemainKeluar(d.id); r = mabar.pemain[d.id]; if (r) { avatarLepas(r); delete mabar.pemain[d.id]; } if (mabar.host) { delete mabar.kar[d.id]; siar({ t: 'kar', m: mabar.kar }); } panelMabar(); return;
+        kolPemainKeluar(d.id); if (tkr && tkr.id === d.id) tkrTutup('Tukar dibatalkan'); r = mabar.pemain[d.id]; if (r) { avatarLepas(r); delete mabar.pemain[d.id]; } if (mabar.host) { delete mabar.kar[d.id]; siar({ t: 'kar', m: mabar.kar }); } panelMabar(); return;
       case 'mulai': if (dariHost && !mabar.host) { terapkanKar(d.k); mabar.rek = muatRuang(mabar.kode) || { kode: mabar.kode, pemain: {} }; mabar.rek.seed = d.seed | 0; mabar.rek.peta = PETA[d.peta] ? d.peta : DASAR_PETA; mabar.rek.tamu = true; if (d.sv && d.sv.lv > 0) mabar.rek.pemain[kunciPemain(mabar.id)] = d.sv; tulisRuang(mabar.rek); mulaiMabar(d.seed, d.peta, d.sv); } return;
-      case 'rek': if (dariHost && !mabar.host && mabar.rek && typeof d.k === 'string' && d.k.length < 40 && d.d && d.d.lv > 0 && JSON.stringify(d.d).length <= 4000) mabar.rek.pemain[d.k] = d.d; return;
+      case 'rek': if (dariHost && !mabar.host && mabar.rek && typeof d.k === 'string' && d.k.length < 40 && d.d && d.d.lv > 0 && JSON.stringify(d.d).length <= 5500) mabar.rek.pemain[d.k] = d.d; return;
       case 'kar': if (dariHost && !mabar.host && d.m) { mabar.kar = d.m; if (!mabar.jalan && mabar.kar[mabar.id]) terapkanKar(mabar.kar[mabar.id]); panelMabar(); } return;
       case 'pilih': if (mabar.host && mabar.pemain[d.dari]) { if (aturKar(d.dari, d.k) && mabar.jalan) kirimMulai(d.dari); } return;
       case 'simpan': if (tuan() && mabar.jalan && mabar.pemain[d.dari]) catatPemain(d.dari, d.d); return;
       case 'pos':
         r = mabar.pemain[d.dari]; if (!r || !mabar.jalan) return;
         if (!r.m) { avatarBuat(r, d.s, d.k); r.x = r.tx = +d.x || 0; r.z = r.tz = +d.z || 0; if (tuan() && !kol) { mabar.pusatPaksa = r; for (var i = 0; i < JUMLAH; i++) munculMusuh(false); mabar.pusatPaksa = null; } }
-        r.tx = +d.x || 0; r.tz = +d.z || 0; r.ty = +d.y || 0; r.th = +d.h || 0; r.hp = +d.hp || 0; r.mati = d.m ? 1 : 0; r.pe = d.pe && d.pe.length >= 5 ? d.pe : 0; r.jalan = true; return;
+        r.tx = +d.x || 0; r.tz = +d.z || 0; r.ty = +d.y || 0; r.th = +d.h || 0; r.hp = +d.hp || 0; r.mati = d.m ? 1 : 0; r.pe = d.pe && d.pe.length >= 5 ? d.pe : 0; r.id = d.dari; r.em = Array.isArray(d.em) ? d.em : 0; r.jalan = true; return;
+      case 'ajak': emoteBalas(d); return;
+      case 'tkr': tkrPesan(d); return;
       case 'aks': r = mabar.pemain[d.dari]; if (r) r.ayun = 0.35; return;
       case 'fx': if (mabar.jalan && mabar.pemain[d.dari] && status === 'MAIN') fxMain(d.l); return;
       case 'chat': r = mabar.pemain[d.dari]; if (r && typeof d.s === 'string') { var cs = d.s.replace(/[\u0000-\u001f<>]/g, '').slice(0, 80); if (cs) { tambahChat(r.nama, cs, false); if (r.m) angkaDamage(r.x, 4.4, r.z, cs.slice(0, 24), 'kritis'); } } return;
@@ -11887,7 +11889,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function mabarTik(dt) {
     if (!mabar || modeAktif !== 'mabar' || !mabar.jalan) return;
     var k, info = $('mabar-info');
-    mabar.tKirim += dt; if (mabar.tKirim >= 0.08) { mabar.tKirim = 0; siar({ t: 'pos', x: r1(P.x), z: r1(P.z), y: r2(P.y), h: r2(P.hadap), s: senjataAktif, k: karAktif, hp: Math.round(Math.max(0, P.hp) / P.hpMax * 100), m: P.mati ? 1 : 0, pe: kol && kol.pet ? [r1(kol.pet.x), r1(kol.pet.z), r2(kol.pet.hadap), Math.round(kol.pet.hp), kol.pet.j] : 0 }); }
+    mabar.tKirim += dt; if (mabar.tKirim >= 0.08) { mabar.tKirim = 0; siar({ t: 'pos', x: r1(P.x), z: r1(P.z), y: r2(P.y), h: r2(P.hadap), s: senjataAktif, k: karAktif, hp: Math.round(Math.max(0, P.hp) / P.hpMax * 100), m: P.mati ? 1 : 0, em: P.emote ? [P.emote.id, P.emote.n, P.emote.pas ? 1 : 0] : 0, pe: kol && kol.pet ? [r1(kol.pet.x), r1(kol.pet.z), r2(kol.pet.hadap), Math.round(kol.pet.hp), kol.pet.j] : 0 }); }
     if (P.ayun > (mabar.ayunLama || 0) + 0.05) siar({ t: 'aks' }); mabar.ayunLama = P.ayun;
     for (k in mabar.pemain) avatarUpdate(mabar.pemain[k], dt);
     if (mabar.host && !kol) {
@@ -11904,7 +11906,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       sfx('naik'); angkaDamage(P.x, 3, P.z, 'Bangkit di ' + namaKota, 'kritis');
     }, 3000);
   }
-  function mabarBersih() { if (!mabar) return; if (kol) kolBersihDunia(); for (var k in mabar.pemain) avatarLepas(mabar.pemain[k]); for (k in (mabar.logika || {})) hapusLogika(k); var i = $('mabar-info'); if (i) i.remove(); i = $('mabar-emo'); if (i) i.remove(); i = $('mabar-chat'); if (i) i.remove(); }
+  function mabarBersih() { if (!mabar) return; if (tkr) tkrTutup(); ['tkr-panel', 'emote-panel'].forEach(function (i) { var q = $(i); if (q) q.remove(); }); if (kol) kolBersihDunia(); for (var k in mabar.pemain) avatarLepas(mabar.pemain[k]); for (k in (mabar.logika || {})) hapusLogika(k); var i = $('mabar-info'); if (i) i.remove(); i = $('mabar-emo'); if (i) i.remove(); i = $('mabar-chat'); if (i) i.remove(); }
   function mabarTutup(pesan) {
     var m = mabar; if (!m) return; if (modeAktif === 'mabar') simpanMabar(); pilihKar = m.karAwal; mabarBersih(); mabar = null; try { m.ws.onclose = null; m.ws.close(); } catch (e) { }
     var aktif = modeAktif === 'mabar'; modeAktif = 'baru';
@@ -11920,10 +11922,11 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     reset(); bangunDunia(); misiMulai = true;
     if (sv && sv.lv > 0) pasangProgres(sv);
     var hud = dom('div', 'mabar-info'); hud.id = 'mabar-info'; hud.style.cssText = 'position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:12px;color:#fff;background:rgba(0,0,0,.45);padding:2px 10px;border-radius:10px;pointer-events:none;z-index:5'; $('lapisan').appendChild(hud);
-    var em = dom('div', 'mabar-info'); em.id = 'mabar-emo'; em.style.cssText = 'position:absolute;top:34px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:6;pointer-events:auto'; $('lapisan').appendChild(em);
+    var em = dom('div', 'mabar-info'); em.id = 'mabar-emo'; em.style.cssText = 'position:absolute;top:66px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:6;pointer-events:auto'; $('lapisan').appendChild(em);
     EMOTE.forEach(function (x) { var b = dom('button', ''); b.textContent = x; b.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; b.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); siar({ t: 'emo', e: x }); angkaDamage(P.x, 3.8, P.z, x, 'kritis'); }); em.appendChild(b); });
     var tglChat = buatChat(), bc = dom('button', ''); bc.id = 'mabar-btn-chat'; bc.textContent = '💬'; bc.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; bc.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); tglChat(); }); em.appendChild(bc);
     var bkl = dom('button', ''); bkl.id = 'mabar-btn-kol'; bkl.textContent = '⚔'; bkl.title = 'Kolosium'; bkl.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; bkl.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); kolPanel(); }); em.appendChild(bkl);
+    var btk = dom('button', ''); btk.id = 'mabar-btn-tkr'; btk.textContent = '🤝'; btk.title = 'Tukar barang'; btk.style.cssText = bkl.style.cssText; btk.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); tkrPanel(); }); em.appendChild(btk);
     status = 'MAIN'; tampil('layar-judul', false); tampil('layar-jeda', false); tampil('layar-akhir', false); tampil('dialog', false); var pm = $('layar-mabar'); if (pm) pm.style.display = 'none'; sfx('klik'); terakhir = performance.now();
   }
   function mabarMulaiTuan() {
@@ -12038,6 +12041,184 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         FX[n].apply(null, v);
       } catch (e) { }
     });
+  }
+
+  // ---------- emote: pose dari demo "Emote 3D" pemilik game, dipasang ke sendi karakter ----------
+  var EMOTES = [['tos', '🙌', 'Tos', 2.3], ['lambai', '👋', 'Melambai', 2.4], ['tawa', '😂', 'Tertawa', 2.6], ['tepuk', '👏', 'Tepuk Tangan', 2.5], ['bungkuk', '🙇', 'Bungkuk', 2.4], ['kuat', '💪', 'Pose Kuat', 2.5],
+    ['meditasi', '🧘', 'Meditasi', 0], ['menari', '💃', 'Menari', 0], ['nangis', '😭', 'Menangis', 2.6], ['keren', '😎', 'Pose Keren', 2.6], ['jabat', '🤝', 'Jabat Tangan', 2.4], ['hormat', '🫡', 'Hormat', 2.4],
+    ['hati', '❤️', 'Simbol Hati', 2.6], ['bingung', '🤷', 'Bingung', 2.2], ['menang', '⚔️', 'Kemenangan', 2.8], ['duduk', '🪑', 'Duduk', 0], ['tidur', '😴', 'Tiduran', 0], ['girang', '🎉', 'Lompat Girang', 2.6], ['putar', '🌀', 'Joget Putar', 0]];
+  var EMOTE_DUA = { tos: 1, jabat: 1 };
+  function emoteDari(id) { for (var i = 0; i < EMOTES.length; i++) if (EMOTES[i][0] === id) return EMOTES[i]; return null; }
+  // hasil: ka/ki = lengan atas [x,z], sa/si = siku [x,z], pa/pi = paha [x,z], la/li = lutut, b = badan [x,y,z], naik = pinggul naik/turun, rebah
+  function poseEmote(id, t, lama, pasangan) {
+    var e = lama ? Math.sin(Math.min(t / lama, 1) * Math.PI) : Math.min(1, t * 3), k = lama ? Math.min(1, e * 1.8) : e, s;
+    var p = { ka: [0, -0.06], ki: [0, 0.06], sa: [-0.1, 0], si: [-0.1, 0], pa: [0, 0], pi: [0, 0], la: 0, li: 0, b: [0, 0, 0], naik: 0, rebah: 0 };
+    function ka(x, z) { p.ka = [x * k, z * k]; } function ki(x, z) { p.ki = [x * k, z * k]; } function sa(x, z) { p.sa = [x * k, (z || 0) * k]; } function si(x, z) { p.si = [x * k, (z || 0) * k]; }
+    if (id === 'tos') { p.naik = Math.sin(e * Math.PI) * 0.14; p.b = [0.08 * k, -0.1 * k, 0]; if (pasangan) { ka(-2.35, -0.32); sa(0.18); ki(-0.25, 0.18); si(-0.2); } else { ki(-2.35, 0.32); si(0.18); ka(-0.25, -0.18); sa(-0.2); } }
+    else if (id === 'lambai') { s = Math.sin(t * 10) * 0.36 * k; ki(-2.1, 0.42); p.si = [0.35 * k, 0.55 * k + s]; p.b = [0, -0.06 * k, Math.sin(t * 4.5) * 0.05 * k]; }
+    else if (id === 'tawa') { s = Math.sin(t * 13) * 0.06 * k; p.b = [0.18 * k + s, 0, 0]; p.naik = Math.abs(s) * 0.5; ka(-0.62, 0.15); sa(-1.15, -0.38); ki(-0.62, -0.15); si(-1.15, 0.38); p.pa = p.pi = [-0.22 * k - Math.abs(s), 0]; p.la = p.li = 0.35 * k + Math.abs(s) * 2; }
+    else if (id === 'tepuk') { s = Math.sin(t * 16) * 0.22 * k; ka(-1.22, -0.12); p.sa = [-0.78 * k, 0.42 * k + s]; ki(-1.22, 0.12); p.si = [-0.78 * k, -0.42 * k - s]; p.naik = Math.abs(Math.sin(t * 8)) * 0.05 * k; }
+    else if (id === 'bungkuk') { p.b = [0.85 * k, 0, 0]; ka(-0.55, 0.18); sa(-0.65, -0.42); ki(-0.55, -0.18); si(-0.65, 0.42); }
+    else if (id === 'kuat') { s = 0.06 * Math.sin(t * 7) * k; p.b = [-0.1 * k, Math.sin(t * 2.6) * 0.25 * k, 0]; p.ka = [-0.2 * k, -1.35 * k - s]; sa(0, -1.65); p.ki = [-0.2 * k, 1.35 * k + s]; si(0, 1.65); p.pa = [0, -0.14 * k]; p.pi = [0, 0.14 * k]; }
+    else if (id === 'meditasi') { p.naik = -0.62 * k + Math.sin(t * 2.8) * 0.06 * k; p.pa = [-1.35 * k, -0.75 * k]; p.pi = [-1.35 * k, 0.75 * k]; p.la = p.li = 1.75 * k; ka(-0.55, -0.35); sa(-0.45, 0.35); ki(-0.55, 0.35); si(-0.45, -0.35); }
+    else if (id === 'menari') { s = Math.sin(t * 7.5); p.naik = Math.abs(Math.cos(t * 7.5)) * 0.14 * k; p.b = [0, -s * 0.35 * k, -s * 0.14 * k]; p.ka = [(-1.3 + s * 0.6) * k, (-0.85 + s * 0.45) * k]; sa(0.3, -0.45); p.ki = [(-1.3 - s * 0.6) * k, (0.85 + s * 0.45) * k]; si(0.3, 0.45); p.pa = [-0.45 * Math.max(0, s) * k, -0.1 * k]; p.pi = [-0.45 * Math.max(0, -s) * k, 0.1 * k]; p.la = 0.7 * Math.max(0, s) * k; p.li = 0.7 * Math.max(0, -s) * k; }
+    else if (id === 'nangis') { s = Math.sin(t * 11) * 0.06 * k; p.b = [0.16 * k + s * 0.3, 0, 0]; ka(-1.15, 0.12); p.sa = [-1.05 * k + s, -0.25 * k]; ki(-1.15, -0.12); p.si = [-1.05 * k - s, 0.25 * k]; }
+    else if (id === 'keren') { p.b = [-0.1 * k, 0.3 * k, 0]; ka(-0.2, -0.75); sa(-0.25, 1.35); ki(-1.2, 0.28); si(-1.15, 0.35); p.pi = [-0.15 * k, 0.12 * k]; }
+    else if (id === 'jabat') { s = Math.sin(t * 11) * 0.22 * k; p.b = [0.12 * k, 0, 0]; if (pasangan) { ka(-1.12, -0.12); p.sa = [-0.32 * k + s * 0.4, -0.15 * k]; } else { ki(-1.12, 0.12); p.si = [-0.32 * k + s * 0.4, 0.15 * k]; } }
+    else if (id === 'hormat') { p.b = [-0.04 * k, 0, 0]; ki(-1.28, 0.32); si(-1.35, 0.35); }
+    else if (id === 'hati') { s = Math.sin(t * 3.8) * 0.09 * k; p.b = [0, 0, s]; ka(-1.22, -0.35); sa(-1.15, 0.62); ki(-1.22, 0.35); si(-1.15, -0.62); }
+    else if (id === 'bingung') { s = Math.sin(t * 5) * 0.08 * k; p.ka = [-0.22 * k, -1.05 * k - s]; sa(0, -1.15); p.ki = [-0.22 * k, 1.05 * k + s]; si(0, 1.15); p.b = [0.04 * k, 0, 0.12 * k]; }
+    else if (id === 'menang') { p.naik = 0.06 * k + 0.04 * Math.sin(t * 6) * k; p.pa = [-0.18 * k, -0.16 * k]; p.pi = [-0.18 * k, 0.16 * k]; p.b = [-0.14 * k, -0.12 * k, 0]; ki(-2.6, 0.42); si(0.15, 0.15); ka(-0.85, -0.25); sa(-1.15, 0.35); }
+    else if (id === 'duduk') { p.naik = -0.72 * k; p.pa = [-1.52 * k, -0.18 * k]; p.pi = [-1.52 * k, 0.18 * k]; p.la = p.li = 0.12 * k; p.b = [-0.12 * k + Math.sin(t * 2) * 0.02, 0, 0]; ka(0.5, -0.25); ki(0.5, 0.25); }
+    else if (id === 'tidur') { p.rebah = k; ka(-0.1, -0.35); ki(-0.1, 0.35); p.pa = [0, -0.1 * k]; p.pi = [0, 0.1 * k]; }
+    else if (id === 'girang') { s = Math.abs(Math.sin(t * 7)); p.naik = s * 0.75 * k; ka(-2.8, -0.45); ki(-2.8, 0.45); p.la = p.li = (1 - s) * 1.1 * k; p.pa = p.pi = [-(1 - s) * 0.5 * k, 0]; }
+    else if (id === 'putar') { p.b = [0, t * 5.5, 0]; p.ka = [0, -1.5 * k]; p.ki = [0, 1.5 * k]; p.naik = Math.abs(Math.sin(t * 8)) * 0.1 * k; p.la = Math.max(0, Math.sin(t * 8)) * 0.8 * k; p.li = Math.max(0, -Math.sin(t * 8)) * 0.8 * k; }
+    return p;
+  }
+  // karakter berporos di telapak kaki, jadi membungkuk/miring dipindah porosnya ke pinggul (0.9) dan kaki ditegakkan lagi
+  function pasangPose(M, p) {
+    var bx = p.b[0], by = p.b[1], bz = p.b[2], turun = p.naik;
+    M.lk.rotation.set(p.ka[0], 0, p.ka[1]); M.rk.rotation.set(p.ki[0], 0, p.ki[1]);
+    if (M.sikuL) { M.sikuL.rotation.set(p.sa[0], 0, p.sa[1]); M.sikuR.rotation.set(p.si[0], 0, p.si[1]); M.lututL.rotation.x = p.la; M.lututR.rotation.x = p.li; }
+    M.kk.rotation.set(p.pa[0] - bx, 0, p.pa[1] - bz); M.kn.rotation.set(p.pi[0] - bx, 0, p.pi[1] - bz);
+    M.badan.rotation.set(bx - p.rebah * 1.5708, by, bz);
+    M.badan.position.set(0.9 * Math.sin(bz), turun + 0.9 * (1 - Math.cos(bx)) + 0.9 * (1 - Math.cos(bz)) + p.rebah * 0.3, -0.9 * Math.sin(bx) + p.rebah * 1.2);
+  }
+  function lepasPose(M) {
+    if (!M || !M.badan) return; M.badan.position.x = M.badan.position.z = 0; M.badan.rotation.set(0, 0, 0); M.kk.rotation.set(0, 0, 0); M.kn.rotation.set(0, 0, 0);
+    if (M.sikuL) M.sikuL.rotation.z = M.sikuR.rotation.z = 0;
+  }
+  var nomorEmote = 0;
+  function emoteStop() { if (!P || !P.emote) return; P.emote = null; lepasPose(P.m); P.pose = null; }
+  function emoteMulai(id, pasangan, dibalas) {
+    var d = emoteDari(id); if (!d || !P || status !== 'MAIN' || P.mati || tunggang || !P.tanah) return false;
+    emoteStop(); P.emote = { id: id, t: 0, lama: d[3], n: ++nomorEmote, pas: !!pasangan, hp: P.hp };
+    if (EMOTE_DUA[id] && !dibalas && mabar && mabar.jalan) {   // ajak pemain terdekat untuk tos / jabat tangan
+      var dekat = null, jd = 4; for (var k in mabar.pemain) { var r = mabar.pemain[k]; if (r.m) { var j = jarak(r.x, r.z, P.x, P.z); if (j < jd) { jd = j; dekat = r; } } }
+      if (dekat) { P.hadap = Math.atan2(-(dekat.x - P.x), -(dekat.z - P.z)); kirimKe(+dekat.id, { t: 'ajak', e: id }); }
+    }
+    return true;
+  }
+  function emoteBalas(d) {   // diajak tos / jabat tangan: ikut kalau sedang diam
+    var r = mabar && mabar.pemain[d.dari]; if (!r || !r.m || !EMOTE_DUA[d.e] || !P || P.emote || P.ayun > 0 || Math.hypot(P.vx, P.vz) > 0.5 || jarak(r.x, r.z, P.x, P.z) > 5) return;
+    if (emoteMulai(d.e, true, true)) P.hadap = Math.atan2(-(r.x - P.x), -(r.z - P.z));
+  }
+  // dipanggil setelah animasi biasa: emote menimpa pose, batal kalau bergerak, menyerang, atau kena pukul
+  function emoteTik(dt, gerak) {
+    var E = P.emote; if (!E) return;
+    if (gerak || P.ayun > 0 || !P.tanah || P.hindarT > 0 || tunggang || P.mati || P.tahan || P.hp < E.hp - 0.5) { emoteStop(); return; }
+    E.hp = P.hp; E.t += dt; if (E.lama && E.t >= E.lama) { emoteStop(); return; }
+    pasangPose(P.m, poseEmote(E.id, E.t, E.lama, E.pas)); if (P.m.sj) P.m.sj.visible = false;
+  }
+  function emoteAvatar(r, dt, jalan) {   // emote pemain lain
+    var M = r.m, a = r.em, d = a && !jalan && !r.mati ? emoteDari(a[0]) : null;
+    if (!d) { if (r.emN) { r.emN = 0; lepasPose(M); if (M.sj) M.sj.visible = true; } return; }
+    if (r.emN !== a[1]) { r.emN = a[1]; r.emT = 0; } r.emT += dt;
+    if (d[3] && r.emT >= d[3]) { lepasPose(M); if (M.sj) M.sj.visible = true; return; }
+    pasangPose(M, poseEmote(d[0], r.emT, d[3], !!a[2])); if (M.sj) M.sj.visible = false;
+  }
+  function panelEmote() {
+    var p = $('emote-panel'); if (p) { p.remove(); return; } if (status !== 'MAIN') return;
+    p = dom('div', ''); p.id = 'emote-panel'; p.style.cssText = 'position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:93;width:min(560px,96vw);max-height:56vh;overflow-y:auto;touch-action:pan-y;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px;background:rgba(14,18,30,.94);border:2px solid #7aa2ff;border-radius:14px;pointer-events:auto';
+    function tombol(ikon, nama, warna, fn) { var b = dom('button', ''); b.style.cssText = 'border:1px solid rgba(130,165,255,.35);border-radius:10px;background:' + warna + ';color:#fff;padding:5px 2px;font-size:10px;font-weight:bold;touch-action:pan-y'; b.innerHTML = '<div style="font-size:19px"></div><div></div>'; b.firstChild.textContent = ikon; b.lastChild.textContent = nama; b.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); fn(); }); p.appendChild(b); }
+    tombol('✖', 'Tutup', '#7f1d1d', function () { p.remove(); });
+    EMOTES.forEach(function (d) { tombol(d[1], d[2], '#222b45', function () { p.remove(); emoteMulai(d[0]); }); });
+    $('lapisan').appendChild(p);
+  }
+  (function () { var b = document.createElement('div'); b.className = 'ikon'; b.id = 'btn-emote'; b.textContent = '🎭'; b.style.pointerEvents = 'auto'; $('atas-kanan').appendChild(b); pasangTombol('btn-emote', panelEmote); })();
+
+  // ---------- tukar barang antar pemain (mabar): barang di tas, telur, dan koin ----------
+  // Pengajak yang memutuskan sah atau tidak, supaya barang tidak bisa dobel kalau dua pesan bersilangan.
+  var tkr = null;
+  function tkrKosong() { return { brg: [], telur: [], koin: 0 }; }
+  function tkrKirim(o) { if (tkr) { o.t = 'tkr'; kirimKe(tkr.id, o); } }
+  function tkrTutup(pesan) { tkr = null; var p = $('tkr-panel'); if (p) p.remove(); if (pesan) angkaDamage(P.x, 3.8, P.z, pesan, 'kritis'); }
+  function tkrBatal() { if (!tkr) return; if (tkr.ajak || !tkr.siap) { tkrKirim({ s: 'batal' }); tkrTutup('Tukar dibatalkan'); } else tkrKirim({ s: 'minta-batal' }); }
+  function tkrBersih(o) {   // isi tawaran dari pemain lain tidak dipercaya begitu saja
+    var h = tkrKosong(); if (!o) return h;
+    (Array.isArray(o.brg) ? o.brg : []).slice(0, 8).forEach(function (id) { if (typeof id === 'string' && Object.prototype.hasOwnProperty.call(KAT, id)) h.brg.push(id); });
+    (Array.isArray(o.telur) ? o.telur : []).slice(0, 4).forEach(function (j) { if (typeof j === 'string' && Object.prototype.hasOwnProperty.call(NAGA_TG, j) && h.telur.indexOf(j) < 0) h.telur.push(j); });
+    h.koin = Math.max(0, Math.min(1000000, Math.floor(+o.koin || 0))); return h;
+  }
+  function telurMentah(j) { for (var i = 0; i < P.naga.t.length; i++) if (P.naga.t[i].j === j && !P.naga.t[i].n) return i; return -1; }
+  // boleh = null kalau pertukaran bisa dijalankan di sisi ini; selain itu alasan penolakan
+  function tkrCek(beri, terima) {
+    var sisa = P.tas.map(function (x) { return { id: x.id, jml: x.jml }; }), i, id;
+    for (i = 0; i < beri.brg.length; i++) { id = beri.brg[i]; var x = sisa.filter(function (q) { return q.id === id && q.jml > 0; })[0]; if (!x) return 'Barang yang kamu tawarkan sudah tidak ada'; x.jml--; }
+    sisa = sisa.filter(function (q) { return q.jml > 0; });
+    for (i = 0; i < terima.brg.length; i++) { id = terima.brg[i]; var y = KAT[id].jenis === 'ramuan' && sisa.filter(function (q) { return q.id === id; })[0]; if (y) y.jml++; else sisa.push({ id: id, jml: 1 }); }
+    if (sisa.length > TAS_MAKS) return 'Tasmu tidak cukup';
+    for (i = 0; i < beri.telur.length; i++) if (telurMentah(beri.telur[i]) < 0) return 'Telur yang kamu tawarkan sudah tidak ada';
+    for (i = 0; i < terima.telur.length; i++) if (P.naga.t.some(function (q) { return q.j === terima.telur[i]; })) return 'Kamu sudah punya telur ' + NAGA_TG[terima.telur[i]].nama;
+    if (beri.koin > P.koin) return 'Koinmu tidak cukup';
+    return null;
+  }
+  function tkrJalankan(beri, terima) {
+    if (tkrCek(beri, terima)) return false;
+    beri.brg.forEach(function (id) { kurangTas(id, 1); }); terima.brg.forEach(function (id) { tambahTas(id, 1); });
+    var pilih = P.naga.t[P.naga.p];
+    beri.telur.forEach(function (j) { var i = telurMentah(j); if (i >= 0) P.naga.t.splice(i, 1); });
+    terima.telur.forEach(function (j) { P.naga.t.push({ j: j, k: 0, w: Date.now(), n: 0 }); });
+    P.naga.p = Math.max(0, P.naga.t.indexOf(pilih));
+    P.koin += terima.koin - beri.koin; sfx('koin'); perbaruiHud(); simpanMabar(); return true;
+  }
+  function tkrNama(id) { return (mabar && mabar.pemain[id] || {}).nama || 'Pemain'; }
+  function tkrPanel() {
+    if (!mabar || !mabar.jalan || kol || status !== 'MAIN') return;
+    var p = $('tkr-panel'); if (p) p.remove();
+    p = dom('div', ''); p.id = 'tkr-panel'; p.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:94;width:min(520px,95vw);max-height:92vh;overflow-y:auto;touch-action:pan-y;background:rgba(15,10,40,.97);border:3px solid #34d399;border-radius:16px;padding:10px 12px;color:#fff;font-size:13px;pointer-events:auto';
+    function el(teks, css, induk) { var x = dom('div', ''); x.textContent = teks; if (css) x.style.cssText = css; (induk || p).appendChild(x); return x; }
+    function tb(induk, teks, fn, warna) { var b = dom('button', ''); b.textContent = teks; b.style.cssText = 'border:0;border-radius:8px;padding:7px 9px;margin:3px;font-weight:bold;font-size:12px;color:#fff;touch-action:pan-y;background:' + (warna || '#334155'); b.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); fn(); }); induk.appendChild(b); return b; }
+    el('🤝 Tukar Barang', 'font-size:17px;font-weight:bold;text-align:center;color:#34d399');
+    if (!tkr) {
+      el('Pilih pemain. Yang bisa ditukar: barang di tas (bukan yang sedang dipakai), telur yang belum menetas, dan koin.', 'font-size:12px;color:#94a3b8;text-align:center;margin:4px 0');
+      var ada = false; for (var q in mabar.pemain) if (mabar.pemain[q].m) { ada = true; (function (id) { tb(p, '👤 ' + tkrNama(id), function () { tkr = { id: id, ajak: true, tunggu: true, aku: tkrKosong(), dia: tkrKosong(), rv: 0, rvDia: 0, siap: false, siapDia: false, pesan: '' }; tkrKirim({ s: 'ajak' }); tkrPanel(); }, '#166534'); })(+q); }
+      if (!ada) el('Belum ada pemain lain.', 'text-align:center;color:#fbbf24');
+      tb(p, '✖ Tutup', function () { p.remove(); }, '#7f1d1d');
+    } else if (tkr.tunggu) { el('Menunggu ' + tkrNama(tkr.id) + ' menerima...', 'text-align:center;margin:10px'); tb(p, '✖ Batal', tkrBatal, '#7f1d1d'); }
+    else {
+      var nm = function (o) { var l = o.brg.map(function (id) { return KAT[id].ikon + ' ' + KAT[id].nama; }).concat(o.telur.map(function (j) { return '🥚 Telur ' + NAGA_TG[j].nama; })); if (o.koin) l.push('🪙 ' + o.koin); return l.length ? l.join('\n') : '(belum ada)'; };
+      var dua = el('', 'display:flex;gap:8px;margin:6px 0'), kotakT = function (judul, o, siap) { var k = el('', 'flex:1;min-width:0;background:rgba(255,255,255,.08);border-radius:10px;padding:7px;border:2px solid ' + (siap ? '#22c55e' : 'transparent'), dua); el(judul + (siap ? ' ✔' : ''), 'font-weight:bold;color:#fde68a', k); el(nm(o), 'white-space:pre-line;font-size:12px', k); };
+      kotakT('Kamu beri', tkr.aku, tkr.siap); kotakT(tkrNama(tkr.id) + ' beri', tkr.dia, tkr.siapDia);
+      if (tkr.pesan) el(tkr.pesan, 'color:#fbbf24;text-align:center');
+      var ubah = function (fn) { fn(); tkr.rv++; tkr.siap = tkr.siapDia = false; tkr.pesan = ''; tkrKirim({ s: 'isi', o: tkr.aku, rv: tkr.rv }); tkrPanel(); };
+      if (!tkr.siap) {
+        el('Ketuk untuk menambah:', 'font-size:11px;color:#94a3b8');
+        var w = el(''), sudah = {}; tkr.aku.brg.forEach(function (id) { sudah[id] = (sudah[id] || 0) + 1; });
+        P.tas.forEach(function (x) { var sisa = x.jml - (sudah[x.id] || 0); if (sisa > 0 && KAT[x.id]) tb(w, KAT[x.id].ikon + ' ' + KAT[x.id].nama + (x.jml > 1 ? ' ×' + sisa : ''), function () { if (tkr.aku.brg.length < 8) ubah(function () { tkr.aku.brg.push(x.id); }); }); });
+        P.naga.t.forEach(function (x) { if (!x.n && NAGA_TG[x.j] && tkr.aku.telur.indexOf(x.j) < 0) tb(w, '🥚 ' + NAGA_TG[x.j].nama, function () { if (tkr.aku.telur.length < 4) ubah(function () { tkr.aku.telur.push(x.j); }); }); });
+        [10, 100, 1000].forEach(function (n) { if (tkr.aku.koin + n <= P.koin) tb(w, '+' + n + ' 🪙', function () { ubah(function () { tkr.aku.koin += n; }); }, '#854d0e'); });
+        tb(w, '↺ Kosongkan', function () { ubah(function () { tkr.aku = tkrKosong(); }); });
+      } else el('Menunggu ' + tkrNama(tkr.id) + '...', 'text-align:center;color:#94a3b8');
+      var bw = el('', 'text-align:center;margin-top:6px');
+      if (!tkr.siap) tb(bw, '✔ Setuju', function () {
+        var al = tkrCek(tkr.aku, tkr.dia); if (al) { tkr.pesan = al; tkrPanel(); return; }
+        tkr.siap = true; tkrKirim({ s: 'setuju', rv: tkr.rv, rvd: tkr.rvDia }); tkrSah(); if (tkr) tkrPanel();
+      }, '#16a34a');
+      tb(bw, '✖ Batal', tkrBatal, '#b91c1c');
+    }
+    $('lapisan').appendChild(p);
+  }
+  function tkrSah() {   // hanya pengajak: kedua pihak sudah setuju atas isi yang sama
+    if (!tkr || !tkr.ajak || !tkr.siap || !tkr.siapDia) return;
+    var al = tkrCek(tkr.aku, tkr.dia); if (al) { tkrKirim({ s: 'batal' }); tkrTutup(al); return; }
+    tkrKirim({ s: 'sah' }); tkrJalankan(tkr.aku, tkr.dia); tkrTutup('✔ Tukar berhasil');
+  }
+  function tkrPesan(d) {
+    if (!mabar || !mabar.jalan) return;
+    if (d.s === 'ajak') {
+      if (tkr || kol || status !== 'MAIN' || P.mati || !mabar.pemain[d.dari]) { kirimKe(d.dari, { t: 'tkr', s: 'batal' }); return; }
+      tkr = { id: d.dari, ajak: false, tunggu: false, aku: tkrKosong(), dia: tkrKosong(), rv: 0, rvDia: 0, siap: false, siapDia: false, pesan: tkrNama(d.dari) + ' mengajakmu bertukar' }; tkrKirim({ s: 'ya' }); sfx('naik'); tkrPanel(); return;
+    }
+    if (!tkr || d.dari !== tkr.id) return;
+    if (d.s === 'ya' && tkr.ajak) tkr.tunggu = false;
+    else if (d.s === 'isi') { tkr.dia = tkrBersih(d.o); tkr.rvDia = d.rv | 0; tkr.siap = tkr.siapDia = false; tkr.pesan = 'Tawaran ' + tkrNama(d.dari) + ' berubah, periksa lagi'; }
+    else if (d.s === 'setuju') { if ((d.rv | 0) !== tkr.rvDia || (d.rvd | 0) !== tkr.rv) return; tkr.siapDia = true; tkr.pesan = tkrNama(d.dari) + ' sudah setuju'; tkrSah(); if (!tkr) return; }
+    else if (d.s === 'sah' && !tkr.ajak && tkr.siap) { var ok = tkrJalankan(tkr.aku, tkr.dia); tkrTutup(ok ? '✔ Tukar berhasil' : 'Tukar gagal'); return; }
+    else if (d.s === 'minta-batal' && tkr.ajak) { tkrKirim({ s: 'batal' }); tkrTutup('Tukar dibatalkan'); return; }
+    else if (d.s === 'batal') { tkrTutup('Tukar dibatalkan'); return; }
+    else return;
+    tkrPanel();
   }
 
   // ---------- KOLOSIUM: arena PvP (1v1, semua lawan semua, tim 2v2 sampai 4v4). Atribut disetarakan, hewan 5 bar darah, sisanya menonton ----------
@@ -12196,6 +12377,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   // ----- masuk dan keluar arena -----
   function kolMasuk(d) {
     if (kol || dg || status !== 'MAIN' || !mabar || !mabar.jalan) return;
+    if (tkr) { tkrKirim({ s: 'batal' }); tkrTutup(); } emoteStop();
     var tim = {}; for (var q in (d.tim || {})) { var tv = d.tim[q]; if (tv === 'A' || tv === 'B' || tv === 'F') tim[q] = tv; }
     var fm = KOL_FMT.filter(function (x) { return x.k === d.f; })[0] || KOL_FMT[0], ids = Object.keys(tim), self = mabar.id, jml = {}, mine = tim[self] || 'P', pen = Object.keys(mabar.pemain).concat(self).filter(function (i) { return !tim[i]; });
     kol = { f: fm, tim: tim, penonton: mine === 'P', state: 'hitung', hitung: 5, t: 0, mati: {}, ghost: {}, petJ: {}, pet: null, petCd: 0, selesai: 0, mulaiT: 0, asal: { x: P.x, z: P.z }, simpan: musuh, simpanPeng: PENGHALANG, fog: [scene.fog.near, scene.fog.far], hewanBtn: null };
