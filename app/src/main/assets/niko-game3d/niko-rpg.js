@@ -6050,7 +6050,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var pesan = '', sibuk = false;
     function el(tag, teks, css, induk) { var e = document.createElement(tag); e.textContent = teks; if (css) e.style.cssText = 'flex:none;' + css; (induk || l).appendChild(e); return e; }
     function gambar() {
-      l.innerHTML = ''; el('h1', '🥚 Gacha Telur', 'margin:4px 0');
+      l.innerHTML = ''; var xt = el('button', '✖ TUTUP', 'position:sticky;top:0;align-self:flex-end;flex:none;z-index:2;padding:9px 16px;border:2px solid #fff;border-radius:12px;background:#b91c1c;color:#fff;font-weight:800;font-size:15px'); xt.id = 'btn-gaca-x'; xt.onclick = tutupGaca; el('h1', '🥚 Gacha Telur', 'margin:4px 0');
       var telur = el('div', '🥚', 'font-size:52px;line-height:1.2');
       el('p', pesan || 'Koin kamu: 🪙 ' + P.koin, 'color:#ffd23f;font-weight:700;margin:4px 0');
       var tanpa = modeAktif === 'harian' || modeAktif === 'mabar';
@@ -10774,7 +10774,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var l = document.createElement('div'); l.id = 'layar-naga'; l.className = 'layar'; l.style.cssText = 'justify-content:flex-start;overflow-y:auto;touch-action:pan-y;pointer-events:auto';
     function el(tag, teks, css, induk) { var e = document.createElement(tag); e.textContent = teks; if (css) e.style.cssText = css; (induk || l).appendChild(e); return e; }
     function gambar() {
-      l.innerHTML = ''; el('h1', '🐉 Kandang Tunggangan'); el('p', 'Telur menetas setelah ' + TELUR_BUTUH + ' monster dikalahkan dan waktu tunggunya habis (30 menit, Naga SS 60 menit). Telur didapat dari bos Naga, Griffin, Wyvern, Fenrir, dan Cerberus. Kelelawar, serigala, dan naga biasa juga bisa menjatuhkan telur (cukup 40 monster dan 10 menit). Telur Phoenix dijual di toko. Tombol 🐾 mengeluarkan hewan untuk berjalan bersamamu.'); cekMenetas();
+      l.innerHTML = ''; var xt = el('button', '✖ TUTUP', 'position:sticky;top:0;align-self:flex-end;flex:none;z-index:2;padding:9px 16px;border:2px solid #fff;border-radius:12px;background:#b91c1c;color:#fff;font-weight:800;font-size:15px'); xt.onclick = tutupKandang; el('h1', '🐉 Kandang Tunggangan'); el('p', 'Telur menetas setelah ' + TELUR_BUTUH + ' monster dikalahkan dan waktu tunggunya habis (30 menit, Naga SS 60 menit). Telur didapat dari bos Naga, Griffin, Wyvern, Fenrir, dan Cerberus. Kelelawar, serigala, dan naga biasa juga bisa menjatuhkan telur (cukup 40 monster dan 10 menit). Telur Phoenix dijual di toko. Tombol 🐾 mengeluarkan hewan untuk berjalan bersamamu.'); cekMenetas();
       P.naga.t.forEach(function (x, i) {
         var d = NAGA_TG[x.j], siap = menetas(x), pakai = siap && i === P.naga.p;
         var b = el('button', (siap ? (d.ikon || '🐉') + ' ' : '🥚 Telur ') + d.nama + (siap ? (pakai ? ' ✔ dipilih' : ' — pilih') : ' ⚔ ' + x.k + '/' + butuhTelur(x) + (sisaTunggu(x) ? ' · ⏳ ' + jamTunggu(sisaTunggu(x)) : ' · ⏳ ✔')), 'flex:none;width:min(300px,90%);padding:11px;border-radius:11px;border:2px solid ' + d.warna + ';background:' + (pakai ? '#3b3170' : '#161c2e') + ';color:#fff;font-weight:700;font-size:14px;touch-action:pan-y');
@@ -11981,6 +11981,20 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     tb('✖ ' + (mabar ? 'Keluar ruangan' : 'Tutup'), function () { if (mabar) mabarTutup(''); else p.style.display = 'none'; }, 'background:#475569');
   }
   var MABAR_TUNGGU = 20;
+  // dari menu jeda: kembali ke lobi (layar judul); progres disimpan dulu
+  function keLobi() {
+    if (status !== 'JEDA') return;
+    jeda(false); if (tunggang) turunNaga('');
+    if (mabar) { mabarTutup(''); var pm = $('layar-mabar'); if (pm) pm.style.display = 'none'; }
+    else simpanProgres();
+    if (status !== 'JUDUL') {
+      status = 'JUDUL'; tampil('dialog', false); tampil('layar-akhir', false); tampil('layar-jeda', false); tampil('layar-judul', true);
+      modeAktif = 'baru'; karAktif = pilihKar; pilihSenjata = senjataAktif = senjataDasar = KARAKTER[pilihKar].w.senjata; petaAktif = petaKunci || pilihPeta;
+      rng = Math.random; dunSeed = (Math.random() * 1e9) | 0; reset(); bangunDunia();
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+  (function () { var b = document.createElement('button'); b.className = 'btn'; b.id = 'btn-lobi'; b.textContent = '🏠 KE LOBI'; b.addEventListener('click', function () { sfx('klik'); keLobi(); }); $('layar-jeda').appendChild(b); })();
   function mabarSambung(kode, nama, otomatis) {
     var ws; try { ws = new WebSocket(SERVER_WS + '/api/ruang/' + kode + '?nama=' + encodeURIComponent(nama)); } catch (e) { panelMabar('Tidak bisa terhubung ke server.'); return; }
     mabar = { ws: ws, kode: kode, nama: nama, id: 0, hostId: 0, host: false, pemain: {}, jalan: false, tKirim: 0, tSn: 0, tMisi: 0, tLog: 0, misiTeks: '', minta: {}, hantu: {}, logika: {}, kar: {}, rek: null, seed: 0, tSimpan: 0, karAwal: pilihKar, otomatis: !!otomatis, mulaiSambung: Date.now() };
@@ -12065,7 +12079,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       ].join(''); document.head.appendChild(st);
       var j = $('layar-judul'); j.classList.add('epik');
       var akarEp = dom('div', 'ep'), panggung = dom('div', 'ep-panggung'); akarEp.appendChild(panggung); j.appendChild(akarEp);
-      var layar = 'menu', W = 1672, H = 941;
+      var layar = 'menu', tujuan = '', W = 1672, H = 941;
       function ukurEp() {
         var lw = j.clientWidth || window.innerWidth, lh = j.clientHeight || window.innerHeight, s = Math.min(lw / W, lh / H);
         panggung.style.width = W * s + 'px'; panggung.style.height = H * s + 'px'; panggung.style.left = (lw - W * s) / 2 + 'px'; panggung.style.top = (lh - H * s) / 2 + 'px'; panggung.style.fontSize = (W * s / 100) + 'px';
@@ -12119,8 +12133,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         [[true, 1095, 472, 1352, 532], [false, 1375, 472, 1628, 532]].forEach(function (a) { el(a[1], a[2], a[3], a[4], '', function () { online = a[0]; try { localStorage.setItem('niko-rpg-online', online ? '1' : '0'); } catch (e) { } gambar(); }, '', a[0] ? 'Online' : 'Offline').classList.toggle('ep-pilih', online === a[0]); });
         [['hemat', 1095, 633, 1260, 695], ['normal', 1278, 633, 1445, 695], ['bagus', 1465, 633, 1630, 695]].forEach(function (a) { el(a[1], a[2], a[3], a[4], '', function () { grafik = a[0]; try { localStorage.setItem('niko-rpg-grafik', grafik); } catch (e) { } pasangGrafik(); gambar(); }, '', a[0]).classList.toggle('ep-pilih', grafik === a[0]); });
         el(78, 782, 420, 838, '📜 HISTORY GAME', riwayat, 'background:linear-gradient(#017a52,#008a59);font-size:1.75em;border-radius:.3em');
-        el(462, 755, 850, 860, '', function () { layar = 'kelas'; gambar(); }, '', 'Main Baru');
-        el(865, 755, 1232, 860, '', function () { catatan = null; bmb.click(); }, '', 'Mabar');
+        el(462, 755, 850, 860, '', function () { tujuan = ''; layar = 'kelas'; gambar(); }, '', 'Main Baru');
+        el(865, 755, 1232, 860, '', function () { tujuan = 'mabar'; layar = 'kelas'; gambar(); }, '', 'Mabar');
         el(1250, 755, 1645, 860, '', function () { catatan = null; mulai('harian'); }, '', 'Tantangan Harian');
         el(440, 878, 1230, 916, 'ⓘ Hari ini: peta ' + PETA[petaKunci || hari.peta].nama + ' (musuh lebih kuat, bos lebih tebal).', null, 'background:#0d0848;font-size:1.05em;font-weight:600');
       }
@@ -12148,8 +12162,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
           el(48, 812, 800, 928, '<div style="text-align:left;width:100%;padding-left:3%"><div style="font-size:2em">' + KARAKTER[pilihJK + '-' + pilihKode].ikon + ' ' + i[0] + '</div><div style="font-size:1.15em;font-weight:600">' + i[1] + '</div></div>', null, 'background:#2a0630;border-radius:.6em');
           el(825, 818, 1232, 925, '<div style="text-align:left;width:100%;padding-left:3%;font-size:1.1em"><div style="color:#ffd54a">Keunggulan :</div>◆ ' + i[2] + '<br>◆ ' + i[3] + '</div>', null, 'background:#0b0324;border-radius:.5em');
         }
-        el(15, 15, 240, 92, '', function () { layar = 'menu'; gambar(); }, '', 'Kembali');
-        el(1275, 815, 1648, 925, '', function () { setKar(); catatan = null; layar = 'menu'; gambar(); mulai('baru'); }, '', 'Pilih Kelas');
+        if (tujuan === 'mabar') el(530, 8, 1142, 62, '🌐 Mabar: pilih hero dulu, lalu tekan PILIH KELAS', null, 'background:#b45309;font-size:1.3em;border-radius:.5em');
+        el(15, 15, 240, 92, '', function () { tujuan = ''; layar = 'menu'; gambar(); }, '', 'Kembali');
+        el(1275, 815, 1648, 925, '', function () { var mb = tujuan === 'mabar'; tujuan = ''; setKar(); catatan = null; layar = 'menu'; gambar(); if (mb) bmb.click(); else mulai('baru'); }, '', 'Pilih Kelas');
       }
       ukurEp(); gambar(); setTimeout(ukurEp, 300);
     }
