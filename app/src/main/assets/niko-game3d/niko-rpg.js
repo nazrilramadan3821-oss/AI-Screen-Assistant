@@ -6031,7 +6031,50 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     sfx('naik'); angkaDamage(P.x, 3, P.z, d.guild ? 'Keluar dari Guild' : kalah ? 'Kamu tumbang di dungeon, dibawa pulang ke kota' : (d.selesai ? 'Kembali dengan hasil jarahan!' : 'Keluar dari dungeon'), 'kritis'); simpanProgres(); perbaruiHud();
   }
   // ---------- guild petualang: ruang dalam terpisah (seperti dungeon), masuk lewat portal di pintu ----------
-  var GZ = 60000, pintuGuild = null, bukaMisi = function () { };
+  var GZ = 60000, pintuGuild = null, altarGaca = null, bukaMisi = function () { };
+  // altar gacha telur: tempat di dunia, ketuk 💬 di dekatnya
+  function buatAltarGaca(g, x, y, z) {
+    function K(w, h, d, wr, dx, dy, dz, nyala) { var m = new THREE.Mesh(geoKotak, nyala ? new THREE.MeshBasicMaterial({ color: wr }) : bahan(wr)); m.scale.set(w, h, d); m.position.set(x + dx, y + dy, z + dz); g.add(m); }
+    K(3, 0.3, 3, 0x6b6478, 0, 0.15, 0); K(2.1, 0.35, 2.1, 0x8d849c, 0, 0.47, 0); K(1.1, 0.5, 1.1, 0x4a2a7a, 0, 0.9, 0);
+    [[0.8, 0.25, 0], [1.15, 0.4, 0.22], [1.3, 0.45, 0.65], [1.05, 0.4, 1.07], [0.65, 0.3, 1.42]].forEach(function (l) { K(l[0], l[1], l[0], 0xfff1c9, 0, 1.25 + l[2], 0); });
+    [[0.3, 1.9, 0.66], [-0.35, 2.3, 0.54], [0.05, 1.55, 0.6]].forEach(function (t) { K(0.3, 0.3, 0.06, 0xa855f7, t[0], t[1], t[2], true); });
+    [[-1.25, -1.25], [1.25, -1.25], [-1.25, 1.25], [1.25, 1.25]].forEach(function (p) { K(0.22, 1.5, 0.22, 0x6b6478, p[0], 1.05, p[1]); K(0.36, 0.36, 0.36, 0x67e8f9, p[0], 2, p[1], true); });
+    var pn = papanTeks('🥚 GACHA TELUR', 4.6, 0.95, '#2a1650', '#ffd166'); pn.position.set(x, y + 3.7, z); g.add(pn);
+    var pn2 = papanTeks('🥚 GACHA TELUR', 4.6, 0.95, '#2a1650', '#ffd166'); pn2.position.set(x, y + 3.7, z - 0.02); pn2.rotation.y = Math.PI; g.add(pn2);
+    return { x: x, z: z, nama: 'Altar Gacha Telur', aksi: 'gaca' };
+  }
+  function tutupGaca() { var l = $('layar-gaca'); if (l) l.remove(); if (status === 'MENU') { status = 'MAIN'; terakhir = performance.now(); } }
+  function bukaGaca() {
+    if (status !== 'MAIN') return; status = 'MENU'; masuk.x = masuk.y = 0; masuk.serang = false;
+    var l = document.createElement('div'); l.id = 'layar-gaca'; l.className = 'layar'; l.style.cssText = 'z-index:60;background:rgba(10,12,28,.97);justify-content:flex-start;overflow-y:auto;touch-action:pan-y;pointer-events:auto';
+    var pesan = '', sibuk = false;
+    function el(tag, teks, css, induk) { var e = document.createElement(tag); e.textContent = teks; if (css) e.style.cssText = 'flex:none;' + css; (induk || l).appendChild(e); return e; }
+    function gambar() {
+      l.innerHTML = ''; el('h1', '🥚 Gacha Telur', 'margin:4px 0');
+      var telur = el('div', '🥚', 'font-size:52px;line-height:1.2');
+      el('p', pesan || 'Koin kamu: 🪙 ' + P.koin, 'color:#ffd23f;font-weight:700;margin:4px 0');
+      var tanpa = modeAktif === 'harian' || modeAktif === 'mabar';
+      var penuh = GACA_TELUR.every(function (g) { return P.naga.t.some(function (x) { return x.j === g[0]; }); });
+      var b = el('button', penuh ? 'Semua telur sudah punya' : 'GACHA  🪙 ' + HARGA_GACA, ''); b.className = 'btn'; b.id = 'btn-gaca';
+      b.onclick = function () {
+        if (sibuk || penuh) return;
+        if (tanpa) { pesan = 'Gacha tidak bisa dipakai di mode ini.'; gambar(); return; }
+        if (P.naga.t.length >= NAGA_MAKS) { pesan = 'Kandang penuh.'; gambar(); return; }
+        if (P.koin < HARGA_GACA) { pesan = 'Koin tidak cukup.'; gambar(); return; }
+        sibuk = true; var hasil = gacaTelur(); sfx('koin'); simpanProgres(); tombolNaga(); perbaruiHud();   // hasil disimpan dulu, baru animasi
+        if (telur.animate) telur.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-25deg)' }, { transform: 'rotate(25deg)' }, { transform: 'rotate(0)' }], { duration: 300, iterations: 3 });
+        setTimeout(function () { sibuk = false; pesan = hasil + '  Sisa koin: 🪙 ' + P.koin; sfx('naik'); if (l.isConnected) gambar(); }, 900);
+      };
+      el('p', 'Peluang (telur yang sudah dimiliki: separuh koin kembali)', 'font-size:12px;margin:8px 0 4px;opacity:.8');
+      var t = el('div', '', 'width:min(320px,92%);font-size:13px;color:#e8e8f0');
+      GACA_TELUR.forEach(function (g) {
+        var d = NAGA_TG[g[0]], br = el('div', '', 'display:flex;justify-content:space-between;padding:3px 10px;margin-bottom:2px;border-radius:7px;background:#161c2e;border-left:4px solid ' + d.warna, t);
+        el('span', (d.ikon || '🐉') + ' ' + d.nama + (P.naga.t.some(function (x) { return x.j === g[0]; }) ? ' ✔' : ''), '', br); el('b', String(g[1]).replace('.', ',') + '%', '', br);
+      });
+      var tp = el('button', 'TUTUP', 'margin-top:8px'); tp.className = 'btn'; tp.onclick = tutupGaca;
+    }
+    gambar(); kotak.appendChild(l);
+  }
   function masukGuild() {
     if (dg || status !== 'MAIN') return;
     if (mabar) { angkaDamage(P.x, 3, P.z, 'Guild belum tersedia saat mabar', 'sakit'); return; }
@@ -6679,6 +6722,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var awal = g.children.length, pt = dgPortal(g, X + gx, Z + depan + 0.3, 0x38bdf8, '🚪 Masuk Guild', 'guild-masuk');
     g.children.slice(awal).forEach(function (o) { if (o.isSprite) { o.scale.set(5, 0.95, 1); o.position.set(X + gx, Y + 4.7, Z + depan + 0.9); } else { o.scale.setScalar(0.72); o.position.y = Y + 1.7; } });
     g.userData.gerbang = { x: X + gx, z: Z + depan + 0.8, nama: pt.nama, aksi: 'guild-masuk' };
+    g.userData.altar = buatAltarGaca(g, X + 9, Y, Z); K(1.1, 0.5, 1.1, 0x4a2a7a, 9, 0.9, 0, true);
     // rumah warga dan jalan setapak ke jalan terdekat
     var atapR = [0x7a2a1a, 0xa52520, 0x8b4a2a], dinding = [0x8a5a32, 0xe7d3a8, 0xc9a66b];
     function rumah(x, z) {
@@ -6978,6 +7022,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var pgl = papanTeks('⚔ GUILD PETUALANG', 6.4, 1.2, '#1f2937', '#fbbf24'); pgl.position.set(-11.85, 4.7, -4); pgl.rotation.y = Math.PI / 2; g.add(pgl);
     var pt = dgPortal(g, -11.6, -4, 0x38bdf8, '🚪 Masuk Guild', 'guild-masuk'); g.children.slice(-3).forEach(function (o) { if (!o.isSprite) { o.rotation.y = Math.PI / 2; o.scale.setScalar(0.75); o.position.y = 1.75; } else { o.scale.set(5, 0.95, 1); o.position.set(-11.2, 3.7, -4); } });
     pintuGuild = { x: -11, z: -4, nama: pt.nama, aksi: 'guild-masuk' };
+    altarGaca = buatAltarGaca(g, 7.5, 0, -4); rectPusat(7.5, -4, 2.4, 2.4);
     // halaman latihan
     dummy = new THREE.Group(); dummy.position.set(-18, 0, 9); g.add(dummy);
     var dm = function (w, h, d, wr, x, y, z) { var m = new THREE.Mesh(geoKotak, bahan(wr)); m.scale.set(w, h, d); m.position.set(x, y, z); dummy.add(m); };
@@ -9702,8 +9747,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   }
   function lompat() { if (P.tanah && status === 'MAIN' && !(P.beku > 0)) { if (P.sta < STA_LOMPAT) { P.staKosong = 0.45; return; } P.sta -= STA_LOMPAT; P.staT = 0.7; P.vy = 9.5; P.tanah = false; sfx('lompat'); } }
   function terdekatBicara() {
-    var terbaik = null, bd = 4.5, kandidat = [npcObj, pintuGuild], i, d;
-    if (dg) dg.objs.forEach(function (o) { kandidat.push(o); }); else for (var kc in chunks) if (chunks[kc].userData.gerbang) kandidat.push(chunks[kc].userData.gerbang);
+    var terbaik = null, bd = 4.5, kandidat = [npcObj, pintuGuild, dg ? null : altarGaca], i, d;
+    if (dg) dg.objs.forEach(function (o) { kandidat.push(o); }); else for (var kc in chunks) { if (chunks[kc].userData.gerbang) kandidat.push(chunks[kc].userData.gerbang); if (chunks[kc].userData.altar) kandidat.push(chunks[kc].userData.altar); }
     if (!dg) for (i = 0; i < warga.length; i++) if (warga[i].dialog || warga[i].aksi) kandidat.push(warga[i]);
     if (!dg) kandidat = kandidat.concat(objekPapan());
     if (!dg && P.kuburan) kandidat.push({ x: P.kuburan.x, z: P.kuburan.z, nama: 'Kuburanmu', aksi: 'kuburan' });
@@ -9717,6 +9762,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (o.aksi === 'toko') { bukaToko(o.nama); return; }
     if (o.aksi === 'dungeon') { masukDungeon(o); return; }
     if (o.aksi === 'guild-masuk') { masukGuild(); return; }
+    if (o.aksi === 'gaca') { bukaGaca(); return; }
     if (o.aksi === 'papanMisi') { bukaMisi('papan'); return; }
     if (o.aksi === 'setor') { bukaMisi('setor'); return; }
     if (o.aksi === 'misiDesa') { var qm = pemukimanMuat(o.x, o.z, 3); if (qm) { bukaMisi('desa', qm); return; } }
@@ -10498,7 +10544,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   var TELUR_BIASA = { kelelawar: 'kelelawar', serigala: 'serigala', naga: 'muda' };   // bentuk monster biasa -> jenis telur
   function butuhTelur(x) { return NAGA_TG[x.j].butuh || TELUR_BUTUH; }
   var HARGA_TELUR_FONIX = 10000;
-  var HARGA_GACA = 1000, GACA_TELUR = [['kelelawar', 40], ['serigala', 40], ['muda', 20]];   // [jenis, persen]
+  var HARGA_GACA = 1000, GACA_TELUR = [['raja', 0.25], ['hampa', 0.25], ['es', 1.5], ['api', 1.5], ['bumi', 1.5], ['phoenix', 10], ['fenrir', 10], ['griffin', 15], ['cerberus', 8], ['wyvern', 10], ['muda', 12], ['serigala', 15], ['kelelawar', 15]];   // [jenis, persen], total 100; semua naga bersama = 5
   function gacaTelur() {   // hasil yang sudah dimiliki tidak ditambahkan: separuh koin dikembalikan
     var r = Math.random() * 100, i = 0; while (i < GACA_TELUR.length - 1 && r >= GACA_TELUR[i][1]) r -= GACA_TELUR[i++][1];
     var j = GACA_TELUR[i][0], nama = NAGA_TG[j].nama;
@@ -10705,11 +10751,22 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     n.style.display = tampakN ? 'flex' : 'none'; n.innerHTML = tunggang ? '⬇<small>Turun</small>' : '🐉<small>Naik</small>';
     $('btn-serang').innerHTML = tunggang ? '🔥<small>Sembur</small>' : '⚔<small>Serang</small>';
     var h = $('btn-hindar'); if (h) { if (!h.dataset.asli) h.dataset.asli = h.innerHTML; h.innerHTML = tunggang ? '🚀<small>NOS</small>' : h.dataset.asli; }
-    k.style.display = P.naga.t.length ? 'flex' : 'none';
+    k.style.display = 'flex';   // selalu tampil: Buku Telur bisa dibaca walau belum punya telur
     // tombol yang tidak berfungsi saat menunggang disamarkan
     ['btn-lompat', 'btn-skill', 'btn-sk0', 'btn-sk1', 'btn-sk2', 'btn-sk3'].forEach(function (id) { var e = $(id); if (e) e.style.opacity = tunggang ? '0.2' : ''; });
   }
-  var jamKandang = 0;
+  var jamKandang = 0, telurDibaca = '';
+  // isi Buku Telur: semua angka diambil dari aturan telur di atas
+  function bacaanTelur(j) {
+    var d = NAGA_TG[j], asal = [];
+    Object.keys(TELUR_BOS).forEach(function (n) { if (TELUR_BOS[n][0] === j) asal.push('kalahkan bos ' + n + ' (peluang ' + Math.round(TELUR_BOS[n][1] * 100) + '%)'); });
+    Object.keys(TELUR_BIASA).forEach(function (n) { if (TELUR_BIASA[n] === j) asal.push('kalahkan ' + (n === 'naga' ? 'naga biasa' : n + ' biasa') + ' (peluang 4%)'); });
+    GACA_TELUR.forEach(function (g) { if (g[0] === j) asal.push('Gacha Telur di Altar Telur (kota/kerajaan) atau toko, 🪙 ' + HARGA_GACA + ' (' + g[1] + '%)'); });
+    if (j === 'phoenix') asal.push('beli di toko, 🪙 ' + HARGA_TELUR_FONIX);
+    return ['📍 Cara dapat: ' + asal.join('; atau ') + '.',
+      '🐣 Menetas: kalahkan ' + (d.butuh || TELUR_BUTUH) + ' monster dan tunggu ' + (d.tunggu || (d.ss ? TUNGGU_SS : TUNGGU_S) / 60000) + ' menit.',
+      (d.darat ? '🐾 Tunggangan darat.' : '🪽 Bisa terbang.') + ' Kekuatan: ' + '⭐'.repeat(d.kuat >= 2 ? 3 : d.kuat >= 1.5 ? 2 : 1)];
+  }
   function tutupKandang() { clearInterval(jamKandang); var l = $('layar-naga'); if (l) l.remove(); if (status === 'MENU') { status = 'MAIN'; terakhir = performance.now(); } }
   function bukaKandang() {
     if ($('layar-naga')) { tutupKandang(); return; }
@@ -10722,6 +10779,15 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         var d = NAGA_TG[x.j], siap = menetas(x), pakai = siap && i === P.naga.p;
         var b = el('button', (siap ? (d.ikon || '🐉') + ' ' : '🥚 Telur ') + d.nama + (siap ? (pakai ? ' ✔ dipilih' : ' — pilih') : ' ⚔ ' + x.k + '/' + butuhTelur(x) + (sisaTunggu(x) ? ' · ⏳ ' + jamTunggu(sisaTunggu(x)) : ' · ⏳ ✔')), 'flex:none;width:min(300px,90%);padding:11px;border-radius:11px;border:2px solid ' + d.warna + ';background:' + (pakai ? '#3b3170' : '#161c2e') + ';color:#fff;font-weight:700;font-size:14px;touch-action:pan-y');
         b.disabled = !siap; b.onclick = function () { if (tunggang) { turunNaga(''); } P.naga.p = i; simpanProgres(); gambar(); };
+      });
+      if (!P.naga.t.length) el('p', 'Kamu belum punya telur. Baca Buku Telur di bawah untuk tahu cara mendapatkannya.', 'color:#ffd23f;font-weight:700');
+      el('h1', '📖 Buku Telur', 'font-size:20px'); el('p', 'Ketuk nama telur untuk membacanya.');
+      Object.keys(NAGA_TG).forEach(function (j) {
+        var d = NAGA_TG[j], punya = P.naga.t.filter(function (x) { return x.j === j; }), buka = telurDibaca === j;
+        var b = el('button', (d.ikon || '🐉') + ' ' + d.nama + (punya.length ? ' · punya ' + punya.length : '') + (buka ? ' ▲' : ' ▼'), 'flex:none;width:min(300px,90%);padding:10px;border-radius:11px;border:2px solid ' + d.warna + ';background:#161c2e;color:#fff;font-weight:700;font-size:14px;touch-action:pan-y');
+        b.setAttribute('data-telur', j);
+        b.onclick = function () { telurDibaca = buka ? '' : j; var y = l.scrollTop; gambar(); l.scrollTop = y; };
+        if (buka) { var kartu = el('div', '', 'flex:none;width:min(300px,90%);text-align:left;font-size:13px;line-height:1.5;color:#e8e8f0'); bacaanTelur(j).forEach(function (teks) { el('div', teks, 'margin-bottom:4px', kartu); }); }
       });
       var t = el('button', 'TUTUP'); t.className = 'btn'; t.style.flex = 'none'; t.onclick = tutupKandang;
     }
@@ -11479,7 +11545,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
           gambarToko();
         };
         var rg = el('div', 'bs'); rg.style.borderColor = '#8a6ab8'; rg.appendChild(el('div', 'ik', '🎁'));
-        var xg = el('div', 'tx'); xg.appendChild(el('b', null, 'Gacha Telur')); xg.appendChild(el('span', null, GACA_TELUR.map(function (g) { return NAGA_TG[g[0]].nama + ' ' + g[1] + '%'; }).join(', ') + '. Menetas setelah ' + NAGA_TG.kelelawar.butuh + ' monster dan ' + NAGA_TG.kelelawar.tunggu + ' menit.')); rg.appendChild(xg); rg.appendChild(tg); isi.appendChild(rg);
+        var xg = el('div', 'tx'); xg.appendChild(el('b', null, 'Gacha Telur')); xg.appendChild(el('span', null, 'Peluang: Naga 5%, Phoenix 10%, Fenrir 10%, Griffin 15%, Cerberus 8%, Wyvern 10%, Naga Muda 12%, Serigala 15%, Kelelawar 15%.')); rg.appendChild(xg); rg.appendChild(tg); isi.appendChild(rg);
         var rf = el('div', 'bs'); rf.style.borderColor = '#eb6414'; rf.appendChild(el('div', 'ik', '🥚'));
         var xf = el('div', 'tx'); xf.appendChild(el('b', null, 'Telur Phoenix')); xf.appendChild(el('span', null, 'Burung api yang bisa ditunggangi. Menetas setelah ' + TELUR_BUTUH + ' monster dan 30 menit.')); rf.appendChild(xf); rf.appendChild(tf); isi.appendChild(rf);
       }
