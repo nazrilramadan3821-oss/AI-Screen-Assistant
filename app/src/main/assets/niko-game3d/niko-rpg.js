@@ -6774,7 +6774,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   }
   function ambilKuburan() {
     var k = P.kuburan; if (!k) return; var sisa = [], n = 0;
-    (k.tas || []).forEach(function (x) { var b = KAT[x.id]; if (!b) return; if (b.jenis === 'ramuan') { if (tambahTas(x.id, x.jml)) n++; else sisa.push(x); } else if (tambahTas(x.id, 1)) n++; else sisa.push(x); });
+    (k.tas || []).forEach(function (x) { var b = KAT[x.id]; if (!b) return; if (tambahTas(x.id, x.jml || 1)) n++; else sisa.push(x); });
     P.koin += k.koin || 0; var koin = k.koin || 0; k.koin = 0; k.tas = sisa;
     if (sisa.length) angkaDamage(P.x, 3.2, P.z, 'Tas penuh, ' + sisa.length + ' barang masih di kuburan', 'sakit'); else { P.kuburan = null; hapusKuburan(); }
     sfx('koin'); angkaDamage(P.x, 3.8, P.z, '⚰ Diambil: ' + n + ' barang, +' + koin + ' koin', 'kritis'); simpanProgres(); perbaruiHud();
@@ -8542,11 +8542,11 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   var S = { dmg: 0, hp: 0, kec: 0, krit: 0, hisap: 0, koin: 0 }, tSimpan = 0, tPenuh = -9, petunjukToko = false;
   function adaTas(id) { for (var i = 0; i < P.tas.length; i++) if (P.tas[i].id === id) return i; return -1; }
   function punya(id) { var b = KAT[id]; return adaTas(id) >= 0 || (b && P.pakai[b.jenis] === id); }
-  function tasPenuh(id) { var b = KAT[id]; return P.tas.length >= TAS_MAKS && !(b && b.jenis === 'ramuan' && adaTas(id) >= 0); }
+  function tasPenuh(id) { var b = KAT[id]; return P.tas.length >= TAS_MAKS && adaTas(id) < 0; }
   function tambahTas(id, n) {
     var b = KAT[id]; if (!b) return false; n = n || 1;
-    if (b.jenis === 'ramuan') { var i = adaTas(id); if (i >= 0) { P.tas[i].jml = Math.min(99, P.tas[i].jml + n); return true; } }
-    if (P.tas.length >= TAS_MAKS) return false; P.tas.push({ id: id, jml: b.jenis === 'ramuan' ? n : 1 }); return true;
+    var i = adaTas(id); if (i >= 0) { P.tas[i].jml = Math.min(99, P.tas[i].jml + (n || 1)); return true; }   // barang kembar ditumpuk
+    if (P.tas.length >= TAS_MAKS) return false; P.tas.push({ id: id, jml: Math.max(1, Math.min(99, n || 1)) }); return true;
   }
   function kurangTas(id, n) { var i = adaTas(id); if (i < 0) return false; P.tas[i].jml -= (n || 1); if (P.tas[i].jml <= 0) P.tas.splice(i, 1); return true; }
   function jmlRamuan(id) { var i = adaTas(id); return i >= 0 ? P.tas[i].jml : 0; }
@@ -8579,7 +8579,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function tandaHias(M, key, mesh) { (M[key] = M[key] || []).push(mesh); return mesh; }
   function pasangPenampilan() {
     var M = P.m, pm = C.pemain, sk = KAT[P.pakai.senjata], bj = KAT[P.pakai.baju], tp = KAT[P.pakai.topi], sp = KAT[P.pakai.sepatu], jm = KAT[P.pakai.jimat];
-    if (sk && !cocokSenjata(sk)) { P.tas.push({ id: P.pakai.senjata, jml: 1 }); delete P.pakai.senjata; sk = null; }   // simpanan lama: kembalikan ke tas
+    if (sk && !cocokSenjata(sk)) { var ti = adaTas(P.pakai.senjata); if (ti >= 0) P.tas[ti].jml++; else P.tas.push({ id: P.pakai.senjata, jml: 1 }); delete P.pakai.senjata; sk = null; }   // simpanan lama: kembalikan ke tas
     senjataAktif = senjataDasar; P.sjn = SENJATA[senjataAktif]; P.kilau = sk ? sk.kilau : null; hitungStat();
     pasangSenjata(M, senjataAktif, sk ? sk.warna : warnaHex(warna(pm.senjata, '#e5e7eb')), sk ? sk.kilau : null, !!sk, sk);
     bersihHias(M, 'hBaju'); M.torso.material.color.setHex(bj ? bj.warna : (KARAKTER[karAktif].w ? KARAKTER[karAktif].w.baju : warnaHex(warna(pm.warna, '#3b82f6'))));
@@ -8625,11 +8625,12 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function pakaiBarang(id) {
     if (terkunciTempur()) { angkaDamage(P.x, 3, P.z, 'Saat bertarung hanya bisa minum ramuan', 'sakit'); return false; }
     var b = KAT[id], i = adaTas(id); if (!b || i < 0 || b.jenis === 'ramuan' || !cocokSenjata(b)) return false;
-    var lama = P.pakai[b.jenis]; P.tas.splice(i, 1); if (lama) P.tas.push({ id: lama, jml: 1 }); P.pakai[b.jenis] = id; sfx('naik'); sesuaikan(); return true;
+    var lama = P.pakai[b.jenis]; if (lama && P.tas[i].jml > 1 && tasPenuh(lama)) { angkaDamage(P.x, 3, P.z, 'Tas penuh!', 'sakit'); return false; }
+    kurangTas(id, 1); if (lama) tambahTas(lama, 1); P.pakai[b.jenis] = id; sfx('naik'); sesuaikan(); return true;
   }
   function lepasBarang(slot) {
     if (terkunciTempur()) { angkaDamage(P.x, 3, P.z, 'Saat bertarung hanya bisa minum ramuan', 'sakit'); return false; }
-    var id = P.pakai[slot]; if (!id || P.tas.length >= TAS_MAKS) return false; P.tas.push({ id: id, jml: 1 }); delete P.pakai[slot]; sfx('klik'); sesuaikan(); return true;
+    var id = P.pakai[slot]; if (!id || tasPenuh(id)) return false; tambahTas(id, 1); delete P.pakai[slot]; sfx('klik'); sesuaikan(); return true;
   }
   function pakaiRamuan(id) {
     var b = KAT[id]; if (!b || b.jenis !== 'ramuan' || adaTas(id) < 0 || (status !== 'MAIN' && status !== 'MENU')) return 'tidak ada';
@@ -10832,10 +10833,10 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function kunciSenjataKarakter() { var w = KARAKTER[karAktif] && KARAKTER[karAktif].w; if (w) senjataAktif = senjataDasar = w.senjata; }
   function pasangProgres(sv) {
       P.lv = sv.lv; P.xp = sv.xp || 0; P.xpNext = sv.xpNext || 40; P.hpD = sv.hpD || sv.hpMax || 100; P.dmgD = sv.dmgD || sv.dmg || 16; P.koin = Math.max(0, sv.koin | 0); P.alok = muatPoin(sv.alok); P.naga = muatNaga(sv.naga);
-      (Array.isArray(sv.tas) ? sv.tas : []).forEach(function (x) { if (x && KAT[x.id] && P.tas.length < TAS_MAKS && adaTas(x.id) < 0) P.tas.push({ id: x.id, jml: KAT[x.id].jenis === 'ramuan' ? Math.max(1, Math.min(99, x.jml | 0)) : 1 }); });
+      (Array.isArray(sv.tas) ? sv.tas : []).forEach(function (x) { if (x && KAT[x.id]) tambahTas(x.id, Math.max(1, x.jml | 0)); });
       P.misi = muatMisi(sv.misi); P.misiSelesai = sv.misiSelesai | 0; P.buku = muatBuku(sv.buku); P.papan = sv.papan && Array.isArray(sv.papan.ids) ? sv.papan : null; P.gelar = Array.isArray(sv.gelar) ? sv.gelar.slice(0, 20).map(String) : []; hariKe = sv.hari | 0; P.rmBeli = sv.rmBeli && typeof sv.rmBeli === 'object' ? { hari: sv.rmBeli.hari | 0, n: Math.max(0, sv.rmBeli.n | 0) } : null; P.kunj = sv.kunj && typeof sv.kunj === 'object' ? sv.kunj : {}; P.kuburan = sv.kuburan && sv.kuburan.x !== undefined ? sv.kuburan : null; pasangKuburan(); P.dgJeda = muatJeda(sv.dgJeda); P.dgKali = sv.dgKali && typeof sv.dgKali === 'object' ? sv.dgKali : {};
       if (sv.jurus) Object.keys(JURUS).forEach(function (k) { if (sv.jurus[k]) P.jurusBeli[k] = true; });
-      var pk = sv.pakai || {}; URUT_SLOT.forEach(function (sl) { var b = KAT[pk[sl]]; if (b && b.jenis === sl && adaTas(b.id) < 0) P.pakai[sl] = b.id; });
+      var pk = sv.pakai || {}; URUT_SLOT.forEach(function (sl) { var b = KAT[pk[sl]]; if (b && b.jenis === sl) P.pakai[sl] = b.id; });
       hitungStat(); P.hp = P.hpMax; pasangPenampilan(); P.en = P.enMax; musuh.forEach(function (e) { var k = (1 + (P.lv - 1) * 0.12) * KERAS_HP; if (!e.t.bos) { e.hp = e.hpMax = Math.max(e.t.hp * k, hpSetara(e.t)); } }); perbaruiHud();
   }
   function mulai(mode) {
@@ -11445,7 +11446,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
           else if (b2.jenis === 'ramuan') { t = el('button', 'pb h', 'Gunakan'); t.onclick = function () { var r = pakaiRamuan(b2.id); pesan = r === 'ok' ? 'Dipakai: ' + b2.nama : r; if (!jmlRamuan(b2.id)) pilihT = null; gambarTas(); }; pr.appendChild(t); }
           else if (!cocokSenjata(b2)) { t = el('button', 'pb m', 'Khusus ' + SENJATA[b2.untuk].nama); pr.appendChild(t); }
           else { t = el('button', 'pb h', 'Pakai'); t.onclick = function () { if (pakaiBarang(b2.id)) { pesan = 'Dipakai: ' + b2.nama; pilihT = { slot: b2.jenis }; } else pesan = terkunciTempur() ? PESAN_TEMPUR : 'Barang ini tidak bisa dipakai.'; gambarTas(); }; pr.appendChild(t); }
-          if (!pilihT.slot) { var bu = el('button', 'pb b', yakinBuang === b2.id ? 'Yakin buang?' : 'Buang'); bu.onclick = function () { if (yakinBuang !== b2.id) { yakinBuang = b2.id; gambarTas(); return; } kurangTas(b2.id, 99); pilihT = null; yakinBuang = null; pesan = 'Dibuang: ' + b2.nama; simpanProgres(); gambarTas(); }; pr.appendChild(bu); }
+          if (!pilihT.slot) { var bu = el('button', 'pb b', yakinBuang === b2.id ? 'Yakin buang?' : 'Buang'); bu.onclick = function () { if (yakinBuang !== b2.id) { yakinBuang = b2.id; gambarTas(); return; } kurangTas(b2.id, b2.jenis === 'ramuan' ? 99 : 1); pilihT = null; yakinBuang = null; pesan = 'Dibuang: ' + b2.nama; simpanProgres(); gambarTas(); }; pr.appendChild(bu); }
           d.insertBefore(pr, d.children[1] || null); kiri.appendChild(d);
         } else pilihT = null;
       }
@@ -12146,7 +12147,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var sisa = P.tas.map(function (x) { return { id: x.id, jml: x.jml }; }), i, id;
     for (i = 0; i < beri.brg.length; i++) { id = beri.brg[i]; var x = sisa.filter(function (q) { return q.id === id && q.jml > 0; })[0]; if (!x) return 'Barang yang kamu tawarkan sudah tidak ada'; x.jml--; }
     sisa = sisa.filter(function (q) { return q.jml > 0; });
-    for (i = 0; i < terima.brg.length; i++) { id = terima.brg[i]; var y = KAT[id].jenis === 'ramuan' && sisa.filter(function (q) { return q.id === id; })[0]; if (y) y.jml++; else sisa.push({ id: id, jml: 1 }); }
+    for (i = 0; i < terima.brg.length; i++) { id = terima.brg[i]; var y = sisa.filter(function (q) { return q.id === id; })[0]; if (y) y.jml++; else sisa.push({ id: id, jml: 1 }); }
     if (sisa.length > TAS_MAKS) return 'Tasmu tidak cukup';
     for (i = 0; i < beri.telur.length; i++) if (telurMentah(beri.telur[i]) < 0) return 'Telur yang kamu tawarkan sudah tidak ada';
     for (i = 0; i < terima.telur.length; i++) if (P.naga.t.some(function (q) { return q.j === terima.telur[i]; })) return 'Kamu sudah punya telur ' + NAGA_TG[terima.telur[i]].nama;
