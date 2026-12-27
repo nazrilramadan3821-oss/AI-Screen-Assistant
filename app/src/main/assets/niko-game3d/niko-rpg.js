@@ -11017,13 +11017,22 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
   })();
 
   var terakhir = performance.now();
+  // kalau satu bagian error, gambar tetap jalan dan penyebabnya ditulis di layar supaya bisa dilaporkan
+  var kotakGalat = null;
+  function laporGalat(bagianMana, e) {
+    var teks = bagianMana + ': ' + (e && e.message || e) + ' | ' + String(e && e.stack || '').split('\n').slice(1, 3).join(' ').replace(/(file|https?):[^ ]*\//g, '').slice(0, 220);
+    if (!kotakGalat) { kotakGalat = document.createElement('div'); kotakGalat.style.cssText = 'position:fixed;left:8px;right:8px;top:36%;z-index:99999;background:rgba(127,29,29,.92);color:#fff;font:12px monospace;padding:8px;border-radius:8px;word-break:break-word'; kotakGalat.onclick = function () { kotakGalat.style.display = 'none'; }; document.body.appendChild(kotakGalat); }
+    if (kotakGalat.dataset.teks !== teks) { kotakGalat.dataset.teks = teks; kotakGalat.textContent = 'GAME ERROR (kirim screenshot ini, ketuk untuk tutup) ' + teks; kotakGalat.style.display = ''; }
+  }
   function putaran(now) {
     requestAnimationFrame(putaran);
     var dt = Math.min(0.05, (now - terakhir) / 1000); terakhir = now;
-    if (status === 'MAIN') perbarui(dt);
-    else if (status === 'JUDUL') { kamera.yaw += dt * 0.3; if (P) { camera.position.set(P.x + Math.sin(kamera.yaw) * 11, 5, P.z + Math.cos(kamera.yaw) * 11); camera.lookAt(P.x, 1.5, P.z); } }
-    KERETA(dt); VIS(dt);
-    perbaruiKekang(); renderer.render(scene, camera);
+    try {
+      if (status === 'MAIN') perbarui(dt);
+      else if (status === 'JUDUL') { kamera.yaw += dt * 0.3; if (P) { camera.position.set(P.x + Math.sin(kamera.yaw) * 11, 5, P.z + Math.cos(kamera.yaw) * 11); camera.lookAt(P.x, 1.5, P.z); } }
+    } catch (e) { laporGalat('main', e); }
+    try { KERETA(dt); VIS(dt); perbaruiKekang(); } catch (e) { laporGalat('tampilan', e); }
+    renderer.render(scene, camera);
   }
 
   // ---------- kontrol ----------
