@@ -172,45 +172,9 @@ public void bukaVideo() {
                 startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + getPackageName())));
                 return "izin";
             }
-            final android.app.DownloadManager dm = (android.app.DownloadManager) getSystemService(android.content.Context.DOWNLOAD_SERVICE);
-            android.app.DownloadManager.Request rq = new android.app.DownloadManager.Request(android.net.Uri.parse(link));
-            rq.setTitle("Game APK");
-            rq.setMimeType("application/vnd.android.package-archive");
-            rq.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            rq.setDestinationInExternalFilesDir(this, android.os.Environment.DIRECTORY_DOWNLOADS, "game-" + System.currentTimeMillis() + ".apk");
-            final long id = dm.enqueue(rq);
-            new Thread(() -> pantauUnduhan(dm, id)).start();
+            PasangApk.mulai(MainActivity.this, link, this::kabarUnduh);
             return "mulai";
         } catch (Exception e) { return "gagal"; }
-    }
-    private void pantauUnduhan(android.app.DownloadManager dm, long id) {
-        long batas = System.currentTimeMillis() + 10 * 60 * 1000L;
-        while (System.currentTimeMillis() < batas) {
-            int status = 0; int persen = 0;
-            try (android.database.Cursor c = dm.query(new android.app.DownloadManager.Query().setFilterById(id))) {
-                if (c == null || !c.moveToFirst()) break;
-                status = c.getInt(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS));
-                long ada = c.getLong(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
-                long total = c.getLong(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
-                if (total > 0) persen = (int) (ada * 100 / total);
-            } catch (Exception e) { break; }
-            if (status == android.app.DownloadManager.STATUS_FAILED) break;
-            if (status == android.app.DownloadManager.STATUS_SUCCESSFUL) {
-                kabarUnduh("Unduhan selesai. Ketuk \"Instal\" di layar pemasang.", 100, false);
-                runOnUiThread(() -> {
-                    try {
-                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
-                        i.setDataAndType(dm.getUriForDownloadedFile(id), "application/vnd.android.package-archive");
-                        i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                    } catch (Exception e) { kabarUnduh("Pemasang tidak bisa dibuka. Buka APK dari notifikasi unduhan.", 100, true); }
-                });
-                return;
-            }
-            kabarUnduh("Mengunduh APK...", persen, false);
-            try { Thread.sleep(700); } catch (InterruptedException e) { break; }
-        }
-        kabarUnduh("Unduhan gagal. Cek internet lalu coba lagi.", 0, true);
     }
     private void kabarUnduh(String teks, int persen, boolean galat) {
         try {

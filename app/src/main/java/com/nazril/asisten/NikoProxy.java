@@ -72,7 +72,7 @@ final class NikoProxy {
             if (host.startsWith("[") && host.endsWith("]")) host = host.substring(1, host.length() - 1);
 
             // hanya untuk host milik sendiri (workers.dev, pages.dev) di port 443; selain itu ditolak
-            if (port != 443 || !NikoDns.milikSendiri(host)) {
+            if (port != 443 || !NikoDns.milikSendiri(host) && !NikoDns.unduhanGitHub(host)) {
                 kirim(klien, "HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
                 return;
             }
@@ -98,7 +98,8 @@ final class NikoProxy {
 
     private Socket sambung(String host, int port) {
         for (int ulang = 0; ulang < 2; ulang++) {
-            List<InetAddress> daftar = NikoDns.cari(host);
+            List<InetAddress> daftar = NikoDns.unduhanGitHub(host) ? NikoDns.doh(host) : NikoDns.cari(host);
+            if (daftar.isEmpty()) daftar = NikoDns.cari(host);
             int dicoba = 0;
             for (InetAddress a : daftar) {
                 if (dicoba++ >= 4) break;

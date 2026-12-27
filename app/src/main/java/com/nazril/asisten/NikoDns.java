@@ -47,6 +47,13 @@ final class NikoDns {
         return false;
     }
 
+    /** Tempat APK game disimpan; diizinkan lewat proxy lokal sebagai jalur cadangan unduhan. */
+    static boolean unduhanGitHub(String host) {
+        if (host == null) return false;
+        String h = host.toLowerCase(Locale.ROOT);
+        return h.equals("github.com") || h.endsWith(".githubusercontent.com");
+    }
+
     static boolean literalIp(String s) {
         if (s == null || s.isEmpty()) return false;
         if (s.indexOf(':') >= 0) return s.matches("[0-9a-fA-F:.]+");
