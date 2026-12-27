@@ -74,7 +74,7 @@ public class PratinjauGameActivity extends Activity {
                 String path = "/repos/" + repo + "/contents/index.html" + (cabang == null ? "" : "?ref=" + android.net.Uri.encode(cabang));
                 JSONObject f = new JSONObject(GitHubAkun.api(this, "GET", path, null));
                 String enc = f.optString("content", "");
-                if (enc.isEmpty()) throw new Exception("index.html tidak bisa dimuat (kosong atau lebih dari 1 MB)");
+                if (enc.isEmpty()) throw new Exception("index.html tidak bisa dimuat (kosong atau lebih dari 100 MB)");
                 final String html = new String(Base64.decode(enc, Base64.DEFAULT), "UTF-8");
                 final String label = repo.substring(repo.indexOf('/') + 1) + (ket.isEmpty() ? "" : "  -  " + ket);
                 runOnUiThread(() -> {

@@ -93,7 +93,7 @@ final class ApkGame {
   }
 
   private static void buat(Context c, String judul, String html, String logo, Kabar k) throws Exception {
-    if (html == null || html.length() < 50 || html.length() > 1900000) throw new Exception("Game ini tidak bisa dijadikan APK (kosong atau terlalu besar).");
+    if (html == null || html.length() < 50 || html.length() > 10000000) throw new Exception("Game ini tidak bisa dijadikan APK (kosong atau terlalu besar).");
     if (GitHubAkun.token(c) == null) throw new Exception("Belum tersambung ke GitHub. Buka menu GitHub di aplikasi dan sambungkan akunmu dulu, lalu coba lagi.");
     String label = (judul == null || judul.trim().isEmpty()) ? "Game NIKO" : judul.trim();
     if (label.length() > 30) label = label.substring(0, 30);

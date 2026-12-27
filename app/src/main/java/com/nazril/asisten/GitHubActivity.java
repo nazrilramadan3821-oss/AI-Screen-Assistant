@@ -453,7 +453,7 @@ public class GitHubActivity extends Activity {
             return inlineLokal(htm);
         }, t -> {
             if (t == null) { tanpaIndexHtml(); return; }
-            if (t.length() > 390000) { kabar("Terlalu besar", "Game ini lebih dari 390 ribu karakter setelah digabung, terlalu besar untuk dibuka di sini."); return; }
+            if (t.length() > 10000000) { kabar("Terlalu besar", "Game ini lebih dari 10 juta karakter setelah digabung, terlalu besar untuk dibuka di sini."); return; }
             try {
                 String nama = "main-repo-" + System.currentTimeMillis() + ".html";
                 java.io.FileOutputStream f = new java.io.FileOutputStream(new java.io.File(getCacheDir(), nama));
@@ -892,8 +892,9 @@ public class GitHubActivity extends Activity {
     private void bukaFile(String p) {
         kerja("Membaca file...", () -> {
             JSONObject f = new JSONObject(GitHubAkun.api(this, "GET", api("/contents/" + urlJalur(p) + "?ref=" + Uri.encode(cabang)), null));
-            if (!"base64".equals(f.optString("encoding"))) throw new Exception("File ini terlalu besar untuk dibuka di aplikasi (lebih dari 1 MB)");
+            if (!"base64".equals(f.optString("encoding"))) throw new Exception("File ini terlalu besar untuk dibuka di aplikasi (lebih dari 100 MB)");
             byte[] raw = Base64.decode(f.getString("content"), Base64.DEFAULT);
+            if (raw.length > 1500000) throw new Exception("File ini lebih dari 1,5 MB, terlalu berat untuk diedit di HP. Posting ke Galeri dan Mainkan tetap bisa.");
             String t;
             try {
                 t = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();
@@ -935,7 +936,7 @@ public class GitHubActivity extends Activity {
         kerja("Mengambil index.html...", () -> {
             try {
                 JSONObject f = new JSONObject(GitHubAkun.api(this, "GET", api("/contents/index.html?ref=" + Uri.encode(cabang)), null));
-                if (!"base64".equals(f.optString("encoding"))) throw new Exception("index.html terlalu besar untuk dipakai dari sini (lebih dari 1 MB)");
+                if (!"base64".equals(f.optString("encoding"))) throw new Exception("index.html terlalu besar untuk dipakai dari sini (lebih dari 100 MB)");
                 byte[] raw = Base64.decode(f.getString("content"), Base64.DEFAULT);
                 return inlineLokal(StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString());   // game multi-file digabung jadi satu halaman
             } catch (Exception e) {
@@ -954,7 +955,7 @@ public class GitHubActivity extends Activity {
         ambilIndexHtml(t -> {
             if (t == null) { tanpaIndexHtml(); return; }
             salin(t, "Kode HTML game disalin (" + t.length() + " karakter)");
-            String peringatan = t.length() > 1900000 ? "\n\nPerhatian: kode ini lebih dari 1,9 juta karakter, melebihi batas Galeri." : "";
+            String peringatan = t.length() > 10000000 ? "\n\nPerhatian: kode ini lebih dari 10 juta karakter, melebihi batas Galeri." : "";
             kabar("Kode HTML disalin", "Sekarang kembali ke aplikasi, ketuk + lalu Galeri, pilih Posting, dan ketuk Tempel dari papan klip." + peringatan);
         });
     }
@@ -988,7 +989,7 @@ public class GitHubActivity extends Activity {
     private void postingGaleri() {
         ambilIndexHtml(t -> {
             if (t == null) { tanpaIndexHtml(); return; }
-            if (t.length() > 1900000) { kabar("Terlalu besar", "index.html berukuran " + t.length() + " karakter, melebihi batas Galeri (sekitar 1,9 juta karakter). Perkecil gamenya dulu."); return; }
+            if (t.length() > 10000000) { kabar("Terlalu besar", "index.html berukuran " + t.length() + " karakter, melebihi batas Galeri (sekitar 10 juta karakter). Perkecil gamenya dulu."); return; }
             kerja("Menguji game sebelum diposting...", () -> ujiHtml(t), hasil -> {
                 if (hasil.startsWith("ADA\n")) {
                     final String err = hasil.substring(4);

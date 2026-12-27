@@ -119,7 +119,7 @@ public class MainkanGameActivity extends Activity {
     try {
       boolean tetap = getIntent().getBooleanExtra(EXTRA_TETAP, false);
       File f = tetap ? new File(new File(getFilesDir(), "game-terpasang"), nama) : new File(getCacheDir(), nama);
-      if (!f.isFile() || f.length() > 6000000) return null;   // 1,9 juta karakter bisa sampai ~5,7 MB UTF-8
+      if (!f.isFile() || f.length() > 31000000) return null;   // 10 juta karakter bisa sampai ~30 MB UTF-8
       InputStream in = new FileInputStream(f);
       ByteArrayOutputStream o = new ByteArrayOutputStream();
       byte[] buf = new byte[8192]; int n;
