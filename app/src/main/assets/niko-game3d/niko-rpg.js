@@ -7453,7 +7453,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (k == null) { if (!e.kantongSS || !e.kantongSS.length) { e.kantongSS = JURUS_SS.map(function (q, i) { return i; }).sort(function () { return Math.random() - 0.5; }); } k = e.kantongSS.pop(); }
     var j = JURUS_SS[k], dx = TG.x - e.x, dz = TG.z - e.z, jd = Math.hypot(dx, dz) || 1;
     // kerusakan dihitung dari darah pemain, pertahanan sudah diperhitungkan: sekali kena kira-kira 12%
-    var c = { e: e, x: TG.x, z: TG.z, ux: dx / jd, uz: dz / jd, dmg: P.hpMax * 0.12 * SS_SAKIT * (100 + defTotal()) / 100, w: d.w, efek: d.efek, d: d };
+    var c = { e: e, x: TG.x, z: TG.z, ux: dx / jd, uz: dz / jd, dmg: P.hpMax * 0.12 * SS_SAKIT * (kunciSS(e.t) ? 3 : 1) * (100 + defTotal()) / 100, w: d.w, efek: d.efek, d: d };
     var nama = j.n + ' ' + d.unsur + '!';
     angkaDamage(TG.x, 6, TG.z, nama, 'kritis'); if (tuan()) siar({ t: 'info', x: r1(TG.x), y: 6, z: r1(TG.z), teks: nama });
     sfx('skill'); bunyiMonster(e, 'serang'); poseSS(e, j.p, j.lama || 2.4); j.f(c);
@@ -9819,7 +9819,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function bonusKrit() { return { busur: 15, tombak: 18, belati: 14, tongkat: 6, tinju: 8 }[senjataAktif] || 0; }
   function dalamTempur() { return P && P.tempurT > 0; }
   function lukai(e, dmg, dorong) {
-    if (e.mati) return; if (e.pvp) return kolKena(e, dmg, dorong); P.tempurT = 4; var kr = Math.random() * 100 < S.krit + bonusKrit(); if (kr) dmg *= critKali(); if (e.perisai > 0) dmg *= 0.25; dmg = Math.round(dmg * rnd(0.9, 1.1)); efekTempa(e); if (e.t.raid && mabar) mabar.ikutRaid = true; if (e.hantu) return hantuKena(e, dmg, dorong, kr); e.hp -= dmg; kilat(e.m, 0xffffff);
+    if (e.mati) return; if (e.pvp) return kolKena(e, dmg, dorong); P.tempurT = 4; if (kunciSS(e.t)) return tolakSS(e); var kr = Math.random() * 100 < S.krit + bonusKrit(); if (kr) dmg *= critKali(); if (e.perisai > 0) dmg *= 0.25; dmg = Math.round(dmg * rnd(0.9, 1.1)); efekTempa(e); if (e.t.raid && mabar) mabar.ikutRaid = true; if (e.hantu) return hantuKena(e, dmg, dorong, kr); e.hp -= dmg; kilat(e.m, 0xffffff);
     if (S.hisap > 0 && !P.mati) P.hp = Math.min(P.hpMax, P.hp + Math.max(1, Math.round(dmg * S.hisap / 100)));
     var dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1; var ks = e.t.samar || e.t.ss != null ? 0 : e.t.bos ? 0.25 : 1; e.kx = dx / d * dorong * ks; e.kz = dz / d * dorong * ks; if (e.keadaan !== 'mati' && e.keadaan !== 'bidik' && e.keadaan !== 'terjang') e.keadaan = 'kejar';
     var bs = e.t.ss != null, bx = bs ? P.x - dx / d * 2 : e.x, bz = bs ? P.z - dz / d * 2 : e.z; angkaDamage(bx, bs ? 3.5 : e.m.tinggi + 0.6, bz, '' + dmg + (kr ? '!' : ''), (kr || dmg > P.dmg * 1.3) ? 'kritis' : ''); sfx('kena'); bunyiMonster(e, 'sakit'); partikel(bx, 1.2, bz, 4, e.t.elit ? 0xffd166 : warnaHex(e.t.warna));
@@ -10542,8 +10542,15 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function hpSetara(t) { var kr = Math.min(100, (S && S.krit) || 0) / 100; return (P.dmg || P.dmgD || 16) * (1 + kr * (critKali() - 1)) * SETARA_PUKULAN * faktorRank(t) * (t.elit ? 2 : 1); }
   var NAGA_SAKIT = { S: 0.3, SS: 0.38, SPESIAL: 0.38 };
   var SS_SAKIT = 1.5;   // semua monster rank SS memukul lebih sakit
+  // monster SS hanya bisa dilukai pemain Lv 50 ke atas; di bawah itu pukulannya 3x lebih sakit (bos raid dikecualikan)
+  var LV_SS = 50, waktuKunciSS = 0;
+  function kunciSS(t) { return !t.raid && (t.rank === 'SS' || t.rank === 'SPESIAL') && !!P && P.lv < LV_SS; }
+  function tolakSS(e) {
+    if (e.keadaan === 'patroli' || e.keadaan === 'pulang') e.keadaan = 'kejar';
+    if (Date.now() - waktuKunciSS < 1200) return; waktuKunciSS = Date.now(); angkaDamage(P.x, 4.2, P.z, '🔒 Kebal! Monster SS butuh Lv ' + LV_SS, 'sakit');
+  }
   function seranganM(e) {
-    var dasar = e.t.serangan * mulDmg(), kaliSS = e.t.rank === 'SS' ? SS_SAKIT : 1;
+    var dasar = e.t.serangan * mulDmg(), kaliSS = (e.t.rank === 'SS' ? SS_SAKIT : 1) * (kunciSS(e.t) ? 3 : 1);
     // naga raksasa: sekali kena minimal sekian bagian darah penuh, zirah hanya meredam setengahnya
     var naga = e.t.bos && e.t.bentuk === 'naga' && NAGA_SAKIT[e.t.rank];
     if (naga) return Math.max(dasar, P.hpMax * naga * (1 + defTotal() / 200)) * kaliSS;
@@ -10633,6 +10640,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     return best;
   }
   function gigitHewan(x, e) {
+    if (kunciSS(e.t)) return tolakSS(e);
     var dmg = Math.max(1, Math.round(gigitanHewan(x) * (e.perisai > 0 ? 0.25 : 1) * rnd(0.9, 1.1)));
     kilat(e.m, 0xffffff); angkaDamage(e.x, e.m.tinggi + 0.2, e.z, '🐾' + dmg, ''); partikel(e.x, 1.2, e.z, 6, warnaHex(NAGA_TG[x.j].warna));
     if (e.t.raid && mabar) mabar.ikutRaid = true;
