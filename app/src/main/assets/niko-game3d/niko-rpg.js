@@ -10542,9 +10542,11 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function hpSetara(t) { var kr = Math.min(100, (S && S.krit) || 0) / 100; return (P.dmg || P.dmgD || 16) * (1 + kr * (critKali() - 1)) * SETARA_PUKULAN * faktorRank(t) * (t.elit ? 2 : 1); }
   var NAGA_SAKIT = { S: 0.3, SS: 0.38, SPESIAL: 0.38 };
   var SS_SAKIT = 1.5;   // semua monster rank SS memukul lebih sakit
-  // monster SS hanya bisa dilukai pemain Lv 50 ke atas; di bawah itu pukulannya 3x lebih sakit (bos raid dikecualikan)
+  // monster SS hanya bisa dilukai pemain Lv 50 ke atas; di bawah itu pukulannya 3x lebih sakit.
+  // Dikecualikan: bos raid, dan mabar berparty (minimal 2 pemain)
   var LV_SS = 50, waktuKunciSS = 0;
-  function kunciSS(t) { return !t.raid && (t.rank === 'SS' || t.rank === 'SPESIAL') && !!P && P.lv < LV_SS; }
+  function berparty() { return !!(mabar && mabar.jalan && Object.keys(mabar.pemain).length); }
+  function kunciSS(t) { return !t.raid && !berparty() && (t.rank === 'SS' || t.rank === 'SPESIAL') && !!P && P.lv < LV_SS; }
   function tolakSS(e) {
     if (e.keadaan === 'patroli' || e.keadaan === 'pulang') e.keadaan = 'kejar';
     if (Date.now() - waktuKunciSS < 1200) return; waktuKunciSS = Date.now(); angkaDamage(P.x, 4.2, P.z, '🔒 Kebal! Monster SS butuh Lv ' + LV_SS, 'sakit');
