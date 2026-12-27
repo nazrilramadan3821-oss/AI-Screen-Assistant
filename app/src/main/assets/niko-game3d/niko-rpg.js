@@ -7309,7 +7309,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function buatNagaSS(i) {
     var g = new THREE.Group(), b = new THREE.Group(), isi = new THREE.Group();
     g.add(b); b.add(isi);
-    if (!window.NagaSS) return bungkus(g, b, 1, { tinggi: 6, topY: 6 });
+    // game lama tidak membawa naga-ss.js: pakai naga voxel bawaan supaya tetap bisa dilawan (dulu model kosong ini membuat game macet)
+    if (!window.NagaSS) return buatBosVox(['api', 'bumi', 'es', 'raja'][i % 4], 3.5);
     var naga = window.NagaSS.buat(NAGA_SS[i].el), geser = new THREE.Group();
     naga.gerak('diam', 0, 10); geser.add(naga.akar); geser.updateMatrixWorld(true);
     var kotak = new THREE.Box3(), mt = new THREE.Matrix4(), v = new THREE.Vector3(), j;
@@ -7509,8 +7510,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (st.jurus) { badan.position.z = 0; badan.rotation.x = 0; }   // injak/ekor punya gerak tubuh sendiri
       return;
     }
-    animBentuk(e, gerak, dt);
-    if (st.pukul > 0) ayunPukul(e, st.pukul);
+    // satu monster yang modelnya bermasalah tidak boleh menghentikan seluruh permainan
+    try { animBentuk(e, gerak, dt); if (st.pukul > 0) ayunPukul(e, st.pukul); }
+    catch (x) { if (!e.galatAnim) { e.galatAnim = true; console.warn('animasi ' + e.t.nama, x); } }
   }
   // ayunan serangan untuk monster biasa, menimpa pose berjalan sesaat
   function ayunPukul(e, p) {
