@@ -7304,6 +7304,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     naga.akar.traverse(function (o) { if (!o.isInstancedMesh) return; for (j = 0; j < o.count; j++) { o.getMatrixAt(j, mt); v.setFromMatrixPosition(mt).applyMatrix4(o.matrixWorld); kotak.expandByPoint(v); } });
     var sk = SS_KALI * SS_PANJANG_LAMA / Math.max(1, kotak.max.x - kotak.min.x);
     geser.position.y = -kotak.min.y; isi.add(geser); isi.scale.setScalar(sk); isi.rotation.y = -Math.PI / 2;   // model menghadap +x, permainan memakai +z
+    naga.akar.traverse(function (o) { o.userData.tanpaBayangan = true; o.castShadow = o.receiveShadow = false; });   // ribuan balok: bayangannya terlalu berat untuk HP
     return bungkus(g, b, 1, { naga: naga, tinggi: 6, topY: 6, bay: 9 });
   }
   function poseSS(e, nama, lama) { e.pose = { n: nama, t: 0, lama: lama }; if (tuan()) siar({ t: 'ssPose', id: e.id, n: nama, l: lama }); }
@@ -10060,7 +10061,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       var pd = jarak(e.x, e.z, TG.x, TG.z), pm = t.badan || 0.9 + t.ukuran * 0.5; if (t.samar || t.ss != null) { if (TG === P && pd < pm && pd > 0.01) { P.x += (P.x - e.x) / pd * (pm - pd); P.z += (P.z - e.z) / pd * (pm - pd); } } else if (pd < pm && pd > 0.01 && !TG.mati) { e.x += (e.x - TG.x) / pd * (pm - pd) * 0.6; e.z += (e.z - TG.z) / pd * (pm - pd) * 0.6; }
       // animasi
       e.lompatT += dt * (langkahE ? 9 : 3);
-      e.m.akar.position.y = 0; animMusuh(e, langkahE, dt); if (t.ss == null) dorongKeluar(e, 0.7 + t.ukuran * 0.4); e.gy = tinggiDi(e.x, e.z); e.m.akar.position.y += e.gy;
+      e.m.akar.position.y = 0; if (t.ss != null) e.m.akar.visible = jarak(e.x, e.z, P.x, P.z) < 130;   // naga SS yang jauh tidak digambar
+      animMusuh(e, langkahE, dt); if (t.ss == null) dorongKeluar(e, 0.7 + t.ukuran * 0.4); e.gy = tinggiDi(e.x, e.z); e.m.akar.position.y += e.gy;
       if (bisaTerbang(t)) aturTerbang(e, e.keadaan === 'pulang' || (e.keadaan === 'patroli' && !(e.jelajah && (waktu + e.id * 3) % 18 > 14)), dt);
       luarKota(e); e.m.akar.position.x = e.x; e.m.akar.position.z = e.z; e.m.akar.rotation.y = e.hadap + Math.PI; terapkanKilat(e.m, dt);
     }
@@ -10990,7 +10992,7 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
     }
     function tandaiBayangan() {   // benda baru (wilayah, musuh) ikut diberi bayangan
       scene.traverse(function (o) {
-        if (!o.isMesh || o.userData.awan) return;
+        if (!o.isMesh || o.userData.awan || o.userData.tanpaBayangan) return;
         var m = Array.isArray(o.material) ? o.material[0] : o.material, padat = !!m && !m.transparent && !m.isMeshBasicMaterial;
         o.receiveShadow = padat;
         if (o === tanahMesh) { o.castShadow = false; return; }
@@ -11033,8 +11035,11 @@ $('btn-hindar').classList[P.hindarCd > 0 ? 'add' : 'remove']('isi-cd');
       else if (status === 'JUDUL') { kamera.yaw += dt * 0.3; if (P) { camera.position.set(P.x + Math.sin(kamera.yaw) * 11, 5, P.z + Math.cos(kamera.yaw) * 11); camera.lookAt(P.x, 1.5, P.z); } }
     } catch (e) { laporGalat('main', e); }
     try { KERETA(dt); VIS(dt); perbaruiKekang(); } catch (e) { laporGalat('tampilan', e); }
-    renderer.render(scene, camera);
+    try { renderer.render(scene, camera); } catch (e) { laporGalat('gambar', e); }
   }
+  // HP bisa memutus grafik (memori GPU penuh): gambar berhenti tanpa error, jadi dilaporkan sendiri
+  renderer.domElement.addEventListener('webglcontextlost', function (ev) { ev.preventDefault(); laporGalat('grafik', 'grafik HP terputus (webglcontextlost)'); });
+  renderer.domElement.addEventListener('webglcontextrestored', function () { if (kotakGalat) kotakGalat.style.display = 'none'; });
 
   // ---------- kontrol ----------
   function pasangTombol(id, awal, akhir_) {
