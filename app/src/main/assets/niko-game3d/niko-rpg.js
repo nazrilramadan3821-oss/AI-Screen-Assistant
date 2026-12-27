@@ -10603,10 +10603,16 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function skalaHewan(x) { return [1, 1.15, 1.3][tahapHewan(x) - 1]; }
   function kaliHewan(x) { return [1, 1.2, 1.4][tahapHewan(x) - 1] * (1 + 0.04 * statHewan(x).atk); }
   // ----- status hewan: mulai dari rendah, tiap naik level dapat 3 poin untuk dibagi -----
-  var STAT_HEWAN = [['hp', '❤ Darah', '+30 darah'], ['atk', '⚔ Serang', '+8% gigitan'], ['def', '🛡 Tahan', '-3% luka diterima'], ['spd', '💨 Lincah', 'lebih cepat']], POIN_PER_LV = 3, STAT_MAKS = 30;
+  var STAT_HEWAN = [['hp', '❤ Darah', '+30 darah tiap bar'], ['atk', '⚔ Serang', '+8% gigitan'], ['def', '🛡 Tahan', '-3% luka diterima'], ['spd', '💨 Lincah', 'lebih cepat']], POIN_PER_LV = 3, STAT_MAKS = 30;
   function statHewan(x) { if (!x.st) x.st = { hp: 0, atk: 0, def: 0, spd: 0 }; return x.st; }
   function poinHewan(x) { var t = statHewan(x); return Math.max(0, ((x.lv || 1) - 1) * POIN_PER_LV - t.hp - t.atk - t.def - t.spd); }
-  function hpMaksHewan(x) { return 100 + 30 * statHewan(x).hp; }
+  // jumlah bar darah mengikuti evolusi: 1, 2, 3 bar; Naga SS 1, 3, 5 bar
+  function jumlahBarHewan(j, tahap) { return NAGA_TG[j].ss ? [1, 3, 5][tahap - 1] : tahap; }
+  function hpMaksHewan(x) { return jumlahBarHewan(x.j, tahapHewan(x)) * (100 + 30 * statHewan(x).hp); }
+  function sekatBar(bar, n) {   // garis pemisah antar bar darah
+    if (bar.sekat === n) return; bar.sekat = n; var l = 100 / n;
+    bar.querySelector('.isi i').style.background = n > 1 ? 'repeating-linear-gradient(90deg,transparent 0,transparent calc(' + l + '% - 2px),#000 calc(' + l + '% - 2px),#000 ' + l + '%)' : 'none';
+  }
   function hpHewan(x) { return Math.max(0, hpMaksHewan(x) - (x.luka || 0)); }
   function gigitanHewan(x) { return Math.max(1, Math.round(P.dmg * 0.15 * NAGA_TG[x.j].kuat * [1, 1.25, 1.5][tahapHewan(x) - 1] * (1 + 0.08 * statHewan(x).atk))); }
   function muatStat(v, lv) { var o = {}, sisa = (lv - 1) * POIN_PER_LV; STAT_HEWAN.forEach(function (a) { var n = Math.max(0, Math.min(STAT_MAKS, sisa, (v && v[a[0]]) | 0)); o[a[0]] = n; sisa -= n; }); return o; }
@@ -10648,7 +10654,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
   function barHewan(bar, x, y, z, persen) {
     var pp = proyeksi(new THREE.Vector3(x, y, z)); if (!pp || jarak(x, z, P.x, P.z) > 60) { bar.style.display = 'none'; return; }
-    bar.style.display = 'block'; bar.style.transform = 'translate(' + pp.x + 'px,' + pp.y + 'px) translate(-50%,-100%)'; bar.querySelector('.isi div').style.width = Math.max(0, Math.min(100, persen)) + '%';
+    bar.style.display = 'block'; bar.style.transform = 'translate(' + pp.x + 'px,' + Math.max(96, pp.y) + 'px) translate(-50%,-100%)'; bar.querySelector('.isi div').style.width = Math.max(0, Math.min(100, persen)) + '%';
   }
   function muatNaga(j) {
     var h = { t: [], p: 0 };
@@ -10727,6 +10733,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     }
     if (!ikut.bar) ikut.bar = kolBarPet('');
     ikut.bar.firstChild.textContent = '🐾 ' + namaHewan(x) + ' Lv ' + (x.lv || 1);
+    sekatBar(ikut.bar, jumlahBarHewan(x.j, tahapHewan(x)));
     if (lukaHewan(x, dt)) return;
     var sas = sasaranHewan(), jangkau = 0;
     if (sas) { jangkau = 2.2 + (sas.t.ukuran || 1); var ax = ikut.x - sas.x, az = ikut.z - sas.z, ar = Math.hypot(ax, az) || 1; bx = sas.x + ax / ar * jangkau * 0.8; bz = sas.z + az / ar * jangkau * 0.8; }
@@ -10883,13 +10890,13 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       var t = statHewan(x), poin = poinHewan(x), lv = x.lv || 1, lebar = 'flex:none;width:min(300px,90%);';
       l.innerHTML = ''; el('h1', '📊 ' + namaHewan(x));
       el('p', 'Lv ' + lv + (lv < HEWAN_MAKS ? ' • pengalaman ' + (x.xp || 0) + '/' + xpHewanButuh(lv) : ' (maksimal)'));
-      el('p', 'Darah ' + Math.ceil(hpHewan(x)) + '/' + hpMaksHewan(x) + ' • Gigitan ' + gigitanHewan(x), 'font-weight:700');
+      el('p', 'Darah ' + jumlahBarHewan(x.j, tahapHewan(x)) + ' bar (' + Math.ceil(hpHewan(x)) + '/' + hpMaksHewan(x) + ')' + ' • Gigitan ' + gigitanHewan(x), 'font-weight:700');
       el('p', 'Sisa poin: ' + poin, 'color:#ffd23f;font-weight:800;font-size:16px');
       STAT_HEWAN.forEach(function (a) {
         var bisa = poin > 0 && t[a[0]] < STAT_MAKS, b = el('button', a[1] + '  ' + t[a[0]] + '   (' + a[2] + ')' + (bisa ? '   ＋' : ''), lebar + 'padding:10px;border-radius:10px;border:2px solid ' + (bisa ? '#22c55e' : '#334155') + ';background:#161c2e;color:#fff;font-weight:700;font-size:14px');
         b.disabled = !bisa; b.onclick = function () { if (poinHewan(x) <= 0 || t[a[0]] >= STAT_MAKS) return; t[a[0]]++; sfx('klik'); simpanProgres(); gambarStat(x); };
       });
-      el('p', 'Hewan dapat pengalaman tiap monster tumbang saat dia keluar atau ditunggangi. Tiap naik level dapat 3 poin.', 'font-size:12px;color:#94a3b8;max-width:300px');
+      el('p', 'Hewan dapat pengalaman tiap monster tumbang saat dia keluar atau ditunggangi. Tiap naik level dapat 3 poin. Bar darah bertambah saat berevolusi (Lv 10 dan Lv 20).', 'font-size:12px;color:#94a3b8;max-width:300px');
       el('button', '⬅ Kembali', lebar + 'padding:10px;border-radius:10px;border:0;background:#2563eb;color:#fff;font-weight:800').onclick = gambar;
     }
     function gambar() {
@@ -11915,7 +11922,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (h.m.khusus) h.m.khusus(h.t * 1.6, { terbang: naik && j === 'phoenix', tunggang: naik && !darat, fase: h.fase, jalan: h.jalan, ancang: 0, pukul: 0 });
     if (!naik) {
       if (!h.bar) h.bar = kolBarPet('🐾 ' + NAGA_TG[j].nama + ' ' + r.nama);
-      barHewan(h.bar, h.x, tinggiDi(h.x, h.z) + h.m.tinggi + 0.6, h.z, +w[6] || 0); return 0;
+      sekatBar(h.bar, jumlahBarHewan(j, h.tahap)); barHewan(h.bar, h.x, tinggiDi(h.x, h.z) + h.m.tinggi + 0.6, h.z, +w[6] || 0); return 0;
     }
     // penunggang duduk mengangkang di punggung hewan
     M.kk.rotation.x = M.kn.rotation.x = -0.3; M.kk.rotation.z = -0.62; M.kn.rotation.z = 0.62; M.kk.position.x = -h.pinggul; M.kn.position.x = h.pinggul; M.lk.rotation.x = M.rk.rotation.x = -0.8;
