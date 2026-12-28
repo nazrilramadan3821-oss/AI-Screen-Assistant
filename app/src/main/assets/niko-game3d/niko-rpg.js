@@ -6020,8 +6020,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var d = dg, tier = d.tier, i, ps = d.posBos || { x: d.ruang[d.akhir].cx, z: d.ruang[d.akhir].cz }; d.selesai = true;
     (P.dgJeda || (P.dgJeda = {}))[kunciDg(d.si)] = Date.now() + DG_JEDA; (P.dgKali || (P.dgKali = {}))[kunciDg(d.si)] = (P.dgKali[kunciDg(d.si)] || 0) + 1; simpanProgres();   // jeda hanya untuk dungeon ini
     sarangPulih[d.si.key] = waktu; angkaDamage(ps.x, 4.8, ps.z, '🏆 DUNGEON ' + DG_NAMA[tier].toUpperCase() + ' TAKLUK!', 'kritis'); sfx('naik'); gelombang(ps.x, ps.z, 10, DG_HEX[tier]); partikel(ps.x, 1.5, ps.z, 30, DG_HEX[tier]);
-    var it = pilihJatuhan(Math.max(Math.min(tier, 5), tahap - 1)); if (it) jatuhOrb(ps.x, ps.z - 2, 'barang', 0, it.id);
-    if (tier >= 3) { var it2 = pilihJatuhan(Math.max(Math.min(tier, 5), tahap - 1)); if (it2) jatuhOrb(ps.x + 1.5, ps.z - 2, 'barang', 0, it2.id); }
+    jatuhkanBarang(pilihJatuhan(tier >= 4 ? 'S' : tier >= 3 ? 'A' : 'C', true), ps.x, ps.z - 2);   // peti dungeon: tingkat 3 bisa ungu, tingkat 4 ke atas bisa emas
     for (i = 0; i < 8 + tier * 3; i++) jatuhOrb(ps.x + rnd(-3, 3), ps.z + rnd(-3, 3), 'koin', Math.round(18 * tier + 20));
     for (i = 0; i < 6; i++) jatuhOrb(ps.x + rnd(-3, 3), ps.z + rnd(-3, 3), 'xp', 40 * tier);
     dapatXp(60 * tier * tier); skor += 50;
@@ -8691,32 +8690,35 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (tasPenuh(ob.id)) { if (waktu - tPenuh > 2) { tPenuh = waktu; angkaDamage(P.x, 3, P.z, 'Tas penuh!', 'sakit'); } return false; }
     tambahTas(ob.id, 1); angkaDamage(P.x, 3, P.z, '🎁 ' + b.nama, 'kritis'); sfx('naik'); simpanProgres(); return true;
   }
-  function pilihJatuhan(tk) {
-    var bobot = {}, tot = 0, k, r, pilih = 'biasa';
-    for (k in LANGKA) { bobot[k] = LANGKA[k].bobot * (k === 'biasa' ? Math.max(0.2, 1 - tk * 0.1) : 1 + tk * (k === 'legenda' ? 0.25 : 0.12)); tot += bobot[k]; }
-    r = Math.random() * tot; for (k in bobot) { if (r < bobot[k]) { pilih = k; break; } r -= bobot[k]; }
-    var semua = DAFTAR.filter(function (b) { return b.bos && b.jenis !== 'ramuan' && cocokSenjata(b) && !punya(b.id); }), cocok = semua.filter(function (b) { return b.langka === pilih; }), df = cocok.length ? cocok : semua;
-    return df.length ? df[Math.floor(Math.random() * df.length)] : null;
+  // ---------- jatuhan perlengkapan: warna barang ditentukan pangkat monster, peluangnya tetap (tidak naik oleh tahap atau malam) ----------
+  // biru hanya dari elit/bos, ungu dari monster pangkat A sampai SS, emas dari S sampai SS (SPESIAL dihitung setara SS)
+  var PELUANG_JATUH = { langka: 0.002, epik: 0.001, legenda: 0.0001 };
+  function bolehJatuh(warna, rank, kuat) {
+    if (warna === 'legenda') return rank === 'S' || rank === 'SS' || rank === 'SPESIAL';
+    if (warna === 'epik') return rank === 'A' || rank === 'S' || rank === 'SS' || rank === 'SPESIAL';
+    return warna === 'langka' ? !!kuat : true;
   }
+  function barangAcak(warna) {
+    var l = DAFTAR.filter(function (b) { return b.langka === warna && b.jenis !== 'ramuan' && !(b.dev && !b.bos) && cocokSenjata(b) && !punya(b.id); });
+    return l.length ? l[Math.floor(Math.random() * l.length)] : null;
+  }
+  // paling banyak satu barang: dicoba dari yang paling langka
+  function pilihJatuhan(rank, kuat) {
+    var urut = ['legenda', 'epik', 'langka'], i, it;
+    for (i = 0; i < 3; i++) if (bolehJatuh(urut[i], rank, kuat) && Math.random() < PELUANG_JATUH[urut[i]] && (it = barangAcak(urut[i]))) return it;
+    return null;
+  }
+  function jatuhkanBarang(it, x, z) { if (!it) return false; jatuhOrb(x, z, 'barang', 0, it.id); angkaDamage(x, 4.2, z, '🎁 ' + LANGKA[it.langka].nama + '!', 'kritis'); return true; }
   var skV = null;
   function skPercik(m) { if (!m.sj || !m.sj.visible || !m.skPart) return; skV = skV || new THREE.Vector3(); skV.set(0, rnd(0.2, 1.9), 0); m.sj.localToWorld(skV); partikel(skV.x, skV.y, skV.z, 1, m.skPart); }
-  function pilihSkin(elit) {
-    var pool = DAFTAR.filter(function (b) { return b.sk >= 0 && b.bos && cocokSenjata(b) && !punya(b.id); }), tot = 0, r, i, w = [];
-    pool.forEach(function (b) { var x = (b.langka === 'langka' ? 60 : b.langka === 'epik' ? 30 : 10) * (elit && b.langka !== 'langka' ? 1.6 : 1) * (b.untuk === senjataDasar ? 1 : 0.5); w.push(x); tot += x; });
-    r = Math.random() * tot; for (i = 0; i < pool.length; i++) { if (r < w[i]) return pool[i]; r -= w[i]; } return null;
-  }
   function jatuhanMusuh(e) {
     jatuhInti(e);
-    var itS = null;
     var kn = Math.max(1, Math.round((6 + e.t.hp * 0.14 + e.t.serangan * 0.5) * (e.t.elit ? 2.2 : 1) * (e.t.bos ? 2 + tahap * 0.5 : 1) * (1 + S.koin / 100) * rnd(0.85, 1.15) * 0.4)), np = e.t.bos ? 6 : (e.t.elit ? 3 : Math.min(3, 1 + Math.floor(kn / 14))), i;
     for (i = 0; i < np; i++) jatuhOrb(e.x + rnd(-1.3, 1.3), e.z + rnd(-1.3, 1.3), 'koin', Math.max(1, Math.round(kn / np)));
-    if (e.t.bos) {
-      if (Math.random() < Math.min(0.85, 0.45 + 0.06 * (tahap - 1))) { var it = pilihJatuhan(tahap - 1); if (it) { jatuhOrb(e.x, e.z + 1.5, 'barang', 0, it.id); angkaDamage(e.x, 4.2, e.z, '🎁 ' + LANGKA[it.langka].nama + '!', 'kritis'); } }
-    } else if (Math.random() < (e.t.elit ? 0.07 : 0.014) * (1 + (tahap - 1) * 0.15) * (malamKah() ? 1.5 : 1) && (itS = pilihSkin(e.t.elit))) {
-      jatuhOrb(e.x + rnd(-1, 1), e.z + rnd(-1, 1), 'barang', 0, itS.id); angkaDamage(e.x, 4.2, e.z, '🎁 Skin ' + LANGKA[itS.langka].nama + '!', 'kritis');
-    } else if (Math.random() < (e.t.elit ? 0.3 : 0.09) * (e.t.mini != null ? 1.4 : 1)) {
+    if (jatuhkanBarang(pilihJatuhan(e.t.rank, e.t.bos || e.t.elit), e.x, e.z + 1.5)) return;
+    if (!e.t.bos && Math.random() < (e.t.elit ? 0.3 : 0.09) * (e.t.mini != null ? 1.4 : 1)) {
       var idb = null;
-      if (e.t.elit) { var dk = DAFTAR.filter(function (b) { return !b.bos && b.jenis !== 'ramuan' && b.harga > 0 && cocokSenjata(b) && !punya(b.id); }); if (dk.length) idb = dk[Math.floor(Math.random() * dk.length)].id; }
+      if (e.t.elit) { var dk = DAFTAR.filter(function (b) { return !b.bos && b.jenis !== 'ramuan' && b.langka === 'biasa' && b.harga > 0 && cocokSenjata(b) && !punya(b.id); }); if (dk.length) idb = dk[Math.floor(Math.random() * dk.length)].id; }
       if (!idb) idb = Math.random() < 0.65 ? 'rm-nyawa' : 'rm-energi';
       jatuhOrb(e.x + rnd(-1, 1), e.z + rnd(-1, 1), 'barang', 0, idb);
     }
@@ -9973,7 +9975,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var sk = e.sarang;
     if (e.lair) {
       sarangPulih[sk.key] = waktu; angkaDamage(e.x, 4.6, e.z, '🏆 ' + e.t.nama + ' ditaklukkan!', 'kritis'); sfx('naik');
-      var it = pilihJatuhan(Math.max(0, tahap - 1)); if (it) { jatuhOrb(e.x, e.z - 1.5, 'barang', 0, it.id); }
+      jatuhkanBarang(pilihJatuhan(e.t.rank, true), e.x, e.z - 1.5);
       for (var i = 0; i < 6; i++) jatuhOrb(e.x + rnd(-2, 2), e.z + rnd(-2, 2), 'koin', Math.round(14 + e.t.hp * 0.05));
     } else if (!musuh.some(function (q) { return q !== e && !q.mati && q.sarang && q.sarang.key === sk.key; })) sarangPulih[sk.key] = waktu;
   }
