@@ -11971,7 +11971,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       if (asal.userData.ultra) return asal.userData.ultra;
       riak = riak || petaRiak();
       var m = new THREE.MeshPhongMaterial({ color: asal.color, emissive: asal.emissive, transparent: true, opacity: asal.opacity, side: asal.side, specular: 0xcfeaff, shininess: 90, normalMap: riak });
-      if (laut && asal === laut.material) { m.normalMap = riakLaut = riak.clone(); riakLaut.needsUpdate = true; riakLaut.repeat.set(200, 200); }
+      if (laut && asal === laut.material) { m.normalMap = riakLaut = riak.clone(); riakLaut.needsUpdate = true; riakLaut.repeat.set(110, 110); m.normalScale.set(0.35, 0.35); m.shininess = 60; m.specular.setHex(0x1c3a4c); }
       m.normalScale.set(0.9, 0.9);
       m.onBeforeCompile = function (sh) {   // makin miring dilihat, makin memantulkan warna langit
         sh.uniforms.uLangit = uLangit;
@@ -12021,7 +12021,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       rumput.visible = !!G.rumput && luar; if (rumput.visible) tanamRumput();
       if (!!G.bayang !== bayangAktif || (bayangAktif && matahari.shadow.mapSize.x !== ukuranPeta())) aturBayangan(!!G.bayang);
       if (!!G.ultra !== ultraAktif) aturUltra(!!G.ultra);
-      if (ultraAktif && riak) { riak.offset.x = (waktu * 0.025) % 1; riak.offset.y = (waktu * 0.014) % 1; uLangit.value.copy(scene.background); if (riakLaut) riakLaut.offset.set(200 * P.x / 1600 + (waktu * 0.05) % 1, -200 * P.z / 1600 + (waktu * 0.03) % 1); }
+      if (ultraAktif && riak) { riak.offset.x = (waktu * 0.025) % 1; riak.offset.y = (waktu * 0.014) % 1; uLangit.value.copy(scene.background); if (riakLaut) riakLaut.offset.set(110 * P.x / 1600 + (waktu * 0.05) % 1, -110 * P.z / 1600 + (waktu * 0.03) % 1); }
       if (bayangAktif && P) {
         matahari.position.set(P.x + 14, 24, P.z + 9); matahari.target.position.set(P.x, 0, P.z); matahari.target.updateMatrixWorld();
         matahari.intensity = 0.8 * f; lampuLangit.intensity = 0.56 * (0.45 + 0.55 * f);
