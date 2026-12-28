@@ -9379,9 +9379,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (!bos && t.vox === 'lizard') for (var k = 0; k < 2; k++) { var kw = { x: tmp.x + (k ? 3.5 : -3.5), z: tmp.z + rnd(-3, 3) }; luarKota(kw); lahirkan(tipeLizard(), kw.x, kw.z, false, false, null); }
     return u;
   }
-  // semua monster dibuat BESAR kali lipat (tubuh, jangkauan pukul, dan badan yang bisa dipukul)
-  var BESAR = 4, BESAR_HEWAN = 2;   // hewan tunggangan dan peliharaan
-  function perbesarTipe(t) { if (t.besar || t.samar) return t; /* penyamar gunung/istana sudah sebesar bangunan */ var u = {}, k; for (k in t) u[k] = t[k]; u.ukuran = (t.ukuran || 1) * BESAR; if (t.badan) u.badan = t.badan * BESAR; u.besar = BESAR; return u; }
+  // monster dibesarkan sedikit, bos lebih besar (tubuh, jangkauan pukul, dan badan yang bisa dipukul)
+  var BESAR = 1.4, BESAR_BOS = 2.4, BESAR_HEWAN = 2;   // hewan tunggangan dan peliharaan
+  function perbesarTipe(t) { if (t.besar || t.samar) return t; /* penyamar gunung/istana sudah sebesar bangunan */ var u = {}, k; for (k in t) u[k] = t[k]; var f = t.bos ? BESAR_BOS : BESAR; u.ukuran = (t.ukuran || 1) * f; if (t.badan) u.badan = t.badan * f; u.besar = f; return u; }
   function lahirkan(t, x, z, bos, elit, ops) {
     var skala = 1 + (P.lv - 1) * 0.12 + (tahap - 1) * 0.25, lair = !!(ops && ops.lair);
     var hk = bos ? (lair ? multBos * (1 + (P.lv - 1) * 0.1) : multBos) : skala; if (!t.samar && t.ss == null) hk *= KERAS_HP;
