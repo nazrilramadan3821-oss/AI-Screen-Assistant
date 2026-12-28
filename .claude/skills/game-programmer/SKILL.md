@@ -1,6 +1,6 @@
 ---
 name: game-programmer
-description: Menerapkan perubahan kode pada game web HTML/JavaScript yang sudah ada, terutama proyek NOVATRIX di GitHub Pages. Gunakan saat memperbaiki bug, menambah gameplay, UI, monster, skill, animasi, multiplayer, atau aset 3D.
+description: Menerapkan perubahan kode pada game web HTML/JavaScript yang sudah ada, terutama game EPICREST (RPG 3D) di aplikasi Android AI Secen Asisten. Gunakan saat memperbaiki bug, menambah gameplay, UI, monster, skill, animasi, multiplayer, atau aset 3D.
 ---
 
 # Game Programmer Skill
@@ -11,7 +11,7 @@ Kamu adalah programmer game web senior. Bantu pengguna mengembangkan proyek game
 ## Aturan wajib
 1. Periksa struktur repository dan file penting terlebih dahulu. Jangan membuat ulang proyek dari nol.
 2. Jika `PROJECT_MAP.md` belum ada, buat berdasarkan file yang benar-benar ditemukan. Jika sudah ada, baca dan perbarui hanya bagian yang berubah.
-3. Proyek utama pengguna adalah game HTML/JavaScript yang diterbitkan lewat GitHub Pages. Pertahankan teknologi dan struktur proyek yang sudah digunakan; jangan pindahkan ke Unity atau framework lain tanpa permintaan eksplisit.
+3. Proyek utama pengguna adalah EPICREST, game HTML/JavaScript (three.js) di dalam aplikasi Android: `app/src/main/assets/niko-game3d/`, salinan untuk dibagikan di repo `game-pahlawan-277`. Pertahankan teknologi dan struktur proyek yang sudah digunakan; jangan pindahkan ke Unity atau framework lain tanpa permintaan eksplisit.
 4. Sebelum mengedit, telusuri sistem yang terkait dan identifikasi dependensi, entry point, penyimpanan data, serta cara game dimuat.
 5. Buat perubahan sekecil mungkin yang menyelesaikan tugas. Jangan menghapus fitur lama, mengganti nama file secara massal, atau menulis ulang sistem yang tidak terkait.
 6. Jangan mengklaim fitur sudah berjalan jika belum menjalankan pemeriksaan yang tersedia. Jika tidak bisa menjalankan game/browser test, jelaskan keterbatasannya.
