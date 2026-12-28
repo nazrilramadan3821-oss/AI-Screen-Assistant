@@ -12524,7 +12524,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function avatarBuat(r, senjata, kar) {
     var kid = idKar(kar), kr = KARAKTER[kid].w, m = kr ? buatKarakter(kid) : buatManusia(PALET[r.id % 8], 0xf1c27d, 0x374151, 0xe5e7eb, 1, false); pasangSenjata(m, SENJATA[senjata] ? senjata : 'pedang', 0xe5e7eb); if (!kr) rambut(m, 0x2a1a0a, PALET[r.id % 8]); if (m.tameng) m.tameng.visible = senjata === 'palu';
     scene.add(m.akar); r.m = m; r.fase = 0; r.ayun = 0; r.hadap = 0; r.gy = 0; r.y = 0; r.mati = 0; r.hp = 100;
-    r.bar = dom('div', 'bar-musuh'); r.bar.innerHTML = '<span class="nama"></span><div class="isi"><div></div></div>'; r.bar.firstChild.textContent = '👤 ' + r.nama; r.bar.style.display = 'none'; $('lapisan').appendChild(r.bar);
+    r.bar = dom('div', 'bar-musuh'); r.bar.innerHTML = '<span class="nama"></span><div class="isi"><div></div></div>'; r.bar.firstChild.textContent = labelPemain(r); r.bar.style.display = 'none'; $('lapisan').appendChild(r.bar);
   }
   function avatarLepas(r) { hewanJauhLepas(r); if (r.m) { scene.remove(r.m.akar); r.m = null; } if (r.bar) { r.bar.remove(); r.bar = null; } }
   function avatarUpdate(r, dt) {
@@ -12716,8 +12716,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       case 'penuh': mabarTutup('Ruangan penuh.'); return;
       case 'hai': mabar.id = d.id; mabar.hostId = d.host; mabar.host = d.id === d.host; (d.daftar || []).forEach(function (q) { tambahPemain(q.id, q.nama); });
         if (mabar.host) { mabar.rek = muatRuang(mabar.kode); if (mabar.rek && PETA[mabar.rek.peta]) petaAktif = mabar.rek.peta; aturKar(mabar.id, karAktif); } else mintaKar(karAktif);
-        panelMabar(); if (mabar.host && mabar.otomatis) { mabar.otomatis = false; mabarMulaiTuan(); } return;
-      case 'masuk': tambahPemain(d.id, d.nama); mabar.hostId = d.host; panelMabar(); siarRumah(d.id); return;
+        guildSiar(); panelMabar(); if (mabar.host && mabar.otomatis) { mabar.otomatis = false; mabarMulaiTuan(); } return;
+      case 'masuk': tambahPemain(d.id, d.nama); mabar.hostId = d.host; panelMabar(); siarRumah(d.id); guildSiar(d.id); return;
+      case 'guild': if (mabar.pemain[d.dari]) guildTerima(d); return;
       case 'keluar':
         if (d.id === mabar.hostId && !mabar.host) { mabarTutup('Tuan rumah keluar, ruangan ditutup.'); return; }
         kolPemainKeluar(d.id); suaraPutus(d.id); if (tkr && tkr.id === d.id) tkrTutup('Tukar dibatalkan'); r = mabar.pemain[d.id]; if (r) { avatarLepas(r); delete mabar.pemain[d.id]; } if (mabar.host) { delete mabar.kar[d.id]; siar({ t: 'kar', m: mabar.kar }); } panelMabar(); return;
@@ -12863,6 +12864,56 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     });
     tb('⬅ Kembali', function () { lihatMap = false; panelMabar(); }, 'background:#475569');
   }
+  // ----- Guild pemain: kelompok buatan sendiri, masuk lewat kode; markasnya ruang mabar dengan kode itu -----
+  var K_GUILD = 'niko-rpg-guild', lihatGuild = false, LAMBANG = ['🛡', '⚔', '🐉', '🐺', '🔥', '👑', '⚡', '🌙'], MAKS_ANGGOTA = 40;
+  function guildAmbil() { try { var g = JSON.parse(localStorage.getItem(K_GUILD) || 'null'); return g && g.kode ? g : null; } catch (e) { return null; } }
+  function guildTulis(g) { try { if (g) localStorage.setItem(K_GUILD, JSON.stringify(g)); else localStorage.removeItem(K_GUILD); } catch (e) { } }
+  function bersih(x, n) { return String(x || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n); }
+  function namaSaya() { var n = ''; try { n = localStorage.getItem('niko-rpg-nama') || ''; } catch (e) { } return n.trim() || 'Pemain'; }
+  function lvSaya() { var sv = muatProgres(); return Math.max((P && P.lv) || 1, (sv && sv.lv) || 1); }
+  function guildCatat(g, nama, lv) { if (!nama || (!g.anggota[nama] && Object.keys(g.anggota).length >= MAKS_ANGGOTA)) return; g.anggota[nama] = Math.max(g.anggota[nama] || 1, lv | 0); }
+  function guildPesan() { var g = guildAmbil(); if (!g || !mabar) return null; guildCatat(g, mabar.nama, lvSaya()); guildTulis(g); return { t: 'guild', k: g.kode, n: g.nama, l: g.lambang, k2: g.ketua, a: g.anggota, me: mabar.nama }; }
+  function guildSiar(ke) { var o = guildPesan(); if (!o) return; if (ke) o.to = ke; siar(o); }
+  function labelPemain(r) { return (r.guild ? r.guild.l + '[' + r.guild.n + '] ' : '👤 ') + r.nama; }
+  function guildTerima(d) {
+    var r = mabar.pemain[d.dari], nm = bersih(d.n, 18), l = LAMBANG.indexOf(d.l) >= 0 ? d.l : '🛡';
+    if (r && nm) { r.guild = { n: nm, l: l }; if (r.bar) r.bar.firstChild.textContent = labelPemain(r); }
+    var g = guildAmbil(); if (!g || g.kode !== d.k) return;
+    if (!g.nama && nm) { g.nama = nm; g.lambang = l; }
+    if (!g.ketua && d.k2) g.ketua = bersih(d.k2, 16);
+    if (d.a && typeof d.a === 'object') Object.keys(d.a).slice(0, MAKS_ANGGOTA).forEach(function (q) { guildCatat(g, bersih(q, 16), Math.min(999, +d.a[q] || 1)); });
+    guildTulis(g); panelMabar();
+  }
+  function panelGuild(el, tb, p) {
+    var g = guildAmbil(), kolom = 'padding:8px;border-radius:8px;border:0;text-align:center;width:220px';
+    if (!g) {
+      el('div', '🛡 Buat guild sendiri atau gabung guild teman', 'color:#ffd166;font-weight:bold');
+      var nk = el('input', '', kolom); nk.placeholder = 'Namamu'; nk.maxLength = 16; nk.value = namaSaya() === 'Pemain' ? '' : namaSaya();
+      var ng = el('input', '', kolom); ng.placeholder = 'Nama guild'; ng.maxLength = 18;
+      var pilih = LAMBANG[0], bl = el('div', '', 'display:flex;gap:6px;flex-wrap:wrap;justify-content:center');
+      LAMBANG.forEach(function (x, i) { var b = tb(x, function () { pilih = x; Array.prototype.forEach.call(bl.children, function (c) { c.style.outline = ''; }); b.style.outline = '3px solid #ffd166'; }, 'background:#1e293b;font-size:20px;padding:6px 10px'); if (!i) b.style.outline = '3px solid #ffd166'; bl.appendChild(b); });
+      var simpanNama = function () { try { localStorage.setItem('niko-rpg-nama', bersih(nk.value, 16) || 'Pemain'); } catch (e) { } };
+      tb('✨ Buat Guild', function () {
+        var n = bersih(ng.value, 18); if (!n) { panelMabar('Isi nama guild dulu.'); return; } simpanNama();
+        var abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', k = 'G'; for (var i = 0; i < 5; i++) k += abc[Math.floor(Math.random() * abc.length)];
+        var baru = { kode: k, nama: n, lambang: pilih, ketua: namaSaya(), anggota: {} }; guildCatat(baru, namaSaya(), lvSaya()); guildTulis(baru); panelMabar('Guild jadi! Bagikan kodenya ke teman.');
+      }, 'background:#16a34a');
+      var kg = el('input', '', kolom + ';text-transform:uppercase'); kg.placeholder = 'Kode guild teman'; kg.maxLength = 6;
+      tb('🔑 Gabung Guild', function () {
+        var k = (kg.value || '').trim().toUpperCase(); if (!/^G[A-Z0-9]{5}$/.test(k)) { panelMabar('Kode guild 6 huruf, diawali G.'); return; } simpanNama();
+        var baru = { kode: k, nama: '', lambang: '🛡', ketua: '', anggota: {} }; guildCatat(baru, namaSaya(), lvSaya()); guildTulis(baru); panelMabar('Masuk ke markas saat ada anggota online supaya data guild tersalin.');
+      });
+    } else {
+      el('div', g.lambang + ' ' + (g.nama || 'Guild ' + g.kode), 'font-size:22px;font-weight:bold;color:#ffd166');
+      el('div', 'Kode: ' + g.kode + (g.ketua ? ' • Ketua: ' + g.ketua : ''), 'font-size:15px');
+      hitungOnline(g.kode, el('div', '⏳ Menghitung yang online...', 'font-size:12px'));
+      el('div', 'Anggota (' + Object.keys(g.anggota).length + ')', 'font-weight:bold');
+      el('div', Object.keys(g.anggota).map(function (q) { return (q === g.ketua ? '👑 ' : '• ') + q + ' (Lv ' + g.anggota[q] + ')'; }).join('\n'), 'white-space:pre-line;font-size:13px;color:#cbd5e1');
+      tb('🏰 Masuk Markas Guild', function () { lihatGuild = false; gabungMap(g.kode); }, 'background:#16a34a');
+      var yakin = false, bk = tb('🚪 Keluar Guild', function () { if (!yakin) { yakin = true; bk.textContent = 'Yakin keluar?'; return; } guildTulis(null); panelMabar(); }, 'background:#b91c1c');
+    }
+    tb('⬅ Kembali', function () { lihatGuild = false; panelMabar(); }, 'background:#475569');
+  }
   // ----- panel lobi -----
   function panelMabar(pesan) {
     var p = $('layar-mabar');
@@ -12877,6 +12928,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     el('div', '🌐 Mabar (main bareng)', 'font-size:20px;font-weight:bold');
     if (pesan) el('div', pesan, 'color:#fbbf24');
     if (!mabar && lihatMap) { daftarMap(el, tb, p); return; }
+    if (!mabar && lihatGuild) { panelGuild(el, tb, p); return; }
     if (!mabar) {
       var nama = el('input', '', 'padding:8px;border-radius:8px;border:0;text-align:center;width:200px'); nama.placeholder = 'Namamu'; nama.maxLength = 16; try { nama.value = localStorage.getItem('niko-rpg-nama') || ''; } catch (e) { }
       var kode = el('input', '', 'padding:8px;border-radius:8px;border:0;text-align:center;width:200px;text-transform:uppercase'); kode.placeholder = 'Kode ruangan (untuk gabung)'; kode.maxLength = 8;
@@ -12886,6 +12938,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       var b0 = tb('⚡ Main langsung', function () { masuk(kodeBaru()); }, 'background:#16a34a'); baris.appendChild(b0);
       var b2 = tb('🔑 Gabung', function () { var k = (kode.value || '').trim().toUpperCase(); if (!/^[A-Z0-9]{4,8}$/.test(k)) { panelMabar('Isi kode ruangan 4 sampai 8 huruf atau angka.'); return; } masuk(k); }); baris.appendChild(b2);
       tb('🗺️ Map Saya (' + daftarRuang().length + ')', function () { lihatMap = true; panelMabar(); }, 'background:#b45309');
+      var gs = guildAmbil(); tb(gs ? gs.lambang + ' Guild: ' + (gs.nama || gs.kode) : '🛡 Guild', function () { lihatGuild = true; panelMabar(); }, 'background:#7c3aed');
       el('div', 'Butuh internet. Map dan progresmu tersimpan di HP semua pemain; kalau tuan rumah pergi, siapa pun yang masuk lagi bisa melanjutkan map yang sama. Skor mabar tidak masuk papan skor.', 'font-size:12px;color:#94a3b8;max-width:280px');
     } else {
       el('div', 'Kode ruangan: ' + mabar.kode, 'font-size:22px;font-weight:bold;letter-spacing:3px;color:#ffd166');
