@@ -12235,7 +12235,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
 
   // ---------- on mic: suara langsung antar HP (WebRTC), hanya terdengar kalau berdekatan ----------
   // server ruang hanya meneruskan pesan sambungan ('rtc'), suaranya tidak lewat server
-  var SUARA_DEKAT = 3, SUARA_JAUH = 12, SUARA_ES = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+  var SUARA_DEKAT = 12, SUARA_JAUH = 20, SUARA_ES = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
   var suara = { mic: null, p: {}, minta: false };
   function suaraTombol() { var b = $('mabar-btn-mic'); if (b) { b.textContent = suara.mic ? '🎤' : '🔇'; b.style.background = suara.mic ? '#16a34a' : 'rgba(0,0,0,.45)'; } }
   function suaraMic() {
