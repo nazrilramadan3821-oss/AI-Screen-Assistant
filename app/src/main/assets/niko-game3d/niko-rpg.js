@@ -5349,7 +5349,34 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
   }
   function halus(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+  // ---------- kepulauan tak terbatas: pulau induk 5.000 m di tengah, pulau 1.500 m dan 2.500 m tersebar di segala arah, selebihnya laut ----------
+  var SL = -2.7, PULAU_SEL = 3000, PULAU_R0 = 2500, PULAU_JAUH = 4150, pulauCache = {}, pulauBenih = null;   // SL = permukaan laut
+  function pulauSel(i, j) {   // satu pulau per sel 3.600 m (tidak semua sel berisi), selain di sekitar pulau induk
+    if (pulauBenih !== dunSeed) { pulauCache = {}; pulauBenih = dunSeed; }
+    var k = i + ',' + j; if (k in pulauCache) return pulauCache[k];
+    var h = hash2(i * 131 + 17, j * 197 + 5), cx = i * PULAU_SEL + ((h & 1023) / 1023 - 0.5) * 800, cz = j * PULAU_SEL + (((h >>> 10) & 1023) / 1023 - 0.5) * 800, q = null;
+    if (Math.hypot(cx, cz) > PULAU_JAUH && (h >>> 20) % 100 < 85) q = { x: cx, z: cz, r: (h >>> 8) % 100 < 45 ? 750 : 1250, n: (h >>> 3) % 977 };
+    return (pulauCache[k] = q);
+  }
+  function pantaiBentuk(r, dx, dz, n) { return r * (1 + 0.17 * (bising(dx / (r * 0.9) + n, dz / (r * 0.9) + n * 0.7) * 2 - 1) + 0.06 * (bising(dx / (r * 0.26) + n * 1.3, dz / (r * 0.26) + 4) * 2 - 1)); }
+  function sdPulau(x, z) {   // jarak ke garis pantai: positif di darat, negatif di laut
+    var d = Math.hypot(x, z), best = PULAU_R0 - d, ci = Math.round(x / PULAU_SEL), cj = Math.round(z / PULAU_SEL), i, j, q, dd, sd;
+    if (d < PULAU_R0 * 1.45) best = pantaiBentuk(PULAU_R0, x, z, 3) - d;
+    for (i = ci - 1; i <= ci + 1; i++) for (j = cj - 1; j <= cj + 1; j++) {
+      q = pulauSel(i, j); if (!q) continue; dd = Math.hypot(x - q.x, z - q.z);
+      if (dd < q.r * 1.45) sd = pantaiBentuk(q.r, x - q.x, z - q.z, q.n) - dd; else sd = q.r - dd;
+      if (sd > best) best = sd;
+    }
+    return best;
+  }
+  function daratKah(x, z, lebih) { return sdPulau(x, z) > (lebih || 0); }
   function tinggiDasar(x, z) {
+    var h = tinggiDaratan(x, z), sd = sdPulau(x, z);
+    if (sd >= 60) return h;
+    if (sd > 0) return SL + (h - SL) * halus(0, 60, sd);   // pantai landai naik dari permukaan laut
+    return SL - 0.5 - halus(0, 140, -sd) * 9;   // dasar laut menurun
+  }
+  function tinggiDaratan(x, z) {
     var d = Math.hypot(x, z), f = halus(62, 125, d); if (f <= 0) return 0;
     var bukit = (bising(x / 60, z / 60) - 0.5) * 4.2 + (bising(x / 22 + 9, z / 22 + 9) - 0.5) * 0.9;
     var mask = halus(0.5, 0.7, bising(x / 170 + 40, z / 170 + 40)), r = halus(0, 1, 1 - Math.abs(bising(x / 80 + 7, z / 80 + 7) * 2 - 1));
@@ -5365,7 +5392,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if ((u || v) && (pasti || (h % 11 === 0 && Math.max(Math.abs(u), Math.abs(v)) > 1))) {
       for (n = 0; n < 60 && !r; n++) {
         x = Math.round(u * 360 + Math.cos(n * 2.4) * Math.min(100, n * 3)); z = Math.round(v * 360 + Math.sin(n * 2.4) * Math.min(100, n * 3));
-        var bebas = !diJalan(x, z, R_DANAU + 2) && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].every(function (a) {
+        var bebas = daratKah(x, z, R_DANAU + 70) && !diJalan(x, z, R_DANAU + 2) && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].every(function (a) {
           var px = x + a[0] * (R_DANAU + 6), pz = z + a[1] * (R_DANAU + 6);
           return !pemukimanDi(chunkDari(px), chunkDari(pz)).some(function (p) { return Math.max(Math.abs(px - p.x), Math.abs(pz - p.z)) < p.r + 8; });
         });
@@ -5533,7 +5560,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (!dekat && pemukimanMuat(wx, wz, 3)) dekat = true;
       if (!dekat && dekatPohon(wx, wz, 2)) dekat = true;   // kosongkan lahan Pohon Dunia
       if (!dekat && diJalan(wx, wz, 1.5)) dekat = true;   // jalan bebas pohon dan batu
-      if (!dekat && gy > 14 && g !== CG.batu) dekat = true;
+      if (!dekat && (gy > 14 || gy < SL + 1.5) && g !== CG.batu) dekat = true;   // tidak di pantai atau laut
+      if (!dekat && gy < SL + 1.5) dekat = true;
       if (!dekat && o.maxH && gy > o.maxH) dekat = true;   // puncak gunung hanya berbatu
       if (dekat) m.makeScale(0, 0, 0); else m.makeScale(o.x, o.y, o.z);
       m.setPosition(wx, gy + o.h + (geser ? geser.y : 0), wz); im.setMatrixAt(i, m);
@@ -5662,7 +5690,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       wx = ox + x; wz = oz + z;
       if (sarangKini && Math.hypot(wx - sarangKini.x, wz - sarangKini.z) < sarangKini.r + 5) continue;
       if (danauDekat(wx, wz, 5) || pemukimanMuat(wx, wz, 6) || diJalan(wx, wz, 3.5)) continue;
-      gy = tinggiDi(wx, wz); if (gy > 11) continue;
+      gy = tinggiDi(wx, wz); if (gy > 11 || gy < SL + 1.5) continue;
       ada.push({ x: x, z: z, r: r }); letak.push([x, gy - 0.1, z, s, ry]);
     }
     if (!letak.length) return;
@@ -5757,7 +5785,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function infoSarang(cx, cz) {
     var k = (cx + 5000) * 10007 + (cz + 5000); if (k in SARANG) return SARANG[k];
     var r = null;
-    if (Math.max(Math.abs(cx), Math.abs(cz)) > 1 && !pemukimanChunk(cx, cz) && !dekatPohon(cx * UC, cz * UC, 22)) {
+    if (Math.max(Math.abs(cx), Math.abs(cz)) > 1 && !pemukimanChunk(cx, cz) && !dekatPohon(cx * UC, cz * UC, 22) && daratKah(cx * UC, cz * UC, 110)) {
       var h = hash2(cx * 11 + 3, cz * 17 + 7) % 1000;
       if (h < 300) {
         // goa bos diberi jarak: kalau dua calon goa berdekatan (selisih <= 2 chunk), hanya satu yang jadi goa, sisanya sarang
@@ -6491,8 +6519,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     gm.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     gm.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); atlasTex = atlasTex || buatAtlas();
     tanahMesh = new THREE.Mesh(gm, new THREE.MeshLambertMaterial({ vertexColors: true, map: atlasTex })); tanahMesh.frustumCulled = false; scene.add(tanahMesh);
+    laut = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshLambertMaterial({ color: 0x2a86c8, transparent: true, opacity: 0.84, emissive: 0x0a2c4a })); laut.rotation.x = -Math.PI / 2; laut.position.y = SL; laut.frustumCulled = false; scene.add(laut);
   }
-  var HG = new Float32Array((SPAN + 1) * (SPAN + 1));
+  var laut = null, HG = new Float32Array((SPAN + 1) * (SPAN + 1));
   function warnaiTanah(px, pz) {
     var sx = Math.round(px / GRID), sz = Math.round(pz / GRID); if (sx === tcx && sz === tcz) return; tcx = sx; tcz = sz;
     tanahMesh.position.set(sx * GRID, 0, sz * GRID);
@@ -6504,7 +6533,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       titik(ix, iz); titik(ix, iz + 1); titik(ix + 1, iz); titik(ix + 1, iz); titik(ix, iz + 1); titik(ix + 1, iz + 1);
       wx = sx * GRID - half + (ix + 0.5) * GRID; wz = sz * GRID - half + (iz + 0.5) * GRID;
       var kt = warnaKota(wx, wz), gi = Math.floor(wx / GRID), gj = Math.floor(wz / GRID), bmC = biomDi(wx, wz); c = kt || warnaPetak(bmC, (gi + gj) & 1);
-      var r = c.r, g = c.g, b = c.b;
+      var r = c.r, g = c.g, b = c.b, pasir = 0;
       if (!kt) {
         var c0 = warnaPetak(bmC, 0), c1 = warnaPetak(bmC, 1), vv = (nilai2(gi, gj) - 0.5) * 0.16 + (bising(wx / 9, wz / 9) - 0.5) * 0.14;
         r = (c0.r + c1.r) / 2 * (1 + vv); g = (c0.g + c1.g) / 2 * (1 + vv); b = (c0.b + c1.b) / 2 * (1 + vv);
@@ -6515,9 +6544,10 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
         var ts = halus(0.55, 1.1, miring), tr = Math.max(halus(8, 13, tinggi), ts * 0.8), tsal = halus(12.5, 15.5, tinggi) * (1 - ts * 0.7);
         r += (0.46 - r) * tr; g += (0.45 - g) * tr; b += (0.48 - b) * tr;
         r += (0.95 - r) * tsal; g += (0.97 - g) * tsal; b += (1 - b) * tsal;
+        pasir = 1 - halus(SL + 0.5, SL + 1.9, tinggi); if (pasir > 0) { r += (0.87 - r) * pasir; g += (0.79 - g) * pasir; b += (0.53 - b) * pasir; }
       }
       var tl = kt ? 3 : (TILE_BIOM[bmC] || 0), tk, pi_ = gi & 1, pj_ = gj & 1, fu = nilai2(gi >> 1, (gj >> 1) + 5000) < 0.5, fv = nilai2((gi >> 1) + 9000, gj >> 1) < 0.5, cn = [0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1], su, sv, w6;
-      if (!kt) { if (tsal > 0.5) tl = 2; else if (tr > 0.6) tl = 3; }
+      if (!kt) { if (tsal > 0.5) tl = 2; else if (tr > 0.6) tl = 3; if (pasir > 0.5) tl = 1; }
       tk = TILE_K[tl]; r *= tk; g *= tk; b *= tk;
       for (var v = 0; v < 6; v++) {
         arr[q++] = r; arr[q++] = g; arr[q++] = b;
@@ -6571,7 +6601,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var k = rx + ',' + rz; if (WIL[k]) return WIL[k];
     var h = hash2(rx * 41 + 13, rz * 43 + 29), l = [];
     function buat(jenisP, cx, cz, r, nama, batu) {
-      var x = cx * UC, z = cz * UC; l.push({ jenis: jenisP, cx: cx, cz: cz, x: x, z: z, r: r, nama: nama, batu: batu, h: Math.min(3, tinggiDasar(x, z)) });
+      var x = cx * UC, z = cz * UC; if (!daratKah(x, z, r + 90)) return false; l.push({ jenis: jenisP, cx: cx, cz: cz, x: x, z: z, r: r, nama: nama, batu: batu, h: Math.min(3, tinggiDasar(x, z)) }); return true;
     }
     // tiap bioma = 4x4 petak: tepat 4 istana (2 kerajaan, 2 kastil), 6 desa, 6 petak kosong
     var br = Math.floor(rx / 4), bz = Math.floor(rz / 4), jn = isiBioma(br, bz)[(rz - bz * 4) * 4 + (rx - br * 4)];
@@ -6583,7 +6613,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
         for (a = 1; a <= 5; a++) for (b = 1; b <= 5; b++) coba.push([WP * rx - 14 + a, WP * rz - 14 + b]);
         for (t = 0; t < coba.length; t++) {
           hr = lahanDatar(coba[t][0] * UC, coba[t][1] * UC, rI); if (hr === null) continue;
-          buat(jn, coba[t][0], coba[t][1], rI, (jn === 'kerajaan' ? 'Kerajaan ' : 'Kastil ') + NAMA_RAJA[nr], true); l[l.length - 1].h = hr; break;
+          if (buat(jn, coba[t][0], coba[t][1], rI, (jn === 'kerajaan' ? 'Kerajaan ' : 'Kastil ') + NAMA_RAJA[nr], true)) { l[l.length - 1].h = hr; break; }
         }
       }
     }
@@ -6879,6 +6909,12 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   }
   function dalamKota(x, z) { return (Math.abs(x) < TK && Math.abs(z) < TK) || !!pemukimanMuat(x, z, 0); }
   function pemukimanMuat(x, z, lebih) { if (dg) return null; var l = pemukimanDi(chunkDari(x), chunkDari(z)); for (var i = 0; i < l.length; i++) if (Math.abs(x - l[i].x) < l[i].r + lebih && Math.abs(z - l[i].z) < l[i].r + lebih) return l[i]; return null; }
+  function kePantai() {   // terseret ombak ke daratan terdekat
+    var a, r, x, z, ok = null;
+    for (r = 40; r < 5000 && !ok; r += 60) for (a = 0; a < 6.283 && !ok; a += 0.3) { x = P.x + Math.cos(a) * r; z = P.z + Math.sin(a) * r; if (sdPulau(x, z) > 30) ok = { x: x, z: z }; }
+    if (!ok) ok = { x: 0, z: 6 }; P.x = ok.x; P.z = ok.z; P.lx = P.x + 99; P.gy = undefined; P.y = 0; P.vy = 0; cx0 = cz0 = null; tcx = tcz = null; perbaruiDunia(true);
+    angkaDamage(P.x, 3, P.z, '🌊 Terseret ombak ke pantai', 'kritis');
+  }
   function luarKota(o) {   // monster tidak boleh masuk kota: dorong ke sisi terdekat di luar tembok
     var q = pemukimanMuat(o.x, o.z, 0.8);
     if (q) { var R = q.r + 0.8, lx = o.x - q.x, lz = o.z - q.z; if (R - Math.abs(lx) < R - Math.abs(lz)) o.x = q.x + (lx < 0 ? -R : R); else o.z = q.z + (lz < 0 ? -R : R); }
@@ -9039,8 +9075,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var pc = pusatSpawn(), coba;
     for (coba = 0; coba < 8; coba++) {   // monster liar muncul renggang: jaga jarak dari monster lain
       a = rng() * 6.283; r = rnd(22, 46); x = pc.x + Math.cos(a) * r; z = pc.z + Math.sin(a) * r;
-      if (musuh.every(function (q) { return q.mati || jarak(q.x, q.z, x, z) >= 11; })) break;
+      if (daratKah(x, z, 25) && musuh.every(function (q) { return q.mati || jarak(q.x, q.z, x, z) >= 11; })) break;
     }
+    if (!daratKah(x, z, 25)) return null;
     if (bos) t = bosTahap(); else t = pilihKhusus(biomDi(x, z), x, z) || pilihTipe(biomDi(x, z), x, z);
     var elit = !bos && (t.elit || (kill >= 2 && rng() < 0.12));
     if (elit) { t = { nama: 'Elit ' + t.nama, warna: t.warna, hp: t.hp * 2, serangan: t.serangan * 1.3, kecepatan: t.kecepatan * 1.05, ukuran: t.ukuran * 1.3, bentuk: t.bentuk, serang: t.serang, bos: false, elit: true, hias: t.hias, mini: t.mini, model: t.model, rank: t.rank, tebal: t.tebal, pola: t.pola, vox: t.vox }; }
@@ -10008,6 +10045,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (!pemukimanDi(chunkDari(x), chunkDari(z)).some(function (p) { return Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) < p.r + 24; })) break;
     }
     if (dekatPohon(x, z, 30)) { var pn = tempatPohon(), sd = Math.atan2(z - pn.z, x - pn.x); x = Math.round(pn.x + Math.cos(sd) * (R_POHON + 34)); z = Math.round(pn.z + Math.sin(sd) * (R_POHON + 34)); }
+    if (!daratKah(x, z, 60)) return (posBos[kunci] = null);   // bos hanya di darat
     var no = jenisPetak(u, v), i = urutBos[no];
     if (BOS_BARU[i].voxel === 'hidra' && biomDi(x, z) !== 'rawa') i = urutBos[(no + 1) % urutBos.length];   // Hydra hanya di rawa
     return (posBos[kunci] = { x: x, z: z, i: i, kunci: kunci });
@@ -10205,6 +10243,10 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
         var gx = tinggiDi(P.x, oz0), gz = tinggiDi(ox0, P.z), ddx = Math.abs(P.x - ox0), ddz = Math.abs(P.z - oz0);
         if (ddx > 1e-5 && gx - g0 <= 1.6 * ddx) { P.z = oz0; g1 = gx; } else if (ddz > 1e-5 && gz - g0 <= 1.6 * ddz) { P.x = ox0; g1 = gz; } else { P.x = ox0; P.z = oz0; g1 = g0; }
       }
+      if (!(tunggang && !NAGA_TG[tunggang.j].darat) && !dg && !kol && g1 < SL - 1.1 && g1 < g0) {   // laut dalam tidak bisa diseberangi dengan jalan kaki
+        var lx_ = tinggiDi(P.x, oz0), lz_ = tinggiDi(ox0, P.z); if (lx_ >= SL - 1.1) { P.z = oz0; g1 = lx_; } else if (lz_ >= SL - 1.1) { P.x = ox0; g1 = lz_; } else { P.x = ox0; P.z = oz0; g1 = g0; }
+      }
+      if (!(tunggang && !NAGA_TG[tunggang.j].darat) && !dg && !kol && g1 < SL - 3.2) { P.lautT = (P.lautT || 0) + dt; if (P.lautT > 2.5) { P.lautT = 0; kePantai(); g1 = tinggiDi(P.x, P.z); } } else P.lautT = 0;
       if (tunggang && !NAGA_TG[tunggang.j].darat) {   // terbang: melewati tebing, air, dan tembok
         P.gy = Math.max(g1, g0 + (g1 - g0) * Math.min(1, dt * 6)); P.vy = 0; P.tanah = false; P.y += (TINGGI_TERBANG - P.y) * Math.min(1, dt * 4);
       } else {
@@ -10239,8 +10281,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     npcObj.m.akar.rotation.y = Math.atan2(P.x - npcObj.x, P.z - npcObj.z); npcObj.m.rk.rotation.x = Math.sin(waktu * 2) * 0.1;
     tampil('btn-bicara', !!terdekatBicara()); tombolKeluarDg(); healCd = Math.max(0, healCd - dt); pulangCd = Math.max(0, pulangCd - dt); perbaruiWarga(dt); perbaruiPapan(dt);
     // musuh
+    if (laut) { laut.visible = !dg && !kol && tanahMesh.visible; laut.position.set(P.x, SL + Math.sin(waktu * 0.9) * 0.07, P.z); }
     for (var i = musuh.length - 1; i >= 0; i--) {
-      var e = musuh[i], t = e.t;
+      var e = musuh[i], t = e.t; e._sx = e.x; e._sz = e.z;
       if (e.mati) { e.mati += dt; animMati(e, dt); if (e.mati > (e.t.bos ? 1.5 : 0.9)) { lepasModel(e.m.akar); e.bar.remove(); musuh.splice(i, 1);  if (e.t.bos) gelombang(e.x, e.z, (e.t.ukuran || 1) * 3, warnaHex(e.t.warna)); } continue; }
       if (e.pvp) { kolGhostTik(e); continue; }
       if (e.hantu) { hantuUpdate(e, dt); continue; }
@@ -10327,6 +10370,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       // pisah antar musuh & pemain
       for (var j = 0; j < musuh.length; j++) { var q = musuh[j]; if (q === e || q.mati || t.samar || t.ss != null || q.t.ss != null) continue; var qd = jarak(e.x, e.z, q.x, q.z), mn = (t.ukuran + q.t.ukuran) * 0.7; if (qd < mn && qd > 0.01) { e.x += (e.x - q.x) / qd * (mn - qd) * 0.5; e.z += (e.z - q.z) / qd * (mn - qd) * 0.5; } }
       var pd = jarak(e.x, e.z, TG.x, TG.z), pm = t.badan || 0.9 + t.ukuran * 0.5; if (t.samar || t.ss != null) { if (TG === P && pd < pm && pd > 0.01) { P.x += (P.x - e.x) / pd * (pm - pd); P.z += (P.z - e.z) / pd * (pm - pd); } } else if (pd < pm && pd > 0.01 && !TG.mati) { e.x += (e.x - TG.x) / pd * (pm - pd) * 0.6; e.z += (e.z - TG.z) / pd * (pm - pd) * 0.6; }
+      if (!dg && !kol && !bisaTerbang(t) && sdPulau(e.x, e.z) < -6) { e.x = e._sx; e.z = e._sz; }   // monster darat tidak masuk laut
       // animasi
       e.lompatT += dt * (langkahE ? 9 : 3);
       e.m.akar.position.y = 0; if (t.ss != null) e.m.akar.visible = jarak(e.x, e.z, P.x, P.z) < 130;   // naga SS yang jauh tidak digambar
@@ -13447,5 +13491,5 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
 
   if (MODE_LARI) { modeLari(); return; }
   bangunDunia(); reset(); buatPetaMini(); requestAnimationFrame(putaran);
-  window.NikoRPG = { naga: { naik: naikNaga, turun: turunNaga, sembur: semburNaga, sedang: function () { return !!tunggang; }, mulai: function () { mulai('baru'); } }, status: { buka: function () { bukaStatus(); }, tambah: tambahPoin, sisa: poinSisa }, rakitBos: rakitBos, skn: SKN, guild: masukGuild, matiMusuh: matiMusuh, P: function () { return P; }, musuh: function () { return musuh; }, wilayah: isiWilayah, pindah: function (x, z) { P.x = x; P.z = z; perbaruiDunia(); }, warga: function () { return warga.length; }, barang: { KAT: KAT, DAFTAR: DAFTAR, S: function () { return S; }, tambahTas: tambahTas, pakaiBarang: pakaiBarang, lepasBarang: lepasBarang, pakaiRamuan: pakaiRamuan, jatuhOrb: jatuhOrb, jatuhanMusuh: jatuhanMusuh, pilihJatuhan: pilihJatuhan, bukaTas: bukaTas, bukaToko: bukaToko, dapatKoin: dapatKoin, simpan: simpanProgres, jmlRamuan: jmlRamuan }, keadaan: function () { return { tahap: tahap, chunk: Object.keys(chunks).length, biom: biomDi(P.x, P.z), status: status, hp: P.hp, lv: P.lv, kill: kill, skor: skor, x: P.x, z: P.z, y: P.y, musuh: musuh.length, bos: bosMuncul, misi: misiMulai, orb: orbs.length }; }, uji: { voxFenrir: function () { return voxFenrir(); }, lahirkan: lahirkan, tipeBos: tipeBos, bosBaru: function () { return BOS_BARU; }, tipeSamar: tipeSamar, seranganSamar: seranganSamar, terluka: terluka, kolam: KOLAM_UJI, tipeBos: tipeBos, MINI_T: MINI_T, pilihAksi: pilihAksi, BOS_BARU: BOS_BARU, semuaPem: semuaPemukiman, warga: function () { return warga; }, setJam: function (j) { jam = j; }, status: function () { return status; }, bangkit: function () { bangkitDariKuburan(); }, pulangCd: function (v) { pulangCd = v; }, petaTitik: function () { return petaTitik; }, dg: function () { return dg; }, masukDg: masukDungeon, keluarDg: keluarDungeon, tierDungeon: tierDungeon, mabar: function () { return mabar; }, siar: siar, jmlPemain: jmlPemain, JUMLAH: JUMLAH, jurusBos: jurusBos, JR: JR, JURUS: JURUS, keahlian: keahlian, lahirkan: lahirkan, tinggiDi: tinggiDi, infoSarang: infoSarang, roster: roster, biomChunk: biomChunk, chunks: function () { return chunks; }, TIPE: TIPE, jenis: jenis, dalamKota: dalamKota, warga: function () { return warga; }, kota: function () { return kota; }, biomDi: biomDi, setTahap: function (n) { tahap = n; }, bosTahap: bosTahap, peluru: function () { return peluru; }, tahapBerikut: tahapBerikut, musuh: function () { return musuh; }, P: function () { return P; }, kamera: kamera, lukai: lukai, muncul: munculMusuh, dapatXp: dapatXp, anak: function () { return anak; }, partikel: function () { return partikelAktif.length; }, peta: function () { return petaAktif; }, senjata: function () { return senjataAktif; }, mode: function () { return modeAktif; }, harian: infoHarian } };
+  window.NikoRPG = { naga: { naik: naikNaga, turun: turunNaga, sembur: semburNaga, sedang: function () { return !!tunggang; }, mulai: function () { mulai('baru'); } }, status: { buka: function () { bukaStatus(); }, tambah: tambahPoin, sisa: poinSisa }, rakitBos: rakitBos, skn: SKN, guild: masukGuild, matiMusuh: matiMusuh, P: function () { return P; }, musuh: function () { return musuh; }, wilayah: isiWilayah, pindah: function (x, z) { P.x = x; P.z = z; perbaruiDunia(); }, warga: function () { return warga.length; }, barang: { KAT: KAT, DAFTAR: DAFTAR, S: function () { return S; }, tambahTas: tambahTas, pakaiBarang: pakaiBarang, lepasBarang: lepasBarang, pakaiRamuan: pakaiRamuan, jatuhOrb: jatuhOrb, jatuhanMusuh: jatuhanMusuh, pilihJatuhan: pilihJatuhan, bukaTas: bukaTas, bukaToko: bukaToko, dapatKoin: dapatKoin, simpan: simpanProgres, jmlRamuan: jmlRamuan }, keadaan: function () { return { tahap: tahap, chunk: Object.keys(chunks).length, biom: biomDi(P.x, P.z), status: status, hp: P.hp, lv: P.lv, kill: kill, skor: skor, x: P.x, z: P.z, y: P.y, musuh: musuh.length, bos: bosMuncul, misi: misiMulai, orb: orbs.length }; }, uji: { kamera: function () { return kamera; }, sdPulau: sdPulau, pulauSel: pulauSel, kePantai: kePantai, voxFenrir: function () { return voxFenrir(); }, lahirkan: lahirkan, tipeBos: tipeBos, bosBaru: function () { return BOS_BARU; }, tipeSamar: tipeSamar, seranganSamar: seranganSamar, terluka: terluka, kolam: KOLAM_UJI, tipeBos: tipeBos, MINI_T: MINI_T, pilihAksi: pilihAksi, BOS_BARU: BOS_BARU, semuaPem: semuaPemukiman, warga: function () { return warga; }, setJam: function (j) { jam = j; }, status: function () { return status; }, bangkit: function () { bangkitDariKuburan(); }, pulangCd: function (v) { pulangCd = v; }, petaTitik: function () { return petaTitik; }, dg: function () { return dg; }, masukDg: masukDungeon, keluarDg: keluarDungeon, tierDungeon: tierDungeon, mabar: function () { return mabar; }, siar: siar, jmlPemain: jmlPemain, JUMLAH: JUMLAH, jurusBos: jurusBos, JR: JR, JURUS: JURUS, keahlian: keahlian, lahirkan: lahirkan, tinggiDi: tinggiDi, infoSarang: infoSarang, roster: roster, biomChunk: biomChunk, chunks: function () { return chunks; }, TIPE: TIPE, jenis: jenis, dalamKota: dalamKota, warga: function () { return warga; }, kota: function () { return kota; }, biomDi: biomDi, setTahap: function (n) { tahap = n; }, bosTahap: bosTahap, peluru: function () { return peluru; }, tahapBerikut: tahapBerikut, musuh: function () { return musuh; }, P: function () { return P; }, kamera: kamera, lukai: lukai, muncul: munculMusuh, dapatXp: dapatXp, anak: function () { return anak; }, partikel: function () { return partikelAktif.length; }, peta: function () { return petaAktif; }, senjata: function () { return senjataAktif; }, mode: function () { return modeAktif; }, harian: infoHarian } };
 })();
