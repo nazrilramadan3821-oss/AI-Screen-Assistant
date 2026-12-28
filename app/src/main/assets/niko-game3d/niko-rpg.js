@@ -12617,8 +12617,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   // ----- raid bos bareng: diatur tuan rumah -----
   var RAID_JEDA = 3600000, K_RAID_WAKTU = 'niko-rpg-raid-waktu', RAID_LAMA = 300, RAID_AWAL = 60000, K_TELUR_RAID = 'niko-rpg-telur-raid';
   function raidTitik() { var z = 40; while (dalamKota(0, z) && z < 600) z += 10; return { x: 0, z: z + 30 }; }
-  // tangga raid: mulai tier B, tiap 10 kali menang naik ke A, S, lalu SS (dihitung di HP tuan rumah)
-  var K_RAID_MENANG = 'niko-rpg-raid-menang', TIER_RAID = ['B', 'A', 'S', 'SS'], MENANG_PER_TIER = 10;
+  // tangga raid: mulai tier B, tiap 20 kali menang naik ke A, S, lalu SS (dihitung di HP tuan rumah)
+  var K_RAID_MENANG = 'niko-rpg-raid-menang', TIER_RAID = ['B', 'A', 'S', 'SS'], MENANG_PER_TIER = 20;
   function raidMenang() { try { return +localStorage.getItem(K_RAID_MENANG) || 0; } catch (x) { return 0; } }
   function raidPilih(no) {
     var tier = TIER_RAID[Math.min(TIER_RAID.length - 1, Math.floor(raidMenang() / MENANG_PER_TIER))], calon = [];
