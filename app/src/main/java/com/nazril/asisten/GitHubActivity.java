@@ -394,7 +394,7 @@ public class GitHubActivity extends Activity {
         });
     }
 
-    private static final String[] BERKAS_3D = {"index.html", "niko-rpg.js", "game-config.js", "naga-ss.js"};
+    private static final String[] BERKAS_3D = {"index.html", "niko-rpg.js", "game-config.js", "naga-ss.js", "ui-epicrest.js"};
 
     /** Menyimpan mesin 3D RPG bawaan aplikasi ke repo baru, lalu AI hanya mengisi game-config.js (cerita, musuh, tema, misi). */
     private void pasangMesin3d(final String tugas) {
@@ -420,6 +420,42 @@ public class GitHubActivity extends Activity {
             }
             tugasTertunda = tugas;
             getSharedPreferences("gh_game", MODE_PRIVATE).edit().putString(repo, tugas).apply();
+            layarFolder("");
+        });
+    }
+
+    /** Menimpa file mesin di repo game yang sudah ada dengan versi aplikasi; game-config.js tidak disentuh. */
+    private void perbaruiMesin3d() {
+        kerja("Memperbarui mesin game...", () -> {
+            int n = 0;
+            // index.html terakhir, supaya script baru sudah ada saat halaman memanggilnya
+            for (String nama : new String[]{"niko-rpg.js", "naga-ss.js", "ui-epicrest.js", "index.html"}) {
+                byte[] isi;
+                try (java.io.InputStream in = getAssets().open("niko-game3d/" + nama)) {
+                    java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[8192]; int r;
+                    while ((r = in.read(b)) > 0) o.write(b, 0, r);
+                    isi = o.toByteArray();
+                }
+                String lama = null;
+                try {
+                    lama = new JSONObject(GitHubAkun.api(this, "GET", api("/contents/" + urlJalur(nama) + "?ref=" + Uri.encode(cabang)), null)).getString("sha");
+                } catch (Exception e) {
+                    if (!String.valueOf(e.getMessage()).contains("(404)")) throw e;
+                }
+                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-1");
+                md.update(("blob " + isi.length + "\0").getBytes(StandardCharsets.UTF_8));
+                StringBuilder sha = new StringBuilder();
+                for (byte x : md.digest(isi)) sha.append(String.format("%02x", x & 255));
+                if (sha.toString().equals(lama)) continue;
+                JSONObject o = new JSONObject().put("message", "Perbarui mesin game 3D: " + nama)
+                    .put("content", Base64.encodeToString(isi, Base64.NO_WRAP)).put("branch", cabang);
+                if (lama != null) o.put("sha", lama);
+                GitHubAkun.api(this, "PUT", api("/contents/" + urlJalur(nama)), o);
+                n++;
+            }
+            return String.valueOf(n);
+        }, x -> {
+            kabar("Mesin game", "0".equals(x) ? "Mesin game sudah versi terbaru." : x + " file diperbarui. Ketuk \"▶ Mainkan di aplikasi\" untuk mencoba. Kalau game ini diposting ke Galeri atau dibuat APK, posting atau buat ulang.");
             layarFolder("");
         });
     }
@@ -453,7 +489,7 @@ public class GitHubActivity extends Activity {
             return inlineLokal(htm);
         }, t -> {
             if (t == null) { tanpaIndexHtml(); return; }
-            if (t.length() > 390000) { kabar("Terlalu besar", "Game ini lebih dari 390 ribu karakter setelah digabung, terlalu besar untuk dibuka di sini."); return; }
+            if (t.length() > 10000000) { kabar("Terlalu besar", "Game ini lebih dari 10 juta karakter setelah digabung, terlalu besar untuk dibuka di sini."); return; }
             try {
                 String nama = "main-repo-" + System.currentTimeMillis() + ".html";
                 java.io.FileOutputStream f = new java.io.FileOutputStream(new java.io.File(getCacheDir(), nama));
@@ -488,6 +524,12 @@ public class GitHubActivity extends Activity {
                 LinearLayout workflow = baris();
                 tombolDi(workflow, "🔨 Build APK", () -> konfirmasiDispatch("build-apk.yml", "Build APK"));
                 tombolDi(workflow, "🚀 Deploy Server", () -> konfirmasiDispatch("deploy-server.yml", "Deploy Server"));
+            }
+            if (p.isEmpty()) for (int i = 0; i < a.length(); i++) if ("niko-rpg.js".equals(a.optJSONObject(i).optString("name"))) {
+                tombol("⬆ Perbarui mesin game (cerita tetap)", () -> tanya("Perbarui mesin game",
+                    "File mesin game di repo ini diganti dengan versi bawaan aplikasi. Cerita (game-config.js) tidak diubah. Perubahan buatanmu atau AI pada file mesin akan hilang.",
+                    "Perbarui", this::perbaruiMesin3d));
+                break;
             }
             if (p.isEmpty()) tombol("🔧 Cek build", this::cekBuildTerakhir);
             if (p.isEmpty()) tombol("✨ Suruh AI ngoding (perbaiki atau buat fitur)", () -> otomatis(null));
@@ -892,8 +934,9 @@ public class GitHubActivity extends Activity {
     private void bukaFile(String p) {
         kerja("Membaca file...", () -> {
             JSONObject f = new JSONObject(GitHubAkun.api(this, "GET", api("/contents/" + urlJalur(p) + "?ref=" + Uri.encode(cabang)), null));
-            if (!"base64".equals(f.optString("encoding"))) throw new Exception("File ini terlalu besar untuk dibuka di aplikasi (lebih dari 1 MB)");
+            if (!"base64".equals(f.optString("encoding"))) throw new Exception("File ini terlalu besar untuk dibuka di aplikasi (lebih dari 100 MB)");
             byte[] raw = Base64.decode(f.getString("content"), Base64.DEFAULT);
+            if (raw.length > 1500000) throw new Exception("File ini lebih dari 1,5 MB, terlalu berat untuk diedit di HP. Posting ke Galeri dan Mainkan tetap bisa.");
             String t;
             try {
                 t = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();
@@ -935,7 +978,7 @@ public class GitHubActivity extends Activity {
         kerja("Mengambil index.html...", () -> {
             try {
                 JSONObject f = new JSONObject(GitHubAkun.api(this, "GET", api("/contents/index.html?ref=" + Uri.encode(cabang)), null));
-                if (!"base64".equals(f.optString("encoding"))) throw new Exception("index.html terlalu besar untuk dipakai dari sini (lebih dari 1 MB)");
+                if (!"base64".equals(f.optString("encoding"))) throw new Exception("index.html terlalu besar untuk dipakai dari sini (lebih dari 100 MB)");
                 byte[] raw = Base64.decode(f.getString("content"), Base64.DEFAULT);
                 return inlineLokal(StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString());   // game multi-file digabung jadi satu halaman
             } catch (Exception e) {
@@ -954,7 +997,7 @@ public class GitHubActivity extends Activity {
         ambilIndexHtml(t -> {
             if (t == null) { tanpaIndexHtml(); return; }
             salin(t, "Kode HTML game disalin (" + t.length() + " karakter)");
-            String peringatan = t.length() > 1900000 ? "\n\nPerhatian: kode ini lebih dari 1,9 juta karakter, melebihi batas Galeri." : "";
+            String peringatan = t.length() > 10000000 ? "\n\nPerhatian: kode ini lebih dari 10 juta karakter, melebihi batas Galeri." : "";
             kabar("Kode HTML disalin", "Sekarang kembali ke aplikasi, ketuk + lalu Galeri, pilih Posting, dan ketuk Tempel dari papan klip." + peringatan);
         });
     }
@@ -988,7 +1031,7 @@ public class GitHubActivity extends Activity {
     private void postingGaleri() {
         ambilIndexHtml(t -> {
             if (t == null) { tanpaIndexHtml(); return; }
-            if (t.length() > 1900000) { kabar("Terlalu besar", "index.html berukuran " + t.length() + " karakter, melebihi batas Galeri (sekitar 1,9 juta karakter). Perkecil gamenya dulu."); return; }
+            if (t.length() > 10000000) { kabar("Terlalu besar", "index.html berukuran " + t.length() + " karakter, melebihi batas Galeri (sekitar 10 juta karakter). Perkecil gamenya dulu."); return; }
             kerja("Menguji game sebelum diposting...", () -> ujiHtml(t), hasil -> {
                 if (hasil.startsWith("ADA\n")) {
                     final String err = hasil.substring(4);

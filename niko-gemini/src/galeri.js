@@ -5,7 +5,9 @@ import { belumMasuk } from "./potong.js";
 
 // Galeri game komunitas. Game dikirim pengguna sebagai satu file HTML,
 // baru tampil di galeri setelah admin menyetujuinya.
-const MAKS_HTML = 1900000;      // byte UTF-8; batas satu baris penyimpanan Cloudflare 2 MB
+const MAKS_HTML = 10000000;   // 10 MB
+const MAKS_BARIS = 1900000;   // di atas ini dipecah, karena satu baris penyimpanan Cloudflare maksimal 2 MB
+const POTONG = 400000;        // karakter per potongan (paling banyak 1,6 MB dalam UTF-8)
 const MAKS_MENUNGGU = 3;        // antrean per akun
 const MAKS_PER_HARI = 5;        // kiriman per akun per 24 jam
 const MAKS_TOTAL = 30;          // game per akun
@@ -35,6 +37,9 @@ export class Galeri extends DurableObject {
     // Kolom tambahan: logo dan link unduh. Tabel lama ditambah sekali saja.
     const kolom = new Set(this.sql.exec("PRAGMA table_info(game)").toArray().map((x) => x.name));
     for (const k of ["logo", "link"]) if (!kolom.has(k)) this.sql.exec("ALTER TABLE game ADD COLUMN " + k + " TEXT");
+    // Game besar: kolom html dikosongkan, isinya disimpan berpotongan di tabel 'potong', panjangnya di kolom 'ukuran'.
+    if (!kolom.has("ukuran")) this.sql.exec("ALTER TABLE game ADD COLUMN ukuran INTEGER");
+    this.sql.exec("CREATE TABLE IF NOT EXISTS potong (id TEXT NOT NULL, urut INTEGER NOT NULL, isi TEXT NOT NULL, PRIMARY KEY (id, urut))");
     this.sql.exec("CREATE TABLE IF NOT EXISTS aksi (id TEXT, uid TEXT, jenis TEXT, PRIMARY KEY (id, uid, jenis))");
     this.sql.exec("CREATE INDEX IF NOT EXISTS game_status ON game (status, dibuat)");
     // Skor tertinggi tiap pemain di tiap game (satu baris per pemain per game).
@@ -113,6 +118,19 @@ export class Galeri extends DurableObject {
     return { papan, terbaikku: mine ? mine.skor : null, peringkatku: peringkat, jumlah };
   }
 
+  // Isi HTML sebuah game, baik yang tersimpan utuh maupun yang berpotongan.
+  isiHtml(g) {
+    if (!g.ukuran) return g.html;
+    return this.sql.exec("SELECT isi FROM potong WHERE id=? ORDER BY urut", g.id).toArray().map((x) => x.isi).join("");
+  }
+
+  // Badan permintaan kirim diurai di sini (bukan di Worker) karena jatah CPU Durable Object jauh lebih longgar.
+  kirimTeks(uid, teks) {
+    let d = null;
+    try { d = JSON.parse(teks); } catch (e) { }
+    return d ? this.kirim(uid, d) : { error: "Permintaan tidak sah." };
+  }
+
   kirim(uid, d) {
     const judul = bersih(d.judul, 60);
     const html = typeof d.html === "string" ? d.html.replace(/^\uFEFF/, "") : "";
@@ -124,7 +142,8 @@ export class Galeri extends DurableObject {
     // Game dengan link unduh boleh dikirim tanpa kode HTML (mis. game APK).
     const tanpaKode = !!link && !html;
     if (!tanpaKode && html.length < 200) return { error: "Kode game terlalu pendek. Pastikan isinya satu file HTML lengkap." };
-    if (new TextEncoder().encode(html).length > MAKS_HTML) return { error: "Kode game terlalu besar (maks. sekitar 1,9 MB)." };
+    const byte = new TextEncoder().encode(html).length;
+    if (byte > MAKS_HTML) return { error: "Kode game terlalu besar (maks. 10 MB)." };
     if (!tanpaKode && !/<(html|body|canvas|script)/i.test(html)) return { error: "Ini bukan file HTML game yang sah." };
     const baris = (q, ...b) => this.sql.exec(q, ...b).toArray();
     const menunggu = baris("SELECT COUNT(*) n FROM game WHERE uid=? AND status IN ('menunggu','dilaporkan')", uid)[0].n;
@@ -136,7 +155,17 @@ export class Galeri extends DurableObject {
     const genre = GENRE.includes(d.genre) ? d.genre : "Lainnya";
     const id = idBaru();
     this.sql.exec("INSERT INTO game (id, uid, penulis, judul, deskripsi, genre, html, status, dibuat, logo, link) VALUES (?,?,?,?,?,?,?,'menunggu',?,?,?)",
-      id, uid, bersih(d.penulis, 30) || "Pemain", judul, bersih(d.deskripsi, 300), genre, html, Date.now(), logo, link);
+      id, uid, bersih(d.penulis, 30) || "Pemain", judul, bersih(d.deskripsi, 300), genre, byte > MAKS_BARIS ? "" : html, Date.now(), logo, link);
+    if (byte > MAKS_BARIS) {
+      for (let i = 0, n = 0; i < html.length; n++) {
+        let akhir = Math.min(html.length, i + POTONG);
+        const c = html.charCodeAt(akhir - 1);
+        if (akhir < html.length && c >= 0xd800 && c <= 0xdbff) akhir--;   // jangan memotong emoji di tengah
+        this.sql.exec("INSERT INTO potong (id, urut, isi) VALUES (?,?,?)", id, n, html.slice(i, akhir));
+        i = akhir;
+      }
+      this.sql.exec("UPDATE game SET ukuran=? WHERE id=?", html.length, id);
+    }
     return { ok: true, id, status: "menunggu" };
   }
 
@@ -145,26 +174,26 @@ export class Galeri extends DurableObject {
     const kond = ["status='disetujui'"], b = [];
     if (genre && GENRE.includes(genre)) { kond.push("genre=?"); b.push(genre); }
     const order = urut === "populer" ? "suka DESC, main DESC, dibuat DESC" : "dibuat DESC";
-    const baris = this.sql.exec("SELECT id, penulis, judul, deskripsi, genre, dibuat, suka, main, logo, link, length(html) ukuran, (uid=?) milikku, (SELECT COUNT(*) FROM komentar k WHERE k.gid=game.id AND k.lapor<" + LAPOR_SEMBUNYI + ") komentar FROM game WHERE " + kond.join(" AND ") + " ORDER BY " + order + " LIMIT ? OFFSET ?", uid, ...b, HALAMAN + 1, h * HALAMAN).toArray();
+    const baris = this.sql.exec("SELECT id, penulis, judul, deskripsi, genre, dibuat, suka, main, logo, link, COALESCE(ukuran, length(html)) ukuran, (uid=?) milikku, (SELECT COUNT(*) FROM komentar k WHERE k.gid=game.id AND k.lapor<" + LAPOR_SEMBUNYI + ") komentar FROM game WHERE " + kond.join(" AND ") + " ORDER BY " + order + " LIMIT ? OFFSET ?", uid, ...b, HALAMAN + 1, h * HALAMAN).toArray();
     const sukaku = new Set(this.sql.exec("SELECT id FROM aksi WHERE uid=? AND jenis='suka'", uid).toArray().map((x) => x.id));
     return { game: baris.slice(0, HALAMAN).map((g) => ({ ...g, milikku: !!g.milikku, sukaku: sukaku.has(g.id) })), lagi: baris.length > HALAMAN };
   }
 
   saya(uid) {
-    return { game: this.sql.exec("SELECT id, judul, genre, status, dibuat, suka, main, lapor, logo, link, length(html) ukuran, (SELECT COUNT(*) FROM komentar k WHERE k.gid=game.id AND k.lapor<" + LAPOR_SEMBUNYI + ") komentar FROM game WHERE uid=? ORDER BY dibuat DESC", uid).toArray() };
+    return { game: this.sql.exec("SELECT id, judul, genre, status, dibuat, suka, main, lapor, logo, link, COALESCE(ukuran, length(html)) ukuran, (SELECT COUNT(*) FROM komentar k WHERE k.gid=game.id AND k.lapor<" + LAPOR_SEMBUNYI + ") komentar FROM game WHERE uid=? ORDER BY dibuat DESC", uid).toArray() };
   }
 
   // Isi game untuk dimainkan. Hanya game yang disetujui, atau milik sendiri.
   ambil(uid, id) {
-    const g = this.sql.exec("SELECT id, uid, judul, html, status FROM game WHERE id=?", String(id)).toArray()[0];
+    const g = this.sql.exec("SELECT id, uid, judul, html, ukuran, status FROM game WHERE id=?", String(id)).toArray()[0];
     if (!g || (g.status !== "disetujui" && g.uid !== uid)) return null;
     if (g.status === "disetujui" && g.uid !== uid) this.sql.exec("UPDATE game SET main=main+1 WHERE id=?", g.id);
-    return { id: g.id, judul: g.judul, html: g.html };
+    return { id: g.id, judul: g.judul, html: this.isiHtml(g) };
   }
 
   hapus(uid, id) {
     const n = this.sql.exec("DELETE FROM game WHERE id=? AND uid=? RETURNING id", String(id), uid).toArray().length;
-    if (n) { this.sql.exec("DELETE FROM aksi WHERE id=?", String(id)); this.sql.exec("DELETE FROM skor WHERE id=?", String(id)); this.hapusKomentarGame(String(id)); }
+    if (n) { this.sql.exec("DELETE FROM potong WHERE id=?", String(id)); this.sql.exec("DELETE FROM aksi WHERE id=?", String(id)); this.sql.exec("DELETE FROM skor WHERE id=?", String(id)); this.hapusKomentarGame(String(id)); }
     return { ok: n > 0 };
   }
 
@@ -191,10 +220,11 @@ export class Galeri extends DurableObject {
 
   // ----- admin -----
   admAntrean() {
-    return { game: this.sql.exec("SELECT id, penulis, judul, deskripsi, genre, status, dibuat, lapor, logo, link, length(html) ukuran FROM game WHERE status IN ('menunggu','dilaporkan') ORDER BY dibuat ASC LIMIT 100").toArray() };
+    return { game: this.sql.exec("SELECT id, penulis, judul, deskripsi, genre, status, dibuat, lapor, logo, link, COALESCE(ukuran, length(html)) ukuran FROM game WHERE status IN ('menunggu','dilaporkan') ORDER BY dibuat ASC LIMIT 100").toArray() };
   }
   admIsi(id) {
-    return this.sql.exec("SELECT id, penulis, judul, deskripsi, genre, status, lapor, logo, link, html FROM game WHERE id=?", String(id)).toArray()[0] || null;
+    const g = this.sql.exec("SELECT id, penulis, judul, deskripsi, genre, status, lapor, logo, link, html, ukuran FROM game WHERE id=?", String(id)).toArray()[0];
+    return g ? { ...g, html: this.isiHtml(g) } : null;
   }
   admPutuskan(id, setuju) {
     if (setuju) this.sql.exec("UPDATE game SET status='disetujui', lapor=0 WHERE id=?", String(id));
@@ -204,6 +234,7 @@ export class Galeri extends DurableObject {
   }
   admHapus(id) {
     this.sql.exec("DELETE FROM game WHERE id=?", String(id));
+    this.sql.exec("DELETE FROM potong WHERE id=?", String(id));
     this.sql.exec("DELETE FROM aksi WHERE id=?", String(id));
     this.sql.exec("DELETE FROM skor WHERE id=?", String(id));
     this.hapusKomentarGame(String(id));
@@ -249,12 +280,14 @@ export async function galeriRute(req, env) {
     return x ? reply(x) : galat(404, "Game tidak ditemukan.", "TIDAK_ADA");
   }
   if (!post) return galat(405, "Metode tidak didukung.", "SALAH");
-  const b = await bacaBadan(req, MAKS_HTML * 2);
-  if (!b) return galat(400, "Permintaan tidak sah atau terlalu besar.", "SALAH");
   if (p === "/api/game/kirim") {
-    const x = await g.kirim(uid, b);
+    const t = await req.text();
+    if (t.length > MAKS_HTML * 2) return galat(400, "Permintaan tidak sah atau terlalu besar.", "SALAH");
+    const x = await g.kirimTeks(uid, t);
     return x.error ? galat(400, x.error, "SALAH") : reply(x);
   }
+  const b = await bacaBadan(req, 100000);
+  if (!b) return galat(400, "Permintaan tidak sah atau terlalu besar.", "SALAH");
   if (p === "/api/game/skor") { const x = await g.kirimSkor(uid, b); return x.error ? galat(400, x.error, "SALAH") : reply(x); }
   if (p === "/api/game/komentar") { const x = await g.kirimKomentar(uid, b); return x.error ? galat(400, x.error, "SALAH") : reply(x); }
   if (p === "/api/game/komentar/hapus") return reply(await g.hapusKomentar(uid, b.id));

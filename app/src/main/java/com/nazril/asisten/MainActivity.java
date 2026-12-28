@@ -109,7 +109,7 @@ public void bukaVideo() {
     /** Mainkan game kiriman komunitas di jendela terpisah (tanpa akses ke jembatan Android). */
     @JavascriptInterface public boolean mainkanGame(String judul, String html) {
         try {
-            if (html == null || html.length() < 50 || html.length() > 1900000) return false;   // sama dengan batas Galeri
+            if (html == null || html.length() < 50 || html.length() > 10000000) return false;   // sama dengan batas Galeri
             String nama = "game-main-" + System.currentTimeMillis() + ".html";
             java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(getCacheDir(), nama));
             o.write(html.getBytes("UTF-8")); o.close();
@@ -123,7 +123,7 @@ public void bukaVideo() {
     /** Pasang game komunitas ke layar utama HP: disimpan permanen, dibuka lewat ikon pintasan (jalan offline). Hasil: "ok", "tidak-didukung", atau "gagal". */
     @JavascriptInterface public String pasangGameDiHp(String judul, String html, String logo) {
         try {
-            if (html == null || html.length() < 50 || html.length() > 1900000) return "gagal";
+            if (html == null || html.length() < 50 || html.length() > 10000000) return "gagal";
             String nama = "g" + Integer.toHexString(html.hashCode()) + ".html";
             java.io.File dir = new java.io.File(getFilesDir(), "game-terpasang");
             if (!dir.isDirectory() && !dir.mkdirs()) return "gagal";
@@ -155,7 +155,7 @@ public void bukaVideo() {
     }
     /** Membuat APK asli dari game lewat GitHub Actions di akun GitHub pengguna. Kemajuan dikirim ke window.__apkStatus({teks, link, selesai, galat}). */
     @JavascriptInterface public String buatApkGame(String judul, String html, String logo) {
-        if (html == null || html.length() < 50 || html.length() > 1900000) return "gagal";
+        if (html == null || html.length() < 50 || html.length() > 10000000) return "gagal";
         ApkGame.jalankan(getApplicationContext(), judul, html, logo, (teks, link, selesai, galat, persen) -> {
             try {
                 String js = "try{window.__apkStatus&&__apkStatus(" + new org.json.JSONObject().put("teks", teks).put("link", link).put("selesai", selesai).put("galat", galat).put("persen", persen).toString() + ")}catch(e){}";
@@ -172,45 +172,9 @@ public void bukaVideo() {
                 startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + getPackageName())));
                 return "izin";
             }
-            final android.app.DownloadManager dm = (android.app.DownloadManager) getSystemService(android.content.Context.DOWNLOAD_SERVICE);
-            android.app.DownloadManager.Request rq = new android.app.DownloadManager.Request(android.net.Uri.parse(link));
-            rq.setTitle("Game APK");
-            rq.setMimeType("application/vnd.android.package-archive");
-            rq.setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            rq.setDestinationInExternalFilesDir(this, android.os.Environment.DIRECTORY_DOWNLOADS, "game-" + System.currentTimeMillis() + ".apk");
-            final long id = dm.enqueue(rq);
-            new Thread(() -> pantauUnduhan(dm, id)).start();
+            PasangApk.mulai(MainActivity.this, link, this::kabarUnduh);
             return "mulai";
         } catch (Exception e) { return "gagal"; }
-    }
-    private void pantauUnduhan(android.app.DownloadManager dm, long id) {
-        long batas = System.currentTimeMillis() + 10 * 60 * 1000L;
-        while (System.currentTimeMillis() < batas) {
-            int status = 0; int persen = 0;
-            try (android.database.Cursor c = dm.query(new android.app.DownloadManager.Query().setFilterById(id))) {
-                if (c == null || !c.moveToFirst()) break;
-                status = c.getInt(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS));
-                long ada = c.getLong(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
-                long total = c.getLong(c.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
-                if (total > 0) persen = (int) (ada * 100 / total);
-            } catch (Exception e) { break; }
-            if (status == android.app.DownloadManager.STATUS_FAILED) break;
-            if (status == android.app.DownloadManager.STATUS_SUCCESSFUL) {
-                kabarUnduh("Unduhan selesai. Ketuk \"Instal\" di layar pemasang.", 100, false);
-                runOnUiThread(() -> {
-                    try {
-                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW);
-                        i.setDataAndType(dm.getUriForDownloadedFile(id), "application/vnd.android.package-archive");
-                        i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(i);
-                    } catch (Exception e) { kabarUnduh("Pemasang tidak bisa dibuka. Buka APK dari notifikasi unduhan.", 100, true); }
-                });
-                return;
-            }
-            kabarUnduh("Mengunduh APK...", persen, false);
-            try { Thread.sleep(700); } catch (InterruptedException e) { break; }
-        }
-        kabarUnduh("Unduhan gagal. Cek internet lalu coba lagi.", 0, true);
     }
     private void kabarUnduh(String teks, int persen, boolean galat) {
         try {
@@ -228,7 +192,7 @@ public void bukaVideo() {
     @JavascriptInterface public String ambilKirimGaleri() {
         try {
             java.io.File f = new java.io.File(getCacheDir(), "galeri-kirim.json");
-            if (!f.isFile() || f.length() > 6000000) { f.delete(); return ""; }
+            if (!f.isFile() || f.length() > 40000000) { f.delete(); return ""; }
             java.io.FileInputStream in = new java.io.FileInputStream(f);
             java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
             byte[] buf = new byte[8192]; int n;
@@ -247,7 +211,7 @@ public void bukaVideo() {
             String hasil = "{\"bisa\":false,\"error\":\"\",\"luar\":false}";
             try {
                 boolean luar = UjiWeb.pustakaLuar(html);
-                String lap = (html == null || html.length() > 1900000) ? null : UjiWeb.uji(this, html);
+                String lap = (html == null || html.length() > 10000000) ? null : UjiWeb.uji(this, html);
                 String keras = UjiWeb.kesalahanKeras(lap);
                 hasil = new org.json.JSONObject().put("bisa", lap != null).put("error", keras == null ? "" : keras).put("luar", luar).toString();
             } catch (Throwable e) { }

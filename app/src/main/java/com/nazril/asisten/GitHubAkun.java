@@ -78,7 +78,7 @@ final class GitHubAkun {
             }
             int k = h.getResponseCode();
             String s = baca(k < 400 ? h.getInputStream() : h.getErrorStream());
-            if (k >= 200 && k < 300) return s;
+            if (k >= 200 && k < 300) return "GET".equals(metode) && path.contains("/contents/") ? isiBesar(c, path, s) : s;
             String p = s;
             try { p = new JSONObject(s).optString("message", s); } catch (Exception e) {}
             if (k == 401) throw new Exception("Token salah atau kedaluwarsa (401)");
@@ -150,6 +150,16 @@ final class GitHubAkun {
             }
             return bo.toByteArray();
         } finally { u.disconnect(); }
+    }
+
+    /** API contents hanya menyertakan isi file sampai 1 MB. Di atas itu (sampai 100 MB) isinya diambil lewat API blob. */
+    private static String isiBesar(Context c, String path, String s) throws Exception {
+        if (!s.startsWith("{")) return s;   // daftar folder
+        JSONObject f = new JSONObject(s);
+        if (!"none".equals(f.optString("encoding"))) return s;
+        String repo = path.substring(0, path.indexOf("/contents/"));
+        JSONObject b = new JSONObject(api(c, "GET", repo + "/git/blobs/" + f.getString("sha"), null));
+        return f.put("content", b.getString("content")).put("encoding", "base64").toString();
     }
 
     static String baca(InputStream is) throws Exception {

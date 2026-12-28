@@ -998,8 +998,11 @@ function galeriKirim(h){
   [judul,logoR,desk,nama,genreR,link,kode].forEach(function(x){h.appendChild(x)});
   var info=el('div','alatInfo','');
   var draf=galeriDraf;galeriDraf=null;   // kode yang dikirim dari layar GitHub lewat tombol "Posting ke Galeri"
+  var besar='';   // kode yang terlalu besar untuk kotak teks (membuat HP macet) disimpan di sini
+  function isiKode(){return kode.value.trim()||besar.trim()}
   if(draf&&draf.html){
-    judul.value=String(draf.judul||'').slice(0,60);kode.value=draf.html;
+    judul.value=String(draf.judul||'').slice(0,60);
+    if(draf.html.length>1500000){besar=draf.html;kode.placeholder='Kode game dari GitHub sudah dimuat (tidak ditampilkan karena besar).'}else kode.value=draf.html;
     info.textContent='Kode game dari GitHub sudah terisi ('+draf.html.length+' karakter). Cek judulnya, lalu ketuk Kirim untuk ditinjau. '+catatanKode(draf.html)+catatanUji(draf.uji);
   }
   var br=el('div','alatRow');
@@ -1012,13 +1015,13 @@ function galeriKirim(h){
   };
   var kirim=el('button','alatBtn','🚀 Kirim untuk ditinjau');kirim.type='button';
   function prosesKirim(){
-    var j=judul.value.trim(),k=kode.value.trim(),l=link.value.trim();
+    var j=judul.value.trim(),k=isiKode(),l=link.value.trim();
     if(l&&!/^https:\/\/\S+$/i.test(l)){info.textContent='Link unduh harus diawali https:// dan tanpa spasi.';return}
     if(j.length<3){info.textContent='Judul minimal 3 huruf.';return}
     if(KODE_LINK.test(k)){info.textContent='Yang kamu tempel adalah link, bukan kode HTML. Di GitHub ketuk 📋 Salin kode HTML game, lalu tempel di kotak kode.';return}
     if(k.length<200&&!(l&&!k)){info.textContent='Tempel dulu kode HTML game-nya, atau isi link unduh.';return}
     if(fileLuar(k)){info.textContent=catatanKode(k);return}
-    if(k.length>1900000){info.textContent='Kode terlalu besar (maks. sekitar 1,9 MB).';return}
+    if(k.length>10000000){info.textContent='Kode terlalu besar (maks. sekitar 10 MB).';return}
     yakin('Kirim game ini ke galeri? Game dan link-nya akan diperiksa admin dan hanya boleh berisi game, tanpa konten berbahaya atau tidak pantas.','Kirim').then(function(ya){
       if(!ya)return;
       ls.simpan(K_GALERI_NAMA,nama.value.trim());
@@ -1028,16 +1031,16 @@ function galeriKirim(h){
         if(!r.ok){info.textContent=r.pesan;return}
         info.textContent='Terkirim! Game akan muncul di galeri setelah disetujui admin.';
         try{if(r.data&&r.data.id){var sb=galeriBacaJson(K_GALERI_STATUS,null);if(sb)sb[r.data.id]='menunggu';else sb={};ls.simpan(K_GALERI_STATUS,sb)}}catch(e){}
-        kode.value='';judul.value='';desk.value='';link.value='';logo='';lihat.style.display='none';
+        kode.value='';besar='';judul.value='';desk.value='';link.value='';logo='';lihat.style.display='none';
       });
     });
   };
   // Uji dulu (kecuali sudah diuji di layar GitHub), lalu jalankan proses kirim biasa.
   kirim.onclick=function(){
-    var k=kode.value.trim();
+    var k=isiKode();
     var sudah=!!(draf&&draf.teruji)&&k===String(draf.html||'').trim();
     // Kalau ada yang salah di formulir, proses kirim biasa yang menampilkan pesannya.
-    if(sudah||judul.value.trim().length<3||k.length<200||KODE_LINK.test(k)||fileLuar(k)||k.length>1900000)return prosesKirim();
+    if(sudah||judul.value.trim().length<3||k.length<200||KODE_LINK.test(k)||fileLuar(k)||k.length>10000000)return prosesKirim();
     kirim.disabled=true;info.textContent='Menguji game... (butuh beberapa detik)';
     ujiGame(k).then(function(u){
       kirim.disabled=false;

@@ -25,16 +25,23 @@ jobs:
 
       - name: Build release APK
         run: gradle assembleRelease --stacktrace
-      - name: Tanda tangani APK
+      - name: Tanda tangani APK (kunci sama dengan APK debug, supaya bisa menimpa aplikasi yang sudah terpasang)
         env:
-          KS_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
-          KS_PASS: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
-          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          mkdir -p ~/.android
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > ~/.android/debug.keystore
+          elif [ -f .github/debug.keystore ]; then
+            cp .github/debug.keystore ~/.android/debug.keystore
+          else
+            echo "Keystore tidak ditemukan"; exit 1
+          fi
+          keytool -list -keystore ~/.android/debug.keystore -storepass android 2>&1 | grep -i "fingerprint" || true
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           "$BT/zipalign" -f -p 4 app/build/outputs/apk/release/*.apk app-release.apk
-          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" --ks-key-alias asisten --ks-pass env:KS_PASS app-release.apk
-          "$BT/apksigner" verify app-release.apk
+          "$BT/apksigner" sign --ks ~/.android/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android app-release.apk
+          "$BT/apksigner" verify --print-certs app-release.apk | grep -i "SHA-256"
       - uses: actions/upload-artifact@v4
         with:
           name: AI-Screen-Assistant-release

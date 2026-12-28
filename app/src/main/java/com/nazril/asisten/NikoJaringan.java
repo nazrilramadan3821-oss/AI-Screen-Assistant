@@ -61,6 +61,8 @@ final class NikoJaringan {
 
     private NikoJaringan() {}
 
+    static int portProxy() { return port; }
+
     static synchronized void mulai(Application a) {
         if (sudahMulai) return;
         sudahMulai = true;
