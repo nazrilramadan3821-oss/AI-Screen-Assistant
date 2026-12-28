@@ -11097,7 +11097,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function kunciSimpan() { return 'niko-rpg-sv-' + String(C.judul).slice(0, 30); }
   function muatProgres() { try { var v = JSON.parse(localStorage.getItem(kunciSimpan()) || 'null'); return v && v.lv > 0 ? v : null; } catch (e) { return null; } }
   function simpanProgres() {
-    if (modeAktif === 'harian' || !P) return;
+    if (modeAktif === 'harian' || !P || sedangPulih) return;
     if (modeAktif === 'mabar') {   // di mabar hanya hewan (level, status, telur) yang disimpan ke petualangan
       var lama = muatProgres(); if (lama && P.naga.t.length) { lama.naga = P.naga; try { localStorage.setItem(kunciSimpan(), JSON.stringify(lama)); } catch (e) { } } return;
     }
@@ -13471,6 +13471,75 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     $('layar-jeda').style.cssText += ';overflow-y:auto;justify-content:safe center;touch-action:pan-y';
   })();
 
+  // ---------- kode simpanan: salin seluruh progres jadi teks, tempel di HP lain untuk memulihkan ----------
+  var KODE_AWAL = 'EPIC1.', sedangPulih = false, BUKAN_PROGRES = /^niko-rpg-(grafik|setel|tata|musik|online)$/;
+  function sidik(t) { var h = 5381, i; for (i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  function kunciProgres() { var l = [], i, k; for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); if (k.indexOf('niko-rpg-') === 0 && !BUKAN_PROGRES.test(k)) l.push(k); } return l; }
+  function buatKodeSimpanan() {
+    try {
+      var d = {}; kunciProgres().forEach(function (k) { d[k] = localStorage.getItem(k); });
+      var b = btoa(unescape(encodeURIComponent(JSON.stringify(d))));
+      return KODE_AWAL + sidik(b) + '.' + b;
+    } catch (e) { return ''; }
+  }
+  // mengembalikan isi simpanan, atau teks alasan kalau kodenya rusak
+  function bacaKodeSimpanan(teks) {
+    var t = String(teks || '').replace(/\s+/g, ''); if (t.indexOf(KODE_AWAL) !== 0) return 'Itu bukan kode simpanan. Kode diawali ' + KODE_AWAL;
+    var p = t.slice(KODE_AWAL.length).split('.'), d;
+    if (p.length !== 2 || sidik(p[1]) !== p[0]) return 'Kode tidak lengkap atau berubah. Salin lagi seluruhnya.';
+    try { d = JSON.parse(decodeURIComponent(escape(atob(p[1])))); } catch (e) { return 'Kode rusak.'; }
+    var h = {}, ada = false; Object.keys(d || {}).forEach(function (k) { if (k.indexOf('niko-rpg-') === 0 && !BUKAN_PROGRES.test(k) && typeof d[k] === 'string') { h[k] = d[k]; if (k.indexOf('niko-rpg-sv-') === 0) ada = true; } });
+    return ada ? h : 'Di kode ini tidak ada progres petualangan.';
+  }
+  function pasangSimpanan(h) {
+    var sv = Object.keys(h).filter(function (k) { return k.indexOf('niko-rpg-sv-') === 0; });
+    if (sv.length === 1 && !h[kunciSimpan()]) { h[kunciSimpan()] = h[sv[0]]; delete h[sv[0]]; }   // judul game beda: tetap terbaca
+    var lama = {}; kunciProgres().forEach(function (k) { lama[k] = localStorage.getItem(k); });
+    try {
+      Object.keys(lama).forEach(function (k) { localStorage.removeItem(k); });
+      Object.keys(h).forEach(function (k) { localStorage.setItem(k, h[k]); });
+    } catch (e) { Object.keys(lama).forEach(function (k) { try { localStorage.setItem(k, lama[k]); } catch (x) { } }); return false; }
+    sedangPulih = true; return true;
+  }
+  function bukaKode() {
+    if (mabar && mabar.jalan) { angkaDamage(P.x, 3, P.z, 'Keluar dari mabar dulu', 'sakit'); return; }
+    simpanProgres(); status = 'MENU'; masuk.x = masuk.y = 0; masuk.serang = false;
+    var l = dom('div', 'layar'); l.id = 'layar-kode'; l.style.cssText = 'z-index:61;background:rgba(10,12,28,.97);justify-content:flex-start;overflow-y:auto;touch-action:pan-y;pointer-events:auto;gap:6px';
+    function el(tag, teks, css) { var e = document.createElement(tag); e.textContent = teks; e.style.cssText = 'flex:none;' + (css || ''); l.appendChild(e); return e; }
+    function tombol(teks, warna, aksi) { var b = el('button', teks, 'padding:10px 20px;border:2px solid #fff;border-radius:12px;color:#fff;font-weight:800;font-size:15px;touch-action:manipulation;background:' + warna); b.onclick = function () { sfx('klik'); aksi(b); }; return b; }
+    function kotakTeks(id) {
+      var t = el('textarea', '', 'width:min(460px,94%);height:64px;border-radius:10px;padding:8px;font:11px monospace;color:#111;background:#fff;-webkit-user-select:text;user-select:text;touch-action:auto;word-break:break-all'); t.id = id;
+      ['keydown', 'keyup', 'pointerdown', 'touchstart', 'contextmenu'].forEach(function (n) { t.addEventListener(n, function (ev) { ev.stopPropagation(); }); }); return t;
+    }
+    var x = tombol('✖ TUTUP', '#b91c1c', function () { l.remove(); status = 'MAIN'; terakhir = performance.now(); }); x.style.alignSelf = 'flex-end'; x.id = 'btn-kode-x';
+    el('h1', '💾 Kode Simpanan', 'margin:0;font-size:22px');
+    el('p', 'Salin kode ini lalu kirim ke WhatsApp kamu sendiri. Jangan dibagikan ke orang lain.', 'margin:0;text-align:center;width:min(460px,94%);font-size:13px');
+    var keluar = kotakTeks('kode-keluar'); keluar.readOnly = true; keluar.value = buatKodeSimpanan();
+    var salin = tombol('📋 SALIN KODE', '#047857', function () {
+      function beres() { salin.textContent = '✔ Tersalin'; }
+      function manual() { keluar.focus(); keluar.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { } if (ok) beres(); else salin.textContent = 'Tekan lama pada kode, lalu pilih Salin'; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(keluar.value).then(beres, manual); else manual();
+    }); salin.id = 'btn-kode-salin';
+    el('p', 'Mau memulihkan? Tempel kodenya di bawah (tekan lama → Tempel).', 'margin:8px 0 0;text-align:center;font-size:13px');
+    var masukKode = kotakTeks('kode-masuk'), pesan = null, siap = null;
+    var pulih = tombol('♻ PULIHKAN', '#1d4ed8', function () {
+      if (siap !== masukKode.value) {
+        var h = bacaKodeSimpanan(masukKode.value); if (typeof h === 'string') { pesan.textContent = h; return; }
+        siap = masukKode.value; pulih.textContent = '⚠ YA, TIMPA PROGRES SEKARANG'; pesan.textContent = 'Progres di HP ini akan diganti. Tekan sekali lagi kalau yakin.'; return;
+      }
+      if (!pasangSimpanan(bacaKodeSimpanan(siap))) { pesan.textContent = 'Gagal menyimpan, progres lama tetap dipakai.'; return; }
+      pesan.textContent = 'Berhasil! Memuat ulang...'; setTimeout(function () { location.reload(); }, 900);
+    }); pulih.id = 'btn-kode-pulih';
+    pesan = el('p', '', 'margin:0 0 20px;color:#fde68a;font-weight:800;text-align:center'); pesan.id = 'kode-pesan';
+    masukKode.addEventListener('input', function () { siap = null; pulih.textContent = '♻ PULIHKAN'; pesan.textContent = ''; });
+    kotak.appendChild(l);
+  }
+  (function () {
+    var b = document.createElement('button'); b.className = 'btn'; b.id = 'btn-kode'; b.textContent = '💾 KODE SIMPANAN';
+    b.addEventListener('click', function () { sfx('klik'); jeda(false); bukaKode(); }); $('layar-jeda').appendChild(b);
+    var st = document.createElement('style'); st.textContent = '#layar-jeda{flex-direction:row!important;flex-wrap:wrap;align-content:safe center;gap:10px;padding:12px}#layar-jeda h1{width:100%;text-align:center}#layar-jeda .btn{width:min(260px,44vw);margin:0;padding-left:8px;padding-right:8px}'; document.head.appendChild(st);
+  })();
+
   // dari menu jeda: kembali ke lobi (layar judul); progres disimpan dulu
   function keLobi() {
     if (status !== 'JEDA') return;
@@ -13554,7 +13623,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         if (baru) catatan = { id: Date.now(), jenis: modeAktif };
         catatan.net = online || modeAktif === 'mabar' ? 'online' : 'offline'; catatan.kar = karAktif; catatan.lv = P.lv; catatan.skor = Math.max(0, Math.floor(skor)); catatan.kill = kill;
         var l = bacaR().filter(function (x) { return x.id !== catatan.id; }); l.unshift(catatan);
-        try { localStorage.setItem(kunciR, JSON.stringify(l.slice(0, 50))); } catch (e) { }
+        try { if (!sedangPulih) localStorage.setItem(kunciR, JSON.stringify(l.slice(0, 50))); } catch (e) { }
       }
       setInterval(simpanR, 3000); document.addEventListener('visibilitychange', simpanR);
       ['btn-mulai', 'btn-ulang'].forEach(function (id) { var b = $(id); if (b) b.addEventListener('click', function () { catatan = null; }); });
