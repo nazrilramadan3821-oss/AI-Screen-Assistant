@@ -9380,8 +9380,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     return u;
   }
   // monster dibesarkan sedikit, bos lebih besar (tubuh, jangkauan pukul, dan badan yang bisa dipukul)
-  var BESAR = 1.4, BESAR_BOS = 2.4, BESAR_HEWAN = 2;   // hewan tunggangan dan peliharaan
-  function perbesarTipe(t) { if (t.besar || t.samar) return t; /* penyamar gunung/istana sudah sebesar bangunan */ var u = {}, k; for (k in t) u[k] = t[k]; var f = t.bos ? BESAR_BOS : BESAR; u.ukuran = (t.ukuran || 1) * f; if (t.badan) u.badan = t.badan * f; u.besar = f; return u; }
+  var BESAR = 1.4, BESAR_BOS = 2.4, BESAR_BOS_KAKI2 = 1.2, BESAR_HEWAN = 2;   // hewan tunggangan dan peliharaan
+  function perbesarTipe(t) { if (t.besar || t.samar) return t; /* penyamar gunung/istana sudah sebesar bangunan */ var u = {}, k; for (k in t) u[k] = t[k]; var f = !t.bos ? BESAR : (t.ss == null && /^(manusia|golem|jamur)$/.test(t.bentuk)) ? BESAR_BOS_KAKI2 : BESAR_BOS; /* bos berkaki dua lebih kecil, naga tidak */ u.ukuran = (t.ukuran || 1) * f; if (t.badan) u.badan = t.badan * f; u.besar = f; return u; }
   function lahirkan(t, x, z, bos, elit, ops) {
     var skala = 1 + (P.lv - 1) * 0.12 + (tahap - 1) * 0.25, lair = !!(ops && ops.lair);
     var hk = bos ? (lair ? multBos * (1 + (P.lv - 1) * 0.1) : multBos) : skala; if (!t.samar && t.ss == null) hk *= KERAS_HP;
@@ -10529,6 +10529,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     P.xp += n;
     while (P.xp >= P.xpNext) { P.xp -= P.xpNext; P.lv++; P.xpNext = Math.round(P.xpNext * 1.45); P.hpD += 20; P.dmgD += 4; hitungStat(); P.hp = Math.min(P.hpMax, P.hp + P.hpMax * 0.3); sfx('naik'); angkaDamage(P.x, 3.2, P.z, 'NAIK LEVEL ' + P.lv + '!  +3 Poin Status', 'kritis'); gelombang(P.x, P.z, 5, 0x9dff9d); partikel(P.x, 1.5, P.z, 20, 0x9dff9d); kirimSkor(); simpanProgres(); }
   }
+  var SAKIT_MONSTER = 20;   // pengali demek serangan monster
   function terluka(dmg) {
     if (P.kebal > 0 || status !== 'MAIN') return; P.tempurT = 4;
     if (P.tahan && senjataAktif === 'palu' && P.tm > 0) {
@@ -10538,6 +10539,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (P.tm <= 0) { P.tm = 0; P.tahan = false; P.tmPatah = 2.2; angkaDamage(P.x, 3.8, P.z, '💥 Tameng pecah!', 'sakit'); sfx('kena'); }
       if (dmg < 1) return;
     }
+    dmg *= SAKIT_MONSTER;
     if ((P.m.tameng && P.m.tameng.visible) || P.m.skPerisai) dmg *= 0.75; dmg *= (PERAN[senjataAktif] ? PERAN[senjataAktif].red : 1); if (P.defBuff > 0) dmg *= 0.6; dmg *= 100 / (100 + defTotal()); P.hp -= dmg; P.kebal = 0.6; sfx('sakit');
     if (musuh.some(function (q) { return q.t.nama === 'Hydra' && !q.mati && jarak(P.x, P.z, q.x, q.z) < 22; })) { if (!(P.racun > 0)) angkaDamage(P.x, 3.8, P.z, '☠ Keracunan! Lambat & HP berkurang', 'sakit'); P.racun = 8; P.racunT = 1; } getar(60); kilat(P.m, 0xff4444);
     angkaDamage(P.x, 3.2, P.z, '-' + Math.round(dmg), 'sakit'); $('darah').style.opacity = 0.55; setTimeout(function () { $('darah').style.opacity = 0; }, 160);
@@ -12610,11 +12612,17 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     jatuhanMusuh(e); if (e.lair) angkaDamage(e.x, 4.6, e.z, '🏆 Goa ' + e.t.nama + ' ditaklukkan!', 'kritis'); perbaruiHud();
   }
   // ----- raid bos bareng: diatur tuan rumah -----
-  var RAID_BOS = ['Demon Lord', 'Divine Monster', 'Fenrir'], RAID_JEDA = 15 * 60000, RAID_LAMA = 300, RAID_AWAL = 60000, K_TELUR_RAID = 'niko-rpg-telur-raid';
+  var RAID_JEDA = 3600000, K_RAID_WAKTU = 'niko-rpg-raid-waktu', RAID_LAMA = 300, RAID_AWAL = 60000, K_TELUR_RAID = 'niko-rpg-telur-raid';
   function raidTitik() { var z = 40; while (dalamKota(0, z) && z < 600) z += 10; return { x: 0, z: z + 30 }; }
+  // peringkat bos raid mengikuti level tuan rumah, SS baru muncul setelah level LV_SS
+  function raidPilih(no) {
+    var urut = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS'], lv = P.lv, batas = lv >= LV_SS ? 7 : lv >= 40 ? 6 : lv >= 30 ? 5 : lv >= 20 ? 4 : lv >= 10 ? 3 : 2, atas = -1, calon = [];
+    BOS_BARU.forEach(function (d, i) { var k = urut.indexOf(rankDari(d.nama, true)); if (d.samar || k < 0 || k > batas) return; if (k > atas) { atas = k; calon = []; } if (k === atas) calon.push(i); });
+    return calon.length ? calon[(no - 1) % calon.length] : 0;
+  }
   function raidMulai() {
-    var no = (mabar.raidNo || 0) + 1, nama = RAID_BOS[(no - 1) % RAID_BOS.length], i = BOS_BARU.map(function (b) { return b.nama; }).indexOf(nama), t = tipeBos(Math.max(0, i), 4000, 30), tp = raidTitik();
-    t.nama = 'RAID ' + t.nama; t.raid = 1; t.lapis = 10; t.ukuran *= 1.4;
+    var no = (mabar.raidNo || 0) + 1, i = raidPilih(no), t = tipeBos(i, 4000, 30), tp = raidTitik();
+    t.nama = 'RAID ' + t.nama; t.raid = 1; t.lapis = 10; if (!/^(manusia|golem|jamur)$/.test(t.bentuk)) t.ukuran *= 1.4;
     var e = lahirkan(t, tp.x, tp.z, true, false, {}); e.raid = true; e.hp = e.hpMax = Math.round(P.dmg * 160 * (0.6 + 0.4 * jmlPemain()));
     mabar.raidNo = no; mabar.raidE = e; mabar.raidSisa = RAID_LAMA; raidSiar();
   }
@@ -12623,13 +12631,13 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     siar(o); raidTerima(o);
   }
   function raidTik(dt) {   // hanya tuan rumah
-    if (!mabar.raidJadwal) mabar.raidJadwal = Date.now() + RAID_AWAL;
+    if (!mabar.raidJadwal) { var lalu = 0; try { lalu = +localStorage.getItem(K_RAID_WAKTU) || 0; } catch (x) { } mabar.raidJadwal = Math.max(Date.now() + RAID_AWAL, Math.min(lalu, Date.now()) + RAID_JEDA); }   // sejam sekali, walau ruang dibuat ulang
     var e = mabar.raidE;
     if (e) {
       mabar.raidSisa -= dt;
       if (e.mati || musuh.indexOf(e) < 0) mabar.raidE = null;
       else if (mabar.raidSisa <= 0) { lepasModel(e.m.akar); e.bar.remove(); musuh.splice(musuh.indexOf(e), 1); siarMati(e); mabar.raidE = null; angkaDamage(P.x, 4, P.z, 'Bos raid kabur!', 'sakit'); }
-    } else if (Date.now() >= mabar.raidJadwal) { mabar.raidJadwal = (Math.floor(Date.now() / RAID_JEDA) + 1) * RAID_JEDA; raidMulai(); }
+    } else if (Date.now() >= mabar.raidJadwal) { mabar.raidJadwal = Date.now() + RAID_JEDA; try { localStorage.setItem(K_RAID_WAKTU, Date.now()); } catch (x) { } raidMulai(); }
     mabar.raidKirim = (mabar.raidKirim || 0) + dt; if (mabar.raidKirim >= 1) { mabar.raidKirim = 0; raidSiar(); }
   }
   function raidTerima(d) {
