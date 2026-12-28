@@ -1,6 +1,5 @@
 // Inti ruang mabar: relai pesan antar pemain dalam satu ruang. Tidak bergantung pada Cloudflare,
 // jadi bisa diuji di Node. Server TIDAK memahami isi game; hanya meneruskan pesan JSON kecil.
-export const MAKS_PEMAIN = 9;
 export const MAKS_PESAN = 6000;      // karakter per pesan
 export const MAKS_LAJU = 60;         // pesan per detik per pemain
 
@@ -10,7 +9,6 @@ export class InitRuang {
   daftar() { return [...this.klien.values()].map((k) => ({ id: k.id, nama: k.nama })); }
   kirim(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch (e) { /* koneksi putus */ } }
   gabung(ws, nama) {
-    if (this.klien.size >= MAKS_PEMAIN) { this.kirim(ws, { t: "penuh" }); return false; }
     nama = String(nama || "Pemain").replace(/[<>]/g, "").slice(0, 16) || "Pemain";
     const id = this.berikut++;
     this.klien.set(ws, { id, nama, mulai: Date.now(), n: 0 });
