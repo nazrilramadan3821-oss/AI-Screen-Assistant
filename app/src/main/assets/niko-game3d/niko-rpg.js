@@ -9023,7 +9023,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     return u;
   }
   // semua monster dibuat BESAR kali lipat (tubuh, jangkauan pukul, dan badan yang bisa dipukul)
-  var BESAR = 4;
+  var BESAR = 4, BESAR_HEWAN = 2;   // hewan tunggangan dan peliharaan
   function perbesarTipe(t) { if (t.besar || t.samar) return t; /* penyamar gunung/istana sudah sebesar bangunan */ var u = {}, k; for (k in t) u[k] = t[k]; u.ukuran = (t.ukuran || 1) * BESAR; if (t.badan) u.badan = t.badan * BESAR; u.besar = BESAR; return u; }
   function lahirkan(t, x, z, bos, elit, ops) {
     var skala = 1 + (P.lv - 1) * 0.12 + (tahap - 1) * 0.25, lair = !!(ops && ops.lair);
@@ -10370,7 +10370,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (dg) dgTik(dt); else if (kol) kolTik(dt); else { perbaruiDunia(false); suasanaBiom(dt); } tikWaktu(dt); if (!kol) { cekAntar(); catatKunjungan(dt); } mabarTik(dt); perbaruiPohon(dt);
     // kamera
     kamera.yaw += (kamera.dyaw || 0); kamera.dyaw = 0;
-    var pk_ = !dg && pemukimanMuat(P.x, P.z, 0), raksasa = musuh.some(function (q) { return q.t.bos && !q.mati && !q.t.samar && q.m.tinggi > 3.5 && jarak(q.x, q.z, P.x, P.z) < 30; }), jk = raksasa ? kamera.jarak * 1.9 : kamera.jarak, kj = dg || (pk_ && pk_.jenis === 'kerajaan') ? jarakKameraDg(jk) : jk, cx, cy, cz; if (tunggang) kj = Math.max(kj, kamera.jarak * 2.8); var dekatSS = !dg && musuh.some(function (q) { return q.t.ss != null && !q.mati && jarak(q.x, q.z, P.x, P.z) < 34; }); if (dekatSS) kj = Math.max(kj, kamera.jarak * 2.7); if (musuh.some(function (q) { return q.t.samar && !q.mati && q.keadaan !== 'patroli' && jarak(q.x, q.z, P.x, P.z) < 34; })) kj = Math.max(kj, kamera.jarak * 1.9); if (!dg && !kol && musuh.some(function (q) { return q.t.bos && !q.mati && q.keadaan !== 'patroli' && jarak(q.x, q.z, P.x, P.z) < 50; })) kj = Math.max(kj, kamera.jarak * 3); var fk = kol ? kolFokus() : null, fkx = fk ? fk.x : P.x, fkz = fk ? fk.z : P.z, fky = fk ? fk.y : (P.gy || 0) + P.y + (tunggang ? Math.max(0, tunggang.duduk) : 0); cx = fkx + Math.sin(kamera.yaw) * Math.cos(kamera.pitch) * kj, cy = fky + 1.8 + Math.sin(kamera.pitch) * kj, cz = fkz + Math.cos(kamera.yaw) * Math.cos(kamera.pitch) * kj;
+    var pk_ = !dg && pemukimanMuat(P.x, P.z, 0), raksasa = musuh.some(function (q) { return q.t.bos && !q.mati && !q.t.samar && q.m.tinggi > 3.5 && jarak(q.x, q.z, P.x, P.z) < 30; }), jk = raksasa ? kamera.jarak * 1.9 : kamera.jarak, kj = dg || (pk_ && pk_.jenis === 'kerajaan') ? jarakKameraDg(jk) : jk, cx, cy, cz; if (tunggang) kj = Math.max(kj, kamera.jarak * 2.1); var dekatSS = !dg && musuh.some(function (q) { return q.t.ss != null && !q.mati && jarak(q.x, q.z, P.x, P.z) < 34; }); if (dekatSS) kj = Math.max(kj, kamera.jarak * 2.7); if (musuh.some(function (q) { return q.t.samar && !q.mati && q.keadaan !== 'patroli' && jarak(q.x, q.z, P.x, P.z) < 34; })) kj = Math.max(kj, kamera.jarak * 1.9); if (!dg && !kol && musuh.some(function (q) { return q.t.bos && !q.mati && q.keadaan !== 'patroli' && jarak(q.x, q.z, P.x, P.z) < 50; })) kj = Math.max(kj, kamera.jarak * 3); var fk = kol ? kolFokus() : null, fkx = fk ? fk.x : P.x, fkz = fk ? fk.z : P.z, fky = fk ? fk.y : (P.gy || 0) + P.y + (tunggang ? Math.max(0, tunggang.duduk) : 0); cx = fkx + Math.sin(kamera.yaw) * Math.cos(kamera.pitch) * kj, cy = fky + 1.8 + Math.sin(kamera.pitch) * kj, cz = fkz + Math.cos(kamera.yaw) * Math.cos(kamera.pitch) * kj;
     camera.position.x += (cx - camera.position.x) * Math.min(1, dt * 10); camera.position.y += (Math.max(tinggiDi(cx, cz) + 0.8, cy) - camera.position.y) * Math.min(1, dt * 10); camera.position.z += (cz - camera.position.z) * Math.min(1, dt * 10);
     if (goyang.t > 0) { goyang.t -= dt; var gy_ = goyang.a * Math.min(1, goyang.t * 4); camera.position.x += rnd(-gy_, gy_); camera.position.y += rnd(-gy_, gy_); if (goyang.t <= 0) goyang.a = 0; }
     var jph = dg ? 999 : Math.hypot(P.x - tempatPohon().x, P.z - tempatPohon().z), naikP = 7 * halus(16, 45, jph) * (1 - halus(90, 160, jph)) * Math.max(0, Math.min(1, (0.3 - kamera.pitch) / 0.25));   // mendongak ke pohon raksasa hanya kalau layar digeser ke atas
@@ -10766,7 +10766,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (ikut) simpanIkut();
     ukurPelana(tunggang); pasangKekang(tunggang);
     // diukur dan diberi kekang pada ukuran asli, lalu seluruhnya diperbesar (kalung ikut membesar, tali mengikuti leher)
-    model.akar.scale.setScalar(BESAR); tunggang.duduk = tunggang.atas * BESAR + (x.j === 'kelelawar' || x.j === 'fenrir' || x.j === 'serigala' ? 1.1 : 0.25) - 0.9 * (P.m.badan.parent ? P.m.badan.parent.scale.y : 1);
+    model.akar.scale.setScalar(BESAR_HEWAN); tunggang.duduk = tunggang.atas * BESAR_HEWAN + (x.j === 'kelelawar' || x.j === 'fenrir' || x.j === 'serigala' ? 0.6 : 0.2) - 0.9 * (P.m.badan.parent ? P.m.badan.parent.scale.y : 1);
     P.tahan = false; P.terjun = false; P.tanah = false; P.vy = 0; sfx('naik'); partikel(P.x, 1.5, P.z, 20, warnaHex(NAGA_TG[x.j].warna)); tombolNaga();
   }
   // ---------- hewan dikeluarkan: berjalan mengikuti pemain ----------
@@ -10783,9 +10783,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var x = mauIkut && !tunggang && !P.mati && !laranganNaik() ? nagaDipilih() : null;
     if (!x || (ikut && ikut.j !== x.j)) simpanIkut();
     if (!x) return;
-    var bx = P.x + Math.sin(P.hadap) * 14 + Math.cos(P.hadap) * 10, bz = P.z + Math.cos(P.hadap) * 14 - Math.sin(P.hadap) * 10;   // di belakang samping pemain
+    var bx = P.x + Math.sin(P.hadap) * 8 + Math.cos(P.hadap) * 6, bz = P.z + Math.cos(P.hadap) * 8 - Math.sin(P.hadap) * 6;   // di belakang samping pemain
     if (!ikut) {
-      var m = buatBosVox(x.j, NAGA_TG[x.j].uk * BESAR); scene.add(m.akar);
+      var m = buatBosVox(x.j, NAGA_TG[x.j].uk * BESAR_HEWAN); scene.add(m.akar);
       ikut = { j: x.j, m: m, x: bx, z: bz, hadap: P.hadap, fase: 0, jalan: 0, t: 0 };
       partikel(bx, 1.5, bz, 20, warnaHex(NAGA_TG[x.j].warna));
     }
@@ -10908,7 +10908,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (tunggang) {
       var g = tunggang, a = g.m.akar; g.t += dt; g.cd -= dt; g.kepak = (g.kepak || 0) - dt; if (g.kepak <= 0) { g.kepak = 0.85; suaraM('kepakBesar', 0.8); } g.sembur = Math.max(0, g.sembur - dt);
       a.position.set(P.x, (P.gy || 0) + P.y + Math.sin(g.t * 3.4) * 0.15, P.z); a.rotation.y = P.hadap + Math.PI;
-      if (a.children[1]) a.children[1].position.y = g.bayangY - P.y / BESAR;   // bayangan tetap di tanah
+      if (a.children[1]) a.children[1].position.y = g.bayangY - P.y / BESAR_HEWAN;   // bayangan tetap di tanah
       var darat = NAGA_TG[g.j].darat, laju = darat && Math.hypot(P.vx, P.vz) > 0.3;
       if (laju) g.fase = (g.fase || 0) + Math.hypot(P.vx, P.vz) * dt * 2.2;
       if (g.m.khusus) g.m.khusus(g.t * 1.6, { terbang: g.j === 'phoenix', tunggang: !darat, fase: g.fase || 0, jalan: laju ? 1 : 0, ancang: 0, pukul: g.sembur > 0 ? 0.5 : 0 });
