@@ -11842,7 +11842,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       case 'masuk': tambahPemain(d.id, d.nama); mabar.hostId = d.host; panelMabar(); return;
       case 'keluar':
         if (d.id === mabar.hostId && !mabar.host) { mabarTutup('Tuan rumah keluar, ruangan ditutup.'); return; }
-        kolPemainKeluar(d.id); if (tkr && tkr.id === d.id) tkrTutup('Tukar dibatalkan'); r = mabar.pemain[d.id]; if (r) { avatarLepas(r); delete mabar.pemain[d.id]; } if (mabar.host) { delete mabar.kar[d.id]; siar({ t: 'kar', m: mabar.kar }); } panelMabar(); return;
+        kolPemainKeluar(d.id); suaraPutus(d.id); if (tkr && tkr.id === d.id) tkrTutup('Tukar dibatalkan'); r = mabar.pemain[d.id]; if (r) { avatarLepas(r); delete mabar.pemain[d.id]; } if (mabar.host) { delete mabar.kar[d.id]; siar({ t: 'kar', m: mabar.kar }); } panelMabar(); return;
       case 'mulai': if (dariHost && !mabar.host) { terapkanKar(d.k); mabar.rek = muatRuang(mabar.kode) || { kode: mabar.kode, pemain: {} }; mabar.rek.seed = d.seed | 0; mabar.rek.peta = PETA[d.peta] ? d.peta : DASAR_PETA; mabar.rek.tamu = true; if (d.sv && d.sv.lv > 0) mabar.rek.pemain[kunciPemain(mabar.id)] = d.sv; tulisRuang(mabar.rek); mulaiMabar(d.seed, d.peta, d.sv); } return;
       case 'rek': if (dariHost && !mabar.host && mabar.rek && typeof d.k === 'string' && d.k.length < 40 && d.d && d.d.lv > 0 && JSON.stringify(d.d).length <= 5500) mabar.rek.pemain[d.k] = d.d; return;
       case 'kar': if (dariHost && !mabar.host && d.m) { mabar.kar = d.m; if (!mabar.jalan && mabar.kar[mabar.id]) terapkanKar(mabar.kar[mabar.id]); panelMabar(); } return;
@@ -11853,6 +11853,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         if (!r.m) { avatarBuat(r, d.s, d.k); r.x = r.tx = +d.x || 0; r.z = r.tz = +d.z || 0; if (tuan() && !kol) { mabar.pusatPaksa = r; for (var i = 0; i < JUMLAH && musuh.length < 80; i++) munculMusuh(false); mabar.pusatPaksa = null; } }
         r.tx = +d.x || 0; r.tz = +d.z || 0; r.ty = +d.y || 0; r.th = +d.h || 0; r.hp = +d.hp || 0; r.mati = d.m ? 1 : 0; r.pe = d.pe && d.pe.length >= 5 ? d.pe : 0; r.id = d.dari; r.em = Array.isArray(d.em) ? d.em : 0; r.jalan = true; return;
       case 'ajak': emoteBalas(d); return;
+      case 'rtc': suaraPesan(d); return;
       case 'tkr': tkrPesan(d); return;
       case 'aks': r = mabar.pemain[d.dari]; if (r) r.ayun = 0.35; return;
       case 'fx': if (mabar.jalan && mabar.pemain[d.dari] && status === 'MAIN') fxMain(d.l); return;
@@ -11902,6 +11903,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     mabar.tKirim += dt; if (mabar.tKirim >= 0.08) { mabar.tKirim = 0; siar({ t: 'pos', x: r1(P.x), z: r1(P.z), y: r2(P.y), h: r2(P.hadap), s: senjataAktif, k: karAktif, hp: Math.round(Math.max(0, P.hp) / P.hpMax * 100), m: P.mati ? 1 : 0, em: P.emote ? [P.emote.id, P.emote.n, P.emote.pas ? 1 : 0] : 0, pe: kol && kol.pet ? [r1(kol.pet.x), r1(kol.pet.z), r2(kol.pet.hadap), Math.round(kol.pet.hp), kol.pet.j] : 0 }); }
     if (P.ayun > (mabar.ayunLama || 0) + 0.05) siar({ t: 'aks' }); mabar.ayunLama = P.ayun;
     for (k in mabar.pemain) avatarUpdate(mabar.pemain[k], dt);
+    suaraTik(dt);
     if (mabar.host && !kol) {
       mabar.tSn += dt; if (mabar.tSn >= 0.1) { mabar.tSn = 0; mabarSnapshot(); }
       mabar.tMisi += dt; if (mabar.tMisi >= 1) { mabar.tMisi = 0; siar({ t: 'misi', teks: teksMisi() }); }
@@ -11916,7 +11918,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       sfx('naik'); angkaDamage(P.x, 3, P.z, 'Bangkit di ' + namaKota, 'kritis');
     }, 3000);
   }
-  function mabarBersih() { if (!mabar) return; if (tkr) tkrTutup(); ['tkr-panel', 'emote-panel'].forEach(function (i) { var q = $(i); if (q) q.remove(); }); if (kol) kolBersihDunia(); for (var k in mabar.pemain) avatarLepas(mabar.pemain[k]); for (k in (mabar.logika || {})) hapusLogika(k); var i = $('mabar-info'); if (i) i.remove(); i = $('mabar-emo'); if (i) i.remove(); i = $('mabar-chat'); if (i) i.remove(); }
+  function mabarBersih() { if (!mabar) return; suaraBersih(); if (tkr) tkrTutup(); ['tkr-panel', 'emote-panel'].forEach(function (i) { var q = $(i); if (q) q.remove(); }); if (kol) kolBersihDunia(); for (var k in mabar.pemain) avatarLepas(mabar.pemain[k]); for (k in (mabar.logika || {})) hapusLogika(k); var i = $('mabar-info'); if (i) i.remove(); i = $('mabar-emo'); if (i) i.remove(); i = $('mabar-chat'); if (i) i.remove(); }
   function mabarTutup(pesan) {
     var m = mabar; if (!m) return; if (modeAktif === 'mabar') simpanMabar(); pilihKar = m.karAwal; mabarBersih(); mabar = null; try { m.ws.onclose = null; m.ws.close(); } catch (e) { }
     var aktif = modeAktif === 'mabar'; modeAktif = 'baru';
@@ -11937,6 +11939,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var tglChat = buatChat(), bc = dom('button', ''); bc.id = 'mabar-btn-chat'; bc.textContent = '💬'; bc.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; bc.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); tglChat(); }); em.appendChild(bc);
     var bkl = dom('button', ''); bkl.id = 'mabar-btn-kol'; bkl.textContent = '⚔'; bkl.title = 'Kolosium'; bkl.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; bkl.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); kolPanel(); }); em.appendChild(bkl);
     var btk = dom('button', ''); btk.id = 'mabar-btn-tkr'; btk.textContent = '🤝'; btk.title = 'Tukar barang'; btk.style.cssText = bkl.style.cssText; btk.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); tkrPanel(); }); em.appendChild(btk);
+    var bmc = dom('button', ''); bmc.id = 'mabar-btn-mic'; bmc.textContent = '🔇'; bmc.title = 'On mic'; bmc.style.cssText = bkl.style.cssText; bmc.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); suaraMic(); }); em.appendChild(bmc);
     status = 'MAIN'; tampil('layar-judul', false); tampil('layar-jeda', false); tampil('layar-akhir', false); tampil('dialog', false); var pm = $('layar-mabar'); if (pm) pm.style.display = 'none'; sfx('klik'); terakhir = performance.now();
   }
   function mabarMulaiTuan() {
@@ -12230,6 +12233,73 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     tkrPanel();
   }
 
+  // ---------- on mic: suara langsung antar HP (WebRTC), hanya terdengar kalau berdekatan ----------
+  // server ruang hanya meneruskan pesan sambungan ('rtc'), suaranya tidak lewat server
+  var SUARA_DEKAT = 3, SUARA_JAUH = 12, SUARA_ES = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+  var suara = { mic: null, p: {}, minta: false };
+  function suaraTombol() { var b = $('mabar-btn-mic'); if (b) { b.textContent = suara.mic ? '🎤' : '🔇'; b.style.background = suara.mic ? '#16a34a' : 'rgba(0,0,0,.45)'; } }
+  function suaraMic() {
+    if (suara.mic) { suara.mic.getTracks().forEach(function (t) { t.stop(); }); suara.mic = null; for (var k in suara.p) suaraKirimJalur(suara.p[k], false); suaraTombol(); return; }
+    if (suara.minta) return;
+    if (!window.RTCPeerConnection || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { kolToast('On mic tidak didukung di HP ini'); return; }
+    suara.minta = true; var m = mabar;
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (st) {
+      suara.minta = false; if (mabar !== m || !m || !m.jalan) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+      suara.mic = st; suaraTombol(); kolToast('Mic menyala. Suara terdengar oleh pemain di dekatmu.');
+    }).catch(function () { suara.minta = false; kolToast('Mikrofon tidak diizinkan. Perbarui aplikasi lalu izinkan mikrofon.'); });
+  }
+  function suaraKirimJalur(c, mau) {
+    if (!c.jalur) return; var t = mau && suara.mic ? suara.mic.getAudioTracks()[0] : null;
+    if (c.lagu !== t) { c.lagu = t; c.jalur.sender.replaceTrack(t).catch(function () { }); }
+  }
+  function suaraBuat(id, n) {
+    var pc = new RTCPeerConnection({ iceServers: SUARA_ES }), c = { pc: pc, n: n, jalur: null, lagu: null, el: null, potong: [], kirim: false, jeda: 0 };
+    pc.ontrack = function (ev) { c.el = new Audio(); c.el.autoplay = true; c.el.volume = 0; c.el.srcObject = new MediaStream([ev.track]); var j = c.el.play(); if (j) j.catch(function () { }); };
+    suara.p[id] = c; return c;
+  }
+  // tunggu alamat jaringan terkumpul (maks 2,5 dtk), lalu kirim dalam potongan kecil
+  function suaraKirimSdp(id, c, jenis) {
+    var sudah = false, kirim = function () {
+      if (sudah || suara.p[id] !== c || !c.pc.localDescription) return; sudah = true;
+      var t = c.pc.localDescription.sdp, jml = Math.ceil(t.length / 2500);
+      for (var i = 0; i < jml; i++) kirimKe(+id, { t: 'rtc', s: jenis, n: c.n, i: i, jml: jml, x: t.substr(i * 2500, 2500) });
+    };
+    c.pc.onicegatheringstatechange = function () { if (c.pc.iceGatheringState === 'complete') kirim(); }; setTimeout(kirim, 2500);
+  }
+  function suaraTawar(id) {
+    var c = suaraBuat(id, Math.floor(Math.random() * 1e9)); c.kirim = true;
+    c.jalur = c.pc.addTransceiver('audio', { direction: 'sendrecv' });
+    c.pc.createOffer().then(function (o) { return c.pc.setLocalDescription(o); }).then(function () { suaraKirimSdp(id, c, 'tawar'); }).catch(function () { suaraPutus(id); });
+  }
+  function suaraPesan(d) {
+    var id = d.dari, c = suara.p[id]; if (!mabar || !mabar.jalan || !mabar.pemain[id] || !window.RTCPeerConnection) return;
+    if ((d.s !== 'tawar' && d.s !== 'jawab') || typeof d.x !== 'string' || d.x.length > 2500 || !(d.jml >= 1 && d.jml <= 8) || !(d.i >= 0 && d.i < d.jml)) return;
+    if (d.s === 'tawar') {
+      if (c && c.n !== d.n) { if (c.kirim && mabar.id < id) return; suaraPutus(id); c = null; }   // dua-duanya menawar: id kecil menang
+      if (!c) c = suaraBuat(id, d.n);
+    } else if (!c || !c.kirim || c.n !== d.n) return;
+    c.potong[d.i] = d.x; var i; for (i = 0; i < d.jml; i++) if (typeof c.potong[i] !== 'string') return;
+    var sdp = c.potong.slice(0, d.jml).join(''); c.potong = [];
+    if (d.s === 'jawab') { c.pc.setRemoteDescription({ type: 'answer', sdp: sdp }).catch(function () { suaraPutus(id); }); return; }
+    c.pc.setRemoteDescription({ type: 'offer', sdp: sdp }).then(function () {
+      c.jalur = c.pc.getTransceivers()[0]; c.jalur.direction = 'sendrecv';
+      return c.pc.createAnswer();
+    }).then(function (a) { return c.pc.setLocalDescription(a); }).then(function () { suaraKirimSdp(id, c, 'jawab'); }).catch(function () { suaraPutus(id); });
+  }
+  function suaraTik(dt) {
+    var id, r, c, d, v;
+    for (id in mabar.pemain) {
+      r = mabar.pemain[id]; c = suara.p[id];
+      if (!c) { if (suara.mic && r.m && r.jalan) suaraTawar(id); continue; }
+      d = r.m ? jarak(P.x, P.z, r.x, r.z) : 1e9;
+      v = d <= SUARA_DEKAT ? 1 : d >= SUARA_JAUH ? 0 : (SUARA_JAUH - d) / (SUARA_JAUH - SUARA_DEKAT);
+      if (c.el) { c.el.volume = v; c.el.muted = v <= 0; }
+      suaraKirimJalur(c, d < SUARA_JAUH + 2);   // yang jauh tidak dikirimi suara sama sekali
+      if (c.pc.connectionState === 'failed') { c.jeda += dt; if (c.jeda > 8) suaraPutus(id); }
+    }
+  }
+  function suaraPutus(id) { var c = suara.p[id]; if (!c) return; delete suara.p[id]; try { c.pc.close(); } catch (e) { } if (c.el) { c.el.pause(); c.el.srcObject = null; } }
+  function suaraBersih() { for (var k in suara.p) suaraPutus(k); if (suara.mic) { suara.mic.getTracks().forEach(function (t) { t.stop(); }); suara.mic = null; } }
   // ---------- KOLOSIUM: arena PvP (1v1, semua lawan semua, tim 2v2 sampai 4v4). Atribut disetarakan, hewan 5 bar darah, sisanya menonton ----------
   var KOL_CX = 0, KOL_CZ = 100000, KOL_S = 3, KOL_DMG = 70, KOL_HP = 1000, KOL_PETHP = 500, kolUndang = null, kolOrg = null, kolPilih = { f: '1v1', tim: {} };
   var KOL_FMT = [{ k: '1v1', n: 1, nama: '1 lawan 1' }, { k: '2v2', n: 2, nama: '2 lawan 2' }, { k: '3v3', n: 3, nama: '3 lawan 3' }, { k: '4v4', n: 4, nama: '4 lawan 4' }, { k: 'ffa', n: 0, nama: 'Semua lawan semua' }];
