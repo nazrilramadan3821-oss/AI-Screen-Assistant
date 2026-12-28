@@ -8976,7 +8976,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function dapatKoin(n) {
     n = Math.round(n * (1 + (buff().koin || 0)));
     P.koin += n; angkaDamage(P.x, 2.6, P.z, '+' + n + ' 🪙', 'koin'); sfx('koin');
-    if (!petunjukToko) { petunjukToko = true; $('dialog-nama').textContent = 'Koin!'; $('dialog-teks').textContent = 'Belanjakan koinmu di Pandai Besi atau Penjual Ramuan di pasar kota (tombol 🏰 untuk pulang). Skin dan perlengkapan ada di tombol 🎒.'; tampil('dialog', true); clearTimeout(bicara.t); bicara.t = setTimeout(function () { tampil('dialog', false); }, 6000); }
+    if (!petunjukToko) { petunjukToko = true; dialogKecil(true); $('dialog-nama').textContent = 'Koin!'; $('dialog-teks').textContent = 'Belanjakan koinmu di Pandai Besi atau Penjual Ramuan di pasar kota (tombol 🏰 untuk pulang). Skin dan perlengkapan ada di tombol 🎒.'; tampil('dialog', true); clearTimeout(bicara.t); bicara.t = setTimeout(function () { tampil('dialog', false); }, 6000); }
     if (waktu - tSimpan > 4) { tSimpan = waktu; simpanProgres(); }
   }
   function ambilBarang(ob) {
@@ -9689,6 +9689,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var kk_ = $('koin'); if (kk_) kk_.textContent = '🪙 ' + P.koin; var rn_ = $('rm-n'); if (rn_) rn_.textContent = jmlRamuan('rm-nyawa'); var rn2_ = $('rm-n2'), rn3_ = $('rm-n3'); if (rn2_) rn2_.textContent = jmlRamuan('rm-energi'); if (rn3_) rn3_.textContent = jmlRamuan('rm-kuat'); var bd_ = $('bidik'); if (bd_) bd_.style.opacity = senjataAktif === 'busur' ? 0.95 : 0.4;
   }
   function tampil(id, ya) { $(id).classList[ya ? 'remove' : 'add']('sembunyi'); }
+  // petunjuk (tips) dibuat kecil di atas layar supaya tidak menutupi permainan; obrolan warga tetap kotak besar di bawah
+  function dialogKecil(ya) { $('dialog').classList.toggle('kecil', ya); }
+  (function () { var st = document.createElement('style'); st.textContent = '#dialog.kecil{left:50%;right:auto;top:50px;bottom:auto;transform:translateX(-50%);width:max-content;max-width:min(290px,42vw);padding:4px 10px;font-size:11px;line-height:1.3;text-align:center;border-radius:9px;background:rgba(10,14,25,.7);pointer-events:none}#dialog.kecil b{display:inline;margin:0 4px 0 0}'; document.head.appendChild(st); })();
   var online = true; try { online = localStorage.getItem('niko-rpg-online') !== '0'; } catch (e) { }
   function kirimSkor() { if (!online || modeAktif === 'mabar') return; try { console.log('NIKO_SKOR:' + Math.max(0, Math.floor(skor))); } catch (e) { } }
 
@@ -10267,7 +10270,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       else { healCd = 20; P.hp = P.hpMax; P.en = P.enMax; partikel(P.x, 1.5, P.z, 20, 0x9dff9d); gelombang(P.x, P.z, 4, 0x9dff9d); sfx('naik'); teks = 'Semoga cahaya melindungimu. Nyawa dan energimu pulih sepenuhnya!'; }
     } else if (o.mode) teks = o.mode === 'lawan' || o.mode === 'siaga' ? 'Mundur, petualang! Ada monster!' : 'Jangan sekarang!! Ada monster!';
     else { teks = o.dialog[o.di % o.dialog.length]; o.di++; o.diamT = 5; }
-    $('dialog-nama').textContent = nama; $('dialog-teks').textContent = teks; tampil('dialog', true); clearTimeout(bicara.t); bicara.t = setTimeout(function () { tampil('dialog', false); }, 4500); perbaruiHud();
+    dialogKecil(false); $('dialog-nama').textContent = nama; $('dialog-teks').textContent = teks; tampil('dialog', true); clearTimeout(bicara.t); bicara.t = setTimeout(function () { tampil('dialog', false); }, 4500); perbaruiHud();
   }
 
   function bonusKrit() { return { busur: 15, tombak: 18, belati: 14, tongkat: 6, tinju: 8 }[senjataAktif] || 0; }
@@ -11550,7 +11553,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function tutorial() {
     try { if (localStorage.getItem('niko-rpg-tuto')) return; localStorage.setItem('niko-rpg-tuto', '1'); } catch (e) { return; }
     ['Selamat datang! Geser layar kiri untuk berjalan, tombol ⚔ Serang untuk menyerang.', 'Stamina (bar hijau) terkuras saat menyerang dan menghindar, jadi atur ritme seranganmu.', 'Bicara dengan Tetua Desa 💬 untuk memulai misi. Toko, guild, dan penyembuh ada di kota.', 'Di luar kota ada gerbang bercahaya: itu pintu Dungeon dengan 5 tingkat kesulitan. Kalahkan bosnya untuk jarahan besar!'].forEach(function (tk, i) {
-      setTimeout(function () { if (status !== 'MAIN' || mabar) return; $('dialog-nama').textContent = '💡 Tips'; $('dialog-teks').textContent = tk; tampil('dialog', true); clearTimeout(bicara.t); bicara.t = setTimeout(function () { tampil('dialog', false); }, 5000); }, 3000 + i * 6000);
+      setTimeout(function () { if (status !== 'MAIN' || mabar) return; dialogKecil(true); $('dialog-nama').textContent = '💡 Tips'; $('dialog-teks').textContent = tk; tampil('dialog', true); clearTimeout(bicara.t); bicara.t = setTimeout(function () { tampil('dialog', false); }, 5000); }, 3000 + i * 6000);
     });
   }
   function terapkanSetel() {
