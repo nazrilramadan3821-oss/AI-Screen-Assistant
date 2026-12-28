@@ -10293,7 +10293,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (e.bosDunia != null) { bosPulih[e.bosDunia] = waktu + 300; delete bosSisa[e.bosDunia]; delete bosAktif[e.bosDunia]; bosKalah = true; tungguTahap = 1.8; }
     else if (e.ssNo != null) { ssPulih[e.ssNo] = waktu + 900; delete ssSisa[e.ssNo]; delete ssAktif[e.ssNo]; bosKalah = true; tungguTahap = 1.8; for (var s2 = 0; s2 < 40; s2++) jatuhOrb(P.x + rnd(-5, 5), P.z + rnd(-5, 5), 'koin', 60); }
     else if (e.samarDunia != null) { samarPulih[e.samarDunia] = waktu + 300; delete samarSisa[e.samarDunia]; delete samarAktif[e.samarDunia]; bosKalah = true; tungguTahap = 1.8; }
-    else if (e.raid) { siar({ t: 'menang' }); hadiahRaid(); }
+    else if (e.raid) { siar({ t: 'menang' }); hadiahRaid(); var mn = raidMenang() + 1; try { localStorage.setItem(K_RAID_MENANG, mn); } catch (x) { }
+      angkaDamage(P.x, 5.8, P.z, mn % MENANG_PER_TIER === 0 && mn / MENANG_PER_TIER < TIER_RAID.length ? '⬆ Raid naik ke tier ' + TIER_RAID[mn / MENANG_PER_TIER] + '!' : 'Raid menang ' + mn + ' kali', 'kritis'); }
     else if (e.lair) { /* bos goa: tidak memajukan tahap */ }
     else if (e.t.bos) { bosKalah = true; tungguTahap = 1.8; }
     perbaruiHud();
@@ -12616,10 +12617,12 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   // ----- raid bos bareng: diatur tuan rumah -----
   var RAID_JEDA = 3600000, K_RAID_WAKTU = 'niko-rpg-raid-waktu', RAID_LAMA = 300, RAID_AWAL = 60000, K_TELUR_RAID = 'niko-rpg-telur-raid';
   function raidTitik() { var z = 40; while (dalamKota(0, z) && z < 600) z += 10; return { x: 0, z: z + 30 }; }
-  // peringkat bos raid mengikuti level tuan rumah, SS baru muncul setelah level LV_SS
+  // tangga raid: mulai tier B, tiap 10 kali menang naik ke A, S, lalu SS (dihitung di HP tuan rumah)
+  var K_RAID_MENANG = 'niko-rpg-raid-menang', TIER_RAID = ['B', 'A', 'S', 'SS'], MENANG_PER_TIER = 10;
+  function raidMenang() { try { return +localStorage.getItem(K_RAID_MENANG) || 0; } catch (x) { return 0; } }
   function raidPilih(no) {
-    var urut = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS'], lv = P.lv, batas = lv >= LV_SS ? 7 : lv >= 40 ? 6 : lv >= 30 ? 5 : lv >= 20 ? 4 : lv >= 10 ? 3 : 2, atas = -1, calon = [];
-    BOS_BARU.forEach(function (d, i) { var k = urut.indexOf(rankDari(d.nama, true)); if (d.samar || k < 0 || k > batas) return; if (k > atas) { atas = k; calon = []; } if (k === atas) calon.push(i); });
+    var tier = TIER_RAID[Math.min(TIER_RAID.length - 1, Math.floor(raidMenang() / MENANG_PER_TIER))], calon = [];
+    BOS_BARU.forEach(function (d, i) { if (!d.samar && rankDari(d.nama, true) === tier) calon.push(i); });
     return calon.length ? calon[(no - 1) % calon.length] : 0;
   }
   function raidMulai() {
