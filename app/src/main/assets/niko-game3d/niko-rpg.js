@@ -9687,6 +9687,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function hapusKawanSrg() { if (kawanSrg) { scene.remove(kawanSrg.mesh); kawanSrg = null; } }
   function perbaruiKawanSrg(dt) {
     var w = kawanSrg; if (kol) { if (w) w.mesh.visible = false; return; } if (!w || !P || P.mati) return;
+    if (P.renang) { w.mesh.visible = false; return; }   // teman darat tidak ikut berenang
+    w.mesh.visible = true;
     if (w.sk !== skinSrg()) { var lx = w.x, lz = w.z; buatKawanSrg(); w = kawanSrg; w.x = lx; w.z = lz; }
     var raja = P.rajaT > 0, tx, tz, laju, dp = jarak(w.x, w.z, P.x, P.z);
     if (w.amuk) { w.amuk.visible = raja; if (raja) w.amuk.userData.cincin.forEach(function (r, n) { r.rotation.z += dt * (1.2 + n * 0.6); }); w.mata.forEach(function (q) { q.material.color.setHex(raja ? 0xff2000 : q.userData.asal); }); }
@@ -9699,7 +9701,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     }
     var dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz) || 1, gerak = d > 0.5, st = Math.min(d, laju * dt);
     if (gerak) { w.x += dx / d * st; w.z += dz / d * st; w.hadap = Math.atan2(dx, dz); w.ph += dt * (laju > 14 ? 22 : 12); if (laju > 14) partikel(w.x, 0.3, w.z, 1, 0x66cc44); }
-    w.mesh.position.set(w.x, tinggiDi(w.x, w.z), w.z); w.mesh.rotation.y = w.hadap;
+    w.mesh.position.set(w.x, Math.max(tinggiDi(w.x, w.z), dg || kol ? -1e9 : SL - 0.3 + Math.sin(waktu * 2.4) * 0.05), w.z); w.mesh.rotation.y = w.hadap;   // hewan peliharaan boleh berenang: mengapung di permukaan laut
     w.kaki.forEach(function (k, i) { k.rotation.x = gerak ? Math.sin(w.ph + (i % 2 ? Math.PI : 0)) * 0.7 : 0; });
     if (w.tgt && !w.tgt.mati && jarak(w.x, w.z, w.tgt.x, w.tgt.z) < 1.9 * w.skala + (w.tgt.t.badan || w.tgt.t.ukuran * 0.8)) {
       var e2 = w.tgt, kuat = w.skill ? 2.2 : 0.6; w.tgt = null; sfx('kena'); partikel(e2.x, 1.2, e2.z, 8, 0x66cc44); lukai(e2, P.dmg * kuat * (raja ? 1.3 : 1) * (1 + (S.srg || 0) / 100), 4);
@@ -10340,6 +10342,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
         var gx = tinggiDi(P.x, oz0), gz = tinggiDi(ox0, P.z), ddx = Math.abs(P.x - ox0), ddz = Math.abs(P.z - oz0);
         if (ddx > 1e-5 && gx - g0 <= 1.6 * ddx) { P.z = oz0; g1 = gx; } else if (ddz > 1e-5 && gz - g0 <= 1.6 * ddz) { P.x = ox0; g1 = gz; } else { P.x = ox0; P.z = oz0; g1 = g0; }
       }
+      if (tunggang && NAGA_TG[tunggang.j].darat && !dg && !kol && g1 < SL - 0.8 && g1 < g0) {   // tunggangan darat tidak bisa masuk laut dalam
+        P.x = ox0; P.z = oz0; g1 = g0; if (waktu - (P.tolakAirT || -9) > 4) { P.tolakAirT = waktu; angkaDamage(P.x, 3, P.z, '🐾 Tunggangan darat tidak bisa berenang. Turun atau pakai hewan terbang.', 'sakit'); }
+      }
       var terbangP = tunggang && !NAGA_TG[tunggang.j].darat, renangKini = !terbangP && !dg && !kol && !P.mati && (g1 < SL - 1.0 || (P.renang && g1 < SL - 0.7));
       if (renangKini && !P.renang) { P.renang = true; P.selam = false; P.napas = 100; P.y = Math.max(P.y, 0); percikAir(P.x, P.z, 14, 3); suaraM('cipak', 1); }
       else if (!renangKini && P.renang) { P.renang = false; P.selam = false; percikAir(P.x, P.z, 6, 2); }
@@ -10472,7 +10477,10 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       // pisah antar musuh & pemain
       for (var j = 0; j < musuh.length; j++) { var q = musuh[j]; if (q === e || q.mati || t.samar || t.ss != null || q.t.ss != null) continue; var qd = jarak(e.x, e.z, q.x, q.z), mn = (t.ukuran + q.t.ukuran) * 0.7; if (qd < mn && qd > 0.01) { e.x += (e.x - q.x) / qd * (mn - qd) * 0.5; e.z += (e.z - q.z) / qd * (mn - qd) * 0.5; } }
       var pd = jarak(e.x, e.z, TG.x, TG.z), pm = t.badan || 0.9 + t.ukuran * 0.5; if (t.samar || t.ss != null) { if (TG === P && pd < pm && pd > 0.01) { P.x += (P.x - e.x) / pd * (pm - pd); P.z += (P.z - e.z) / pd * (pm - pd); } } else if (pd < pm && pd > 0.01 && !TG.mati) { e.x += (e.x - TG.x) / pd * (pm - pd) * 0.6; e.z += (e.z - TG.z) / pd * (pm - pd) * 0.6; }
-      if (!dg && !kol && !bisaTerbang(t) && !(t.model != null && BOS_BARU[t.model].danau) && sdPulau(e.x, e.z) < -6) { e.x = e._sx; e.z = e._sz; }   // monster darat tidak masuk laut
+      if (!dg && !kol && !bisaTerbang(t) && !(t.model != null && BOS_BARU[t.model].danau) && sdPulau(e.x, e.z) < -2) {   // monster darat tidak masuk laut
+        if (sdPulau(e._sx, e._sz) >= -2) { e.x = e._sx; e.z = e._sz; }
+        else { var bs_ = -1e9, bx_ = 0, bz_ = 0, ba_, sv_; for (ba_ = 0; ba_ < 6.28; ba_ += 0.785) { sv_ = sdPulau(e.x + Math.cos(ba_) * 30, e.z + Math.sin(ba_) * 30); if (sv_ > bs_) { bs_ = sv_; bx_ = Math.cos(ba_); bz_ = Math.sin(ba_); } } e.x += bx_ * 10 * dt; e.z += bz_ * 10 * dt; }   // terlanjur di laut (misal baru dipanggil): kembali ke pantai
+      }
       // animasi
       e.lompatT += dt * (langkahE ? 9 : 3);
       e.m.akar.position.y = 0; if (t.ss != null) e.m.akar.visible = jarak(e.x, e.z, P.x, P.z) < 130;   // naga SS yang jauh tidak digambar
