@@ -7557,7 +7557,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (k == null) { if (!e.kantongSS || !e.kantongSS.length) { e.kantongSS = JURUS_SS.map(function (q, i) { return i; }).sort(function () { return Math.random() - 0.5; }); } k = e.kantongSS.pop(); }
     var j = JURUS_SS[k], dx = TG.x - e.x, dz = TG.z - e.z, jd = Math.hypot(dx, dz) || 1;
     // kerusakan dihitung dari darah pemain, pertahanan sudah diperhitungkan: sekali kena kira-kira 12%
-    var c = { e: e, x: TG.x, z: TG.z, ux: dx / jd, uz: dz / jd, dmg: P.hpMax * 0.12 * SS_SAKIT * (kunciSS(e.t) ? 3 : 1) * (100 + defTotal()) / 100, w: d.w, efek: d.efek, d: d };
+    var c = { e: e, x: TG.x, z: TG.z, ux: dx / jd, uz: dz / jd, dmg: P.hpMax * 0.12 * SS_SAKIT * KALI_RANK.SS * (kunciSS(e.t) ? 3 : 1) * (100 + defTotal()) / 100, w: d.w, efek: d.efek, d: d };
     var nama = j.n + ' ' + d.unsur + '!';
     angkaDamage(TG.x, 6, TG.z, nama, 'kritis'); if (tuan()) siar({ t: 'info', x: r1(TG.x), y: 6, z: r1(TG.z), teks: nama });
     sfx('skill'); bunyiMonster(e, 'serang'); poseSS(e, j.p, j.lama || 2.4); j.f(c);
@@ -10529,7 +10529,6 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     P.xp += n;
     while (P.xp >= P.xpNext) { P.xp -= P.xpNext; P.lv++; P.xpNext = Math.round(P.xpNext * 1.45); P.hpD += 20; P.dmgD += 4; hitungStat(); P.hp = Math.min(P.hpMax, P.hp + P.hpMax * 0.3); sfx('naik'); angkaDamage(P.x, 3.2, P.z, 'NAIK LEVEL ' + P.lv + '!  +3 Poin Status', 'kritis'); gelombang(P.x, P.z, 5, 0x9dff9d); partikel(P.x, 1.5, P.z, 20, 0x9dff9d); kirimSkor(); simpanProgres(); }
   }
-  var SAKIT_MONSTER = 20;   // pengali demek serangan monster
   function terluka(dmg) {
     if (P.kebal > 0 || status !== 'MAIN') return; P.tempurT = 4;
     if (P.tahan && senjataAktif === 'palu' && P.tm > 0) {
@@ -10539,7 +10538,6 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (P.tm <= 0) { P.tm = 0; P.tahan = false; P.tmPatah = 2.2; angkaDamage(P.x, 3.8, P.z, '💥 Tameng pecah!', 'sakit'); sfx('kena'); }
       if (dmg < 1) return;
     }
-    dmg *= SAKIT_MONSTER;
     if ((P.m.tameng && P.m.tameng.visible) || P.m.skPerisai) dmg *= 0.75; dmg *= (PERAN[senjataAktif] ? PERAN[senjataAktif].red : 1); if (P.defBuff > 0) dmg *= 0.6; dmg *= 100 / (100 + defTotal()); P.hp -= dmg; P.kebal = 0.6; sfx('sakit');
     if (musuh.some(function (q) { return q.t.nama === 'Hydra' && !q.mati && jarak(P.x, P.z, q.x, q.z) < 22; })) { if (!(P.racun > 0)) angkaDamage(P.x, 3.8, P.z, '☠ Keracunan! Lambat & HP berkurang', 'sakit'); P.racun = 8; P.racunT = 1; } getar(60); kilat(P.m, 0xff4444);
     angkaDamage(P.x, 3.2, P.z, '-' + Math.round(dmg), 'sakit'); $('darah').style.opacity = 0.55; setTimeout(function () { $('darah').style.opacity = 0; }, 160);
@@ -11080,6 +11078,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function faktorRank(t) { var i = URUT_R.indexOf(t.rank); return 0.8 + 0.08 * Math.max(0, Math.min(7, i)); }
   function hpSetara(t) { var kr = Math.min(100, (S && S.krit) || 0) / 100; return (P.dmg || P.dmgD || 16) * (1 + kr * (critKali() - 1)) * SETARA_PUKULAN * faktorRank(t) * (t.elit ? 2 : 1); }
   var NAGA_SAKIT = { S: 0.3, SS: 0.38, SPESIAL: 0.38 };
+  var KALI_RANK = { SPESIAL: 20, SS: 20, S: 10, A: 5 };   // pengali demek menurut peringkat monster
   var SS_SAKIT = 1.5;   // semua monster rank SS memukul lebih sakit
   // monster SS hanya bisa dilukai pemain Lv 50 ke atas; di bawah itu pukulannya 3x lebih sakit.
   // Dikecualikan: bos raid, dan mabar berparty (minimal 2 pemain)
@@ -11090,7 +11089,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (e.keadaan === 'patroli' || e.keadaan === 'pulang') e.keadaan = 'kejar';
     if (Date.now() - waktuKunciSS < 1200) return; waktuKunciSS = Date.now(); angkaDamage(P.x, 4.2, P.z, '🔒 Kebal! Monster SS butuh Lv ' + LV_SS, 'sakit');
   }
-  function seranganM(e) {
+  function seranganM(e) { return seranganDasar(e) * (KALI_RANK[e.t.rank] || 1); }
+  function seranganDasar(e) {
     var dasar = e.t.serangan * mulDmg(), kaliSS = (e.t.rank === 'SS' ? SS_SAKIT : 1) * (kunciSS(e.t) ? 3 : 1);
     // naga raksasa: sekali kena minimal sekian bagian darah penuh, zirah hanya meredam setengahnya
     var naga = e.t.bos && e.t.bentuk === 'naga' && NAGA_SAKIT[e.t.rank];
@@ -12746,7 +12746,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       case 'duri': if (tamu() && dariHost) gambarDuri(+d.x || 0, +d.z || 0, Math.min(6, +d.r || 3)); return;
       case 'pel': if (tamu() && dariHost) { var mm = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), new THREE.MeshBasicMaterial({ color: +d.w || 0xffffff })); mm.position.set(+d.x, +d.h, +d.z); scene.add(mm); peluru.push({ mesh: mm, vx: +d.vx, vz: +d.vz, umur: 3, dmg: 0, h: +d.h, visual: true }); } return;
       case 'misi': if (tamu() && dariHost) mabar.misiTeks = String(d.teks).slice(0, 90); return;
-      case 'luka': if (dariHost && status === 'MAIN' && !P.mati) terluka(Math.min(300, +d.d || 0)); return;
+      case 'luka': if (dariHost && status === 'MAIN' && !P.mati) terluka(Math.min(1e7, +d.d || 0)); return;
       case 'lbt': if (dariHost) P.lambat = 3; return;
       case 'raid': if (tamu() && dariHost && mabar.jalan) raidTerima(d); return;
       case 'menang': if (tamu() && dariHost) hadiahRaid(); return;
