@@ -10349,7 +10349,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (renangKini && !P.renang) { P.renang = true; P.selam = false; P.napas = 100; P.y = Math.max(P.y, 0); percikAir(P.x, P.z, 14, 3); suaraM('cipak', 1); }
       else if (!renangKini && P.renang) { P.renang = false; P.selam = false; percikAir(P.x, P.z, 6, 2); }
       if (tunggang && !NAGA_TG[tunggang.j].darat) {   // terbang: melewati tebing, air, dan tembok
-        P.gy = Math.max(g1, g0 + (g1 - g0) * Math.min(1, dt * 6)); P.vy = 0; P.tanah = false; P.y += (TINGGI_TERBANG - P.y) * Math.min(1, dt * 4);
+        P.gy = Math.max(g1, g0 + (g1 - g0) * Math.min(1, dt * 6)); P.vy = 0; P.tanah = false;
+        if (P.tinggiT === undefined) P.tinggiT = TINGGI_TERBANG; if (P.naikK) P.tinggiT = Math.max(3, Math.min(70, P.tinggiT + P.naikK * 14 * dt));   // tombol ⬆ ⬇ mengatur ketinggian terbang
+        P.y += (Math.max(g1, SL) + P.tinggiT - P.gy - P.y) * Math.min(1, dt * 4);
       } else if (renangKini) {   // berenang di permukaan atau menyelam
         renangTik(dt, g1, mv);
       } else {
@@ -10386,6 +10388,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     // musuh
     if (laut) { laut.visible = !dg && !kol && tanahMesh.visible; laut.position.set(P.x, SL + Math.sin(waktu * 0.9) * 0.07, P.z); gerakOmbak(); }
     antarmukaAir(dt);
+    { var tb_ = !!tunggang && !NAGA_TG[tunggang.j].darat; if (!tb_) { P.tinggiT = undefined; P.naikK = 0; } ['btn-atas', 'btn-bawah'].forEach(function (id) { var el = $(id); if (el) el.style.display = tb_ ? '' : 'none'; }); }
     var hn = hening(); sinemaTik(dt, hn);
     for (var i = musuh.length - 1; i >= 0; i--) {
       var e = musuh[i], t = e.t; e._sx = e.x; e._sz = e.z;
@@ -11213,6 +11216,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var n = document.createElement('div'); n.className = 'tbl'; n.id = 'btn-naik'; n.style.cssText = 'right:14px;top:60px;width:52px;height:52px;background:rgba(168,85,247,.5);display:none'; kotak.appendChild(n);
     var k = document.createElement('div'); k.className = 'ikon'; k.id = 'btn-telur'; k.textContent = '🥚'; k.style.display = 'none'; k.style.pointerEvents = 'auto'; $('atas-kanan').appendChild(k);
     pasangTombol('btn-naik', function () { if (tunggang) turunNaga(''); else naikNaga(); });
+    [['btn-atas', '⬆', 330, 1], ['btn-bawah', '⬇', 266, -1]].forEach(function (a) { var b = document.createElement('div'); b.className = 'tbl'; b.id = a[0]; b.style.cssText = 'right:22px;bottom:' + a[2] + 'px;width:56px;height:56px;background:rgba(168,85,247,.55);display:none'; b.innerHTML = a[1] + '<small>' + (a[3] > 0 ? 'Naik' : 'Turun') + '</small>'; kotak.appendChild(b); pasangTombol(a[0], function () { P.naikK = a[3]; }, function () { P.naikK = 0; }); });
     var pg = document.createElement('div'); pg.className = 'tbl'; pg.id = 'btn-piara'; pg.style.cssText = 'right:74px;top:60px;width:52px;height:52px;background:rgba(34,197,94,.5);display:none'; kotak.appendChild(pg);
     pasangTombol('btn-piara', gantiIkut);
     pasangTombol('btn-telur', bukaKandang);
