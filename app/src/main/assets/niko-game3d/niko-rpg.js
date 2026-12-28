@@ -13941,22 +13941,23 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     $('layar-jeda').style.cssText += ';overflow-y:auto;justify-content:safe center;touch-action:pan-y';
   })();
 
-  // ---------- cek in 7 hari: satu kali per hari per HP (tidak hangus kalau bolong), hari ke-7 senjata emas sesuai kelas ----------
+  // ---------- cek in 7 hari: sekali seumur HP (tidak berulang), satu hadiah per hari, tidak hangus kalau bolong ----------
   var CEKIN_KOIN = [1000, 1000, 1000, 1200, 1200, 1500], CEKIN_GANTI = 3000, KUNCI_CEKIN = 'niko-rpg-cekin';
   function cekinHariIni() { var d = new Date(), b = d.getMonth() + 1, t = d.getDate(); return d.getFullYear() + '-' + (b < 10 ? '0' : '') + b + '-' + (t < 10 ? '0' : '') + t; }
-  function cekinData() { try { var v = JSON.parse(localStorage.getItem(KUNCI_CEKIN) || '{}'); return { n: Math.max(0, v.n | 0) % 7, tgl: String(v.tgl || '') }; } catch (e) { return { n: 0, tgl: '' }; } }
-  function cekinSiap() { return cekinHariIni() > cekinData().tgl; }   // tanggal HP dimundurkan tidak membuka hadiah lagi
+  function cekinData() { try { var v = JSON.parse(localStorage.getItem(KUNCI_CEKIN) || '{}'); return { n: Math.min(7, Math.max(0, v.n | 0)), tgl: String(v.tgl || '') }; } catch (e) { return { n: 0, tgl: '' }; } }
+  function cekinSiap() { var v = cekinData(); return v.n < 7 && cekinHariIni() > v.tgl; }   // tanggal HP dimundurkan tidak membuka hadiah lagi
   function senjataEmas() {
     var l = DAFTAR.filter(function (b) { return b.jenis === 'senjata' && b.langka === 'legenda' && b.untuk === senjataDasar && !(b.dev && !b.bos) && !punya(b.id); });
     return l.length ? l[Math.floor(Math.random() * l.length)] : null;
   }
   function klaimCekin() {
     if (!P || modeAktif === 'harian') return 'Cek in tidak bisa di tantangan harian.';
+    if (cekinData().n >= 7) return 'Semua hadiah cek in sudah diambil.';
     if (!cekinSiap()) return 'Sudah cek in hari ini. Kembali besok.';
     var s = cekinData(), pesan, it = s.n === 6 ? senjataEmas() : null;
     if (it) { if (tasPenuh(it.id) || !tambahTas(it.id, 1)) return 'Tas penuh. Kosongkan 1 tempat lalu ambil lagi.'; pesan = '🎁 Dapat ' + it.nama + ' (' + LANGKA[it.langka].nama + ')! Pakai lewat tas 🎒.'; }
     else { var k = s.n === 6 ? CEKIN_GANTI : CEKIN_KOIN[s.n]; P.koin += k; pesan = '🎁 Dapat ' + k + ' koin!' + (s.n === 6 ? ' (semua senjata emas kelasmu sudah punya)' : ''); }
-    try { localStorage.setItem(KUNCI_CEKIN, JSON.stringify({ n: (s.n + 1) % 7, tgl: cekinHariIni() })); } catch (e) { }
+    try { localStorage.setItem(KUNCI_CEKIN, JSON.stringify({ n: s.n + 1, tgl: cekinHariIni() })); } catch (e) { }
     sfx('naik'); simpanSemua(); perbaruiHud(); return pesan;
   }
   function bukaCekin() {
@@ -13964,7 +13965,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     status = 'MENU'; masuk.x = masuk.y = 0; masuk.serang = false;
     var l = dom('div', 'layar'); l.id = 'layar-cekin'; l.style.cssText = 'z-index:61;background:rgba(10,12,28,.96);justify-content:safe center;overflow-y:auto;touch-action:pan-y;pointer-events:auto;gap:10px;padding:8px';
     function gambar(pesan) {
-      var s = cekinData(), siap = cekinSiap(), i, hari = siap ? s.n : (s.n + 6) % 7;   // hari yang sedang/baru diambil
+      var s = cekinData(), siap = cekinSiap(), i, hari = siap ? s.n : s.n - 1;   // hari yang sedang/baru diambil
       l.innerHTML = '<h1 style="margin:0;font-size:22px">📅 Cek In 7 Hari</h1>';
       var baris = document.createElement('div'); baris.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:100%';
       for (i = 0; i < 7; i++) {
@@ -13974,7 +13975,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         baris.appendChild(k);
       }
       l.appendChild(baris);
-      var t = document.createElement('p'); t.id = 'cekin-pesan'; t.style.cssText = 'margin:0;text-align:center;font-weight:800;color:#fde68a;font-size:13px'; t.textContent = pesan || (siap ? 'Hadiah hari ini siap diambil.' : 'Sudah diambil. Kembali besok.'); l.appendChild(t);
+      var t = document.createElement('p'); t.id = 'cekin-pesan'; t.style.cssText = 'margin:0;text-align:center;font-weight:800;color:#fde68a;font-size:13px'; t.textContent = pesan || (siap ? 'Hadiah hari ini siap diambil.' : s.n >= 7 ? 'Semua hadiah 7 hari sudah diambil.' : 'Sudah diambil. Kembali besok.'); l.appendChild(t);
       var d = document.createElement('div'); d.style.cssText = 'display:flex;gap:10px'; l.appendChild(d);
       function tombol(id, teks, warna, aksi) { var b = document.createElement('button'); b.id = id; b.textContent = teks; b.style.cssText = 'padding:11px 26px;border:2px solid #fff;border-radius:12px;color:#fff;font-weight:800;font-size:15px;touch-action:manipulation;background:' + warna; b.onclick = aksi; d.appendChild(b); }
       if (siap) tombol('btn-cekin-ambil', 'AMBIL', '#047857', function () { gambar(klaimCekin()); });
