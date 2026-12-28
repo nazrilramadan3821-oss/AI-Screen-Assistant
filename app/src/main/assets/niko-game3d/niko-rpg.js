@@ -11099,9 +11099,35 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function simpanProgres() {
     if (modeAktif === 'harian' || !P || sedangPulih) return;
     if (modeAktif === 'mabar') {   // di mabar hanya hewan (level, status, telur) yang disimpan ke petualangan
-      var lama = muatProgres(); if (lama && P.naga.t.length) { lama.naga = P.naga; try { localStorage.setItem(kunciSimpan(), JSON.stringify(lama)); } catch (e) { } } return;
+      var lama = muatProgres(); if (lama && P.naga.t.length) { lama.naga = P.naga; try { var tl = JSON.stringify(lama); localStorage.setItem(kunciSimpan(), tl); if (lama.slot) localStorage.setItem(kunciSlot(lama.slot), tl); } catch (e) { } } return;
     }
-    try { localStorage.setItem(kunciSimpan(), JSON.stringify({ buku: P.buku, bahan: P.bahan, pecahan: P.pecahan, lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpMax: P.hpD, dmg: P.dmgD, hpD: P.hpD, dmgD: P.dmgD, peta: petaAktif, senjata: senjataDasar, kar: karAktif, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, misi: P.misi, dgJeda: P.dgJeda, dgKali: P.dgKali, misiSelesai: P.misiSelesai, papan: P.papan, gelar: P.gelar, kunj: P.kunj, kuburan: P.kuburan, hari: hariKe, rmBeli: P.rmBeli, alok: P.alok, naga: P.naga, tempa: P.tempa, inti: P.inti })); } catch (e) { }
+    if (!P.slot) return;
+    try { var ts = JSON.stringify({ slot: P.slot, buku: P.buku, bahan: P.bahan, pecahan: P.pecahan, lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpMax: P.hpD, dmg: P.dmgD, hpD: P.hpD, dmgD: P.dmgD, peta: petaAktif, senjata: senjataDasar, kar: karAktif, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, misi: P.misi, dgJeda: P.dgJeda, dgKali: P.dgKali, misiSelesai: P.misiSelesai, papan: P.papan, gelar: P.gelar, kunj: P.kunj, kuburan: P.kuburan, hari: hariKe, rmBeli: P.rmBeli, alok: P.alok, naga: P.naga, tempa: P.tempa, inti: P.inti }); localStorage.setItem(kunciSimpan(), ts); localStorage.setItem(kunciSlot(P.slot), ts); } catch (e) { }
+  }
+  // ---------- simpanan per permainan: tiap "Main baru" punya tempat sendiri, bisa dilanjutkan dari History ----------
+  var MAKS_SLOT = 15;
+  function kunciSlot(id) { return 'niko-rpg-sl-' + id; }
+  function kunciRiwayat() { return 'niko-rpg-riwayat-' + String(C.judul).slice(0, 30); }
+  function bacaRiwayat() { try { var v = JSON.parse(localStorage.getItem(kunciRiwayat()) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function adaSlot(id) { try { return !!(id && localStorage.getItem(kunciSlot(id))); } catch (e) { return false; } }
+  // yang punya simpanan dipertahankan sampai MAKS_SLOT, catatan lain (mabar, harian) tidak boleh menggusurnya
+  function tulisRiwayat(l) {
+    var ns = 0, nl = 0, hasil = [];
+    l.forEach(function (x) { if (x.slot) { if (ns++ < MAKS_SLOT) hasil.push(x); else try { localStorage.removeItem(kunciSlot(x.slot)); } catch (e) { } } else if (nl++ < 30) hasil.push(x); });
+    try { localStorage.setItem(kunciRiwayat(), JSON.stringify(hasil)); } catch (e) { }
+  }
+  // simpanan lama (sebelum ada slot) diberi slot dulu supaya tidak tertimpa "Main baru"
+  function amankanSimpanan() {
+    var sv = muatProgres(); if (!sv || sv.slot) return;
+    sv.slot = Date.now() - 1;
+    try { var t = JSON.stringify(sv); localStorage.setItem(kunciSlot(sv.slot), t); localStorage.setItem(kunciSimpan(), t); } catch (e) { return; }
+    var l = bacaRiwayat(), x = l.filter(function (q) { return !q.slot && (q.jenis === 'baru' || q.jenis === 'lanjut') && q.kar === sv.kar; })[0];
+    if (x) x.slot = sv.slot; else l.unshift({ id: sv.slot, jenis: 'lanjut', net: 'offline', kar: sv.kar, lv: sv.lv, skor: 0, kill: 0, slot: sv.slot, peta: sv.peta });
+    tulisRiwayat(l);
+  }
+  function lanjutkanSlot(id) {
+    try { var t = localStorage.getItem(kunciSlot(id)); if (!t) return false; amankanSimpanan(); localStorage.setItem(kunciSimpan(), t); } catch (e) { return false; }
+    mulai('lanjut'); return true;
   }
   function infoHarian() {
     var d = new Date(), tgl = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), h = 0, i, str = tgl + C.judul;
@@ -11122,6 +11148,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
   function mulai(mode) {
     modeAktif = (typeof mode === 'string') ? mode : 'baru'; multMusuh = 1; multBos = 1;
+    amankanSimpanan();
     var sv = modeAktif === 'lanjut' ? muatProgres() : null; if (modeAktif === 'lanjut' && !sv) modeAktif = 'baru';
     if (modeAktif === 'harian') { var h = infoHarian(); tanggal = h.tgl; rng = benih(h.seed); petaAktif = petaKunci || h.peta; senjataAktif = h.senjata; multMusuh = 1.2; multBos = 1.3; }
     else { rng = Math.random; petaAktif = petaKunci || (sv && PETA_PILIH[sv.peta] ? sv.peta : pilihPeta); senjataAktif = sv && SENJATA[sv.senjata] ? sv.senjata : pilihSenjata; }
@@ -11129,6 +11156,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     kunciSenjataKarakter();
     dunSeed = modeAktif === 'harian' ? infoHarian().seed : ((Math.random() * 1e9) | 0);
     reset(); bangunDunia();
+    if (modeAktif !== 'harian') P.slot = (sv && sv.slot) || Date.now();
     if (sv) pasangProgres(sv);
     status = 'MAIN'; tampil('layar-judul', false); tampil('layar-jeda', false); tampil('layar-akhir', false); tampil('dialog', false); sfx('klik'); hitungStat(); P.en = P.enMax; terakhir = performance.now(); if (modeAktif === 'baru') tutorial(); terapkanTata(); kolDompet(); if (modeAktif === 'baru' || modeAktif === 'lanjut') ambilTelurRaid();
   }
@@ -13477,7 +13505,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function kunciProgres() { var l = [], i, k; for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); if (k.indexOf('niko-rpg-') === 0 && !BUKAN_PROGRES.test(k)) l.push(k); } return l; }
   function buatKodeSimpanan() {
     try {
-      var d = {}; kunciProgres().forEach(function (k) { d[k] = localStorage.getItem(k); });
+      var d = {}, slot = [], n = 0;
+      kunciProgres().forEach(function (k) { if (k.indexOf('niko-rpg-sl-') === 0) slot.push(k); else { d[k] = localStorage.getItem(k); n += d[k].length; } });
+      slot.sort().reverse().forEach(function (k) { var v = localStorage.getItem(k); if (n + v.length < 40000) { d[k] = v; n += v.length; } });   // yang terbaru dulu, supaya kode tidak terpotong di chat
       var b = btoa(unescape(encodeURIComponent(JSON.stringify(d))));
       return KODE_AWAL + sidik(b) + '.' + b;
     } catch (e) { return ''; }
@@ -13496,7 +13526,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (sv.length === 1 && !h[kunciSimpan()]) { h[kunciSimpan()] = h[sv[0]]; delete h[sv[0]]; }   // judul game beda: tetap terbaca
     var lama = {}; kunciProgres().forEach(function (k) { lama[k] = localStorage.getItem(k); });
     try {
-      Object.keys(lama).forEach(function (k) { localStorage.removeItem(k); });
+      Object.keys(lama).forEach(function (k) { if (k.indexOf('niko-rpg-sl-') !== 0) localStorage.removeItem(k); });
       Object.keys(h).forEach(function (k) { localStorage.setItem(k, h[k]); });
     } catch (e) { Object.keys(lama).forEach(function (k) { try { localStorage.setItem(k, lama[k]); } catch (x) { } }); return false; }
     sedangPulih = true; return true;
@@ -13615,15 +13645,18 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     // ---------- menu EPICREST: gambar dipakai utuh, tombol dan tulisan diletakkan di atasnya ----------
     if (window.UI_EPICREST) menuEpicrest();
     function menuEpicrest() {
-      var kunciR = 'niko-rpg-riwayat-' + String(C.judul).slice(0, 30), catatan = null;
-      function bacaR() { try { var v = JSON.parse(localStorage.getItem(kunciR) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+      var catatan = null;
+      var bacaR = bacaRiwayat;
+      amankanSimpanan();
       function simpanR() {   // catat permainan yang sedang berjalan (online/offline)
         if (status !== 'MAIN' || !P) return;
         var baru = !catatan || catatan.jenis !== modeAktif;
         if (baru) catatan = { id: Date.now(), jenis: modeAktif };
         catatan.net = online || modeAktif === 'mabar' ? 'online' : 'offline'; catatan.kar = karAktif; catatan.lv = P.lv; catatan.skor = Math.max(0, Math.floor(skor)); catatan.kill = kill;
-        var l = bacaR().filter(function (x) { return x.id !== catatan.id; }); l.unshift(catatan);
-        try { if (!sedangPulih) localStorage.setItem(kunciR, JSON.stringify(l.slice(0, 50))); } catch (e) { }
+        catatan.peta = petaAktif;
+        if ((modeAktif === 'baru' || modeAktif === 'lanjut') && P.slot) { catatan.slot = P.slot; if (!adaSlot(P.slot)) simpanProgres(); }
+        var l = bacaR().filter(function (x) { return x.id !== catatan.id && !(catatan.slot && x.slot === catatan.slot); }); l.unshift(catatan);
+        if (!sedangPulih) tulisRiwayat(l);
       }
       setInterval(simpanR, 3000); document.addEventListener('visibilitychange', simpanR);
       ['btn-mulai', 'btn-ulang'].forEach(function (id) { var b = $(id); if (b) b.addEventListener('click', function () { catatan = null; }); });
@@ -13665,7 +13698,13 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         lembar('📜 History Game', function (w, l) {
           var s = muatProgres(); if (s) { var b = dom('button'); b.textContent = '⏩ Lanjutkan permainan (Lv ' + s.lv + ')'; b.addEventListener('click', function () { l.remove(); catatan = null; mulai('lanjut'); }); l.insertBefore(b, w); }
           var d = bacaR(); if (!d.length) baris(w, 'Belum ada riwayat permainan.');
-          d.forEach(function (x) { baris(w, teksR(x)).style.whiteSpace = 'pre-line'; });
+          d.forEach(function (x) {
+            var bs = baris(w, teksR(x) + (x.peta && PETA[x.peta] ? ' • ' + PETA[x.peta].nama : '')); bs.style.whiteSpace = 'pre-line';
+            if (x.jenis !== 'baru' && x.jenis !== 'lanjut') return;
+            bs.style.display = 'flex'; bs.style.alignItems = 'center'; bs.style.justifyContent = 'space-between'; bs.style.gap = '8px';
+            if (adaSlot(x.slot)) { var bl = dom('button'); bl.textContent = '▶ LANJUT'; bl.className = 'ep-lanjut'; bl.style.cssText = 'flex:none;background:#047857'; bl.addEventListener('click', function () { sfx('klik'); l.remove(); catatan = null; lanjutkanSlot(x.slot); }); bs.appendChild(bl); }
+            else { var ts = dom('span'); ts.textContent = 'tidak tersimpan'; ts.style.cssText = 'flex:none;opacity:.55;font-size:12px'; bs.appendChild(ts); }
+          });
         });
       }
       function hadiah() {
