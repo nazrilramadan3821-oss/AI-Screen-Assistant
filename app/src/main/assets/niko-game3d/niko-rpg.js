@@ -7472,6 +7472,208 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     sfx('skill'); bunyiMonster(e, 'serang'); poseSS(e, j.p, j.lama || 2.4); j.f(c);
     return j;
   }
+  // ---------- OTAK MONSTER BESAR: rutinitas, indra, watak, kebutuhan (bos, naga, raksasa) ----------
+  // Hanya untuk monster besar (bos / naga SS / ukuran >= 2.4). Keadaan lama (patroli, kejar, bidik, terjang, pulang) tetap dipakai
+  // untuk pertarungan dan sinkron mabar; kegiatan hidup sehari-hari ada di sub-mode e.ob.mode selama keadaan 'patroli'.
+  var OB_PROFIL = {
+    naga:     { lihat: 46, fov: 2.7, dengar: 58, hidu: 9,  tidur: 'malam', makan: true,  minum: true,  kabur: 0,    amuk: 0.2,  wil: 36, bantuan: false, nama: 'penjaga wilayah' },
+    golem:    { lihat: 22, fov: 2.1, dengar: 44, hidu: 5,  tidur: null,    makan: false, minum: false, kabur: 0,    amuk: 0.25, wil: 26, bantuan: false, nama: 'penjaga batu' },
+    serigala: { lihat: 36, fov: 2.5, dengar: 62, hidu: 24, tidur: 'siang', makan: true,  minum: true,  kabur: 0.2,  amuk: 0.15, wil: 40, bantuan: true,  nama: 'pemburu' },
+    manusia:  { lihat: 34, fov: 2.3, dengar: 40, hidu: 6,  tidur: null,    makan: false, minum: false, kabur: 0.18, amuk: 0.2,  wil: 30, bantuan: true,  nama: 'penguasa' },
+    ular:     { lihat: 24, fov: 2.7, dengar: 32, hidu: 20, tidur: 'malam', makan: true,  minum: true,  kabur: 0,    amuk: 0.2,  wil: 22, bantuan: false, nama: 'penyergap' },
+    hantu:    { lihat: 32, fov: 3.8, dengar: 38, hidu: 0,  tidur: 'siang', makan: false, minum: false, kabur: 0,    amuk: 0.2,  wil: 32, bantuan: false, nama: 'arwah penjaga' },
+    laba:     { lihat: 24, fov: 3.4, dengar: 36, hidu: 14, tidur: 'siang', makan: true,  minum: false, kabur: 0,    amuk: 0.2,  wil: 24, bantuan: false, nama: 'penjaring' },
+    kelelawar:{ lihat: 30, fov: 3.0, dengar: 60, hidu: 10, tidur: 'siang', makan: true,  minum: false, kabur: 0.2,  amuk: 0.2,  wil: 34, bantuan: true,  nama: 'penghuni gua' }
+  };
+  var OB_DARAT = { tidur: 1, makan: 1, minum: 1, istirahat: 1, bangun: 1, diam: 1, pulih: 1 };
+  var obBunyi = [], OBN = { x: 0, z: 0, cd: 0, ok: false };
+  function besarKah(t) { return !!t.bos || t.ss != null || (t.ukuran || 1) >= 2.4; }
+  function layakOtak(e) { if (e.lyk === undefined) e.lyk = besarKah(e.t) && !e.t.samar && !e.dg && !e.pvp && !e.hantu; return e.lyk; }
+  function buatBunyi(x, z, r) { obBunyi.push({ x: x, z: z, r: r, t: waktu, s: {} }); if (obBunyi.length > 16) obBunyi.shift(); }
+  function obDunia(dt) {   // suara yang dibuat pemain: langkah, lari, tunggangan (serangan dicatat di lukai)
+    var kp = Math.hypot(P.vx || 0, P.vz || 0), r = 0, i;
+    if (!OBN.ok) { OBN.ok = true; OBN.cd = 0; }
+    OBN.cd -= dt;
+    if (OBN.cd <= 0 && !P.mati && !kol) { r = kp > 5 ? 18 : kp > 0.5 ? 9 : 0; if (tunggang && kp > 0.5) r = Math.max(r, 30); if (r) { buatBunyi(P.x, P.z, r); OBN.cd = 0.5; } }
+    for (i = obBunyi.length - 1; i >= 0; i--) if (waktu - obBunyi[i].t > 1.4) obBunyi.splice(i, 1);
+  }
+  // garis pandang / jalan bebas: bangunan (PENGHALANG) dan batang Pohon Dunia menghalangi
+  function garisBebas(x0, z0, x1, z1) {
+    var dx = x1 - x0, dz = z1 - z0, i, q, a, b, tmp, tmin, tmax;
+    for (i = 0; i < PENGHALANG.length; i++) {
+      q = PENGHALANG[i]; tmin = 0; tmax = 1;
+      if (Math.abs(dx) < 1e-6) { if (x0 < q.x0 || x0 > q.x1) continue; } else { a = (q.x0 - x0) / dx; b = (q.x1 - x0) / dx; if (a > b) { tmp = a; a = b; b = tmp; } if (a > tmin) tmin = a; if (b < tmax) tmax = b; if (tmin > tmax) continue; }
+      if (Math.abs(dz) < 1e-6) { if (z0 < q.z0 || z0 > q.z1) continue; } else { a = (q.z0 - z0) / dz; b = (q.z1 - z0) / dz; if (a > b) { tmp = a; a = b; b = tmp; } if (a > tmin) tmin = a; if (b < tmax) tmax = b; if (tmin > tmax) continue; }
+      return false;
+    }
+    if (!dg) {
+      var tp = tempatPohon(), L2 = dx * dx + dz * dz, u = L2 > 1e-6 ? Math.max(0, Math.min(1, ((tp.x - x0) * dx + (tp.z - z0) * dz) / L2)) : 0;
+      if (Math.hypot(x0 + dx * u - tp.x, z0 + dz * u - tp.z) < 15) return false;
+    }
+    return true;
+  }
+  function obKemudi(e, tx, tz) {   // memutari bangunan dan pohon: kalau jalur lurus terhalang, coba belok
+    var dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz), L, ux, uz, sd = [0.7, -0.7, 1.4, -1.4, 2.2], i, c, s, vx, vz;
+    if (d < 1) return [tx, tz]; L = Math.min(d, 9); ux = dx / d; uz = dz / d;
+    if (garisBebas(e.x, e.z, e.x + ux * L, e.z + uz * L)) return [tx, tz];
+    for (i = 0; i < sd.length; i++) { c = Math.cos(sd[i]); s = Math.sin(sd[i]); vx = ux * c - uz * s; vz = ux * s + uz * c; if (garisBebas(e.x, e.z, e.x + vx * L, e.z + vz * L)) return [e.x + vx * 12, e.z + vz * 12]; }
+    return [tx, tz];
+  }
+  function obInit(e) {
+    var t = e.t, p = OB_PROFIL[t.bentuk] || OB_PROFIL.manusia, bd = t.model != null ? BOS_BARU[t.model] : null;
+    if (t.ss != null || (bd && bd.danau)) { var p2 = {}, k; for (k in p) p2[k] = p[k]; if (t.ss != null) { p2.tidur = null; p2.kabur = 0; p2.lihat += 10; } if (bd && bd.danau) { p2.makan = false; p2.minum = false; } p = p2; }
+    e.ob = { p: p, mode: 'diam', sampai: rnd(1, 3), t: 0, sadar: 0, lx: e.x, lz: e.z, lihatT: waktu, dengarT: -99, cek: rnd(0, 0.2), lapar: rnd(0, 0.5), haus: rnd(0, 0.5), lelah: rnd(0, 0.3), rumah: e.sarang ? { x: e.sarang.x, z: e.sarang.z } : { x: e.x, z: e.z }, tx: e.x, tz: e.z, lanjut: null, py: 0, prx: 0, darat: false, amukSudah: false, kaburSampai: 0, kaburCd: 0, macetT: 0, px: e.x, pz: e.z, zzT: 0, suaraT: rnd(5, 12), lihatOk: false, cari: 0 };
+    return e.ob;
+  }
+  function obTeks(e, s) { if (jarak(e.x, e.z, P.x, P.z) < 70) angkaDamage(e.x, e.m.tinggi + 1.6, e.z, s, ''); }
+  function obMode(e, mode, dur) { var o = e.ob; o.mode = mode; o.sampai = o.t + dur; o.macetT = 0; o.px = e.x; o.pz = e.z; o.cari = 0; o.darat = !!OB_DARAT[mode]; }
+  function obKantuk(e) {   // 0..1: seberapa ingin tidur sekarang
+    var p = e.ob.p, mal = jam < 5.5 || jam >= 19;
+    if (p.tidur === 'malam') return mal ? 0.9 : 0.05;
+    if (p.tidur === 'siang') return !mal ? (jam >= 8 && jam < 16 ? 0.8 : 0.35) : 0.05;
+    return 0;
+  }
+  // indra: penglihatan (jarak, sudut, tidak tembus bangunan), penciuman jarak dekat, pendengaran dari suara sekitar
+  function obIndra(e, TG, jr, dt) {
+    var o = e.ob, p = o.p, tid = o.mode === 'tidur', mal = jam < 5.5 || jam >= 19, lihat = p.lihat * (mal ? 0.75 : 1) * (tid ? 0.15 : 1), hidu = p.hidu * (tid ? 0.6 : 1), dengar = p.dengar / 45 * (tid ? 0.5 : 1);
+    var naik = 0, ok = false, i, v, d = jr || 0.1;
+    if (!TG.mati) {
+      if (d < lihat) { var fx = -Math.sin(e.hadap), fz = -Math.cos(e.hadap), cs = ((TG.x - e.x) * fx + (TG.z - e.z) * fz) / d; if (cs >= Math.cos(p.fov / 2) && garisBebas(e.x, e.z, TG.x, TG.z)) { ok = true; naik += (0.5 + 1.6 * (1 - d / lihat)) * dt * (d < p.wil * 0.6 ? 1.7 : 1); } }
+      if (!ok && d < hidu) naik += 1.1 * dt;
+      if (d < (tid ? 4 : 6)) naik = Math.max(naik, 1.2);   // terlalu dekat: pasti sadar
+      for (i = 0; i < obBunyi.length; i++) { v = obBunyi[i]; if (v.s[e.id]) continue; if (jarak(e.x, e.z, v.x, v.z) < v.r * dengar) { v.s[e.id] = 1; naik += 0.5; o.lx = v.x; o.lz = v.z; o.dengarT = waktu; } }
+    }
+    if (ok) { o.lx = TG.x; o.lz = TG.z; o.lihatT = waktu; }
+    o.lihatOk = ok; o.sadar = Math.max(0, Math.min(1.2, o.sadar + naik - (naik > 0 ? 0 : 0.22 * dt)));
+  }
+  function obAgresif(e, TG, jr) {
+    var o = e.ob, t = e.t, R = Math.max(3, (t.ukuran || 1) * 2.2), q, n = 0;
+    e.keadaan = 'kejar'; o.sadar = 1; o.lihatT = waktu; o.dengarT = waktu; o.mode = 'diam'; o.darat = false; e.cd = Math.max(e.cd, 0.9);
+    obTeks(e, '❗'); bunyiMonster(e, 'raung'); gelombang(e.x, e.z, R, warnaHex(t.warna));
+    if (o.p.bantuan) for (var i = 0; i < musuh.length && n < 6; i++) { q = musuh[i]; if (q !== e && !q.mati && !q.pvp && !q.hantu && !q.t.bos && !q.dg && q.keadaan === 'patroli' && jarak(q.x, q.z, e.x, e.z) < 45) { q.keadaan = 'kejar'; n++; } }
+    if (n) obTeks(e, '📣');
+  }
+  // keputusan berbasis kebutuhan (Utility AI), dinilai tiap beberapa detik, bukan tiap frame
+  function obPutus(e, TG, jr) {
+    var o = e.ob, p = o.p, t = e.t, kan = obKantuk(e), mal = jam < 5.5 || jam >= 19, sk = {}, danau = null, best = 'diam', bs = -1, k, s, a, r, sp;
+    sk.tidur = kan * 1.4 * (jr > 35 ? 1 : 0.5);
+    sk.makan = p.makan ? Math.max(0, o.lapar - 0.55) * 2.2 : 0;
+    if (p.minum && o.haus > 0.55) { danau = danauDekat(e.x, e.z, 70); if (danau) sk.minum = (o.haus - 0.5) * 2.2; }
+    sk.istirahat = o.lelah > 0.65 ? (o.lelah - 0.35) * 1.6 : 0;
+    sk.jalan = 0.62 * (p.tidur === 'siang' && mal ? 1.35 : p.tidur === 'malam' && !mal ? 1.15 : 1) * (t.ss != null ? 0.7 : 1);
+    sk.diam = 0.5 + rnd(0, 0.15);
+    sk[o.mode] = (sk[o.mode] || 0) + 0.18;   // sedikit enggan berganti kegiatan
+    for (k in sk) { s = sk[k]; if (s > bs) { bs = s; best = k; } }
+    if (best === 'tidur') { if (jarak(e.x, e.z, o.rumah.x, o.rumah.z) > 8 && !e.jelajah) { o.tx = o.rumah.x + rnd(-3, 3); o.tz = o.rumah.z + rnd(-3, 3); o.lanjut = 'tidur'; obMode(e, 'ke', 16); } else { obMode(e, 'tidur', rnd(25, 60)); obTeks(e, '💤'); } }
+    else if (best === 'makan') { a = rng() * 6.283; r = rnd(5, p.wil * 0.7); o.tx = o.rumah.x + Math.cos(a) * r; o.tz = o.rumah.z + Math.sin(a) * r; if (e.jelajah) { o.tx = e.x + Math.cos(a) * 6; o.tz = e.z + Math.sin(a) * 6; } o.lanjut = 'makan'; obMode(e, 'ke', 14); }
+    else if (best === 'minum' && danau) { a = Math.atan2(e.z - danau.z, e.x - danau.x); o.tx = danau.x + Math.cos(a) * (danau.r + 2.5); o.tz = danau.z + Math.sin(a) * (danau.r + 2.5); o.lanjut = 'minum'; obMode(e, 'ke', 22); }
+    else if (best === 'istirahat') obMode(e, 'istirahat', rnd(9, 15));
+    else if (best === 'jalan') {
+      if (e.jelajah) obMode(e, 'jalan', rnd(10, 24));
+      else { var air = t.model != null && BOS_BARU[t.model].danau; a = rng() * 6.283; r = air ? rnd(2, 7) : rnd(6, p.wil * 0.8); o.tx = o.rumah.x + Math.cos(a) * r; o.tz = o.rumah.z + Math.sin(a) * r; obMode(e, 'jalan', 16); }
+    } else obMode(e, 'diam', rnd(2.5, 6));
+  }
+  // satu langkah untuk bos/raksasa yang sedang tidak bertarung; mengembalikan true kalau sedang berjalan
+  function obPatroli(e, TG, jr, kec, dt) {
+    var o = e.ob || obInit(e), p = o.p, t = e.t, m = o.mode, jalan = false, tj, lanjut;
+    o.t += dt;
+    o.lapar = Math.min(1.2, o.lapar + dt / 300); o.haus = Math.min(1.2, o.haus + dt / 220);
+    o.lelah = Math.max(0, Math.min(1.2, o.lelah + ((m === 'jalan' || m === 'ke' || m === 'selidik' || m === 'kabur') ? dt / 260 : (m === 'istirahat' || m === 'tidur') ? -dt / 25 : -dt / 120)));
+    if (e.hp >= e.hpMax * 0.8) o.amukSudah = false;
+    if (jr < 170) { o.cek -= dt; if (o.cek <= 0) { o.cek = 0.2 + rnd(0, 0.1); obIndra(e, TG, jr, 0.28); } } else o.sadar = Math.max(0, o.sadar - dt * 0.3);
+    if (m !== 'kabur' && m !== 'pulih') {
+      if (!TG.mati && o.sadar >= 1) { obAgresif(e, TG, jr); return false; }
+      if (o.sadar >= 0.5 && m !== 'waspada' && m !== 'selidik' && m !== 'bangun') {
+        if (m === 'tidur') { obMode(e, 'bangun', 1.6); obTeks(e, '💢'); } else { obMode(e, 'waspada', 1.8); obTeks(e, '❓'); }
+        bunyiMonster(e, 'ambien'); m = o.mode;
+      }
+    }
+    switch (m) {
+      case 'bangun': hadapi(e, o.lx, o.lz, dt); if (o.t > o.sampai) obMode(e, o.sadar > 0.3 ? 'selidik' : 'diam', o.sadar > 0.3 ? 14 : 2); break;
+      case 'waspada': hadapi(e, o.lx, o.lz, dt); if (o.t > o.sampai) obMode(e, o.sadar > 0.35 ? 'selidik' : 'diam', o.sadar > 0.35 ? 14 : 2); break;
+      case 'selidik':
+        if (!o.cari) {
+          tj = obKemudi(e, o.lx, o.lz); gerakKe(e, tj[0], tj[1], kec * 0.6, dt); jalan = true;
+          if (jarak(e.x, e.z, o.lx, o.lz) < 3 + (t.ukuran || 1) * 0.6) { o.cari = o.t + 3.5; obTeks(e, '👃'); }
+        } else { e.hadap += Math.sin(o.t * 1.7) * dt * 1.8; if (o.t > o.cari && o.sadar < 0.45) obMode(e, 'diam', 2); }
+        if (o.t > o.sampai) { o.sadar = Math.min(o.sadar, 0.3); obMode(e, 'diam', 2); }
+        break;
+      case 'diam':
+        e.hadap += Math.sin(o.t * 0.9 + e.id) * dt * 0.55;   // menoleh ke sekitar
+        o.suaraT -= dt; if (o.suaraT <= 0) { o.suaraT = rnd(7, 14); bunyiMonster(e, 'ambien'); }
+        if (o.t > o.sampai) obPutus(e, TG, jr);
+        break;
+      case 'jalan':
+        if (e.jelajah) {
+          var pj = e.jelajah; pj.x = e.x; pj.z = e.z; langkahJelajah(pj, kec * 0.7, dt); hadapi(e, pj.tx, pj.tz, dt); e.x = pj.x; e.z = pj.z; e.sarang.x = e.x; e.sarang.z = e.z; jalan = true;
+          if (o.t > o.sampai) obMode(e, 'diam', rnd(2, 5));
+        } else {
+          tj = obKemudi(e, o.tx, o.tz); gerakKe(e, tj[0], tj[1], kec * (t.ss != null ? 0.4 : 0.55), dt); jalan = true;
+          if (jarak(e.x, e.z, o.tx, o.tz) < 2.5 || o.t > o.sampai) obMode(e, 'diam', rnd(2, 5));
+        }
+        break;
+      case 'ke':
+        tj = obKemudi(e, o.tx, o.tz); gerakKe(e, tj[0], tj[1], kec * 0.55, dt); jalan = true;
+        if (jarak(e.x, e.z, o.tx, o.tz) < 2.5 || o.t > o.sampai) { lanjut = o.lanjut || 'diam'; obMode(e, lanjut, lanjut === 'tidur' ? rnd(25, 60) : lanjut === 'makan' ? rnd(9, 14) : lanjut === 'minum' ? rnd(6, 9) : 3); if (lanjut === 'tidur') obTeks(e, '💤'); else if (lanjut === 'makan') obTeks(e, '🍖'); else if (lanjut === 'minum') obTeks(e, '💧'); }
+        break;
+      case 'tidur':
+        e.hp = Math.min(e.hpMax, e.hp + e.hpMax * 0.008 * dt); o.zzT -= dt; if (o.zzT <= 0) { o.zzT = 4; obTeks(e, '💤'); }
+        if (o.t > o.sampai && obKantuk(e) < 0.25) { obMode(e, 'bangun', 1.4); obTeks(e, '🥱'); }
+        else if (o.t > o.sampai) o.sampai = o.t + 8;
+        break;
+      case 'makan': if (o.t > o.sampai) { o.lapar = 0; obMode(e, 'diam', 2.5); } break;
+      case 'minum': if (o.t > o.sampai) { o.haus = 0; obMode(e, 'diam', 2.5); } break;
+      case 'istirahat': e.hp = Math.min(e.hpMax, e.hp + e.hpMax * 0.004 * dt); if (o.t > o.sampai) obMode(e, 'diam', 2); break;
+      case 'kabur': {
+        var ax = e.x - TG.x, az = e.z - TG.z, ad = Math.hypot(ax, az) || 1; tj = obKemudi(e, e.x + ax / ad * 14, e.z + az / ad * 14); gerakKe(e, tj[0], tj[1], kec * 1.35, dt); jalan = true;
+        if (o.t > o.sampai) { o.sadar = 0.3; obMode(e, 'pulih', 14); obTeks(e, '💤'); }
+        break;
+      }
+      case 'pulih':
+        e.hp = Math.min(e.hpMax, e.hp + e.hpMax * 0.025 * dt);
+        if (o.t > o.sampai && e.hp >= e.hpMax * 0.6) obMode(e, 'diam', 3); else if (o.t > o.sampai + 40) obMode(e, 'diam', 3);
+        if (!TG.mati && o.sadar >= 1) { obAgresif(e, TG, jr); return false; }
+        break;
+      default: obMode(e, 'diam', 2);
+    }
+    // macet: kalau berjalan tapi hampir tidak bergerak, ganti tujuan
+    if (jalan) { o.macetT += dt; if (o.macetT > 2) { if (Math.hypot(e.x - o.px, e.z - o.pz) < 0.6) { obMode(e, 'diam', 1.2); o.lanjut = null; } else { o.macetT = 0; o.px = e.x; o.pz = e.z; } } } else { o.macetT = 0; o.px = e.x; o.pz = e.z; }
+    return jalan;
+  }
+  // dipanggil tiap frame saat monster besar sedang mengejar: kehilangan target, melarikan diri, mengamuk
+  function obTempur(e, TG, jr, dt) {
+    var o = e.ob || obInit(e), p = o.p, t = e.t, a;
+    o.cek -= dt; if (o.cek <= 0) { o.cek = 0.25; obIndra(e, TG, jr, 0.25); }
+    if (waktu < o.kaburSampai) { e.keadaan = 'patroli'; if (o.mode !== 'kabur') obMode(e, 'kabur', o.kaburSampai - waktu); return; }
+    if (p.kabur && !t.khas && waktu > o.kaburCd && e.hp < e.hpMax * p.kabur) {
+      o.kaburCd = waktu + 60;
+      if (rng() < 0.6) { o.kaburSampai = waktu + 6.5; e.keadaan = 'patroli'; obMode(e, 'kabur', 6.5); obTeks(e, '😨'); bunyiMonster(e, 'sakit'); return; }
+    }
+    if (p.amuk && !o.amukSudah && e.hp < e.hpMax * p.amuk) {
+      o.amukSudah = true; e.amuk = Math.max(e.amuk || 0, 7); a = Math.max(3, (t.ukuran || 1) * 2.4);
+      angkaDamage(e.x, e.m.tinggi + 2.2, e.z, '💢 ' + t.nama + ' mengamuk kesakitan!', 'kritis'); gelombang(e.x, e.z, a, 0xff4d4d); bunyiMonster(e, 'raung'); sfx('naik');
+    }
+    if (jr > 14 && waktu - o.lihatT > 7 && waktu - o.dengarT > 7) {   // target hilang: periksa tempat terakhir terlihat, lalu menyerah
+      e.keadaan = 'patroli'; o.sadar = 0.6; obMode(e, 'selidik', 14); obTeks(e, '❓');
+    }
+  }
+  // pose badan sesuai kegiatan (tidur, makan, minum, mengendus, bangun); aman untuk semua bentuk model
+  function obPose(e, dt) {
+    var o = e.ob, g = e.m.akar.children[0], H = e.m.tinggi || 3, ty = 0, trx = 0, m, k;
+    if (!o || !g) return;
+    if (e.keadaan !== 'patroli' || e.mati) { o.darat = false; if (o.py || o.prx) { o.py = o.prx = 0; g.rotation.x = 0; g.position.y = e.alt || 0; } return; }
+    m = o.mode;
+    if (m === 'tidur') { ty = -H * 0.14 + Math.sin(waktu * 1.6) * H * 0.012; trx = 0.42; }
+    else if (m === 'istirahat' || m === 'pulih') { ty = -H * 0.08; trx = 0.2; }
+    else if (m === 'makan' || m === 'minum') { ty = -H * 0.03; trx = 0.42 + Math.sin(waktu * 5 + e.id) * 0.1; }
+    else if (m === 'selidik' && o.cari) { trx = 0.3 + Math.sin(waktu * 7) * 0.08; }
+    else if (m === 'waspada') { ty = H * 0.03; trx = -0.16; }
+    else if (m === 'bangun') { ty = H * 0.05; trx = -0.32; }
+    k = Math.min(1, dt * 3);
+    o.py += (ty - o.py) * k; o.prx += (trx - o.prx) * k;
+    if (Math.abs(o.py) > 0.003 || Math.abs(o.prx) > 0.003) { g.rotation.x = o.prx; g.position.y = (e.alt || 0) + o.py; }
+    else if (o.py || o.prx) { o.py = o.prx = 0; g.rotation.x = 0; g.position.y = e.alt || 0; }
+  }
   function tikSS(e, TG, jr, kec, dt) {
     var marah = e.hp < e.hpMax * 0.5;
     if (marah && !e.fase2) { e.fase2 = true; angkaDamage(TG.x, 8, TG.z, '💢 ' + e.t.nama + ' MENGAMUK!', 'kritis'); sfx('naik'); }
@@ -9968,7 +10170,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function bonusKrit() { return { busur: 15, tombak: 18, belati: 14, tongkat: 6, tinju: 8 }[senjataAktif] || 0; }
   function dalamTempur() { return P && P.tempurT > 0; }
   function lukai(e, dmg, dorong) {
-    if (e.mati || (!e.pvp && hening())) return; if (e.pvp) return kolKena(e, dmg, dorong); if (kunciSS(e.t)) return tolakSS(e); e.rekoil = e.t.bos ? 0.14 : 0.24; P.tempurT = 4; var kr = Math.random() * 100 < S.krit + bonusKrit(); if (kr) dmg *= critKali(); if (e.perisai > 0) dmg *= 0.25; dmg = Math.round(dmg * rnd(0.9, 1.1)); efekTempa(e); if (e.t.raid && mabar) mabar.ikutRaid = true; if (e.hantu) return hantuKena(e, dmg, dorong, kr); e.hp -= dmg; kilat(e.m, 0xffffff);
+    if (e.mati || (!e.pvp && hening())) return; if (e.pvp) return kolKena(e, dmg, dorong); if (kunciSS(e.t)) return tolakSS(e); e.rekoil = e.t.bos ? 0.14 : 0.24; P.tempurT = 4; buatBunyi(P.x, P.z, 46); if (e.ob) { e.ob.lihatT = waktu; e.ob.dengarT = waktu; } var kr = Math.random() * 100 < S.krit + bonusKrit(); if (kr) dmg *= critKali(); if (e.perisai > 0) dmg *= 0.25; dmg = Math.round(dmg * rnd(0.9, 1.1)); efekTempa(e); if (e.t.raid && mabar) mabar.ikutRaid = true; if (e.hantu) return hantuKena(e, dmg, dorong, kr); e.hp -= dmg; kilat(e.m, 0xffffff);
     if (S.hisap > 0 && !P.mati) P.hp = Math.min(P.hpMax, P.hp + Math.max(1, Math.round(dmg * S.hisap / 100)));
     var dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz) || 1; var ks = e.t.samar || e.t.ss != null ? 0 : e.t.bos ? 0.25 : 1; e.kx = dx / d * dorong * ks; e.kz = dz / d * dorong * ks; if (e.keadaan !== 'mati' && e.keadaan !== 'bidik' && e.keadaan !== 'terjang') e.keadaan = 'kejar';
     var bs = e.t.ss != null, bx = bs ? P.x - dx / d * 2 : e.x, bz = bs ? P.z - dz / d * 2 : e.z; angkaDamage(bx, bs ? 3.5 : e.m.tinggi + 0.6, bz, '' + dmg + (kr ? '!' : ''), (kr || dmg > P.dmg * 1.3) ? 'kritis' : ''); sfx('kena'); bunyiMonster(e, 'sakit'); partikel(bx, 1.2, bz, 4, e.t.elit ? 0xffd166 : warnaHex(e.t.warna));
@@ -10279,6 +10481,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     tampil('btn-bicara', !!terdekatBicara()); tombolKeluarDg(); healCd = Math.max(0, healCd - dt); pulangCd = Math.max(0, pulangCd - dt); perbaruiWarga(dt); perbaruiPapan(dt);
     // musuh
     var hn = hening(); sinemaTik(dt, hn);
+    obDunia(dt);
     for (var i = musuh.length - 1; i >= 0; i--) {
       var e = musuh[i], t = e.t;
       if (e.mati) { e.mati += dt; animMati(e, dt); if (e.mati > (e.t.bos ? 1.5 : 0.9)) { lepasModel(e.m.akar); e.bar.remove(); musuh.splice(i, 1);  if (e.t.bos) gelombang(e.x, e.z, (e.t.ukuran || 1) * 3, warnaHex(e.t.warna)); } continue; }
@@ -10300,7 +10503,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (e.sarang && e.keadaan !== 'pulang' && jarak(e.x, e.z, e.sarang.x, e.sarang.z) > e.sarang.leash + (e.keadaan === 'patroli' || dg ? 0 : 50)) e.keadaan = 'pulang';
       e.x += e.kx * dt; e.z += e.kz * dt; e.kx *= Math.max(0, 1 - dt * 7); e.kz *= Math.max(0, 1 - dt * 7);
       var langkahE = false;
-      if (e.keadaan === 'patroli' && e.jelajah) {
+      if (e.keadaan === 'kejar' && layakOtak(e)) obTempur(e, TG, jr, dt);
+      if (e.keadaan === 'patroli' && layakOtak(e)) { langkahE = obPatroli(e, TG, jr, kec, dt); }
+      else if (e.keadaan === 'patroli' && e.jelajah) {
         var pj = e.jelajah; pj.x = e.x; pj.z = e.z;
         var mendarat = bisaTerbang(t) && (waktu + e.id * 3) % 18 > 14;   // bos bersayap sesekali mendarat sebentar
         if (!mendarat) { langkahJelajah(pj, kec * 0.7, dt); hadapi(e, pj.tx, pj.tz, dt); e.x = pj.x; e.z = pj.z; langkahE = true; }
@@ -10375,7 +10580,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       e.lompatT += dt * (langkahE ? 9 : 3);
       e.m.akar.position.y = 0; if (t.ss != null) e.m.akar.visible = jarak(e.x, e.z, P.x, P.z) < 130;   // naga SS yang jauh tidak digambar
       efekLahir(e, dt); animMusuh(e, langkahE, dt); if (e.rekoil != null) { e.rekoil -= dt; reaksiKena(e); } if (t.ss == null) dorongKeluar(e, 0.7 + t.ukuran * 0.4); e.gy = tinggiDi(e.x, e.z); e.m.akar.position.y += e.gy;
-      if (bisaTerbang(t)) aturTerbang(e, e.keadaan === 'pulang' || (e.keadaan === 'patroli' && !(e.jelajah && (waktu + e.id * 3) % 18 > 14)), dt);
+      if (bisaTerbang(t)) aturTerbang(e, e.keadaan === 'pulang' || (e.keadaan === 'patroli' && !(e.jelajah && (waktu + e.id * 3) % 18 > 14) && !(e.ob && e.ob.darat)), dt);
+      if (layakOtak(e)) obPose(e, dt);
       luarKota(e); e.m.akar.position.x = e.x; e.m.akar.position.z = e.z; e.m.akar.rotation.y = e.hadap + Math.PI; terapkanKilat(e.m, dt);
     }
     perbaruiLontar(dt);
