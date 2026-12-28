@@ -13579,9 +13579,11 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   var sinema = false, sinemaDunia = false, tPetunjukSine = 0;
   function hening() { return !kol && (sinema || (sinemaDunia && !!mabar && !!mabar.jalan)); }
   function sinemaTik(dt, hn) {
-    var x = $('btn-sine-x'), tampak = sinema && status === 'MAIN';
+    var x = $('btn-kamera'), tampak = sinema && status === 'MAIN';
     kotak.classList.toggle('sinema', tampak);
-    if (x) { x.style.display = tampak ? 'block' : 'none'; if (tPetunjukSine > 0) tPetunjukSine -= dt; x.style.opacity = tPetunjukSine > 0 ? 0.9 : 0; }
+    if (tPetunjukSine > 0) tPetunjukSine -= dt;
+    // saat sinematik tombolnya tinggal samar supaya tidak mengganggu rekaman
+    if (x) { x.style.display = status === 'MAIN' && !kol ? 'flex' : 'none'; x.style.opacity = tampak ? (tPetunjukSine > 0 ? 0.9 : 0.18) : 1; x.style.background = sinema ? '#b91c1c' : 'rgba(0,0,0,.5)'; }
     if (!hn) return;
     P.kebal = Math.max(P.kebal || 0, 0.5); P.racun = 0; P.bakar = 0;
     while (zona.length) lepasFx(zona.pop().mesh);
@@ -13591,13 +13593,11 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     sinema = !!nyala && !kol; tPetunjukSine = sinema ? 5 : 0; tSiarCuaca = 0;
   }
   (function () {
-    var st = document.createElement('style'); st.textContent = '#game-container.sinema>*:not(#kanvas3d):not(.layar):not(#btn-sine-x):not(#alam-toast){opacity:0!important;transition:none!important}'; document.head.appendChild(st);
-    var x = document.createElement('button'); x.id = 'btn-sine-x'; x.textContent = '✖ Keluar (ketuk pojok ini)';
-    x.style.cssText = 'position:absolute;left:6px;top:6px;z-index:30;display:none;padding:10px 12px;border:0;border-radius:10px;background:rgba(0,0,0,.6);color:#fff;font-weight:800;opacity:0;transition:opacity .6s';
+    var st = document.createElement('style'); st.textContent = '#game-container.sinema>*:not(#kanvas3d):not(.layar):not(#btn-kamera):not(#alam-toast){opacity:0!important;transition:none!important}'; document.head.appendChild(st);
+    var x = document.createElement('button'); x.id = 'btn-kamera'; x.textContent = '🎥'; x.setAttribute('aria-label', 'Mode sinematik');
+    x.style.cssText = 'position:absolute;left:124px;top:164px;width:44px;height:44px;z-index:30;display:none;align-items:center;justify-content:center;font-size:22px;border:2px solid rgba(255,255,255,.6);border-radius:50%;background:rgba(0,0,0,.5);touch-action:manipulation';
     x.addEventListener('touchstart', function (ev) { ev.stopPropagation(); }, { passive: true });
-    x.addEventListener('click', function () { sfx('klik'); aturSinema(false); }); kotak.appendChild(x);
-    var b = document.createElement('button'); b.className = 'btn'; b.id = 'btn-sinema'; b.textContent = '🎬 SINEMATIK';
-    b.addEventListener('click', function () { sfx('klik'); jeda(false); aturSinema(!sinema); }); $('layar-jeda').appendChild(b);
+    x.addEventListener('click', function () { sfx('klik'); aturSinema(!sinema); }); kotak.appendChild(x);
   })();
 
   // dari menu jeda: kembali ke lobi (layar judul); progres disimpan dulu
