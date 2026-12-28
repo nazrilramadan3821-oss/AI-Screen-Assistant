@@ -122,7 +122,7 @@ final class ApkGame {
     taruh(c, repo, "build.gradle", templat(c, "build.gradle").getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "gradle.properties", templat(c, "gradle.properties").getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "app/build.gradle", templat(c, "app_build.gradle").replace("@@PAKET@@", paket).replace("@@VERSI@@", String.valueOf(System.currentTimeMillis() / 60000)).getBytes(StandardCharsets.UTF_8), pesan);
-    taruh(c, repo, "app/src/main/AndroidManifest.xml", templat(c, "AndroidManifest.xml").replace("@@JUDUL@@", xml(label)).replace("@@ARAH@@", game3d(html) ? "sensorLandscape" : "unspecified").getBytes(StandardCharsets.UTF_8), pesan);
+    taruh(c, repo, "app/src/main/AndroidManifest.xml", templat(c, "AndroidManifest.xml").replace("@@JUDUL@@", xml(label)).replace("@@ARAH@@", game3d(html) ? "sensorLandscape" : "unspecified").replace("@@IZIN_MIC@@", game3d(html) ? "    <uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\" />\n" : "").getBytes(StandardCharsets.UTF_8), pesan);
     taruh(c, repo, "app/src/main/java/niko/game/MainActivity.java", templat(c, "MainActivity.java").getBytes(StandardCharsets.UTF_8), pesan);
     for (String kelas : new String[]{"NikoDns", "NikoProxy", "NikoJaringan"})   // jalur cadangan DNS untuk mabar
       taruh(c, repo, "app/src/main/java/niko/game/" + kelas + ".java", templat(c, kelas + ".java").getBytes(StandardCharsets.UTF_8), pesan);
