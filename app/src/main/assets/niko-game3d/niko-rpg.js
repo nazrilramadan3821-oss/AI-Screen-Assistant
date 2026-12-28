@@ -8711,8 +8711,22 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function jatuhkanBarang(it, x, z) { if (!it) return false; jatuhOrb(x, z, 'barang', 0, it.id); angkaDamage(x, 4.2, z, '🎁 ' + LANGKA[it.langka].nama + '!', 'kritis'); return true; }
   var skV = null;
   function skPercik(m) { if (!m.sj || !m.sj.visible || !m.skPart) return; skV = skV || new THREE.Vector3(); skV.set(0, rnd(0.2, 1.9), 0); m.sj.localToWorld(skV); partikel(skV.x, skV.y, skV.z, 1, m.skPart); }
+  // ---------- pecahan barang langka: hanya dari bos, ditukar di Pandai Besi ----------
+  var PECAHAN_TUKAR = 50;
+  function jatuhPecahan(e) {
+    if (!e.t.bos) return; var n = e.t.rank === 'S' || e.t.rank === 'SS' || e.t.rank === 'SPESIAL' ? 3 : e.t.rank === 'A' ? 2 : 1;
+    P.pecahan = (P.pecahan | 0) + n; angkaDamage(e.x, 3.2, e.z, '+' + n + ' 🧩 Pecahan', 'kritis');
+  }
+  function tukarPecahan() {
+    if ((P.pecahan | 0) < PECAHAN_TUKAR) return 'Pecahan kurang (' + (P.pecahan | 0) + ' dari ' + PECAHAN_TUKAR + ').';
+    var emas = Math.random() < 0.15, it = barangAcak(emas ? 'legenda' : 'epik') || barangAcak(emas ? 'epik' : 'legenda');
+    if (!it) return 'Semua barang ungu dan emas untuk senjatamu sudah kamu punya.';
+    if (tasPenuh(it.id) || !tambahTas(it.id, 1)) return 'Tas penuh, kosongkan dulu.';
+    P.pecahan -= PECAHAN_TUKAR; sfx('naik'); simpanSemua(); perbaruiHud();
+    return '🎁 Dapat ' + it.nama + ' (' + LANGKA[it.langka].nama + ')!';
+  }
   function jatuhanMusuh(e) {
-    jatuhInti(e);
+    jatuhInti(e); jatuhPecahan(e);
     var kn = Math.max(1, Math.round((6 + e.t.hp * 0.14 + e.t.serangan * 0.5) * (e.t.elit ? 2.2 : 1) * (e.t.bos ? 2 + tahap * 0.5 : 1) * (1 + S.koin / 100) * rnd(0.85, 1.15) * 0.4)), np = e.t.bos ? 6 : (e.t.elit ? 3 : Math.min(3, 1 + Math.floor(kn / 14))), i;
     for (i = 0; i < np; i++) jatuhOrb(e.x + rnd(-1.3, 1.3), e.z + rnd(-1.3, 1.3), 'koin', Math.max(1, Math.round(kn / np)));
     if (jatuhkanBarang(pilihJatuhan(e.t.rank, e.t.bos || e.t.elit), e.x, e.z + 1.5)) return;
@@ -8821,7 +8835,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var pm = C.pemain, kr = KARAKTER[karAktif].w, m = kr ? buatKarakter(karAktif) : buatManusia(warnaHex(warna(pm.warna, '#3b82f6')), warnaHex(warna(pm.kulit, '#f1c27d')), 0x374151, warnaHex(warna(pm.senjata, '#e5e7eb')), 1, false);
     pasangSenjata(m, senjataAktif, warnaHex(warna(pm.senjata, '#e5e7eb'))); if (!kr) rambut(m, 0x3b2a1a, 0xb91c1c); scene.add(m.akar);
     P = { m: m, x: 0, y: 0, z: 6, vy: 0, vx: 0, vz: 0, hadap: Math.PI, hp: 100, hpMax: 100, en: 100, enMax: 100, alok: {}, lv: 1, xp: 0, xpNext: 40, dmg: 16, serangCd: 0, combo: 0, comboT: 0, ayun: 0, hindarT: 0, hindarCd: 0, kebal: 0, skillCd: 0, tanah: true, mati: 0, langkah: 0, terjun: false, sjn: SENJATA[senjataAktif], koin: 0, tas: [], pakai: {}, dmgD: 16, hpD: 100, kuat: 0, pose: null, ayunDur: 0.28, ayunJenis: 'serang', efekT: 0, efekCombo: 1, kilau: null };
-    m.akar.position.set(P.x, 0, P.z); P.naga = { t: [], p: 0 }; P.tempa = {}; P.inti = 0; P.jurusBeli = {}; P.misi = []; P.dgJeda = {}; P.dgKali = {}; P.rmBeli = null; P.buku = {}; P.misiSelesai = 0; P.papan = null; P.gelar = []; P.kunj = {}; P.kuburan = null; hapusKuburan(); P.sta = 100; P.staT = 0; P.staKosong = 0; P.tm = 100; P.tahan = false; P.tmT = 0; P.tmPatah = 0; P.rajaT = 0; P.defBuff = 0; hitungStat(); pasangPenampilan(); P.hp = P.hpMax; if (senjataAktif === 'staf') buatKawanSrg();
+    m.akar.position.set(P.x, 0, P.z); P.naga = { t: [], p: 0 }; P.tempa = {}; P.inti = 0; P.pecahan = 0; P.jurusBeli = {}; P.misi = []; P.dgJeda = {}; P.dgKali = {}; P.rmBeli = null; P.buku = {}; P.misiSelesai = 0; P.papan = null; P.gelar = []; P.kunj = {}; P.kuburan = null; hapusKuburan(); P.sta = 100; P.staT = 0; P.staKosong = 0; P.tm = 100; P.tahan = false; P.tmT = 0; P.tmPatah = 0; P.rajaT = 0; P.defBuff = 0; hitungStat(); pasangPenampilan(); P.hp = P.hpMax; if (senjataAktif === 'staf') buatKawanSrg();
     if (npcObj) scene.remove(npcObj.m.akar);
     var n = C.npc || D.npc, nm = buatManusia(warnaHex(warna(n.warna, '#e9c46a')), 0xf1c27d, 0x6b4f2a, 0x8b5a2b, 1, false);
     pasangSenjata(nm, 'tongkat', 0xffd166); rambut(nm, 0xe5e7eb, null); nm.akar.position.set(-4, 0, -2); nm.akar.rotation.y = 0.8; scene.add(nm.akar);
@@ -11087,7 +11101,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (modeAktif === 'mabar') {   // di mabar hanya hewan (level, status, telur) yang disimpan ke petualangan
       var lama = muatProgres(); if (lama && P.naga.t.length) { lama.naga = P.naga; try { localStorage.setItem(kunciSimpan(), JSON.stringify(lama)); } catch (e) { } } return;
     }
-    try { localStorage.setItem(kunciSimpan(), JSON.stringify({ buku: P.buku, bahan: P.bahan , lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpMax: P.hpD, dmg: P.dmgD, hpD: P.hpD, dmgD: P.dmgD, peta: petaAktif, senjata: senjataDasar, kar: karAktif, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, misi: P.misi, dgJeda: P.dgJeda, dgKali: P.dgKali, misiSelesai: P.misiSelesai, papan: P.papan, gelar: P.gelar, kunj: P.kunj, kuburan: P.kuburan, hari: hariKe, rmBeli: P.rmBeli, alok: P.alok, naga: P.naga, tempa: P.tempa, inti: P.inti })); } catch (e) { }
+    try { localStorage.setItem(kunciSimpan(), JSON.stringify({ buku: P.buku, bahan: P.bahan, pecahan: P.pecahan, lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpMax: P.hpD, dmg: P.dmgD, hpD: P.hpD, dmgD: P.dmgD, peta: petaAktif, senjata: senjataDasar, kar: karAktif, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, misi: P.misi, dgJeda: P.dgJeda, dgKali: P.dgKali, misiSelesai: P.misiSelesai, papan: P.papan, gelar: P.gelar, kunj: P.kunj, kuburan: P.kuburan, hari: hariKe, rmBeli: P.rmBeli, alok: P.alok, naga: P.naga, tempa: P.tempa, inti: P.inti })); } catch (e) { }
   }
   function infoHarian() {
     var d = new Date(), tgl = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(), h = 0, i, str = tgl + C.judul;
@@ -11099,7 +11113,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   // tiap kelas hanya memegang senjatanya sendiri, di semua mode
   function kunciSenjataKarakter() { var w = KARAKTER[karAktif] && KARAKTER[karAktif].w; if (w) senjataAktif = senjataDasar = w.senjata; }
   function pasangProgres(sv) {
-      P.lv = sv.lv; P.xp = sv.xp || 0; P.xpNext = sv.xpNext || 40; P.hpD = sv.hpD || sv.hpMax || 100; P.dmgD = sv.dmgD || sv.dmg || 16; P.koin = Math.max(0, Math.floor(+sv.koin || 0)); P.alok = muatPoin(sv.alok); P.tempa = muatTempa(sv.tempa); P.inti = Math.max(0, sv.inti | 0); P.naga = muatNaga(sv.naga); P.bahan = muatBahan(sv.bahan);
+      P.lv = sv.lv; P.xp = sv.xp || 0; P.xpNext = sv.xpNext || 40; P.hpD = sv.hpD || sv.hpMax || 100; P.dmgD = sv.dmgD || sv.dmg || 16; P.koin = Math.max(0, Math.floor(+sv.koin || 0)); P.alok = muatPoin(sv.alok); P.tempa = muatTempa(sv.tempa); P.inti = Math.max(0, sv.inti | 0); P.pecahan = Math.max(0, sv.pecahan | 0); P.naga = muatNaga(sv.naga); P.bahan = muatBahan(sv.bahan);
       (Array.isArray(sv.tas) ? sv.tas : []).forEach(function (x) { if (x && KAT[x.id]) tambahTas(x.id, Math.max(1, x.jml | 0)); });
       P.misi = muatMisi(sv.misi); P.misiSelesai = sv.misiSelesai | 0; P.buku = muatBuku(sv.buku); P.papan = sv.papan && Array.isArray(sv.papan.ids) ? sv.papan : null; P.gelar = Array.isArray(sv.gelar) ? sv.gelar.slice(0, 20).map(String) : []; hariKe = sv.hari | 0; P.rmBeli = sv.rmBeli && typeof sv.rmBeli === 'object' ? { hari: sv.rmBeli.hari | 0, n: Math.max(0, sv.rmBeli.n | 0) } : null; P.kunj = sv.kunj && typeof sv.kunj === 'object' ? sv.kunj : {}; P.kuburan = sv.kuburan && sv.kuburan.x !== undefined ? sv.kuburan : null; pasangKuburan(); P.dgJeda = muatJeda(sv.dgJeda); P.dgKali = sv.dgKali && typeof sv.dgKali === 'object' ? sv.dgKali : {};
       if (sv.jurus) Object.keys(JURUS).forEach(function (k) { if (sv.jurus[k]) P.jurusBeli[k] = true; });
@@ -11834,6 +11848,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         var xf = el('div', 'tx'); xf.appendChild(el('b', null, 'Telur Phoenix')); xf.appendChild(el('span', null, 'Burung api yang bisa ditunggangi. Menetas setelah ' + TELUR_BUTUH + ' monster dan 30 menit.')); rf.appendChild(xf); rf.appendChild(tf); isi.appendChild(rf);
       }
       if (tabT === 'tempa') {
+        var rp = el('div', 'bs'); rp.style.borderColor = '#c084fc'; rp.appendChild(el('div', 'ik', '🧩'));
+        var xp = el('div', 'tx'); xp.appendChild(el('b', null, 'Pecahan Langka ' + (P.pecahan | 0) + ' / ' + PECAHAN_TUKAR)); xp.appendChild(el('span', null, /^🎁|^Pecahan|^Tas|^Semua/.test(pesan) ? pesan : 'Didapat dari bos (1 sampai 3). Tukar jadi 1 barang ungu, kadang emas.')); rp.appendChild(xp);
+        var bp = el('button', 'pb' + ((P.pecahan | 0) < PECAHAN_TUKAR ? ' m' : ' h'), 'Tukar'); bp.id = 'btn-tukar-pecahan'; bp.onclick = function () { pesan = tukarPecahan(); gambarToko(); }; rp.appendChild(bp); isi.appendChild(rp);
         var tk = tempaKini(), by = biayaTempa(tk.lv), penuhT = tk.lv >= TEMPA_MAKS;
         isi.appendChild(el('div', 'stat', 'Inti Monster 🔶 ' + (P.inti | 0) + '. Didapat dengan mengalahkan monster (bos memberi paling banyak).'));
         var rt = el('div', 'bs'); rt.style.borderColor = '#f59e0b'; rt.appendChild(el('div', 'ik', '⚒'));
@@ -12168,7 +12185,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     Object.keys(mabar.pemain).concat(mabar.id).forEach(function (i) { if (+i < +id && nm(+i) === nm(id)) n++; });
     return '@' + nm(id) + (n > 1 ? '#' + n : '');
   }
-  function dataMabar() { return { kar: karAktif, lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpD: P.hpD, dmgD: P.dmgD, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, alok: P.alok, naga: P.naga, bahan: P.bahan }; }
+  function dataMabar() { return { pecahan: P.pecahan, kar: karAktif, lv: P.lv, xp: Math.round(P.xp), xpNext: P.xpNext, hpD: P.hpD, dmgD: P.dmgD, koin: P.koin, tas: P.tas, pakai: P.pakai, jurus: P.jurusBeli, alok: P.alok, naga: P.naga, bahan: P.bahan }; }
   function catatPemain(id, d) {
     if (!mabar.rek || !d || !(d.lv > 0) || JSON.stringify(d).length > 5500) return;
     var kp = kunciPemain(id); mabar.rek.pemain[kp] = d; if (mabar.host) siar({ t: 'rek', k: kp, d: d });
