@@ -6,6 +6,8 @@ import { galat } from "./balas.js";
 export class Ruang extends DurableObject {
   constructor(state, env) { super(state, env); this.r = new InitRuang(); }
   async fetch(req) {
+    if (new URL(req.url).pathname.endsWith("/jumlah"))
+      return new Response(JSON.stringify({ jumlah: this.r.klien.size }), { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
     const [klien, server] = Object.values(new WebSocketPair());
     server.accept();
     const nama = new URL(req.url).searchParams.get("nama") || "Pemain";
@@ -19,6 +21,8 @@ export class Ruang extends DurableObject {
 
 export async function ruangRute(req, env) {
   const url = new URL(req.url);
+  const j = url.pathname.match(/^\/api\/ruang\/([A-Za-z0-9]{4,8})\/jumlah$/);
+  if (j) return env.RUANG.get(env.RUANG.idFromName(j[1].toUpperCase())).fetch(req);   // hanya angka jumlah orang di ruang
   const m = url.pathname.match(/^\/api\/ruang\/([A-Za-z0-9]{4,8})$/);
   if (!m) return null;
   if (req.headers.get("Upgrade") !== "websocket") return galat(426, "Butuh koneksi WebSocket.", "SALAH");

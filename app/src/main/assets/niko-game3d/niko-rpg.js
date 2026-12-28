@@ -12246,7 +12246,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   // ----- pesan -----
   function tambahPemain(id, nama) { if (!mabar || id === mabar.id) return; if (!mabar.pemain[id]) mabar.pemain[id] = { id: id, nama: String(nama || 'Pemain').slice(0, 16), x: 0, z: 0, tx: 0, tz: 0, ty: 0, th: 0, m: null, bar: null, jalan: false }; }
   // ----- ruangan tersimpan: peta dan progres semua pemain disimpan di HP pembuat kode -----
-  var K_RUANG = 'niko-rpg-ruang', MAKS_RUANG = 8;
+  var K_RUANG = 'niko-rpg-ruang', MAKS_RUANG = 20;
   function daftarRuang() { try { var v = JSON.parse(localStorage.getItem(K_RUANG) || '[]'); return Array.isArray(v) ? v.filter(function (r) { return r && /^[A-Z0-9]{4,8}$/.test(r.kode) && r.pemain; }) : []; } catch (e) { return []; } }
   function muatRuang(kode) { return daftarRuang().filter(function (r) { return r.kode === kode; })[0] || null; }
   function tulisRuang(rek) { rek.waktu = Date.now(); try { localStorage.setItem(K_RUANG, JSON.stringify([rek].concat(daftarRuang().filter(function (r) { return r.kode !== rek.kode; })).slice(0, MAKS_RUANG))); } catch (e) { } }
@@ -12411,6 +12411,33 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     mulaiMabar(mabar.seed, petaAktif, rek.pemain[kunciPemain(mabar.id)]); tulisRuang(rek);
   }
   function tuan_lobi() { return !!mabar && mabar.host && !mabar.jalan; }
+  // ----- Map Saya: daftar ruang yang tersimpan di HP ini -----
+  var lihatMap = false;
+  function gabungMap(k) { var n = ''; try { n = localStorage.getItem('niko-rpg-nama') || ''; } catch (e) { } if (mabar) return; lihatMap = false; mabarSambung(k, n.trim() || 'Pemain'); panelMabar(); }
+  function hapusRuang(kode) { try { localStorage.setItem(K_RUANG, JSON.stringify(daftarRuang().filter(function (r) { return r.kode !== kode; }))); } catch (e) { } }
+  function hitungOnline(kode, el_) {
+    if (!window.fetch) return;
+    fetch(SERVER_WS.replace(/^ws/, 'http') + '/api/ruang/' + kode + '/jumlah').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+      var n = d.jumlah | 0; el_.textContent = n ? '🟢 ' + n + ' orang online' : '⚪ Belum ada yang online';
+    }).catch(function () { el_.textContent = '⚪ Jumlah online tidak diketahui'; });
+  }
+  function daftarMap(el, tb, p) {
+    var his = daftarRuang(); if (!his.length) el('div', 'Belum ada map.', 'color:#94a3b8');
+    var kotak = el('div', '', 'display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:640px');
+    his.forEach(function (r) {
+      var bt = r.waktu ? new Date(r.waktu) : null, tgl = bt ? bt.getDate() + '/' + (bt.getMonth() + 1) + ' ' + ('0' + bt.getHours()).slice(-2) + ':' + ('0' + bt.getMinutes()).slice(-2) : '';
+      var ps = Object.keys(r.pemain), lvMax = 0; ps.forEach(function (q) { lvMax = Math.max(lvMax, (r.pemain[q] || {}).lv || 0); });
+      var k = document.createElement('div'); k.style.cssText = 'background:#1e293b;border:1px solid #f59e0b;border-radius:12px;padding:10px;width:250px;display:flex;flex-direction:column;gap:5px'; kotak.appendChild(k);
+      function baris(teks, css) { var d = document.createElement('div'); d.textContent = teks; d.style.cssText = css; k.appendChild(d); return d; }
+      baris('🗺️ ' + (PETA[r.peta] ? PETA[r.peta].nama : 'Map') + ' • ' + r.kode, 'font-weight:bold;color:#ffd166');
+      baris(ps.length + ' pemain tersimpan • Lv ' + lvMax + (tgl ? ' • ' + tgl : '') + (r.tamu ? ' • ikut' : ' • milikmu'), 'font-size:12px;color:#cbd5e1');
+      hitungOnline(r.kode, baris('⏳ Menghitung yang online...', 'font-size:12px'));
+      var aks = baris('', 'display:flex;gap:8px;justify-content:center');
+      var bl = tb('▶ Lanjut main', function () { gabungMap(r.kode); }, 'background:#16a34a;font-size:13px;padding:7px 12px'); aks.appendChild(bl);
+      var yakin = false, bh = tb('🗑 Hapus', function () { if (!yakin) { yakin = true; bh.textContent = 'Yakin hapus?'; return; } hapusRuang(r.kode); panelMabar(); }, 'background:#b91c1c;font-size:13px;padding:7px 12px'); aks.appendChild(bh);
+    });
+    tb('⬅ Kembali', function () { lihatMap = false; panelMabar(); }, 'background:#475569');
+  }
   // ----- panel lobi -----
   function panelMabar(pesan) {
     var p = $('layar-mabar');
@@ -12424,6 +12451,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     function tb(teks, fn, css) { var b = el('button', teks, 'padding:9px 16px;border-radius:12px;border:0;font-size:15px;font-weight:bold;color:#fff;background:#2563eb;' + (css || '')); b.addEventListener('click', function () { sfx('klik'); fn(); }); return b; }
     el('div', '🌐 Mabar (main bareng)', 'font-size:20px;font-weight:bold');
     if (pesan) el('div', pesan, 'color:#fbbf24');
+    if (!mabar && lihatMap) { daftarMap(el, tb, p); return; }
     if (!mabar) {
       var nama = el('input', '', 'padding:8px;border-radius:8px;border:0;text-align:center;width:200px'); nama.placeholder = 'Namamu'; nama.maxLength = 16; try { nama.value = localStorage.getItem('niko-rpg-nama') || ''; } catch (e) { }
       var kode = el('input', '', 'padding:8px;border-radius:8px;border:0;text-align:center;width:200px;text-transform:uppercase'); kode.placeholder = 'Kode ruangan (untuk gabung)'; kode.maxLength = 8;
@@ -12432,15 +12460,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       function kodeBaru() { var abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', k = ''; for (var i = 0; i < 5; i++) k += abc[Math.floor(Math.random() * abc.length)]; return k; }
       var b0 = tb('⚡ Main langsung', function () { masuk(kodeBaru()); }, 'background:#16a34a'); baris.appendChild(b0);
       var b2 = tb('🔑 Gabung', function () { var k = (kode.value || '').trim().toUpperCase(); if (!/^[A-Z0-9]{4,8}$/.test(k)) { panelMabar('Isi kode ruangan 4 sampai 8 huruf atau angka.'); return; } masuk(k); }); baris.appendChild(b2);
-      var his = daftarRuang();
-      if (his.length) {
-        el('div', '🗺️ Histori map (tersimpan di HP ini, masuk lagi tanpa kode)', 'font-size:13px;font-weight:bold;color:#ffd166;margin-top:6px');
-        his.slice(0, MAKS_RUANG).forEach(function (r) {
-          var bt = r.waktu ? new Date(r.waktu) : null, tgl = bt ? bt.getDate() + '/' + (bt.getMonth() + 1) + ' ' + ('0' + bt.getHours()).slice(-2) + ':' + ('0' + bt.getMinutes()).slice(-2) : '';
-          var ps = Object.keys(r.pemain), lvMax = 0; ps.forEach(function (q) { lvMax = Math.max(lvMax, (r.pemain[q] || {}).lv || 0); });
-          tb('▶ ' + (PETA[r.peta] ? PETA[r.peta].nama : 'Map') + ' • ' + r.kode + '\n' + ps.length + ' pemain • Lv ' + lvMax + (tgl ? ' • ' + tgl : '') + (r.tamu ? ' • ikut' : ' • milikmu'), function () { masuk(r.kode); }, 'background:#b45309;font-size:12px;white-space:pre-line;min-width:230px');
-        });
-      }
+      tb('🗺️ Map Saya (' + daftarRuang().length + ')', function () { lihatMap = true; panelMabar(); }, 'background:#b45309');
       el('div', 'Butuh internet. Map dan progresmu tersimpan di HP semua pemain; kalau tuan rumah pergi, siapa pun yang masuk lagi bisa melanjutkan map yang sama. Skor mabar tidak masuk papan skor.', 'font-size:12px;color:#94a3b8;max-width:280px');
     } else {
       el('div', 'Kode ruangan: ' + mabar.kode, 'font-size:22px;font-weight:bold;letter-spacing:3px;color:#ffd166');
@@ -13723,6 +13743,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         if (baru) catatan = { id: Date.now(), jenis: modeAktif };
         catatan.net = online || modeAktif === 'mabar' ? 'online' : 'offline'; catatan.kar = karAktif; catatan.lv = P.lv; catatan.skor = Math.max(0, Math.floor(skor)); catatan.kill = kill;
         catatan.peta = petaAktif;
+        if (modeAktif === 'mabar' && mabar) catatan.kode = mabar.kode;
         if ((modeAktif === 'baru' || modeAktif === 'lanjut') && P.slot) { catatan.slot = P.slot; if (!adaSlot(P.slot)) simpanProgres(); }
         var l = bacaR().filter(function (x) { return x.id !== catatan.id && !(catatan.slot && x.slot === catatan.slot); }); l.unshift(catatan);
         if (!sedangPulih) tulisRiwayat(l);
@@ -13769,10 +13790,20 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
           var d = bacaR(); if (!d.length) baris(w, 'Belum ada riwayat permainan.');
           d.forEach(function (x) {
             var bs = baris(w, teksR(x) + (x.peta && PETA[x.peta] ? ' • ' + PETA[x.peta].nama : '')); bs.style.whiteSpace = 'pre-line';
-            if (x.jenis !== 'baru' && x.jenis !== 'lanjut') return;
-            bs.style.display = 'flex'; bs.style.alignItems = 'center'; bs.style.justifyContent = 'space-between'; bs.style.gap = '8px';
-            if (adaSlot(x.slot)) { var bl = dom('button'); bl.textContent = '▶ LANJUT'; bl.className = 'ep-lanjut'; bl.style.cssText = 'flex:none;background:#047857'; bl.addEventListener('click', function () { sfx('klik'); l.remove(); catatan = null; lanjutkanSlot(x.slot); }); bs.appendChild(bl); }
-            else { var ts = dom('span'); ts.textContent = 'tidak tersimpan'; ts.style.cssText = 'flex:none;opacity:.55;font-size:12px'; bs.appendChild(ts); }
+            if (x.kode) bs.textContent += ' • Map ' + x.kode;
+            var aksi = dom('div'); aksi.style.cssText = 'display:flex;gap:8px;margin-top:6px;align-items:center'; bs.appendChild(aksi);
+            function tbl(teks, warna, fn) { var t = dom('button'); t.textContent = teks; t.style.background = warna; t.addEventListener('click', function () { sfx('klik'); fn(t); }); aksi.appendChild(t); return t; }
+            if (x.jenis === 'mabar' && x.kode) tbl('▶ LANJUT', '#047857', function () { l.remove(); catatan = null; panelMabar(''); gabungMap(x.kode); });
+            else if (x.jenis === 'baru' || x.jenis === 'lanjut') {
+              if (adaSlot(x.slot)) tbl('▶ LANJUT', '#047857', function () { l.remove(); catatan = null; lanjutkanSlot(x.slot); }).className = 'ep-lanjut';
+              else { var ts = dom('span'); ts.textContent = 'tidak tersimpan'; ts.style.cssText = 'opacity:.55;font-size:12px'; aksi.appendChild(ts); }
+            }
+            tbl('🗑 Hapus', '#b91c1c', function (t) {
+              if (!t.dataset.yakin) { t.dataset.yakin = 1; t.textContent = x.slot ? 'Yakin? Simpanannya ikut hilang' : 'Yakin hapus?'; return; }
+              tulisRiwayat(bacaRiwayat().filter(function (y) { return y.id !== x.id; })); bs.remove(); if (catatan && catatan.id === x.id) catatan = null;
+              if (!x.slot) return;
+              try { localStorage.removeItem(kunciSlot(x.slot)); var sv = muatProgres(); if (sv && sv.slot === x.slot) { localStorage.removeItem(kunciSimpan()); l.remove(); riwayat(); } } catch (e) { }
+            });
           });
         });
       }
