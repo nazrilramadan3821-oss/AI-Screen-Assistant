@@ -12278,7 +12278,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     $('lapisan').appendChild(p);
   }
   (function () { var b = document.createElement('div'); b.className = 'ikon'; b.id = 'btn-tenang'; b.textContent = '🎬'; b.style.pointerEvents = 'auto'; b.style.opacity = '.55'; $('atas-kanan').appendChild(b);
-    pasangTombol('btn-tenang', function () { tenang = !tenang; b.style.opacity = tenang ? '1' : '.55'; b.style.background = tenang ? '#16a34a' : ''; angkaDamage(P.x, 3.6, P.z, tenang ? '🎬 Tenang: monster baru tidak muncul' : 'Monster muncul lagi', 'kritis'); }); })();
+    pasangTombol('btn-tenang', function () { tenang = !tenang; b.style.opacity = tenang ? '' : '.55'; $('game-container').classList.toggle('sinema', tenang); }); })();   // mode sinematik: layar bersih, monster baru tidak muncul
   (function () { var b = document.createElement('div'); b.className = 'ikon'; b.id = 'btn-emote'; b.textContent = '🎭'; b.style.pointerEvents = 'auto'; $('atas-kanan').appendChild(b); pasangTombol('btn-emote', panelEmote); })();
 
   // ---------- tukar barang antar pemain (mabar): barang di tas, telur, dan koin ----------

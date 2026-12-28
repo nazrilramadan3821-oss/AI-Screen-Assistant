@@ -16,7 +16,7 @@ html,body{width:100%;height:100%;background:#0b0f19;overflow:hidden;font-family:
 .dmg{position:absolute;left:0;top:0;font-weight:800;font-size:18px;color:#fff;text-shadow:0 2px 3px #000}
 .dmg.kritis{color:#ffd166;font-size:22px}.dmg.sakit{color:#ff6b6b}.dmg.sembuh{color:#7dffa1}
 #darah{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px rgba(255,0,0,.8);opacity:0;transition:opacity .12s}
-#bar-bawah{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:min(250px,30vw);pointer-events:none;z-index:5}#bar-bawah .bb{display:flex;align-items:center;gap:4px}#bar-bawah .bb i{font-style:normal;font-size:11px;width:14px;text-align:center}#bar-bawah .bar{flex:1;max-width:none;margin:2px 0}
+#bar-bawah{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:min(250px,30vw);pointer-events:none;z-index:5}#bar-bawah .bb{display:flex;align-items:center;gap:4px;height:7px}#bar-bawah .bb:first-child{height:10px}#bar-bawah .bb i{font-style:normal;font-size:7px;line-height:7px;width:10px;text-align:center}#bar-bawah .bar{flex:1;max-width:none;margin:0;height:3px}#bar-bawah .bb:first-child .bar{height:7px}
 #hud{position:absolute;left:10px;top:10px;right:120px;pointer-events:none;font-size:12px;text-shadow:0 1px 2px #000}
 .bar{height:11px;border-radius:6px;background:rgba(0,0,0,.55);overflow:hidden;margin:3px 0;max-width:220px}
 .bar>div{height:100%;transition:width .12s}
@@ -45,6 +45,8 @@ html,body{width:100%;height:100%;background:#0b0f19;overflow:hidden;font-family:
 .layar h1{font-size:26px;color:#ffd166;text-shadow:0 2px 6px #000}.layar p{font-size:14px;max-width:320px;line-height:1.45}
 .sembunyi{display:none!important}
 .btn{padding:13px 30px;border-radius:12px;border:0;background:linear-gradient(#6366f1,#4338ca);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+#game-container.sinema>*:not(#kanvas3d):not(#atas-kanan):not(.layar):not(.pnl),#game-container.sinema #atas-kanan>*:not(#btn-tenang){opacity:0!important}
+#game-container.sinema #btn-tenang{opacity:.3}
 #pesan-gagal{display:none;position:absolute;inset:0;z-index:30;background:#0b0f19;align-items:center;justify-content:center;text-align:center;padding:30px}
 </style>
 </head>
