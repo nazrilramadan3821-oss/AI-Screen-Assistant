@@ -9390,6 +9390,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var m = buatMonster(t, bos);
     if (elit) mahkota(m); m.akar.position.set(x, 0, z); scene.add(m.akar);
     var hpAwal = t.hp * hk; if (!bos && !t.bos && !t.samar) hpAwal = Math.max(hpAwal, hpSetara(t) * (t.tebal || 1));
+    if (bos && LAPIS_BOS[t.rank]) hpAwal = Math.max(hpAwal, LAPIS_BOS[t.rank] * P.dmg * PUKUL_PER_BAR);
     var e = { t: t, m: m, x: x, z: z, y: 0, vy: 0, hp: hpAwal, hpMax: hpAwal, tj: 0, tjx: 0, tjz: 0, kenaT: false, keadaan: 'patroli', tujuanX: x, tujuanZ: z, tunggu: rnd(0.2, 2), aba: 0, cd: rnd(0.5, 1.5), kx: 0, kz: 0, mati: 0, hadap: 0, lompatT: rng() * 6, bar: dom('div', 'bar-musuh'), gy: 0, sarang: ops && ops.sarang || null, lair: lair, aksi: null, id: ++idMusuh };
     if (bos && t.jurus) { e.aksi = pilihAksi(e); }
     e.bar.innerHTML = '<span class="nama"></span><div class="isi"><div></div></div>'; e.bar.firstChild.textContent = (elit ? '♛ ' : '') + (t.rank ? '[' + t.rank + '] ' : '') + t.nama + (bos ? ' ★' : ''); if (t.samar) e.cd = 0.8;
@@ -10490,9 +10491,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     }
     var e = status === 'MAIN' && P && !P.mati && !hening() ? bosDihadapi() : null; barBos.style.display = e ? 'block' : 'none'; if (!e) return;
     barBos.firstChild.textContent = '💀 ' + (e.t.rank ? '[' + e.t.rank + '] ' : '') + e.t.nama + (e.fase2 ? ' • MENGAMUK' : '');
-    var isi = barBos.children[1], lp = barBos.children[2], n = e.t.lapis || 0, i;
+    var isi = barBos.children[1], lp = barBos.children[2], n = (e.t.bos && LAPIS_BOS[e.t.rank]) || e.t.lapis || 0, i;
     if (e.t.ss != null || n > 12) {   // satu bar, warnanya bertumpuk: di bawah warna yang sedang terkuras sudah kelihatan warna bar berikutnya
-      var jl = e.t.ss != null ? SS_LAPIS : n, f = Math.max(0, e.hp / e.hpMax) * jl, sisa = Math.max(1, Math.ceil(f - 1e-6)), lebar = Math.max(0, Math.min(1, f - (sisa - 1)));
+      var jl = n || SS_LAPIS, f = Math.max(0, e.hp / e.hpMax) * jl, sisa = Math.max(1, Math.ceil(f - 1e-6)), lebar = Math.max(0, Math.min(1, f - (sisa - 1)));
       isi.style.display = ''; lp.style.display = 'none'; isi.style.background = sisa > 1 ? WARNA_LAPIS[(sisa - 2) % WARNA_LAPIS.length] : 'rgba(0,0,0,.65)';
       isi.firstChild.style.background = WARNA_LAPIS[(sisa - 1) % WARNA_LAPIS.length]; isi.firstChild.style.width = lebar * 100 + '%'; isi.lastChild.textContent = '×' + sisa + ' bar'; isi.lastChild.style.cssText = 'font-size:11px;text-shadow:0 0 3px #000,0 0 3px #000';
       return;
@@ -11079,6 +11080,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function hpSetara(t) { var kr = Math.min(100, (S && S.krit) || 0) / 100; return (P.dmg || P.dmgD || 16) * (1 + kr * (critKali() - 1)) * SETARA_PUKULAN * faktorRank(t) * (t.elit ? 2 : 1); }
   var NAGA_SAKIT = { S: 0.3, SS: 0.38, SPESIAL: 0.38 };
   var KALI_RANK = { SPESIAL: 20, SS: 20, S: 10, A: 5 };   // pengali demek menurut peringkat monster
+  var LAPIS_BOS = { SS: 100, S: 50, A: 25 }, PUKUL_PER_BAR = 8;   // bar darah bos (ditumpuk warna); darahnya minimal sekian pukulan tiap bar
   var SS_SAKIT = 1.5;   // semua monster rank SS memukul lebih sakit
   // monster SS hanya bisa dilukai pemain Lv 50 ke atas; di bawah itu pukulannya 3x lebih sakit.
   // Dikecualikan: bos raid, dan mabar berparty (minimal 2 pemain)
@@ -12623,7 +12625,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function raidMulai() {
     var no = (mabar.raidNo || 0) + 1, i = raidPilih(no), t = tipeBos(i, 4000, 30), tp = raidTitik();
     t.nama = 'RAID ' + t.nama; t.raid = 1; t.lapis = 10; if (!/^(manusia|golem|jamur)$/.test(t.bentuk)) t.ukuran *= 1.4;
-    var e = lahirkan(t, tp.x, tp.z, true, false, {}); e.raid = true; e.hp = e.hpMax = Math.round(P.dmg * 160 * (0.6 + 0.4 * jmlPemain()));
+    var e = lahirkan(t, tp.x, tp.z, true, false, {}); e.raid = true; e.hp = e.hpMax = Math.round(P.dmg * Math.max(160, (LAPIS_BOS[t.rank] || 0) * PUKUL_PER_BAR) * (0.6 + 0.4 * jmlPemain()));
     mabar.raidNo = no; mabar.raidE = e; mabar.raidSisa = RAID_LAMA; raidSiar();
   }
   function raidSiar() {
