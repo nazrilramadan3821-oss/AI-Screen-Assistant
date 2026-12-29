@@ -6925,7 +6925,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (petaBesar && tuju) { c.strokeStyle = '#a5f3fc'; c.lineWidth = 2; c.beginPath(); c.arc(t[0], t[1], 13, 0, 6.283); c.stroke(); } if (tuju) petaTitik.push({ q: q, t: t });
     });
     NAGA_SS.forEach(function (d, i) {
-      if (waktu < (ssPulih[i] || 0)) return; var q = ssAktif[i] || tempatSS(i); var t = tanda(q.x, q.z, '🐲', petaBesar ? 19 : 17); c.fillStyle = '#facc15'; c.font = 'bold 9px sans-serif'; c.fillText('SS', t[0] + 9, t[1] - 7);
+      var q; if (mabar && mabar.dunia && mabar.jalan) { q = mabar.bosPos && mabar.bosPos['ss' + i]; if (!q || waktu - q.t > 8) return; } else { if (waktu < (ssPulih[i] || 0)) return; q = ssAktif[i] || tempatSS(i); } var t = tanda(q.x, q.z, '🐲', petaBesar ? 19 : 17); c.fillStyle = '#facc15'; c.font = 'bold 9px sans-serif'; c.fillText('SS', t[0] + 9, t[1] - 7);
     });
     SAMAR.forEach(function (d, i) {   // penanda mirip kastil/gunung biasa, dibedakan titik berwarna
       if (waktu < (samarPulih[i] || 0)) return; var q = samarAktif[i] || tempatSamar(i); if (Math.abs(q.x - P.x) > jangkau || Math.abs(q.z - P.z) > jangkau) return;
@@ -10798,7 +10798,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if ((Math.abs(w[0] - cu) > petak || Math.abs(w[1] - cv) > petak) && Math.max(Math.abs(q.x - x), Math.abs(q.z - z)) <= petak * PETAK_BOS) fn(q);
     }
   }
-  function bosSiap(i) { return waktu >= (bosPulih[i] || 0); }
+  function bosDuniaAda(key) { var b = mabar && mabar.bosPos && mabar.bosPos[key]; return !!b && waktu - b.t < 8; }
+  function bosSiap(i) { if (mabar && mabar.dunia && mabar.jalan) return bosDuniaAda('bos' + i); return waktu >= (bosPulih[i] || 0); }
   // ---------- bos tier S ke atas: berkeliling map; yang bersayap terbang ----------
   var RANK_JELAJAH = ['S', 'SS', 'SSS', 'SPESIAL'];
   function bosKeliling(i) { return !BOS_BARU[i].danau && !BOS_BARU[i].tetap && RANK_JELAJAH.indexOf(rankDari(BOS_BARU[i].nama, true)) >= 0; }
@@ -10819,7 +10820,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   }
   function garisDarat(x0, z0, x1, z1) { for (var k = 1; k <= 10; k++) if (sdPulau(x0 + (x1 - x0) * k / 10, z0 + (z1 - z0) * k / 10) < 8) return false; return true; }
   function tujuanBaru(p) {   // bos darat berkeliling di pulaunya; bos bersayap kadang terbang menyeberang ke pulau lain
-    var n, x, z, a, d, pl = pulauDi(p.x, p.z), kec = BOS_BARU[p.i].kecepatan || 5;
+    var n, x, z, a, d, pl = pulauDi(p.x, p.z), kec = p.kec || (BOS_BARU[p.i] && BOS_BARU[p.i].kecepatan) || 5;
     if (p.tb === undefined) p.tb = bisaTerbang({ model: p.i });
     if (p.antar && jarak(p.x, p.z, p.tx, p.tz) < 6) p.antar = false;
     if (p.tb && !p.antar && Math.random() < 0.3) {
@@ -13323,6 +13324,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       case 'minta': if (tuan()) { e = musuh.filter(function (q) { return q.id === d.id; })[0]; if (e && !e.mati) siarLahir(e, d.dari); } return;
       // --- khusus tamu (hanya dipercaya dari tuan rumah) ---
       case 'lahir': if (tamu() && dariHost) buatHantuJauh(d); return;
+      case 'bm': if (tamu() && dariHost && mabar.dunia) bosPetaTerima(d); return;
+      case 'tuju': if (tamu() && dariHost && mabar.dunia && !dg) { var pj = { x: +d.x || 0, z: +d.z || 0, i: d.i | 0, tb: !!d.tb, kec: +d.k || 5 }; tujuanBaru(pj); if (pj.tx !== undefined) kirimKe(0, { t: 'tuju', id: d.id, x: r1(pj.tx), z: r1(pj.tz), antar: pj.antar ? 1 : 0 }); } return;
       case 'sn': if (tamu() && dariHost) mabarTerapSn(d); return;
       case 'mati': if (tamu() && dariHost) { e = mabar.hantu[d.id]; if (e && !e.mati) { if (jarak(e.x, e.z, P.x, P.z) < 80) { hadiahHantu(e); catatBuku(e.t.nama); xpHewan(e); bahanDariMusuh(e); } e.mati = 0.001; e.keadaan = 'mati'; delete mabar.hantu[d.id]; } } return;
       case 'info': if (tamu() && dariHost) angkaDamage(+d.x, +d.y, +d.z, String(d.teks).slice(0, 40), 'kritis'); return;
@@ -13537,21 +13540,44 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
   // bos dunia dan sarang di dekatku dikabarkan ke server supaya muncul untuk semua pemain
   function kabarSitus(dt) {
+    if (!dg && !kol && status === 'MAIN') sapuBos(dt);
     mabar.tSitus = (mabar.tSitus || 0) + dt; if (mabar.tSitus < 3 || dg || kol || status !== 'MAIN') return; mabar.tSitus = 0;
     var cx = chunkDari(P.x), cz = chunkDari(P.z), a, b;
-    bosSekitar(P.x, P.z, 1, function (q) {
-      if (jarak(P.x, P.z, q.x, q.z) >= 90) return;
-      var kb = KUAT_B[rankDari(BOS_BARU[q.i].nama, true)]; kirimSitus('bos' + q.kunci, tipeBos(q.i, kb[0], kb[1]), q.x, q.z, true);
-    });
     for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) {
       var si = infoSarang(cx + a, cz + b); if (!si || si.jenis !== 'sarang' || jarak(P.x, P.z, si.x, si.z) >= 70) continue;
       for (var i = 0; i < Math.min(4, si.n); i++) { var s = i / si.n * 6.283; kirimSitus('s' + si.key + ':' + i, monSarang(si, biomChunk(si.cx, si.cz)), si.x + Math.cos(s) * 5, si.z + Math.sin(s) * 5, false); }
     }
   }
-  function kirimSitus(key, t, x, z, bos) {
-    var sudah = mabar.situs || (mabar.situs = {}); if (waktu - (sudah[key] || -99) < 30) return; sudah[key] = waktu;
-    var e = lahirkan(t, x, z, bos, false, {});
-    kirimKe(0, { t: 'situs', key: key, x: r1(x), z: r1(z), tp: e.t, hp: Math.round(e.hpMax), dmg: Math.round(seranganM(e)), spd: e.t.kecepatan });
+  // server utama memegang semua bos (tetap ada walau tidak ada pemain di dekatnya): HP pemain hanya mengabarkan bos yang belum ada di server
+  var sapuNo = 0, sapuDaftar = null, sapuT = 0;
+  function sapuBos(dt) {
+    sapuT -= dt; if (sapuT > 0) return; sapuT = 1;
+    if (!sapuDaftar) { sapuDaftar = []; for (var u = -13; u <= 13; u++) for (var v = -13; v <= 13; v++) sapuDaftar.push(u + ',' + v); }
+    var lapor = 0, n, kunci, q, kb, key, i;
+    for (n = 0; n < 14 && lapor < 2; n++) {
+      kunci = sapuDaftar[sapuNo++ % sapuDaftar.length]; q = tempatBos(kunci); if (!q) continue;
+      if (q.hx === undefined) { q.hx = q.x; q.hz = q.z; }
+      key = 'bos' + kunci; if (bosDuniaAda(key)) continue; lapor++;
+      var d = BOS_BARU[q.i]; kb = KUAT_B[rankDari(d.nama, true)];
+      kirimSitus(key, tipeBos(q.i, kb[0], kb[1]), q.hx, q.hz, true, { roam: (!d.danau && !d.tetap) ? 1 : 0, i: q.i, tb: bisaTerbang({ model: q.i }) ? 1 : 0 });
+    }
+    for (i = 0; i < NAGA_SS.length && lapor < 3; i++) {
+      key = 'ss' + i; if (bosDuniaAda(key)) continue; var pt = tempatSS(i); lapor++;
+      kirimSitus(key, tipeSS(i), pt.x, pt.z, true, { roam: 1, i: -1, tb: 0, pulih: 900000, hp: SS_LAPIS * Math.max(900, Math.round(P.dmg * 30)) });
+    }
+  }
+  function bosPetaTerima(d) {
+    var bp = mabar.bosPos || (mabar.bosPos = {});
+    (d.b || []).forEach(function (a) {
+      var key = String(a[0]); bp[key] = { x: +a[1], z: +a[2], hp: +a[3], t: waktu };
+      if (key.indexOf('bos') === 0) { var q = tempatBos(key.slice(3)); if (q) { if (q.hx === undefined) { q.hx = q.x; q.hz = q.z; } q.x = +a[1]; q.z = +a[2]; } }
+    });
+  }
+  function kirimSitus(key, t, x, z, bos, ekstra) {
+    var sudah = mabar.situs || (mabar.situs = {}); if (waktu - (sudah[key] || -99) < (ekstra ? 45 : 30)) return; sudah[key] = waktu;
+    var e = lahirkan(t, x, z, bos, false, {}), o = { t: 'situs', key: key, x: r1(x), z: r1(z), tp: e.t, hp: Math.round(e.hpMax), dmg: Math.round(seranganM(e)), spd: e.t.kecepatan }, k;
+    if (ekstra) { o.peta = 1; for (k in ekstra) o[k] = ekstra[k]; }
+    kirimKe(0, o);
     lepasModel(e.m.akar); e.bar.remove(); var j = musuh.indexOf(e); if (j >= 0) musuh.splice(j, 1);
   }
   function jawabSpawn(d) {
