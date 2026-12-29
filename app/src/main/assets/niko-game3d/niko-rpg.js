@@ -9962,7 +9962,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     g.position.set(x, tinggiDi(x, z), z);
     fx(g, umur, function (pr, dt) { g.rotation.y += dt * 0.7; sinar.forEach(function (b, i) { var f = (pr * umur * 1.3 + i * 0.19) % 1; b.position.y = 6 - f * 5.5; b.scale.y = 1 - f * 0.6; }); pudarFx(g, muncul(pr)); });
   }
-  function bayangan(x, z, sudut) {
+  function bayanganJurus(x, z, sudut) {
     var g = new THREE.Group(), c = 0x3b0a66;
     balok(g, c, 0.7, 0.85, 0.42, 0, 1.25, 0, 0.85); balok(g, c, 0.55, 0.55, 0.55, 0, 2.0, 0, 0.85); balok(g, 0xe9d5ff, 0.4, 0.09, 0.05, 0, 2.05, 0.29, 1); balok(g, c, 0.24, 0.8, 0.26, -0.2, 0.4, 0.15, 0.8); balok(g, c, 0.24, 0.8, 0.26, 0.2, 0.4, -0.15, 0.8);
     balok(g, 0xb26bff, 0.09, 0.09, 1.3, -0.55, 1.35, 0.6, 0.95); balok(g, 0xb26bff, 0.09, 0.09, 1.3, 0.55, 1.35, 0.6, 0.95);
@@ -10067,7 +10067,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       else if (k === 'belati') { P.kebal = Math.max(P.kebal, 1.8); for (var b1 = 0; b1 < 6; b1++) (function (n) { nanti(0.2 + n * 0.2, function () {
           var ada = musuh.filter(function (e) { return !e.mati && !e.t.samar && jarak(e.x, e.z, x0, z0) < 16; }).sort(bosDulu), t = ada[n % Math.max(1, ada.length)];
           var tx = t ? t.x : x0 + Math.sin(n * 1.05) * 4, tz = t ? t.z : z0 + Math.cos(n * 1.05) * 4, a = n * 2.3;
-          bayangan(tx - Math.sin(a) * 2.6, tz - Math.cos(a) * 2.6, a);
+          bayanganJurus(tx - Math.sin(a) * 2.6, tz - Math.cos(a) * 2.6, a);
           nanti(0.22, function () { area(tx, tz, 2, 1.7, 3); busurKilat(1.6, 0xb26bff, 1.3, a + 0.6, tx, tz, 0.3); sfx('kena'); });
         }); })(b1); }
       else if (k === 'staf') nanti(0.4, function () { var sudah = []; getar(60); [-3, 0, 3].forEach(function (sd) { rohHewan(x0 - afz * sd, z0 + afx * sd, afx, afz); });
@@ -13344,7 +13344,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     };
   }
   pedangTari = rekam('jb1', pedangTari); burungApi = rekam('jb2', burungApi); duriKarang = rekam('jb3', duriKarang); puting = rekam('jb4', puting); meteor = rekam('jb5', meteor);
-  zonaSuci = rekam('jb6', zonaSuci); bayangan = rekam('jb7', bayangan); rohHewan = rekam('jb8', rohHewan); telapak = rekam('jb9', telapak);
+  zonaSuci = rekam('jb6', zonaSuci); bayanganJurus = rekam('jb7', bayanganJurus); rohHewan = rekam('jb8', rohHewan); telapak = rekam('jb9', telapak);
   petir = rekam('petir', petir); busurKilat = rekam('busur', busurKilat); sambar = rekam('sambar', sambar); ruas = rekam('ruas', ruas); lingkaran = rekam('lingkar', lingkaran); pilar = rekam('pilar', pilar); kubah = rekam('kubah', kubah);
   retakan = rekam('retak', retakan); pedangLangit = rekam('pedang', pedangLangit); nagaApi = rekam('naga', nagaApi); beliung = rekam('beliung', beliung); cakar = rekam('cakar', cakar); pedangSurga = rekam('pedangSurga', pedangSurga); nagaRaja = rekam('nagaRaja', nagaRaja); kehampaan = rekam('hampa', kehampaan); berier = rekam('berier', berier); partikel = rekam('partikel', partikel); gelombang = rekam('gel', gelombang);
   setInterval(function () {
