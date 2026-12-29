@@ -20,7 +20,14 @@ export class InitRuang {
   }
   pemain() { const kini = Date.now(); return [...this.klien.values()].map((k) => ({ id: k.id, x: k.x || 0, z: k.z || 0, mati: !!k.mati, ada: k.x !== undefined && kini - k.gerak < 5000 })); }
   kirimId(id, o) { o.dari = 0; for (const [w, k] of this.klien) if (k.id === id) this.kirim(w, o); }
-  monster(simpan, awal) { if (!this.mons) this.mons = new DuniaMonster((id, o) => this.kirimId(id, o), () => this.pemain(), simpan, awal); return this.mons; }
+  monster(simpan, awal, catat) {
+    if (!this.mons) this.mons = new DuniaMonster((id, o) => this.kirimId(id, o), () => this.pemain(), simpan, awal, (ids, raid) => {
+      // nama dan guild pemain yang ikut memukul, untuk papan peringkat
+      const l = [...this.klien.values()].filter((k) => ids.includes(k.id)).map((k) => ({ nama: k.nama, guild: k.guild || "" }));
+      if (catat && l.length) catat({ pemain: l, raid: !!raid });
+    });
+    return this.mons;
+  }
   tik(dt) { if (!this.dunia) return; this.sapu(); this.monster().tik(dt, Date.now()); }
   daftar() { return [...this.klien.values()].map((k) => ({ id: k.id, nama: k.nama })); }
   kirim(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch (e) { /* koneksi putus */ } }
@@ -43,6 +50,7 @@ export class InitRuang {
     k.terakhir = kini; if (d.t === "pos") k.gerak = kini;
     if (this.dunia && kini - (this.disapu || 0) >= 1000) { this.disapu = kini; this.sapu(); }
     if (d.t === "hb") return;
+    if (this.dunia && d.t === "gn") { k.guild = String(d.n || "").replace(/[<>]/g, "").slice(0, 18); return; }
     d.dari = k.id;
     if (this.dunia) {
       if (d.to === 0) { this.monster().terima(k.id, d); return; }

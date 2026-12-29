@@ -11,7 +11,8 @@ const r1 = (v) => Math.round(v * 10) / 10;
 const angka = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
 
 export class DuniaMonster {
-  constructor(kirimKe, pemain, simpan, awal) {
+  constructor(kirimKe, pemain, simpan, awal, catat) {
+    this.catat = catat || (() => {});   // (daftarId, raid) saat bos kalah
     this.kirimKe = kirimKe;           // (idPemain, pesan)
     this.pemain = pemain;             // () => [{id, x, z, mati, ada}]
     this.simpan = simpan || (() => {});
@@ -40,7 +41,7 @@ export class DuniaMonster {
       e.x = x; e.z = z; e.putar = 1.2; e.sisi = e.sisi === 1 ? -1 : 1; e.ax = x; e.az = z; return;
     }
     if (d.t === "minta") this.kirimKe(pid, this.lahirPesan(e));
-    else if (d.t === "hit") { const n = angka(d.d, 0, 1e9, 0); if (n <= 0 || jarak(p, e) > 80) return; e.hp -= n; e.lawan = pid; if (e.hp <= 0) this.mati(e); }
+    else if (d.t === "hit") { const n = angka(d.d, 0, 1e9, 0); if (n <= 0 || jarak(p, e) > 80) return; e.hp -= n; e.lawan = pid; if (e.bos) (e.kena || (e.kena = new Set())).add(pid); if (e.hp <= 0) this.mati(e); }
     else if (d.t === "st") {
       if (d.k === "pingsan") e.pingsan = angka(d.v, 0, e.bos ? 1 : 3, 0);
       else if (d.k === "lambat") e.lambat = angka(d.v, 0, 5, 0);
@@ -65,6 +66,7 @@ export class DuniaMonster {
   mati(e) {
     if (e.key) this.istirahat.set(e.key, Date.now() + (e.bos ? PULIH_BOS : PULIH_SARANG));
     this.hapus(e); this.semua({ t: "mati", id: e.id });
+    if (e.bos && e.kena) this.catat([...e.kena], e === this.raid);
     if (e === this.raid) { this.raid = null; this.menang++; this.semua({ t: "menang" }); this.simpan({ menang: this.menang, raidLalu: this.raidLalu }); }
   }
   luka(p, n) { this.kirimKe(p.id, { t: "luka", d: Math.round(n) }); }
