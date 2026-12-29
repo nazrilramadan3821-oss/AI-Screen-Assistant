@@ -6072,10 +6072,10 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   }
   function keluarDungeon(kalah) {
     var d = dg; if (!d) return;
-    musuh.forEach(function (e) { lepasModel(e.m.akar); if (e.bar) e.bar.remove(); }); peluru.forEach(function (q) { scene.remove(q.mesh); }); peluru = []; lontar.forEach(function (q) { lepasFx(q.mesh); }); lontar = []; zona.forEach(function (q) { scene.remove(q.mesh); }); zona = []; jadwal = [];
+    if (!d.bersama) { musuh.forEach(function (e) { lepasModel(e.m.akar); if (e.bar) e.bar.remove(); }); peluru.forEach(function (q) { scene.remove(q.mesh); }); peluru = []; lontar.forEach(function (q) { lepasFx(q.mesh); }); lontar = []; zona.forEach(function (q) { scene.remove(q.mesh); }); zona = []; jadwal = []; }
     if (d.hias) d.hias.children.forEach(function (c) { c.geometry.dispose(); });
     scene.remove(d.grup); d.grup.traverse(function (o) { if (o.userData && o.userData.tekstur) { o.userData.tekstur.dispose(); o.material.dispose(); } });
-    musuh = d.simpan; musuh.forEach(function (e) { e.m.akar.visible = true; }); PENGHALANG = d.simpanPeng; dg = null;
+    if (d.bersama) PENGHALANG = PENGHALANG.filter(function (q) { return q.k !== 'guild'; }); else { musuh = d.simpan; musuh.forEach(function (e) { e.m.akar.visible = true; }); PENGHALANG = d.simpanPeng; } dg = null;
     dunia.visible = true; tanahMesh.visible = true; kota.visible = true; npcObj.m.akar.visible = true; tcx = tcz = null;
     if (d.guild) warga = warga.filter(function (w) { if (w.k !== 'guild') return true; if (w.gelEl) w.gelEl.remove(); return false; });
     if (kalah) { P.x = 0; P.z = 33; P.mati = 0; P.hp = P.hpMax; P.en = P.enMax; P.sta = 100; P.m.akar.rotation.x = 0; P.kebal = 3; }
@@ -6134,13 +6134,16 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   }
   function masukGuild() {
     if (dg || status !== 'MAIN') return;
-    if (mabar) { bukaMisi('guild'); return; }   // saat mabar dunia tidak boleh dikosongkan: langsung buka panel misi
+    var bersama = !!mabar;   // saat mabar monster di luar tetap berjalan (dipakai pemain lain), tidak disimpan dan tidak dibekukan
     var grup = new THREE.Group(), st = new THREE.Group(); grup.add(st);
-    dg = { guild: true, tier: 1, grup: grup, asal: { x: P.x, z: P.z }, simpan: musuh, ruang: [], gerbang: [], objs: [], n: 1 };
-    musuh.forEach(function (e) { e.m.akar.visible = false; e.bar.style.display = 'none'; }); musuh = [];
-    peluru.forEach(function (q) { scene.remove(q.mesh); }); peluru = []; lontar.forEach(function (q) { lepasFx(q.mesh); }); lontar = []; zona.forEach(function (q) { scene.remove(q.mesh); }); zona = []; jadwal = [];
+    dg = { guild: true, bersama: bersama, tier: 1, grup: grup, asal: { x: P.x, z: P.z }, simpan: musuh, ruang: [], gerbang: [], objs: [], n: 1 };
+    if (!bersama) {
+      musuh.forEach(function (e) { e.m.akar.visible = false; e.bar.style.display = 'none'; }); musuh = [];
+      peluru.forEach(function (q) { scene.remove(q.mesh); }); peluru = []; lontar.forEach(function (q) { lepasFx(q.mesh); }); lontar = []; zona.forEach(function (q) { scene.remove(q.mesh); }); zona = []; jadwal = [];
+    }
+    else musuh.forEach(function (e) { e.bar.style.display = 'none'; });
     dunia.visible = false; tanahMesh.visible = false; kota.visible = false; npcObj.m.akar.visible = false;
-    dg.simpanPeng = PENGHALANG; PENGHALANG = [];
+    if (!bersama) { dg.simpanPeng = PENGHALANG; PENGHALANG = []; }
     function K(w, h, d, wr, x, y, z, padat) {
       var m = new THREE.Mesh(geoKotak, bahan(wr)); m.scale.set(w, h, d); m.position.set(x, y, GZ + z); st.add(m);
       if (padat) PENGHALANG.push({ x0: x - w / 2, x1: x + w / 2, z0: GZ + z - d / 2, z1: GZ + z + d / 2, k: 'guild' });
@@ -9385,7 +9388,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     return l[Math.floor(rng() * l.length)];
   }
   function munculMusuh(bos) {
-    var a, r, x, z, t; if (tamu() || kol) return null; if (dg) return dgPanggil();
+    var a, r, x, z, t; if (tamu() || kol) return null; if (dg && !dg.bersama) return dgPanggil(); if (diGuild(pusatSpawn())) return null;
     var pc = pusatSpawn(), coba;
     for (coba = 0; coba < 8; coba++) {   // monster liar muncul renggang: jaga jarak dari monster lain
       a = rng() * 6.283; r = rnd(22, 46); x = pc.x + Math.cos(a) * r; z = pc.z + Math.sin(a) * r;
@@ -10915,7 +10918,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (e.amuk > 0) { e.amuk -= dt; kec *= 1.6; if (((e.amuk * 4) | 0) % 2) kilat(e.m, 0xff4d4d); }
       if (e.perisai > 0) { e.perisai -= dt; if (((e.perisai * 4) | 0) % 2) kilat(e.m, 0x60a5fa); }
       if (e.bakar > 0) { e.bakar -= dt; e.bakarT -= dt; if (e.bakarT <= 0) { e.bakarT = 0.5; lukai(e, Math.max(1, P.dmg * 0.3), 0); partikel(e.x, 1.4, e.z, 3, 0xff7a2a); } }
-      if (!e.lair && !e.sarang && jr > 75) { var a3 = rng() * 6.283; e.x = TG.x + Math.cos(a3) * rnd(24, 34); e.z = TG.z + Math.sin(a3) * rnd(24, 34); e.tujuanX = e.x; e.tujuanZ = e.z; e.keadaan = 'patroli'; e.tunggu = 1; jr = jarak(e.x, e.z, TG.x, TG.z); }
+      if (!e.lair && !e.sarang && jr > 75 && !diGuild(TG)) { var a3 = rng() * 6.283; e.x = TG.x + Math.cos(a3) * rnd(24, 34); e.z = TG.z + Math.sin(a3) * rnd(24, 34); e.tujuanX = e.x; e.tujuanZ = e.z; e.keadaan = 'patroli'; e.tunggu = 1; jr = jarak(e.x, e.z, TG.x, TG.z); }
       if (e.sarang && e.keadaan !== 'pulang' && jarak(e.x, e.z, e.sarang.x, e.sarang.z) > e.sarang.leash + (e.keadaan === 'patroli' || dg ? 0 : 50)) e.keadaan = 'pulang';
       e.x += e.kx * dt; e.z += e.kz * dt; e.kx *= Math.max(0, 1 - dt * 7); e.kz *= Math.max(0, 1 - dt * 7);
       var langkahE = false;
@@ -12525,13 +12528,13 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       perbaruiHud();
     }
     function gambarMisi(mode) {
-      var qd = misiQ; misi.innerHTML = ''; misi.appendChild(kepala(mode === 'desa' ? '🏘 Misi ' + qd.nama : mode === 'setor' ? '📨 Setor Misi' : mode === 'guild' ? '🏛 Guild Petualang' : '📋 Papan Misi', misi)); var isi = el('div', 'pi'); misi.appendChild(isi);
+      var qd = misiQ; misi.innerHTML = ''; misi.appendChild(kepala(mode === 'desa' ? '🏘 Misi ' + qd.nama : mode === 'setor' ? '📨 Setor Misi' : '📋 Papan Misi', misi)); var isi = el('div', 'pi'); misi.appendChild(isi);
       isi.appendChild(el('div', 'stat', '🎖 Rank Guild: ' + rankNama() + '  •  misi selesai: ' + (P.misiSelesai || 0) + (rankIdx() < 6 ? '  •  rank berikut di ' + RANK[rankIdx() + 1][1] : '  •  rank tertinggi!')));
       function baris(m, tombol) {
         var J = JENIS_MISI[m.jenis], r = el('div', 'bs'), tx = el('div', 'tx'); r.appendChild(el('div', 'ik', J.ikon));
         tx.appendChild(el('b', null, J.teks + (m.tujuan ? ' ' + m.tujuan.nama + (m.jenis === 'papan' && m.maju < m.n ? ' — ' + teksTahap(tahapPapan(m)) : '') + ' (' + Math.round(jarak(P.x, P.z, m.tujuan.x, m.tujuan.z)) + ' m)' : '') + ' (' + m.maju + '/' + m.n + ')')); tx.appendChild(el('span', null, 'Hadiah: 🪙 ' + m.koin + ' • ' + m.xp + ' XP')); r.appendChild(tx); if (tombol) r.appendChild(tombol); return r;
       }
-      if (mode === 'papan' || mode === 'guild') {
+      if (mode === 'papan') {
         var sisaP = 600 - Math.floor(Date.now() / 1000) % 600, sudah = P.papan && P.papan.slot === slotPapan() ? P.papan.ids : [];
         isi.appendChild(el('div', 'judul2', '10 misi dari ' + PAPAN.length + ' • berganti dalam ' + Math.floor(sisaP / 60) + ':' + ('0' + sisaP % 60).slice(-2)));
         if (P.gelar && P.gelar.length) isi.appendChild(el('div', 'stat', '🏆 Gelar: ' + P.gelar.join(', ')));
@@ -12555,7 +12558,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       if (!P.misi.length) isi.appendChild(el('div', 'stat', 'Belum ada misi. Ambil di Papan Misi.'));
       P.misi.forEach(function (m) {
         var selesai = m.maju >= m.n, t = null;
-        if (((mode === 'setor' || mode === 'guild') && !m.asal) || (mode === 'desa' && m.asal === qd.nama)) {
+        if ((mode === 'setor' && !m.asal) || (mode === 'desa' && m.asal === qd.nama)) {
           t = el('button', 'pb' + (selesai ? ' h' : ' m'), selesai ? 'Setor' : 'Belum');
           if (selesai) t.onclick = function () { var i = P.misi.indexOf(m); if (i < 0) return; var r0 = rankIdx(); P.misi.splice(i, 1); P.koin += m.koin; dapatXp(m.xp); P.misiSelesai = (P.misiSelesai || 0) + 1; if (m.jenis === 'papan') { if (!P.papan || P.papan.slot !== slotPapan()) P.papan = { slot: slotPapan(), ids: [] }; P.papan.ids.push(m.qid); var gl = PAPAN[m.qid][7]; if (gl) { P.gelar = P.gelar || []; if (P.gelar.indexOf(gl) < 0) P.gelar.push(gl); } } sfx('koin'); pesan = 'Disetor! +' + m.koin + ' koin, +' + m.xp + ' XP'; if (rankIdx() > r0) { pesan += '  🎖 NAIK RANK GUILD: ' + rankNama() + '! Misi lebih sulit terbuka.'; sfx('naik'); } simpanProgres(); gambarMisi(mode); };
         } else if (m.asal && mode !== 'desa') { t = el('button', 'pb m', 'Setor di ' + m.asal.slice(0, 14)); t.disabled = true;
@@ -12791,11 +12794,12 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function daftarJauh() { var l = []; if (tuan()) for (var k in mabar.pemain) { var r = mabar.pemain[k]; if (r.m) l.push(r); } return l; }
   function semuaPemain() { return [P].concat(daftarJauh()); }
   function jmlPemain() { return 1 + daftarJauh().length; }
-  function pusatSpawn() { if (!tuan()) return P; if (mabar.pusatPaksa) return mabar.pusatPaksa; var l = semuaPemain().filter(function (q) { return !q.mati; }); return l.length ? l[Math.floor(Math.random() * l.length)] : P; }
+  function diGuild(q) { return q.z > GZ - 500; }
+  function pusatSpawn() { if (!tuan()) return P; if (mabar.pusatPaksa) return mabar.pusatPaksa; var l = semuaPemain().filter(function (q) { return !q.mati && !diGuild(q); }); return l.length ? l[Math.floor(Math.random() * l.length)] : P; }
   function targetE(e) {
     if (!tuan()) return P;
-    var best = P, bd = P.mati ? 1e9 : jarak(e.x, e.z, P.x, P.z), l = daftarJauh(), i, d;
-    for (i = 0; i < l.length; i++) { if (l[i].mati) continue; d = jarak(e.x, e.z, l[i].x, l[i].z); if (d < bd) { bd = d; best = l[i]; } }
+    var best = P, bd = P.mati || diGuild(P) ? 1e9 : jarak(e.x, e.z, P.x, P.z), l = daftarJauh(), i, d;
+    for (i = 0; i < l.length; i++) { if (l[i].mati || diGuild(l[i])) continue; d = jarak(e.x, e.z, l[i].x, l[i].z); if (d < bd) { bd = d; best = l[i]; } }
     return best;
   }
   function kenaTarget(tg, dmg) { if (tg === P) terluka(dmg); else kirimKe(tg.id, { t: 'luka', d: Math.round(dmg) }); }
@@ -13119,6 +13123,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (kol && kol.state !== 'selesai') {   // koneksi putus: taruhan kembali; keluar sendiri saat bertarung: dihitung kalah, taruhan hangus
       if (pesan) { var tt = kol.taruhan[m.id]; if (tt) P.koin += tt.n; } else if (kol.state === 'tarung' && !kol.penonton) kolCatat(false);
     }
+    if (dg && dg.bersama) keluarDungeon(false);
     if (modeAktif === 'mabar') simpanMabar(); pilihKar = m.karAwal; mabarBersih(); mabar = null; try { m.ws.onclose = null; m.ws.close(); } catch (e) { }
     var aktif = modeAktif === 'mabar'; modeAktif = 'baru';
     karAktif = pilihKar; pilihSenjata = senjataAktif = senjataDasar = KARAKTER[pilihKar].w.senjata; if (!aktif) reset();
@@ -13774,6 +13779,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
   // ----- masuk dan keluar arena -----
   function kolMasuk(d) {
+    if (dg && dg.bersama && mabar && mabar.jalan) keluarDungeon(false);
     if (kol || dg || status !== 'MAIN' || !mabar || !mabar.jalan) return;
     if (tkr) { tkrKirim({ s: 'batal' }); tkrTutup(); } emoteStop();
     var tim = {}; for (var q in (d.tim || {})) { var tv = d.tim[q]; if (tv === 'A' || tv === 'B' || tv === 'F') tim[q] = tv; }
@@ -14158,7 +14164,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (hariKe === malamKe && jam >= 17 && jam < 19 && merah.kabar !== hariKe && !dg && !kol) { merah.kabar = hariKe; toastAlam('🌕 Bulan Merah malam ini. Siapkan diri!'); }
     if (!aktif) return;
     if (merah.hari !== hm) { merah.hari = hm; merah.gel = 0; merah.t = 4; merah.selesai = false; toastAlam('🌕 BULAN MERAH! Monster menyerbu!'); sfx('sakit'); }
-    if (tamu() || merah.selesai || P.mati || hening()) return;
+    if (tamu() || merah.selesai || P.mati || hening() || diGuild(pusatSpawn())) return;
     var sisa = 0; musuh.forEach(function (e) { if (e.merah && !e.mati) sisa++; });
     merah.t -= dt;
     if (merah.gel < 5 && (merah.t <= 0 || (merah.gel > 0 && sisa === 0 && merah.t < 14))) {
