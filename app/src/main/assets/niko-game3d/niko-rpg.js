@@ -11551,7 +11551,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   var TELUR_BIASA = { kelelawar: 'kelelawar', serigala: 'serigala', naga: 'muda' };   // bentuk monster biasa -> jenis telur
   function butuhTelur(x) { return NAGA_TG[x.j].butuh || TELUR_BUTUH; }
   var HARGA_TELUR_FONIX = 10000;
-  var HARGA_GACA = 1000, ISI_RAMUAN_GACA = 5, GACA_RAMUAN = [['rm-nyawa', 17], ['rm-energi', 17], ['rm-kuat', 16]], GACA_TELUR = [['raja', 0.00001], ['hampa', 0.00001], ['fenrir', 0.1], ['cerberus', 0.1], ['es', 0.3], ['api', 0.3], ['bumi', 0.3], ['phoenix', 0.9], ['griffin', 2], ['wyvern', 3], ['muda', 5], ['serigala', 8], ['kelelawar', 30]];   // [jenis, persen]; ramuan 50, telur 50
+  var HARGA_GACA = 1000, ISI_RAMUAN_GACA = 5, GACA_RAMUAN = [['rm-nyawa', 27.2], ['rm-energi', 27.2], ['rm-kuat', 27.2]], GACA_TELUR = [['raja', 0.00001], ['hampa', 0.00001], ['fenrir', 0.03], ['cerberus', 0.03], ['es', 0.1], ['api', 0.1], ['bumi', 0.1], ['phoenix', 0.3], ['griffin', 0.7], ['wyvern', 1], ['muda', 2], ['serigala', 4], ['kelelawar', 10]];   // [jenis, persen]; ramuan 81,6, telur 18,4
   function persenGaca(n) { return String(n).replace('.', ',') + '%'; }
   function gacaTelur() {   // ramuan atau telur; telur yang sudah dimiliki: separuh koin dikembalikan
     var semua = GACA_RAMUAN.concat(GACA_TELUR), r = Math.random() * semua.reduce(function (a, g) { return a + g[1]; }, 0), i = 0; while (i < semua.length - 1 && r >= semua[i][1]) r -= semua[i++][1];
