@@ -1,8 +1,11 @@
 // Monster server utama: posisi, kejar, serang, darah, dan raid dihitung di server, sama untuk semua pemain.
 // Server tidak mengenal jenis monster: rupa dan angkanya diminta sekali dari HP pemain terdekat ('spawn' -> 'tipe').
 export const PER_PEMAIN = 6, MAKS_MONSTER = 80, PANDANG = 90;
-export const RAID_JEDA = 3600000, RAID_AWAL = 60000, RAID_LAMA = 600000;
-const KEAD = { patroli: 0, kejar: 1, terjang: 3, pulang: 4 };
+export const RAID_JEDA = 5 * 3600000, RAID_AWAL = 60000, RAID_LAMA = 300000;
+export const PULIH_BOS = 600000, PULIH_SARANG = 180000, MAKS_SITUS = 60;
+// jurus bos digambar dan dihitung di HP tiap pemain; yang memindahkan bos tidak dipakai (posisi milik server)
+const JURUS_DILARANG = /^(perisai|amuk|teleport|lompat)$/;
+const KEAD = { patroli: 0, kejar: 1, bidik: 2, terjang: 3, pulang: 4 };
 const jarak = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const r1 = (v) => Math.round(v * 10) / 10;
 const angka = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
@@ -13,7 +16,7 @@ export class DuniaMonster {
     this.pemain = pemain;             // () => [{id, x, z, mati, ada}]
     this.simpan = simpan || (() => {});
     this.menang = (awal && awal.menang) || 0; this.raidLalu = (awal && awal.raidLalu) || 0; this.raidNo = 0;
-    this.m = new Map(); this.id = 0; this.minta = new Map(); this.raid = null; this.jadwal = 0; this.tSiar = 0; this.tKabar = 0; this.tunda = [];
+    this.m = new Map(); this.id = 0; this.situs = new Map(); this.istirahat = new Map(); this.minta = new Map(); this.raid = null; this.jadwal = 0; this.tSiar = 0; this.tKabar = 0; this.tunda = [];
   }
   semua(o) { for (const p of this.pemain()) this.kirimKe(p.id, o); }
   lahirPesan(e) { return { t: "lahir", id: e.id, x: r1(e.x), z: r1(e.z), tp: e.tp, lair: 0 }; }
@@ -23,14 +26,19 @@ export class DuniaMonster {
       const izin = this.minta.get(pid); if (!izin || !d.tp || typeof d.tp !== "object") return;
       this.minta.delete(pid);
       if (!!izin.raid !== !!d.raid || (izin.raid && this.raid) || this.m.size >= MAKS_MONSTER) return;
-      const x = angka(d.x, -1e6, 1e6, p.x), z = angka(d.z, -1e6, 1e6, p.z), hp = angka(d.hp, 1, 1e12, 100);
-      const e = { id: ++this.id, x, z, hx: x, hz: z, ax: x, az: z, hadap: 0, tp: d.tp, hp, hpMax: hp, dmg: angka(d.dmg, 0, 1e7, 5), cepat: angka(d.spd, 0.5, 8, 3),
-        jangkau: 2 + angka(d.tp.ukuran, 0.5, 30, 1), bos: !!d.tp.bos, raid: !!izin.raid, cd: 1, skill: 4, pingsan: 0, lambat: 0, bakar: 0, kead: "patroli", tunggu: 0, sepi: 0, lawan: 0 };
-      this.m.set(e.id, e); this.semua(this.lahirPesan(e));
+      const e = this.baru(angka(d.x, -1e6, 1e6, p.x), angka(d.z, -1e6, 1e6, p.z), d); e.raid = !!izin.raid;
+      this.semua(this.lahirPesan(e));
+      if (e.raid) { this.jadwal = Date.now() + RAID_JEDA; this.raidLalu = Date.now(); this.simpan({ menang: this.menang, raidLalu: this.raidLalu }); }
       if (e.raid) { this.raid = e; this.raidSisa = RAID_LAMA; }
       return;
     }
+    if (d.t === "situs") { this.tambahSitus(p, d); return; }
     const e = this.m.get(d.id); if (!e) return;
+    if (d.t === "tembok") {   // HP pemain melihat monster masuk tembok/air: kembalikan ke titik aman lalu memutar
+      const x = angka(d.x, -1e6, 1e6, e.x), z = angka(d.z, -1e6, 1e6, e.z);
+      if (Math.hypot(x - e.x, z - e.z) > 6) return;
+      e.x = x; e.z = z; e.putar = 1.2; e.sisi = e.sisi === 1 ? -1 : 1; e.ax = x; e.az = z; return;
+    }
     if (d.t === "minta") this.kirimKe(pid, this.lahirPesan(e));
     else if (d.t === "hit") { const n = angka(d.d, 0, 1e9, 0); if (n <= 0 || jarak(p, e) > 80) return; e.hp -= n; e.lawan = pid; if (e.hp <= 0) this.mati(e); }
     else if (d.t === "st") {
@@ -39,8 +47,24 @@ export class DuniaMonster {
       else if (d.k === "bakar") { e.bakar = angka(d.v, 0, 5, 0); e.lawan = pid; }
     }
   }
+  // bos dunia dan penghuni sarang: letaknya dikabarkan HP pemain yang berada di dekatnya
+  tambahSitus(p, d) {
+    const key = String(d.key || "").slice(0, 32), kini = Date.now();
+    if (!key || !d.tp || typeof d.tp !== "object" || this.situs.has(key) || kini < (this.istirahat.get(key) || 0) || this.situs.size >= MAKS_SITUS) return;
+    const x = angka(d.x, -1e6, 1e6, p.x), z = angka(d.z, -1e6, 1e6, p.z); if (Math.hypot(x - p.x, z - p.z) > 110) return;
+    const e = this.baru(x, z, d); e.key = key; this.situs.set(key, e.id); this.semua(this.lahirPesan(e));
+  }
+  baru(x, z, d) {
+    const hp = angka(d.hp, 1, 1e12, 100), tp = d.tp;
+    const jurus = [].concat(tp.jurus || [], tp.dasar || [], tp.khas || []).filter((j) => typeof j === "string" && !JURUS_DILARANG.test(j)).slice(0, 12);
+    const e = { id: ++this.id, x, z, hx: x, hz: z, ax: x, az: z, hadap: 0, tp, hp, hpMax: hp, dmg: angka(d.dmg, 0, 1e7, 5), cepat: angka(d.spd, 0.5, 8, 3),
+      jangkau: 2 + angka(tp.ukuran, 0.5, 30, 1), bos: !!tp.bos, raid: false, jurus, aksi: "", lamaAksi: 0, putar: 0, sisi: 1, cd: 1, skill: 3, pingsan: 0, lambat: 0, bakar: 0, kead: "patroli", tunggu: 0, sepi: 0, lawan: 0 };
+    this.m.set(e.id, e); return e;
+  }
+  hapus(e) { this.m.delete(e.id); if (e.key) this.situs.delete(e.key); }
   mati(e) {
-    this.m.delete(e.id); this.semua({ t: "mati", id: e.id });
+    if (e.key) this.istirahat.set(e.key, Date.now() + (e.bos ? PULIH_BOS : PULIH_SARANG));
+    this.hapus(e); this.semua({ t: "mati", id: e.id });
     if (e === this.raid) { this.raid = null; this.menang++; this.semua({ t: "menang" }); this.simpan({ menang: this.menang, raidLalu: this.raidLalu }); }
   }
   luka(p, n) { this.kirimKe(p.id, { t: "luka", d: Math.round(n) }); }
@@ -54,10 +78,15 @@ export class DuniaMonster {
     this.tunda = this.tunda.filter((q) => { if (kini < q.kapan) return true; for (const p of ps) if (!p.mati && jarak(p, q) < q.r) this.luka(p, q.d); return false; });
     for (const e of [...this.m.values()]) {
       const dekat = ps.some((p) => jarak(e, p) < PANDANG);
-      e.sepi = dekat || e.raid ? 0 : e.sepi + dt; if (e.sepi > 10) { this.m.delete(e.id); continue; }
+      e.sepi = dekat || e.raid ? 0 : e.sepi + dt; if (e.sepi > 10) { this.hapus(e); continue; }
       if (e.bakar > 0) { e.bakar -= dt; e.hp -= e.hpMax * (e.bos ? 0.001 : 0.03) * dt; if (e.hp <= 0) { this.mati(e); continue; } }
       e.cd -= dt; e.skill -= dt;
       if (e.pingsan > 0) { e.pingsan -= dt; e.kead = "patroli"; continue; }
+      if (e.lamaAksi > 0) { e.lamaAksi -= dt; e.kead = "bidik"; continue; }
+      e.aksi = "";
+      if (e.putar > 0) {   // memutari tembok: melangkah menyamping
+        e.putar -= dt; const a = e.hadap + e.sisi * 1.57; e.x += Math.sin(a) * e.cepat * dt; e.z += Math.cos(a) * e.cepat * dt; e.kead = "kejar"; continue;
+      }
       let v = e.cepat; if (e.lambat > 0) { e.lambat -= dt; v *= 0.45; }
       let T = null, best = e.bos ? 30 : 18;
       for (const p of ps) { if (p.mati) continue; const j = jarak(e, p); if (j < best || (p.id === e.lawan && j < 45)) { T = p; best = j; if (p.id === e.lawan && j < 45) break; } }
@@ -68,10 +97,7 @@ export class DuniaMonster {
           e.hadap = Math.atan2(T.x - e.x, T.z - e.z); e.kead = e.cd > 1.2 ? "terjang" : "kejar";
           if (e.cd <= 0) { e.cd = 1.6; e.kead = "terjang"; this.luka(T, e.dmg); }
         }
-        if (e.bos && e.skill <= 0) {   // jurus bos: lingkaran bahaya di kaki sasaran
-          e.skill = 6; const q = { x: T.x, z: T.z, r: 5, d: e.dmg * 1.3, kapan: kini + 1200 };
-          this.tunda.push(q); for (const p of ps) if (jarak(p, q) < PANDANG) this.kirimKe(p.id, { t: "zona", x: r1(q.x), z: r1(q.z), r: q.r, d: 1.2, w: 0xff5a3a });
-        }
+        if (e.bos && e.skill <= 0 && j < 28) this.jurus(e, T, ps, kini);
       } else if (Math.hypot(e.x - e.hx, e.z - e.hz) > 14) { this.jalan(e, e.hx, e.hz, v, dt); e.kead = "pulang"; }
       else {
         e.tunggu -= dt; if (e.tunggu <= 0) { e.tunggu = 3 + Math.random() * 4; e.ax = e.hx + Math.random() * 12 - 6; e.az = e.hz + Math.random() * 12 - 6; }
@@ -81,10 +107,20 @@ export class DuniaMonster {
     this.tSiar += dt; if (this.tSiar >= 0.19) { this.tSiar = 0; this.siar(ps); }
     this.tKabar += dt; if (this.tKabar >= 1) { this.tKabar = 0; this.isi(ps); this.raidTik(ps, kini); }
   }
+  jurus(e, T, ps, kini) {
+    e.skill = 5; e.hadap = Math.atan2(T.x - e.x, T.z - e.z);
+    if (e.jurus.length) {
+      e.aksi = e.jurus[Math.floor(Math.random() * e.jurus.length)]; e.lamaAksi = 1.2; e.kead = "bidik";
+      for (const p of ps) if (jarak(p, e) < PANDANG) this.kirimKe(p.id, { t: "jurus", id: e.id, a: e.aksi, x: r1(e.x), z: r1(e.z), h: r1(e.hadap), tx: r1(T.x), tz: r1(T.z), d: Math.round(e.dmg) });
+      return;
+    }
+    const q = { x: T.x, z: T.z, r: 5, d: e.dmg * 1.3, kapan: kini + 1200 };
+    this.tunda.push(q); for (const p of ps) if (jarak(p, q) < PANDANG) this.kirimKe(p.id, { t: "zona", x: r1(q.x), z: r1(q.z), r: q.r, d: 1.2, w: 0xff5a3a });
+  }
   siar(ps) {
     for (const p of ps) {
       const l = [];
-      for (const e of this.m.values()) { if (l.length >= 60) break; if (jarak(e, p) < PANDANG) l.push([e.id, r1(e.x), r1(e.z), r1(e.hadap), KEAD[e.kead] || 0, Math.max(0, Math.round((e.hp / e.hpMax) * 1000) / 1000), 0, 0]); }
+      for (const e of this.m.values()) { if (l.length >= 60) break; if (jarak(e, p) < PANDANG) l.push([e.id, r1(e.x), r1(e.z), r1(e.hadap), KEAD[e.kead] || 0, Math.max(0, Math.round((e.hp / e.hpMax) * 1000) / 1000), 0, e.aksi || 0]); }
       this.kirimKe(p.id, { t: "sn", e: l });
     }
   }
@@ -96,6 +132,7 @@ export class DuniaMonster {
       if (n >= PER_PEMAIN) continue;
       const a = Math.random() * 6.283, r = 22 + Math.random() * 24, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
       if (Math.hypot(x, z) < 45) continue;   // kota awal aman
+      if (this.minta.get(p.id) && this.minta.get(p.id).raid && !this.raid) continue;
       this.minta.set(p.id, { raid: false }); this.kirimKe(p.id, { t: "spawn", x: r1(x), z: r1(z) });
     }
   }
@@ -104,12 +141,13 @@ export class DuniaMonster {
     const e = this.raid;
     if (e) {
       this.raidSisa -= 1000;
-      if (this.raidSisa <= 0) { this.m.delete(e.id); this.raid = null; this.semua({ t: "mati", id: e.id, kabur: 1 }); }
+      if (this.raidSisa <= 0) { this.hapus(e); this.raid = null; this.semua({ t: "mati", id: e.id, kabur: 1 }); }
     } else if (kini >= this.jadwal) {
-      const p = ps.find((q) => !q.mati && q.z < 30000); if (!p) return;
-      this.jadwal = kini + RAID_JEDA; this.raidLalu = kini; this.raidNo++; this.simpan({ menang: this.menang, raidLalu: kini });
+      const calon = ps.filter((q) => !q.mati && q.z < 30000); if (!calon.length) return; const p = calon[(this.giliran || 0) % calon.length];
+      // jadwal 5 jam baru dipakai setelah bosnya benar-benar muncul; kalau tidak dijawab, minta lagi 5 detik kemudian
+      this.jadwal = kini + 5000; if (!this.minta.get(p.id) || !this.minta.get(p.id).raid) this.raidNo++; this.giliran = (this.giliran || 0) + 1;
       this.minta.set(p.id, { raid: true }); this.kirimKe(p.id, { t: "spawn", raid: this.raidNo, menang: this.menang, pemain: ps.length });
-    } else if (this.minta.size) { /* menunggu jawaban */ }
+    }
     const o = this.raid ? { t: "raid", no: this.raidNo, x: r1(this.raid.x), z: r1(this.raid.z), sisa: Math.ceil(this.raidSisa / 1000), nama: String(this.raid.tp.nama || "Bos").slice(0, 40) }
       : { t: "raid", no: this.raidNo, sisa: 0, lagi: Math.max(0, Math.ceil((this.jadwal - kini) / 1000)) };
     this.semua(o);
