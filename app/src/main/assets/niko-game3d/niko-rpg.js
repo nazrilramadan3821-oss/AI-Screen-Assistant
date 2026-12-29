@@ -5249,7 +5249,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     kastil: { nama: 'Kastil', ikon: '🏰', tema: { langit: '#4a5a7a', kabut: '#6b7a99', tanah: '#7d8597', tanah2: '#6c7486', batu: '#9aa3b5' } },
     gurun: { nama: 'Gurun', ikon: '🏜', tema: { langit: '#f4d6a0', kabut: '#f3dcb0', tanah: '#e0c080', tanah2: '#d4b370', batu: '#b08a50' } },
     rawa: { nama: 'Rawa', ikon: '🐊', tema: { langit: '#6b7f5a', kabut: '#7d8f6a', tanah: '#4a5a3a', tanah2: '#3f4d31', pohon: '#2f4a2a', batang: '#4a3a2a', batu: '#6b705c' } },
-    salju: { nama: 'Salju', ikon: '❄', tema: { langit: '#c9def0', kabut: '#e6f0f8', tanah: '#eef4f8', tanah2: '#dde8f0', pohon: '#2f5d50', batu: '#aab8c6' } },
+    salju: { nama: 'Salju', ikon: '❄', tema: { langit: '#c9def0', kabut: '#e6f0f8', tanah: '#b4c7da', tanah2: '#a3b8cd', pohon: '#2f5d50', batu: '#aab8c6' } },
     tercemar: { nama: 'Tanah Tercemar', ikon: '☠', tema: { langit: '#2a1438', kabut: '#46245a', tanah: '#43314f', tanah2: '#372843', pohon: '#4a1a6a', batang: '#2a1e30', batu: '#554866' } }
   };
   var DASAR_PETA = String(C.peta || 'hutan').toLowerCase(); if (!PETA[DASAR_PETA]) DASAR_PETA = 'hutan';
@@ -6625,8 +6625,26 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   }
   function suasanaBiom(dt) {
     var bm = biomDi(P.x, P.z), kk = Math.min(1, dt * 1.5), tf = terang();
-    scene.background.lerp(warnaLangit(bm).clone().multiplyScalar(tf), kk); scene.fog.color.lerp(warnaKabut(bm).clone().multiplyScalar(tf), kk);
-    scene.fog.near += ((bm === 'gua' ? 8 : 18) - scene.fog.near) * kk; scene.fog.far += ((bm === 'gua' ? 46 : 64) * PANDANG[setel.pandang].f * GRAFIK[grafik].jauh * (!dg && Math.abs(P.x) < TK && Math.abs(P.z) < TK ? 2 : 1) - scene.fog.far) * kk;
+    var dekat = bm === 'gua' ? 8 : 18, jauh = (bm === 'gua' ? 46 : 64) * PANDANG[setel.pandang].f * GRAFIK[grafik].jauh * (Math.abs(P.x) < TK && Math.abs(P.z) < TK ? 2 : 1);
+    var k = cuaca.k;
+    if (k === 'kabut') { dekat = 4; jauh = Math.min(jauh, 40); } else if (k === 'badai') { dekat = 10; jauh *= 0.65; } else if (k === 'hujan') jauh *= 0.85;
+    scene.background.lerp(warnaSuasana(warnaLangit(bm).clone().multiplyScalar(tf), 1), kk); scene.fog.color.lerp(warnaSuasana(warnaKabut(bm).clone().multiplyScalar(tf), 0.85), kk);
+    scene.fog.near += (dekat - scene.fog.near) * kk; scene.fog.far += (jauh - scene.fog.far) * kk;
+  }
+  function warnaSuasana(c, kuat) {
+    var k = cuaca.k, merahNow = malamMerah(), terik = terang();
+    if ((k === 'cerah' || k === 'panas') && !merahNow) {
+      var senja = Math.max(0, 1 - Math.abs(jam - 6.4) / 1.6), sore = Math.max(0, 1 - Math.abs(jam - 17.6) / 1.8);
+      if (senja > 0) c.lerp(WARNA_PAGI, Math.min(1, senja * 0.75 * kuat));
+      if (sore > 0) c.lerp(WARNA_SORE, Math.min(1, sore * 0.85 * kuat));
+      if (malamKah()) c.lerp(WARNA_MALAM, 0.65 * kuat);
+      else if (k === 'panas') c.lerp(WARNA_TERIK, 0.6 * kuat);
+    }
+    if (k === 'hujan') c.lerp(WARNA_ABU.clone().multiplyScalar(terik), 0.7);
+    if (k === 'badai') c.lerp(WARNA_ABU.clone().multiplyScalar(terik * 0.55), 0.92);
+    if (k === 'kabut') c.lerp(WARNA_KABUT.clone().multiplyScalar(terik), 0.9);
+    if (merahNow) c.lerp(WARNA_DARAH, 0.8);
+    return c;
   }
 
   // ---------- desa & kerajaan: jumlah dan letaknya diatur per pulau (lihat rencanaPulau) ----------
@@ -6846,7 +6864,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function terang() { var d = Math.sin((jam - 6) / 12 * Math.PI); return 0.38 + 0.62 * Math.max(0, Math.min(1, d * 1.6)); }
   function tikWaktu(dt) {
     var jl = jam; jam = (jam + dt * 24 / DETIK_HARI) % 24; if (jam < jl) hariKe++; var f = dg ? 1 : terang();
-    lampuLangit.intensity = 0.72 * (0.45 + 0.55 * f); matahari.intensity = 0.55 * f;
+    var r = dg || kol ? 1 : redupCuaca;
+    lampuLangit.intensity = 0.72 * (0.45 + 0.55 * f) * Math.min(1, r); matahari.intensity = 0.55 * f * r;
   }
   // ---------- kuburan: barang di tas jatuh ke satu kuburan bertanda, bukan hilang ----------
   var kuburanMesh = null;
@@ -12754,7 +12773,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       if (bayangAktif && P) {
         matahari.position.set(P.x + 14, 24, P.z + 9); matahari.target.position.set(P.x, 0, P.z); matahari.target.updateMatrixWorld();
         matahari.intensity = 0.8 * f; lampuLangit.intensity = 0.56 * (0.45 + 0.55 * f);
-        if (ultraAktif) { matahari.intensity = 1.2 * f; lampuLangit.intensity = 0.46 * (0.45 + 0.55 * f); lampuLangit.color.copy(scene.background).lerp(PUTIH, 0.35); lampuLangit.groundColor.setHex(0x8a6a48); }
+        if (ultraAktif) { matahari.intensity = 1.2 * f; lampuLangit.intensity = 0.46 * (0.45 + 0.55 * Math.max(f, 0.75)); lampuLangit.color.copy(scene.background).lerp(PUTIH, 0.35); lampuLangit.groundColor.setHex(0x8a6a48); }
+        matahari.intensity *= redupCuaca; lampuLangit.intensity *= redupCuaca > 1 ? 1 : redupCuaca;
         tandai -= dt; if (tandai <= 0) { tandai = 0.7; tandaiBayangan(); if (ultraAktif) gantiAir(); }
       }
     };
@@ -14569,7 +14589,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function simpanSemua() { if (modeAktif === 'mabar') simpanMabar(); else simpanProgres(); }
 
   // ----- cuaca dan bulan merah -----
-  var cuaca = { k: 'cerah', sisa: 100 }, hujanObj = null, petirT = 6, merah = { hari: -1, gel: 0, t: 0, selesai: false, kabar: -1 }, tSiarCuaca = 0;
+  var redupCuaca = 1, saljuObj = null, bintangObj = null, cuaca = { k: 'cerah', sisa: 100 }, hujanObj = null, petirT = 6, merah = { hari: -1, gel: 0, t: 0, selesai: false, kabar: -1 }, tSiarCuaca = 0;
   var PETUNJUK_CUACA = { hujan: 'monster sulit mendengar dan mencium bau', badai: 'monster nyaris buta dan tuli, naga terbang rendah', kabut: 'pandangan monster pendek, saatnya mengendap' };
   var NAMA_CUACA = { cerah: '☀ Cerah', hujan: '🌧 Hujan turun', badai: '⛈ Badai datang', panas: '🥵 Panas terik', kabut: '🌫 Kabut tebal' };
   var cuacaLama = null, sprMatahari = null, sprBulan = null, arahPandang = new THREE.Vector3();
@@ -14590,10 +14610,33 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     t.textContent = s; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(function () { t.style.display = 'none'; }, 4200);
   }
   function buatHujan() {
-    var n = grafik === 'hemat' ? 220 : 620, pos = new Float32Array(n * 6), i, x, y, z;
-    for (i = 0; i < n; i++) { x = rnd(-22, 22); y = rnd(0, 18); z = rnd(-22, 22); pos.set([x, y, z, x + 0.12, y + 0.9, z], i * 6); }
+    var n = grafik === 'hemat' ? 360 : 1100, pos = new Float32Array(n * 6), i, x, y, z;
+    for (i = 0; i < n; i++) { x = rnd(-22, 22); y = rnd(0, 18); z = rnd(-22, 22); pos.set([x, y, z, x + 0.18, y + 1.3, z], i * 6); }
     var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    hujanObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.55 })); hujanObj.frustumCulled = false; scene.add(hujanObj);
+    hujanObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xd6ecff, transparent: true, opacity: 0.7 })); hujanObj.frustumCulled = false; scene.add(hujanObj);
+  }
+  function titikLangit(n, isi, mat) {
+    var pos = new Float32Array(n * 3), i; for (i = 0; i < n; i++) pos.set(isi(i), i * 3);
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    var o = new THREE.Points(g, mat); o.frustumCulled = false; scene.add(o); return o;
+  }
+  function saljuTik(dt, ada) {
+    if (!ada) { if (saljuObj) saljuObj.visible = false; return; }
+    if (!saljuObj) {
+      var c = document.createElement('canvas'); c.width = c.height = 32; var x = c.getContext('2d'), gr = x.createRadialGradient(16, 16, 2, 16, 16, 15);
+      gr.addColorStop(0, '#fff'); gr.addColorStop(0.6, 'rgba(240,248,255,.95)'); gr.addColorStop(1, 'rgba(200,220,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+      saljuObj = titikLangit(grafik === 'hemat' ? 320 : 900, function () { return [rnd(-20, 20), rnd(0, 16), rnd(-20, 20)]; }, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 0.26, transparent: true, depthWrite: false }));
+    }
+    var deras = cuaca.k === 'badai' ? 3 : cuaca.k === 'hujan' ? 1.8 : 1, at = saljuObj.geometry.attributes.position, a = at.array, i;
+    saljuObj.visible = true; saljuObj.position.set(P.x, P.gy || 0, P.z);
+    for (i = 0; i < a.length; i += 3) { a[i + 1] -= (1.6 + (i % 7) * 0.14) * deras * dt; a[i] += Math.sin(waktu * 1.3 + i) * 0.5 * dt + (deras - 1) * 1.6 * dt; if (a[i + 1] < 0) a[i + 1] += 16; if (a[i] > 20) a[i] -= 40; }
+    at.needsUpdate = true;
+  }
+  function bintangTik(boleh) {
+    var gelap = boleh && malamKah();
+    if (!gelap) { if (bintangObj) bintangObj.visible = false; return; }
+    if (!bintangObj) bintangObj = titikLangit(260, function () { var a = rnd(0, 6.283), t = rnd(0.06, 1.2); return [Math.cos(a) * Math.cos(t) * 110, Math.sin(t) * 110, Math.sin(a) * Math.cos(t) * 110]; }, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.9, depthWrite: false }));
+    bintangObj.visible = true; bintangObj.position.copy(camera.position);
   }
   function petirLangit() {
     var k = $('alam-kilat'); if (!k) { k = dom('div', ''); k.id = 'alam-kilat'; k.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;background:#eaf4ff;opacity:0;pointer-events:none;transition:opacity .25s;z-index:4'; $('lapisan').appendChild(k); }
@@ -14665,17 +14708,18 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       }
       if (mabar && mabar.jalan) { tSiarCuaca -= dt; if (tSiarCuaca <= 0) { tSiarCuaca = 3; siar({ t: 'cuaca', k: cuaca.k, j: r2(jam), h: hariKe, m: malamKe, s: sinema ? 1 : 0 }); } }
     }
-    var luar = !dg && !kol, basah = luar && (cuaca.k === 'hujan' || cuaca.k === 'badai'), merahNow = luar && malamMerah(), kk = Math.min(1, dt * 1.5);
+    var luar = !dg && !kol, bersalju = luar && biomDi(P.x, P.z) === 'salju', basah = luar && !bersalju && (cuaca.k === 'hujan' || cuaca.k === 'badai'), merahNow = luar && malamMerah(), kk = Math.min(1, dt * 1.5);
     if (basah && !hujanObj) buatHujan();
     if (hujanObj) {
       hujanObj.visible = basah;
-      if (basah) { var at = hujanObj.geometry.attributes.position, a = at.array, v = (cuaca.k === 'badai' ? 34 : 24) * dt, i; for (i = 0; i < a.length; i += 6) { a[i + 1] -= v; a[i + 4] -= v; if (a[i + 1] < 0) { a[i + 1] += 18; a[i + 4] += 18; } } at.needsUpdate = true; hujanObj.position.set(P.x, P.gy || 0, P.z); }
+      if (basah) { var at = hujanObj.geometry.attributes.position, a = at.array, v = (cuaca.k === 'badai' ? 34 : 24) * dt, i; for (i = 0; i < a.length; i += 6) { a[i + 1] -= v; a[i + 4] -= v; if (a[i + 1] < 0) { a[i + 1] += 18; a[i + 4] += 18; } } at.needsUpdate = true; hujanObj.position.set(P.x, (P.gy || 0), P.z); }
     }
-    if (basah) { var f = cuaca.k === 'badai' ? 0.66 : 0.82; lampuLangit.intensity *= f; matahari.intensity *= f * f; scene.background.lerp(WARNA_ABU, kk); scene.fog.color.lerp(WARNA_ABU, kk); if (cuaca.k === 'badai') { petirT -= dt; if (petirT <= 0) { petirT = rnd(4, 10); petirLangit(); } } }
-    if (merahNow) { scene.background.lerp(WARNA_DARAH, Math.min(1, kk * 3)); scene.fog.color.lerp(WARNA_DARAH, Math.min(1, kk * 3)); matahari.color.setHex(0xff5a4a); } else matahari.color.setHex(0xfff3d6);
+    saljuTik(dt, bersalju); bintangTik(luar && (cuaca.k === 'cerah' || cuaca.k === 'panas') && !merahNow);
+    if (luar && cuaca.k === 'badai') { petirT -= dt; if (petirT <= 0) { petirT = rnd(4, 11); petirLangit(); } }
+    // redup/terang cuaca disimpan, supaya tidak tertimpa pengaturan cahaya grafik Normal ke atas
+    redupCuaca = !luar ? 1 : cuaca.k === 'badai' ? 0.6 : cuaca.k === 'hujan' ? 0.8 : cuaca.k === 'kabut' ? 0.9 : cuaca.k === 'panas' && !malamKah() ? 1.18 : 1;
+    if (merahNow) matahari.color.setHex(0xff5a4a); else matahari.color.setHex(cuaca.k === 'panas' && luar ? 0xffe2b0 : 0xfff3d6);
     if (cuaca.k !== cuacaLama) { if (cuacaLama !== null && luar && cuaca.k !== 'cerah') toastAlam(NAMA_CUACA[cuaca.k] + (PETUNJUK_CUACA[cuaca.k] ? ' — ' + PETUNJUK_CUACA[cuaca.k] : '')); cuacaLama = cuaca.k; }
-    if (luar && cuaca.k === 'panas' && !malamKah()) { scene.background.lerp(WARNA_TERIK, kk * 0.8); scene.fog.color.lerp(WARNA_TERIK, kk * 0.8); matahari.intensity *= 1.35; }
-    if (luar && cuaca.k === 'kabut') { scene.background.lerp(WARNA_KABUT, kk); scene.fog.color.lerp(WARNA_KABUT, kk); scene.fog.near += (6 - scene.fog.near) * Math.min(1, kk * 2); scene.fog.far += (34 - scene.fog.far) * Math.min(1, kk * 2); }
     langitTik(luar, kk);
     serbuanTik(dt);
   }
@@ -14696,11 +14740,6 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var siang = jam >= 6 && jam < 18, q = siang ? (jam - 6) / 12 : ((jam + 6) % 24) / 12, sp = siang ? sprMatahari : sprBulan;
     var cerahLangit = cuaca.k === 'cerah' || cuaca.k === 'panas', merahNow = malamMerah();
     var senja = Math.max(0, 1 - Math.abs(jam - 6.4) / 1.6), sore = Math.max(0, 1 - Math.abs(jam - 17.6) / 1.8);
-    if (cerahLangit && !merahNow) {
-      if (senja > 0) { scene.background.lerp(WARNA_PAGI, kk * senja * 1.4); scene.fog.color.lerp(WARNA_PAGI, kk * senja); }
-      if (sore > 0) { scene.background.lerp(WARNA_SORE, kk * sore * 1.6); scene.fog.color.lerp(WARNA_SORE, kk * sore * 1.2); }
-      if (malamKah()) { scene.background.lerp(WARNA_MALAM, kk * 1.2); scene.fog.color.lerp(WARNA_MALAM, kk * 0.8); }
-    }
     // benda langit punya arah tetap di dunia: terbit di timur, tengah hari di selatan, terbenam di barat
     if (cerahLangit) {
       var az = q * Math.PI, el2 = 0.07 + Math.sin(az) * 0.45;
