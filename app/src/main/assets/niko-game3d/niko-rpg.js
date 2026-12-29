@@ -11024,7 +11024,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var pk_ = !dg && pemukimanMuat(P.x, P.z, 0), raksasa = musuh.some(function (q) { return q.t.bos && !q.mati && !q.t.samar && q.m.tinggi > 3.5 && jarak(q.x, q.z, P.x, P.z) < 30; }), jk = raksasa ? kamera.jarak * 1.9 : kamera.jarak, kj = dg || (pk_ && pk_.jenis === 'kerajaan') ? jarakKameraDg(jk) : jk, cx, cy, cz; if (tunggang) kj = Math.max(kj, kamera.jarak * 2.1); var dekatSS = !dg && musuh.some(function (q) { return q.t.ss != null && !q.mati && jarak(q.x, q.z, P.x, P.z) < 34; }); if (dekatSS) kj = Math.max(kj, kamera.jarak * 2.7); if (musuh.some(function (q) { return q.t.samar && !q.mati && q.keadaan !== 'patroli' && jarak(q.x, q.z, P.x, P.z) < 34; })) kj = Math.max(kj, kamera.jarak * 1.9); if (!dg && !kol && musuh.some(function (q) { return q.t.bos && !q.mati && q.keadaan !== 'patroli' && jarak(q.x, q.z, P.x, P.z) < 50; })) kj = Math.max(kj, kamera.jarak * 3); var fk = kol ? kolFokus() : null, fkx = fk ? fk.x : P.x, fkz = fk ? fk.z : P.z, fky = fk ? fk.y : (P.gy || 0) + P.y + (tunggang ? Math.max(0, tunggang.duduk) : 0); cx = fkx + Math.sin(kamera.yaw) * Math.cos(kamera.pitch) * kj, cy = fky + 1.8 + Math.sin(kamera.pitch) * kj, cz = fkz + Math.cos(kamera.yaw) * Math.cos(kamera.pitch) * kj;
     camera.position.x += (cx - camera.position.x) * Math.min(1, dt * 10); camera.position.y += (Math.max(tinggiDi(cx, cz) + 0.8, cy) - camera.position.y) * Math.min(1, dt * 10); camera.position.z += (cz - camera.position.z) * Math.min(1, dt * 10);
     if (goyang.t > 0) { goyang.t -= dt; var gy_ = goyang.a * Math.min(1, goyang.t * 4); camera.position.x += rnd(-gy_, gy_); camera.position.y += rnd(-gy_, gy_); if (goyang.t <= 0) goyang.a = 0; }
-    var jph = dg ? 999 : Math.hypot(P.x - tempatPohon().x, P.z - tempatPohon().z), naikP = 7 * halus(16, 45, jph) * (1 - halus(90, 160, jph)) * Math.max(0, Math.min(1, (0.3 - kamera.pitch) / 0.25));   // mendongak ke pohon raksasa hanya kalau layar digeser ke atas
+    var jph = dg ? 999 : Math.hypot(P.x - tempatPohon().x, P.z - tempatPohon().z), naikP = 2 * halus(16, 45, jph) * (1 - halus(90, 160, jph)) * Math.max(0, Math.min(1, (0.3 - kamera.pitch) / 0.25));   // mendongak ke pohon raksasa hanya kalau layar digeser ke atas
     camera.lookAt(fkx, fky + 1.7 + (tunggang ? 0 : naikP) + (dekatSS ? 3.5 : 0), fkz);
     for (var kg in chunks) pudarGoa(chunks[kg], dt);
     // bar musuh
@@ -12979,7 +12979,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     switch (d.t) {
       case 'kinv': case 'kjwb': case 'kgo': case 'kbtl': case 'kdmg': case 'kmati': case 'kst': case 'kbet': case 'ksrk': case 'krp': kolPesan(d); return;
       case 'rmh': if (mabar.pemain[d.dari]) terimaRumah(d); return;
-      case 'cuaca': if (dariHost && !mabar.host) { sinemaDunia = !!d.s; cuaca.k = NAMA_CUACA[d.k] ? d.k : 'cerah'; if (d.j >= 0 && d.j < 24) { jam = +d.j; hariKe = d.h | 0; } } return;
+      case 'cuaca': if (dariHost && !mabar.host) { sinemaDunia = !!d.s; cuaca.k = NAMA_CUACA[d.k] ? d.k : 'cerah'; if (d.j >= 0 && d.j < 24) { jam = +d.j; hariKe = d.h | 0; } malamKe = typeof d.m === 'number' ? d.m : null; } return;
       case 'penuh': mabarTutup('Ruangan penuh.'); return;
       case 'hai': mabar.id = d.id; mabar.hostId = d.host; mabar.host = d.id === d.host; (d.daftar || []).forEach(function (q) { tambahPemain(q.id, q.nama); });
         if (mabar.host) { mabar.rek = muatRuang(mabar.kode); if (mabar.rek && PETA[mabar.rek.peta]) petaAktif = mabar.rek.peta; aturKar(mabar.id, karAktif); } else mintaKar(karAktif);
@@ -14032,7 +14032,15 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   var WARNA_TERIK = new THREE.Color(0xffd98a), WARNA_KABUT = new THREE.Color(0xb9c4cc), WARNA_PAGI = new THREE.Color(0xffb7a1), WARNA_SORE = new THREE.Color(0xff8a3d), WARNA_MALAM = new THREE.Color(0x0b1438);
   var WARNA_ABU = new THREE.Color(0x56616e), WARNA_DARAH = new THREE.Color(0x4a0b12);
   function hariMalam() { return jam < 5.5 ? hariKe - 1 : hariKe; }
-  function malamMerah() { return !dg && !kol && (jam >= 19 || jam < 5.5) && hariMalam() % 3 === 1; }
+  var JEDA_MERAH = 4 * 3600 * 1000, K_MERAH = 'niko-rpg-bulanmerah', malamKe = null, dicekKe = null;
+  function malamMerah() { return !dg && !kol && (jam >= 19 || jam < 5.5) && hariMalam() === malamKe; }
+  function tentukanMerah() {   // tiap sore: malam ini merah atau tidak (saat mabar, tuan rumah yang menentukan)
+    var hm = hariMalam(); if (tamu() || (jam >= 5.5 && jam < 17) || dicekKe === hm) return; dicekKe = hm;
+    var t = Date.now(), a = 0; try { a = +localStorage.getItem(K_MERAH) || 0; } catch (e) { }
+    if (a && a <= t && t - a < JEDA_MERAH) return;
+    if (a && a <= t) malamKe = hm;   // pemain baru: bulan merah pertama setelah 4 jam
+    try { localStorage.setItem(K_MERAH, String(t)); } catch (e) { }
+  }
   function toastAlam(s) {
     var t = $('alam-toast'); if (!t) { t = dom('div', ''); t.id = 'alam-toast'; t.style.cssText = 'position:absolute;top:24%;left:50%;transform:translateX(-50%);width:max-content;max-width:86vw;text-align:center;font-size:17px;font-weight:900;color:#fff;background:rgba(40,8,14,.85);border:2px solid #f87171;border-radius:12px;padding:8px 16px;pointer-events:none;z-index:9'; $('lapisan').appendChild(t); }
     t.textContent = s; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(function () { t.style.display = 'none'; }, 4200);
@@ -14055,8 +14063,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var e = lahirkan(t, o.x, o.z, false, el, null); e.merah = true; e.keadaan = 'kejar'; return e;
   }
   function serbuanTik(dt) {
+    tentukanMerah();
     var aktif = malamMerah(), hm = hariMalam();
-    if (hariKe % 3 === 1 && jam >= 17 && jam < 19 && merah.kabar !== hariKe && !dg && !kol) { merah.kabar = hariKe; toastAlam('🌕 Bulan Merah malam ini. Siapkan diri!'); }
+    if (hariKe === malamKe && jam >= 17 && jam < 19 && merah.kabar !== hariKe && !dg && !kol) { merah.kabar = hariKe; toastAlam('🌕 Bulan Merah malam ini. Siapkan diri!'); }
     if (!aktif) return;
     if (merah.hari !== hm) { merah.hari = hm; merah.gel = 0; merah.t = 4; merah.selesai = false; toastAlam('🌕 BULAN MERAH! Monster menyerbu!'); sfx('sakit'); }
     if (tamu() || merah.selesai || P.mati || hening()) return;
@@ -14078,7 +14087,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         var x = Math.random(); cuaca.k = x < 0.45 ? 'cerah' : x < 0.66 ? 'hujan' : x < 0.77 ? 'badai' : x < 0.89 ? 'panas' : 'kabut';
         cuaca.sisa = cuaca.k === 'cerah' ? rnd(90, 180) : rnd(45, 90);
       }
-      if (mabar && mabar.jalan) { tSiarCuaca -= dt; if (tSiarCuaca <= 0) { tSiarCuaca = 3; siar({ t: 'cuaca', k: cuaca.k, j: r2(jam), h: hariKe, s: sinema ? 1 : 0 }); } }
+      if (mabar && mabar.jalan) { tSiarCuaca -= dt; if (tSiarCuaca <= 0) { tSiarCuaca = 3; siar({ t: 'cuaca', k: cuaca.k, j: r2(jam), h: hariKe, m: malamKe, s: sinema ? 1 : 0 }); } }
     }
     var luar = !dg && !kol, basah = luar && (cuaca.k === 'hujan' || cuaca.k === 'badai'), merahNow = luar && malamMerah(), kk = Math.min(1, dt * 1.5);
     if (basah && !hujanObj) buatHujan();
@@ -14116,11 +14125,10 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       if (sore > 0) { scene.background.lerp(WARNA_SORE, kk * sore * 1.6); scene.fog.color.lerp(WARNA_SORE, kk * sore * 1.2); }
       if (malamKah()) { scene.background.lerp(WARNA_MALAM, kk * 1.2); scene.fog.color.lerp(WARNA_MALAM, kk * 0.8); }
     }
-    // benda langit mengikuti arah pandang supaya kelihatan di cakrawala; bergerak dari kiri ke kanan sesuai jam
+    // benda langit punya arah tetap di dunia: terbit di timur, tengah hari di selatan, terbenam di barat
     if (cerahLangit) {
-      camera.getWorldDirection(arahPandang); var yaw = Math.atan2(arahPandang.x, arahPandang.z) + (0.5 - q) * 1.1, el2 = Math.asin(Math.max(-1, Math.min(1, arahPandang.y))) + 0.3 + Math.sin(q * Math.PI) * 0.16;
-      el2 = Math.max(0.02, Math.min(el2, 0.5));
-      sp.visible = true; sp.position.set(camera.position.x + Math.sin(yaw) * 120, camera.position.y + Math.sin(el2) * 120, camera.position.z + Math.cos(yaw) * 120);
+      var az = q * Math.PI, el2 = 0.07 + Math.sin(az) * 0.45;
+      sp.visible = true; sp.position.set(camera.position.x + Math.cos(az) * Math.cos(el2) * 120, camera.position.y + Math.sin(el2) * 120, camera.position.z + Math.sin(az) * Math.cos(el2) * 120);
       sp.material.color.setHex(!siang && merahNow ? 0xff3030 : siang && (senja > 0.3 || sore > 0.3) ? 0xffa25a : 0xffffff);
     }
     if (!el) { el = dom('div', ''); el.id = 'alam-jam'; el.style.cssText = 'position:absolute;left:124px;top:106px;width:96px;height:52px;border-radius:10px;background:rgba(0,0,0,.45);color:#fff;font-size:11px;font-weight:700;text-align:center;pointer-events:none;overflow:hidden'; el.innerHTML = '<div style="position:absolute;left:12px;right:12px;top:7px;height:52px;border:1px dashed rgba(255,255,255,.5);border-radius:50%"></div><span style="position:absolute;font-size:15px;line-height:16px"></span><div style="position:absolute;left:0;right:0;bottom:2px;white-space:nowrap"></div>'; $('lapisan').appendChild(el); }
