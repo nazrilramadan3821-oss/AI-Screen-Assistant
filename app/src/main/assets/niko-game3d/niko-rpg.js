@@ -14490,6 +14490,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var i, j, px, pz, hc = tinggiDi(x, z), pn = tempatPohon(), k, a;
     for (i = -14; i <= 58; i += 12) for (j = -14; j <= 58; j += 12) {
       px = x + i; pz = z + j;
+      if (sdPulau(px, pz) < 10) return 'Harus di daratan, jauh dari pantai.';
       if (Math.abs(px) < TK + 14 && Math.abs(pz) < TK + 14) return 'Terlalu dekat kota.';
       if (pemukimanMuat(px, pz, 14)) return 'Terlalu dekat pemukiman.';
       if (Math.hypot(px - KOLAM.x, pz - KOLAM.z) < KOLAM.r + 22) return 'Terlalu dekat kolam pancing.';
