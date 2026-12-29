@@ -11633,14 +11633,14 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     $('lapisan').parentNode.appendChild(l);
   }
   setInterval(cekHadiah, 3000);
-  // ---------- papan peringkat gabungan 3 server ----------
+  // ---------- papan peringkat server utama ----------
   function papanPeringkat() {
     var l = dom('div', ''); l.id = 'layar-papan'; l.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;gap:8px;background:rgba(8,6,24,.98);color:#fff;overflow-y:auto;padding:12px;pointer-events:auto;touch-action:pan-y';
     var x = dom('button', 'btn'); x.textContent = '✖ TUTUP'; x.onclick = function () { l.remove(); }; l.appendChild(x);
     var isi = dom('div', ''); isi.style.cssText = 'white-space:pre-line;text-align:center;line-height:1.6'; isi.textContent = '⏳ Memuat papan peringkat...'; l.appendChild(isi); document.body.appendChild(l);
     fetch(SERVER_WS.replace(/^ws/, 'http') + '/api/papan').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
       function daftar(a) { return a.length ? a.map(function (q, i) { return (['🥇', '🥈', '🥉'][i] || (i + 1) + '.') + ' ' + q.nama + ' — bos ' + q.bos + ', raid ' + q.raid; }).join('\n') : 'Belum ada.'; }
-      isi.textContent = '🏆 PEMAIN (gabungan 3 server)\n' + daftar(d.pemain) + '\n\n🛡 GUILD\n' + daftar(d.guild);
+      isi.textContent = '🏆 PEMAIN (Dunia Niko)\n' + daftar(d.pemain) + '\n\n🛡 GUILD\n' + daftar(d.guild);
     }).catch(function () { isi.textContent = 'Papan peringkat tidak bisa dimuat. Cek internet.'; });
   }
   function gacaTelur() {   // ramuan atau telur; telur yang sudah dimiliki: separuh koin dikembalikan
@@ -13520,7 +13520,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     k.tb('✖ Tolak', guildTutup, 'background:#475569');
   }
   // ----- server utama: selalu buka; monster dihitung satu HP pemain (otomatis berganti), sama untuk semua -----
-  var SERVER_UTAMA = ['🌋 Server Naga', '❄ Server Fenrir', '⚡ Server Phoenix'], MAKS_CHANNEL = SERVER_UTAMA.length, SEED_DUNIA = 20261229;
+  var SERVER_UTAMA = ['🌍 Dunia Niko'], MAKS_CHANNEL = SERVER_UTAMA.length, SEED_DUNIA = 20261229;
   // server meminta rupa dan angka satu monster: dibuat sebentar di HP ini, dikirim, lalu dibuang (server yang menghidupkannya)
   // jurus bos server: dijalankan di tiap HP, jadi efek dan lukanya sama seperti main sendiri
   function jurusHantu(d) {

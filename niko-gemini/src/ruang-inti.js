@@ -3,7 +3,7 @@ import { DuniaMonster } from "./dunia-monster.js";
 // jadi bisa diuji di Node. Server TIDAK memahami isi game; hanya meneruskan pesan JSON kecil.
 export const MAKS_PESAN = 6000;      // karakter per pesan
 export const MAKS_LAJU = 60;         // pesan per detik per pemain
-export const MAKS_DUNIA = 50;        // pemain per server utama (ada 3)
+export const MAKS_DUNIA = 100;       // pemain di satu-satunya server utama (DUNIA1)
 export const JARAK_DUNIA = 90;       // di Server Dunia, gerakan hanya diteruskan ke pemain sedekat ini
 export const DIAM_DUNIA = 20000;     // sambungan server utama yang diam selama ini dianggap sudah pergi
 export const kodeDunia = (kode) => /^DUNIA[1-3]$/.test(kode);
