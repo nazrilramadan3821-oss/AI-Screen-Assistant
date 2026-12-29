@@ -13044,7 +13044,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     ['keydown', 'keyup', 'keypress'].forEach(function (e) { inp.addEventListener(e, function (ev) { ev.stopPropagation(); if (e === 'keydown' && ev.key === 'Enter') kirimChat(inp); }); });
     var kb = dom('button', ''); kb.textContent = 'Kirim'; kb.style.cssText = 'border:0;border-radius:8px;padding:4px 9px;background:#22c55e;color:#fff;font-size:13px'; kb.addEventListener('click', function (ev) { ev.stopPropagation(); kirimChat(inp); });
     baris.appendChild(inp); baris.appendChild(kb); w.appendChild(baris); $('lapisan').appendChild(w);
-    return function () { var buka = baris.style.display === 'none'; baris.style.display = buka ? 'flex' : 'none'; if (buka) inp.focus(); else inp.blur(); };
+    return function () { var buka = baris.style.display === 'none'; baris.style.display = buka ? 'flex' : 'none'; if (buka) inp.focus(); else inp.blur(); return buka; };
   }
   var BUKAN_DUNIA = /^(kar|rek|mulai)$/;
   function siar(o) { if (mabar && mabar.dunia && BUKAN_DUNIA.test(o.t)) return; if (mabar && mabar.ws && mabar.ws.readyState === 1) { try { mabar.ws.send(JSON.stringify(o)); } catch (e) { } } }
@@ -13405,8 +13405,10 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var svHewan = muatProgres(); P.naga = muatNaga(svHewan ? svHewan.naga : sv && sv.naga); kunciTombolNaga = '';   // hewan dari kandang sendiri ikut ke mabar
     var hud = dom('div', 'mabar-info'); hud.id = 'mabar-info'; hud.style.cssText = 'position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:12px;color:#fff;background:rgba(0,0,0,.45);padding:2px 10px;border-radius:10px;pointer-events:none;z-index:5'; $('lapisan').appendChild(hud);
     var em = dom('div', 'mabar-info'); em.id = 'mabar-emo'; em.style.cssText = 'position:absolute;top:66px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:6;pointer-events:auto'; $('lapisan').appendChild(em);
-    EMOTE.forEach(function (x) { var b = dom('button', ''); b.textContent = x; b.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; b.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); siar({ t: 'emo', e: x }); angkaDamage(P.x, 3.8, P.z, x, 'kritis'); }); em.appendChild(b); });
-    var tglChat = buatChat(), bc = dom('button', ''); bc.id = 'mabar-btn-chat'; bc.textContent = '💬'; bc.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; bc.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); tglChat(); }); em.appendChild(bc);
+    // emote cepat tersembunyi di balik tombol 💬 supaya layar tidak penuh
+    var deret = dom('div', ''); deret.id = 'mabar-deret'; deret.style.cssText = 'position:absolute;top:36px;left:50%;transform:translateX(-50%);display:none;gap:6px'; em.appendChild(deret);
+    EMOTE.forEach(function (x) { var b = dom('button', ''); b.textContent = x; b.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; b.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); siar({ t: 'emo', e: x }); angkaDamage(P.x, 3.8, P.z, x, 'kritis'); tglChat(); deret.style.display = 'none'; }); deret.appendChild(b); });
+    var tglChat = buatChat(), bc = dom('button', ''); bc.id = 'mabar-btn-chat'; bc.textContent = '💬'; bc.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; bc.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); deret.style.display = tglChat() ? 'flex' : 'none'; }); em.appendChild(bc);
     var bkl = dom('button', ''); bkl.id = 'mabar-btn-kol'; bkl.textContent = '⚔'; bkl.title = 'Kolosium'; bkl.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; bkl.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); kolPanel(); }); em.appendChild(bkl);
     var btk = dom('button', ''); btk.id = 'mabar-btn-tkr'; btk.textContent = '🤝'; btk.title = 'Tukar barang'; btk.style.cssText = bkl.style.cssText; btk.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); tkrPanel(); }); em.appendChild(btk);
     var bgd = dom('button', ''); bgd.id = 'mabar-btn-guild'; bgd.textContent = '🛡'; bgd.title = 'Guild'; bgd.style.cssText = bkl.style.cssText; bgd.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); guildPanel(); }); if (mabar.dunia) em.appendChild(bgd);
@@ -13769,6 +13771,17 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     $('lapisan').appendChild(p);
   }
   (function () { var b = document.createElement('div'); b.className = 'ikon'; b.id = 'btn-emote'; b.textContent = '🎭'; b.style.pointerEvents = 'auto'; $('atas-kanan').appendChild(b); pasangTombol('btn-emote', panelEmote); })();
+  // ---------- menu ☰: status, buku, suara, dan kandang dikumpulkan; tas, emote, dan jeda tetap di luar ----------
+  (function () {
+    var induk = $('atas-kanan'), menu = dom('div', ''), b = dom('div', 'ikon'); menu.id = 'menu-atas'; b.id = 'btn-menu'; b.textContent = '☰'; b.title = 'Menu'; b.style.pointerEvents = 'auto';
+    menu.style.cssText = 'position:absolute;right:0;top:46px;display:none;gap:8px;padding:6px;border-radius:24px;background:rgba(0,0,0,.45);pointer-events:auto';
+    ['btn-status', 'btn-buku', 'btn-suara', 'btn-telur'].forEach(function (id) { if ($(id)) menu.appendChild($(id)); });
+    induk.insertBefore(b, induk.firstChild); induk.appendChild(menu);
+    function tutup() { menu.style.display = 'none'; }
+    pasangTombol('btn-menu', function () { menu.style.display = menu.style.display === 'none' ? 'flex' : 'none'; });
+    menu.addEventListener('click', function (ev) { if (ev.target.id !== 'btn-suara') setTimeout(tutup, 0); });
+    menu.addEventListener('pointerdown', function (ev) { if (ev.target.id === 'btn-telur') setTimeout(tutup, 0); });   // tombol telur tidak mengirim 'click' saat disentuh
+  })();
 
   // ---------- tukar barang antar pemain (mabar): barang di tas, telur, dan koin ----------
   // Pengajak yang memutuskan sah atau tidak, supaya barang tidak bisa dobel kalau dua pesan bersilangan.
@@ -15371,7 +15384,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function modeLari() {
     var bm = petaKunci || DASAR_PETA, t = temaBiom(bm), LAJUR = [-2.4, 0, 2.4], PETAK = 2;
     petaAktif = bm; pasangTema(); scene.background = warnaLangit(bm).clone(); scene.fog.color.copy(warnaKabut(bm)); scene.fog.near = 35; scene.fog.far = 95;
-    ['hud', 'joy-petunjuk', 'joy', 'btn-serang', 'btn-lompat', 'btn-hindar', 'btn-atas', 'btn-bawah', 'btn-skill', 'btn-sk0', 'btn-sk1', 'btn-sk2', 'btn-sk3', 'btn-sk4', 'btn-ramuan', 'btn-ramuan2', 'btn-ramuan3', 'bidik', 'btn-tas', 'btn-status', 'bar-bawah', 'btn-jeda'].forEach(function (id) { if ($(id)) $(id).style.display = 'none'; });
+    ['hud', 'joy-petunjuk', 'joy', 'btn-serang', 'btn-lompat', 'btn-hindar', 'btn-atas', 'btn-bawah', 'btn-skill', 'btn-sk0', 'btn-sk1', 'btn-sk2', 'btn-sk3', 'btn-sk4', 'btn-ramuan', 'btn-ramuan2', 'btn-ramuan3', 'bidik', 'btn-tas', 'btn-status', 'btn-menu', 'menu-atas', 'bar-bawah', 'btn-jeda'].forEach(function (id) { if ($(id)) $(id).style.display = 'none'; });
     var info = dom('div'); info.style.cssText = 'position:absolute;left:12px;top:12px;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none;line-height:1.5'; kotak.appendChild(info);
     var pesanEl = dom('div'); pesanEl.style.cssText = 'position:absolute;left:0;right:0;top:22%;text-align:center;font-size:18px;font-weight:800;color:#ffd166;text-shadow:0 2px 4px #000;pointer-events:none'; kotak.appendChild(pesanEl);
     var akar = new THREE.Group(); scene.add(akar);
