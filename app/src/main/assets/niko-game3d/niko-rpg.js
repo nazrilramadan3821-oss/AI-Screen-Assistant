@@ -11355,7 +11355,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (e.keadaan === 'patroli' || e.keadaan === 'pulang') e.keadaan = 'kejar';
     if (Date.now() - waktuKunciSS < 1200) return; waktuKunciSS = Date.now(); angkaDamage(P.x, 4.2, P.z, '🔒 Kebal! Monster SS butuh Lv ' + LV_SS, 'sakit');
   }
-  function seranganM(e) { return seranganDasar(e) * (KALI_RANK[e.t.rank] || 1); }
+  function seranganM(e) { return seranganDasar(e) * (KALI_RANK[e.t.rank] || 1) * (e.t.bos && !e.t.raid && (e.t.rank === 'B' || e.t.rank === 'A') ? 3 : 1); }   // bos dunia tier B dan A demek 3x (bos raid sudah 3x lewat t.serangan)
   function seranganDasar(e) {
     var dasar = e.t.serangan * mulDmg(), kaliSS = (e.t.rank === 'SS' ? SS_SAKIT : 1) * (kunciSS(e.t) ? 3 : 1);
     // naga raksasa: sekali kena minimal sekian bagian darah penuh, zirah hanya meredam setengahnya
@@ -11486,7 +11486,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
   function sisaTunggu(x) { var d = NAGA_TG[x.j]; return Math.max(0, x.w + (d.tunggu ? d.tunggu * 60000 : d.ss ? TUNGGU_SS : TUNGGU_S) - Date.now()); }
   function menetas(x) { return !!x.n || (x.k >= butuhTelur(x) && !sisaTunggu(x)); }
-  function jamTunggu(ms) { var d = Math.ceil(ms / 1000); return Math.floor(d / 60) + ':' + ('0' + d % 60).slice(-2); }
+  function jamTunggu(ms) { var d = Math.ceil(ms / 1000); if (d >= 3600) return Math.floor(d / 3600) + ':' + ('0' + Math.floor(d % 3600 / 60)).slice(-2) + ':' + ('0' + d % 60).slice(-2); return Math.floor(d / 60) + ':' + ('0' + d % 60).slice(-2); }
   // telur menetas kalau monsternya cukup DAN waktunya sudah lewat (waktu tetap berjalan saat game ditutup)
   function cekMenetas() {
     var berubah = false;
@@ -12925,7 +12925,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     jatuhanMusuh(e); if (e.lair) angkaDamage(e.x, 4.6, e.z, '🏆 Goa ' + e.t.nama + ' ditaklukkan!', 'kritis'); perbaruiHud();
   }
   // ----- raid bos bareng: diatur tuan rumah -----
-  var RAID_JEDA = 3600000, K_RAID_WAKTU = 'niko-rpg-raid-waktu', RAID_LAMA = 300, RAID_AWAL = 60000, K_TELUR_RAID = 'niko-rpg-telur-raid';
+  var RAID_JEDA = 5 * 3600000, K_RAID_WAKTU = 'niko-rpg-raid-waktu', RAID_LAMA = 300, RAID_AWAL = 60000, K_TELUR_RAID = 'niko-rpg-telur-raid';
   function raidTitik() { var z = 40; while (dalamKota(0, z) && z < 600) z += 10; return { x: 0, z: z + 30 }; }
   // tangga raid: mulai tier B, tiap 20 kali menang naik ke A, S, lalu SS (dihitung di HP tuan rumah)
   var K_RAID_MENANG = 'niko-rpg-raid-menang', TIER_RAID = ['B', 'A', 'S', 'SS'], MENANG_PER_TIER = 20;
@@ -12937,7 +12937,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
   function raidMulai() {
     var no = (mabar.raidNo || 0) + 1, i = raidPilih(no), t = tipeBos(i, 4000, 30), tp = raidTitik();
-    t.nama = 'RAID ' + t.nama; t.raid = 1; t.lapis = 10; if (!/^(manusia|golem|jamur)$/.test(t.bentuk)) t.ukuran *= 1.4;
+    t.nama = 'RAID ' + t.nama; t.raid = 1; t.lapis = 10; if (/^(B|A)$/.test(rankDari(BOS_BARU[i].nama, true))) t.serangan *= 3;   // raid tier B dan A: serangan 3x lipat
+    if (!/^(manusia|golem|jamur)$/.test(t.bentuk)) t.ukuran *= 1.4;
     var e = lahirkan(t, tp.x, tp.z, true, false, {}); e.raid = true; e.hp = e.hpMax = Math.round(P.dmg * Math.max(160, (LAPIS_BOS[t.rank] || 0) * PUKUL_PER_BAR) * (0.6 + 0.4 * jmlPemain()));
     mabar.raidNo = no; mabar.raidE = e; mabar.raidSisa = RAID_LAMA; raidSiar();
   }
