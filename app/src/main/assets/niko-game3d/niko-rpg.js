@@ -9890,7 +9890,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   function tampil(id, ya) { $(id).classList[ya ? 'remove' : 'add']('sembunyi'); }
   // petunjuk (tips) dibuat kecil di atas layar supaya tidak menutupi permainan; obrolan warga tetap kotak besar di bawah
   function dialogKecil(ya) { $('dialog').classList.toggle('kecil', ya); }
-  (function () { var st = document.createElement('style'); st.textContent = '#dialog.kecil{left:50%;right:auto;top:50px;bottom:auto;transform:translateX(-50%);width:max-content;max-width:min(290px,42vw);padding:4px 10px;font-size:11px;line-height:1.3;text-align:center;border-radius:9px;background:rgba(10,14,25,.7);pointer-events:none}#dialog.kecil b{display:inline;margin:0 4px 0 0}'; document.head.appendChild(st); })();
+  (function () { var st = document.createElement('style'); st.textContent = 'body.mabar #dialog.kecil{top:104px}#dialog.kecil{left:50%;right:auto;top:50px;bottom:auto;transform:translateX(-50%);width:max-content;max-width:min(290px,42vw);padding:4px 10px;font-size:11px;line-height:1.3;text-align:center;border-radius:9px;background:rgba(10,14,25,.7);pointer-events:none}#dialog.kecil b{display:inline;margin:0 4px 0 0}'; document.head.appendChild(st); })();
   var online = true; try { online = localStorage.getItem('niko-rpg-online') !== '0'; } catch (e) { }
   function kirimSkor() { if (!online || modeAktif === 'mabar') return; try { console.log('NIKO_SKOR:' + Math.max(0, Math.floor(skor))); } catch (e) { } }
 
@@ -13366,7 +13366,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var aktif = d.sisa > 0, b = $('mabar-raid');
     if (aktif && mabar.ikutNo !== d.no) { mabar.ikutNo = d.no; mabar.ikutRaid = false; angkaDamage(P.x, 4.6, P.z, '⚔ Raid: ' + String(d.nama).slice(0, 30) + ' muncul!', 'kritis'); sfx('naik'); }
     mabar.raid = aktif ? { x: +d.x || 0, z: +d.z || 0 } : null;
-    if (!b) { b = dom('button', ''); b.id = 'mabar-raid'; b.style.cssText = 'position:absolute;top:68px;left:50%;transform:translateX(-50%);z-index:6;pointer-events:auto;border:0;border-radius:10px;padding:5px 12px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap'; b.addEventListener('click', function (ev) { ev.stopPropagation(); keRaid(); }); $('lapisan').appendChild(b); }
+    if (!b) { b = dom('button', ''); b.id = 'mabar-raid'; b.style.cssText = 'pointer-events:auto;border:0;border-radius:10px;padding:5px 12px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap'; b.addEventListener('click', function (ev) { ev.stopPropagation(); keRaid(); }); ($('mabar-emo') || $('lapisan')).appendChild(b); }
     var w = aktif ? d.sisa : Math.max(0, d.lagi | 0); b.textContent = aktif ? '⚔ Ke Raid (' + jamTunggu(w * 1000) + ')' : '⏳ Raid ' + jamTunggu(w * 1000); b.style.background = aktif ? '#b91c1c' : 'rgba(0,0,0,.45)';
   }
   function keRaid() {
@@ -13529,7 +13529,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       sfx('naik'); angkaDamage(P.x, 3, P.z, 'Bangkit di ' + namaKota, 'kritis');
     }, 3000);
   }
-  function mabarBersih() { if (!mabar) return; guildTutup(); suaraBersih(); if (tkr) tkrTutup(); ['tkr-panel', 'emote-panel'].forEach(function (i) { var q = $(i); if (q) q.remove(); }); if (kol) kolBersihDunia(); for (var k in mabar.pemain) avatarLepas(mabar.pemain[k]); for (k in (mabar.logika || {})) hapusLogika(k); var i = $('mabar-info'); if (i) i.remove(); i = $('mabar-raid'); if (i) i.remove(); i = $('mabar-emo'); if (i) i.remove(); i = $('mabar-chat'); if (i) i.remove(); }
+  function mabarBersih() { if (!mabar) return; document.body.classList.remove('mabar'); guildTutup(); suaraBersih(); if (tkr) tkrTutup(); ['tkr-panel', 'emote-panel'].forEach(function (i) { var q = $(i); if (q) q.remove(); }); if (kol) kolBersihDunia(); for (var k in mabar.pemain) avatarLepas(mabar.pemain[k]); for (k in (mabar.logika || {})) hapusLogika(k); var i = $('mabar-info'); if (i) i.remove(); i = $('mabar-raid'); if (i) i.remove(); i = $('mabar-emo'); if (i) i.remove(); i = $('mabar-chat'); if (i) i.remove(); }
   function mabarTutup(pesan) {
     var m = mabar; if (!m) return;
     if (kol && kol.state !== 'selesai') {   // koneksi putus: taruhan kembali; keluar sendiri saat bertarung: dihitung kalah, taruhan hangus
@@ -13551,7 +13551,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (sv && sv.lv > 0) pasangProgres(sv);
     var svHewan = muatProgres(); P.naga = muatNaga(svHewan ? svHewan.naga : sv && sv.naga); kunciTombolNaga = '';   // hewan dari kandang sendiri ikut ke mabar
     var hud = dom('div', 'mabar-info'); hud.id = 'mabar-info'; hud.style.cssText = 'position:absolute;top:6px;left:50%;transform:translateX(-50%);font-size:12px;color:#fff;background:rgba(0,0,0,.45);padding:2px 10px;border-radius:10px;pointer-events:none;z-index:5'; $('lapisan').appendChild(hud);
-    var em = dom('div', 'mabar-info'); em.id = 'mabar-emo'; em.style.cssText = 'position:absolute;top:66px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:6;pointer-events:auto'; $('lapisan').appendChild(em);
+    var em = dom('div', 'mabar-info'); em.id = 'mabar-emo'; em.style.cssText = 'position:absolute;top:66px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:6;pointer-events:auto'; $('lapisan').appendChild(em); document.body.classList.add('mabar');
     // emote cepat tersembunyi di balik tombol 💬 supaya layar tidak penuh
     var deret = dom('div', ''); deret.id = 'mabar-deret'; deret.style.cssText = 'position:absolute;top:36px;left:50%;transform:translateX(-50%);display:none;gap:6px'; em.appendChild(deret);
     EMOTE.forEach(function (x) { var b = dom('button', ''); b.textContent = x; b.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; b.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); siar({ t: 'emo', e: x }); angkaDamage(P.x, 3.8, P.z, x, 'kritis'); tglChat(); deret.style.display = 'none'; }); deret.appendChild(b); });
