@@ -13025,7 +13025,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       case 'hai': if (mabar.dunia) { mabar.id = d.id; mabar.hostId = d.host; mabar.host = d.id === d.host; (d.daftar || []).forEach(function (q) { tambahPemain(q.id, q.nama); }); mulaiDunia(); return; } mabar.id = d.id; mabar.hostId = d.host; mabar.host = d.id === d.host; (d.daftar || []).forEach(function (q) { tambahPemain(q.id, q.nama); });
         if (mabar.host) { mabar.rek = muatRuang(mabar.kode); if (mabar.rek && PETA[mabar.rek.peta]) petaAktif = mabar.rek.peta; aturKar(mabar.id, karAktif); } else mintaKar(karAktif);
         guildSiar(); panelMabar(); if (mabar.host && mabar.otomatis) { mabar.otomatis = false; mabarMulaiTuan(); } return;
-      case 'masuk': tambahPemain(d.id, d.nama); mabar.hostId = d.host; panelMabar(); siarRumah(d.id); guildSiar(d.id); return;
+      case 'tuan': if (mabar.dunia && d.dari === undefined && d.host !== mabar.hostId) gantiTuan(d.host); return;
+      case 'masuk': tambahPemain(d.id, d.nama); if (mabar.dunia && d.host !== mabar.hostId) gantiTuan(d.host); mabar.hostId = d.host; panelMabar(); siarRumah(d.id); guildSiar(d.id); return;
       case 'guild': if (mabar.pemain[d.dari]) guildTerima(d); return;
       case 'gund': guildDiundang(d); return;
       case 'guok': r = mabar.pemain[d.dari]; var gu = guildAmbil(); if (r && gu && mabar.undang[d.dari] === gu.kode) { delete mabar.undang[d.dari]; guildCatat(gu, r.nama, 1); r.gk = gu.kode; guildTulis(gu); guildSiar(); } return;
@@ -14793,11 +14794,14 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     window.dispatchEvent(new Event('resize'));
   }
   (function () { var b = document.createElement('button'); b.className = 'btn'; b.id = 'btn-lobi'; b.textContent = '🏠 KE LOBI'; b.addEventListener('click', function () { sfx('klik'); keLobi(); }); $('layar-jeda').appendChild(b); })();
+  window.addEventListener('pagehide', function () { if (mabar) mabarTutup(''); });   // tutup halaman: pamit ke server
   function mabarSambung(kode, nama) {
     var ws; try { ws = new WebSocket(SERVER_WS + '/api/ruang/' + kode + '?nama=' + encodeURIComponent(nama)); } catch (e) { panelMabar('Tidak bisa terhubung ke server.'); return; }
     mabar = { ws: ws, kode: kode, nama: nama, id: 0, hostId: 0, host: false, pemain: {}, jalan: false, tKirim: 0, tSn: 0, tMisi: 0, tLog: 0, misiTeks: '', minta: {}, hantu: {}, logika: {}, kar: {}, rek: null, seed: 0, tSimpan: 0, karAwal: pilihKar, otomatis: true, mulaiSambung: Date.now(), dunia: 0, undang: {} };
     var m = mabar, buka = false;
     ws.onopen = function () { buka = true; };
+    // detak: tanda masih tersambung walau game dijeda; sambungan yang diam dibuang server
+    var detak = setInterval(function () { if (mabar !== m) { clearInterval(detak); return; } if (m.dunia) siar({ t: 'hb' }); }, 5000);
     ws.onmessage = function (ev) { if (mabar !== m) return; var d; try { d = JSON.parse(ev.data); } catch (e) { return; } if (d && typeof d.t === 'string') mabarPesan(d); };
     ws.onclose = function () { if (mabar === m) mabarTutup(buka ? 'Koneksi mabar terputus.' : 'Tidak bisa terhubung. Cek internetmu.'); };
     ws.onerror = function () { };

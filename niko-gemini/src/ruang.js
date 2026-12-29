@@ -6,12 +6,13 @@ import { galat } from "./balas.js";
 export class Ruang extends DurableObject {
   constructor(state, env) { super(state, env); this.r = new InitRuang(); }
   async fetch(req) {
+    this.r.dunia = kodeDunia((new URL(req.url).pathname.replace(/\/jumlah$/, "").split("/").pop() || "").toUpperCase());
     if (new URL(req.url).pathname.endsWith("/jumlah"))
-      return new Response(JSON.stringify({ jumlah: this.r.klien.size }), { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
+      return (this.r.sapu(), new Response(JSON.stringify({ jumlah: this.r.klien.size }), { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } }));
     const [klien, server] = Object.values(new WebSocketPair());
     server.accept();
-    this.r.dunia = kodeDunia((new URL(req.url).pathname.split("/").pop() || "").toUpperCase());
     const nama = new URL(req.url).searchParams.get("nama") || "Pemain";
+    this.r.sapu();
     if (!this.r.gabung(server, nama)) { server.close(1000, "penuh"); return new Response(null, { status: 101, webSocket: klien }); }
     server.addEventListener("message", (e) => this.r.terima(server, e.data));
     const pergi = () => this.r.keluar(server);
