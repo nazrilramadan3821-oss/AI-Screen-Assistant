@@ -11779,10 +11779,12 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     g.pinggul = g.j === 'phoenix' ? 0.82 : Math.max(0.32, Math.min(0.68, lebar + 0.05));   // pinggul dibuka selebar badan naga
     g.atas = atas || 2.3; g.duduk = (atas || 2.3) + (g.j === 'phoenix' ? 0.34 : 0.14) - 0.9 * (P.m.badan.parent ? P.m.badan.parent.scale.y : 1);
   }
+  // ikat leher yang dipaskan sendiri [z, bawah, atas, setengah lebar, miring]; naga berleher panjang cukup diukur dari voxelnya
+  var KALUNG = { griffin: [2.35, 3.1, 4.15, 0.75], fenrir: [2.2, 2.4, 3.65, 0.92], cerberus: [2.25, 2.55, 3.1, 0.52], kelelawar: [1.3, 1.3, 2.25, 0.55], serigala: [1.35, 1.55, 2.35, 0.4], phoenix: [1.6, 3.45, 4.6, 0.5, -0.78] };
   // tali kekang: ikat leher di tunggangan dan dua tali ke tangan penunggang
   var geoTali = null;
   function pasangKekang(g) {
-    var a = g.m.akar, zl = (NAGA_TG[g.j].leher || (g.j === 'phoenix' ? 2.15 : NAGA_TG[g.j].ss ? 2.8 : 2.5)) * (g.skala || 1), mt = new THREE.Matrix4(), v = new THREE.Vector3();
+    var a = g.m.akar, pas = KALUNG[g.j], sk = g.skala || 1, zl = (pas ? pas[0] : NAGA_TG[g.j].leher || (NAGA_TG[g.j].ss ? 2.8 : 2.5)) * sk, mt = new THREE.Matrix4(), v = new THREE.Vector3();
     var bawah = 1e9, atas = -1e9, lebar = 0, isi = [], induk = null;
     a.position.set(0, 0, 0); a.rotation.y = 0; a.updateMatrixWorld(true);
     a.children[0].traverse(function (o) {
@@ -11803,13 +11805,14 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     });
     isi.sort(function (x, y) { return y[0] - x[0]; }); induk = isi.length ? isi[0][1] : a.children[0];
     if (atas < bawah) { bawah = 1.7; atas = 2.6; lebar = 0.4; }
+    if (pas) { bawah = pas[1] * sk; atas = pas[2] * sk; lebar = pas[3] * sk - 0.1; }
     var kulit = bahan(0x3a1c0a), emas = bahan(0xf2c14e), rx = lebar + 0.1, ry = (atas - bawah) / 2 + 0.1, kalung = new THREE.Group();
     for (var i = 0; i < 24; i++) {   // ikat leher: lingkaran balok mengelilingi leher
       var s1 = i / 24 * 6.283, s2 = (i + 1) / 24 * 6.283, x1 = Math.cos(s1) * rx, y1 = Math.sin(s1) * ry, x2 = Math.cos(s2) * rx, y2 = Math.sin(s2) * ry;
       var q = new THREE.Mesh(geoKotak, i % 6 === 3 ? emas : kulit); q.scale.set(Math.hypot(x2 - x1, y2 - y1) + 0.06, 0.16, 0.26); q.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0); q.rotation.z = Math.atan2(y2 - y1, x2 - x1); kalung.add(q);
     }
-    g.ikat = [-1, 1].map(function (sisi) { var t = new THREE.Object3D(); t.position.set(sisi * (rx + 0.3), ry * 0.35, 0); kalung.add(t); var cincin = new THREE.Mesh(geoKotak, emas); cincin.scale.set(0.16, 0.22, 0.22); t.add(cincin); return t; });
-    kalung.position.set(0, (atas + bawah) / 2, zl); a.add(kalung); a.updateMatrixWorld(true); induk.attach(kalung);
+    g.ikat = [-1, 1].map(function (sisi) { var t = new THREE.Object3D(); t.position.set(sisi * (rx * 0.94 + 0.08), ry * 0.35, 0); kalung.add(t); var cincin = new THREE.Mesh(geoKotak, emas); cincin.scale.set(0.16, 0.22, 0.22); t.add(cincin); return t; });
+    kalung.position.set(0, (atas + bawah) / 2, zl); if (pas && pas[4]) kalung.rotation.x = pas[4]; a.add(kalung); a.updateMatrixWorld(true); induk.attach(kalung);
     geoTali = geoTali || new THREE.BoxGeometry(1, 1, 1);
     g.tali = [0, 1, 2, 3].map(function () { var t = new THREE.Mesh(geoTali, kulit); scene.add(t); return t; });
   }
