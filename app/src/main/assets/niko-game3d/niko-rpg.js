@@ -11641,7 +11641,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var isi = dom('div', ''); isi.style.cssText = 'white-space:pre-line;text-align:center;line-height:1.6'; isi.textContent = '⏳ Memuat papan peringkat...'; l.appendChild(isi); document.body.appendChild(l);
     fetch(SERVER_WS.replace(/^ws/, 'http') + '/api/papan').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
       function daftar(a) { return a.length ? a.map(function (q, i) { return (['🥇', '🥈', '🥉'][i] || (i + 1) + '.') + ' ' + q.nama + ' — bos ' + q.bos + ', raid ' + q.raid; }).join('\n') : 'Belum ada.'; }
-      isi.textContent = '🏆 PEMAIN (Dunia Niko)\n' + daftar(d.pemain) + '\n\n🛡 GUILD\n' + daftar(d.guild);
+      isi.textContent = '🏆 PEMAIN (EPICREST)\n' + daftar(d.pemain) + '\n\n🛡 GUILD\n' + daftar(d.guild);
     }).catch(function () { isi.textContent = 'Papan peringkat tidak bisa dimuat. Cek internet.'; });
   }
   function gacaTelur() {   // ramuan atau telur; telur yang sudah dimiliki: separuh koin dikembalikan
@@ -13524,7 +13524,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     k.tb('✖ Tolak', guildTutup, 'background:#475569');
   }
   // ----- server utama: selalu buka; monster dihitung satu HP pemain (otomatis berganti), sama untuk semua -----
-  var SERVER_UTAMA = ['🌍 Dunia Niko'], MAKS_CHANNEL = SERVER_UTAMA.length, SEED_DUNIA = 20261229;
+  var SERVER_UTAMA = ['🌍 EPICREST'], MAKS_CHANNEL = SERVER_UTAMA.length, SEED_DUNIA = 20261229;
   // server meminta rupa dan angka satu monster: dibuat sebentar di HP ini, dikirim, lalu dibuang (server yang menghidupkannya)
   // jurus bos server: dijalankan di tiap HP, jadi efek dan lukanya sama seperti main sendiri
   function jurusHantu(d) {
