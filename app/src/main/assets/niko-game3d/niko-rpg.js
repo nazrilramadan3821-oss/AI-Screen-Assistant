@@ -10652,7 +10652,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     if (p.tb && !p.antar && Math.random() < 0.3) {
       var cand = [], ci = Math.round(pl.x / PULAU_SEL), cj = Math.round(pl.z / PULAU_SEL), i, j, q;
       if (Math.hypot(pl.x, pl.z) > 100) cand.push({ x: 0, z: 0, r: PULAU_R0 });
-      for (i = ci - 3; i <= ci + 3; i++) for (j = cj - 3; j <= cj + 3; j++) { q = pulauSel(i, j); if (q && Math.hypot(q.x - pl.x, q.z - pl.z) > 100) cand.push(q); }
+      for (i = ci - 2; i <= ci + 2; i++) for (j = cj - 2; j <= cj + 2; j++) { q = pulauSel(i, j); if (q && Math.hypot(q.x - pl.x, q.z - pl.z) > 100) cand.push(q); }
       if (cand.length) {
         q = cand[Math.floor(Math.random() * cand.length)];
         for (n = 0; n < 10; n++) { a = Math.random() * 6.283; d = q.r * 0.6 * Math.random(); x = q.x + Math.cos(a) * d; z = q.z + Math.sin(a) * d; if (sdPulau(x, z) > 40) break; }
