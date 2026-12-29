@@ -11355,7 +11355,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (e.keadaan === 'patroli' || e.keadaan === 'pulang') e.keadaan = 'kejar';
     if (Date.now() - waktuKunciSS < 1200) return; waktuKunciSS = Date.now(); angkaDamage(P.x, 4.2, P.z, '🔒 Kebal! Monster SS butuh Lv ' + LV_SS, 'sakit');
   }
-  function seranganM(e) { return seranganDasar(e) * (KALI_RANK[e.t.rank] || 1); }
+  function seranganM(e) { return seranganDasar(e) * (KALI_RANK[e.t.rank] || 1) * (e.t.bos && !e.t.raid && (e.t.rank === 'B' || e.t.rank === 'A') ? 3 : 1); }   // bos dunia tier B dan A demek 3x (bos raid sudah 3x lewat t.serangan)
   function seranganDasar(e) {
     var dasar = e.t.serangan * mulDmg(), kaliSS = (e.t.rank === 'SS' ? SS_SAKIT : 1) * (kunciSS(e.t) ? 3 : 1);
     // naga raksasa: sekali kena minimal sekian bagian darah penuh, zirah hanya meredam setengahnya
