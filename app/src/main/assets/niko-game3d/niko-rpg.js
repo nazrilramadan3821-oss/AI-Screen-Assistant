@@ -6107,7 +6107,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var pn2 = papanTeks('🥚 GACHA TELUR', 4.6, 0.95, '#2a1650', '#ffd166'); pn2.position.set(x, y + 3.7, z - 0.02); pn2.rotation.y = Math.PI; g.add(pn2);
     return { x: x, z: z, nama: 'Altar Gacha Telur', aksi: 'gaca' };
   }
-  function tutupGaca() { var l = $('layar-gaca'); if (l) l.remove(); if (status === 'MENU') { status = 'MAIN'; terakhir = performance.now(); } }
+  function tutupGaca() { var an = $('gaca-anim'); if (an) an.remove(); var l = $('layar-gaca'); if (l) l.remove(); if (status === 'MENU') { status = 'MAIN'; terakhir = performance.now(); } }
   function bukaGaca() {
     if (status !== 'MAIN') return; status = 'MENU'; masuk.x = masuk.y = 0; masuk.serang = false;
     var l = document.createElement('div'); l.id = 'layar-gaca'; l.className = 'layar'; l.style.cssText = 'z-index:60;background:rgba(10,12,28,.97);justify-content:flex-start;overflow-y:auto;touch-action:pan-y;pointer-events:auto';
@@ -6115,18 +6115,21 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     function el(tag, teks, css, induk) { var e = document.createElement(tag); e.textContent = teks; if (css) e.style.cssText = 'flex:none;' + css; (induk || l).appendChild(e); return e; }
     function gambar() {
       l.innerHTML = ''; var xt = el('button', '✖ TUTUP', 'position:sticky;top:0;align-self:flex-end;flex:none;z-index:2;padding:9px 16px;border:2px solid #fff;border-radius:12px;background:#b91c1c;color:#fff;font-weight:800;font-size:15px'); xt.id = 'btn-gaca-x'; xt.onclick = tutupGaca; el('h1', '🥚 Gacha Telur', 'margin:4px 0');
-      var telur = el('div', '🥚', 'font-size:52px;line-height:1.2');
+      el('div', '🥚', 'font-size:52px;line-height:1.2');
       el('p', pesan || 'Koin kamu: 🪙 ' + P.koin, 'color:#ffd23f;font-weight:700;margin:4px 0');
       var tanpa = modeAktif === 'harian';
-      var b = el('button', 'GACHA  🪙 ' + HARGA_GACA, ''); b.className = 'btn'; b.id = 'btn-gaca';
-      b.onclick = function () {
-        if (sibuk) return;
-        if (tanpa) { pesan = 'Gacha tidak bisa dipakai di mode ini.'; gambar(); return; }
-        if (P.koin < HARGA_GACA) { pesan = 'Koin tidak cukup.'; gambar(); return; }
-        sibuk = true; var hasil = gacaTelur(); sfx('koin'); simpanSemua(); tombolNaga(); perbaruiHud();   // hasil disimpan dulu, baru animasi
-        if (telur.animate) telur.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-25deg)' }, { transform: 'rotate(25deg)' }, { transform: 'rotate(0)' }], { duration: 300, iterations: 3 });
-        setTimeout(function () { sibuk = false; pesan = hasil + '  Sisa koin: 🪙 ' + P.koin; sfx('naik'); if (l.isConnected) gambar(); }, 900);
-      };
+      [1, 10].forEach(function (n) {
+        var bt = el('button', 'GACHA ' + n + 'x  🪙 ' + HARGA_GACA * n, 'margin:4px'); bt.className = 'btn'; bt.id = n === 1 ? 'btn-gaca' : 'btn-gaca10';
+        bt.onclick = function () {
+          if (sibuk) return;
+          if (tanpa) { pesan = 'Gacha tidak bisa dipakai di mode ini.'; gambar(); return; }
+          if (P.koin < HARGA_GACA * n) { pesan = 'Koin tidak cukup (perlu 🪙 ' + HARGA_GACA * n + ').'; gambar(); return; }
+          var g = gacaBanyak(n); if (!g.hasil.length) { pesan = g.pesan; gambar(); return; }
+          sibuk = true; sfx('koin'); simpanSemua(); tombolNaga(); perbaruiHud();   // hasil disimpan dulu, baru animasi
+          var ringkas = g.hasil.length < n ? 'Tas penuh, berhenti di ' + g.hasil.length + 'x.' : n + 'x gacha selesai.';
+          animasiGaca(g.hasil, function () { sibuk = false; pesan = ringkas + ' Sisa koin: 🪙 ' + P.koin; if (l.isConnected) gambar(); });
+        };
+      });
       el('p', 'Peluang (telur yang sudah dimiliki: separuh koin kembali)', 'font-size:12px;margin:8px 0 4px;opacity:.8');
       var t = el('div', '', 'width:min(320px,92%);font-size:13px;color:#e8e8f0');
       GACA_RAMUAN.forEach(function (g) {
@@ -11551,11 +11554,52 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   var TELUR_BIASA = { kelelawar: 'kelelawar', serigala: 'serigala', naga: 'muda' };   // bentuk monster biasa -> jenis telur
   function butuhTelur(x) { return NAGA_TG[x.j].butuh || TELUR_BUTUH; }
   var HARGA_TELUR_FONIX = 10000;
-  var HARGA_GACA = 1000, ISI_RAMUAN_GACA = 5, GACA_RAMUAN = [['rm-nyawa', 27.24], ['rm-energi', 27.2], ['rm-kuat', 27.2]], GACA_TELUR = [['raja', 0.00001], ['hampa', 0.00001], ['fenrir', 0.03], ['cerberus', 0.03], ['es', 0.1], ['api', 0.1], ['bumi', 0.1], ['phoenix', 0.3], ['griffin', 0.7], ['wyvern', 1], ['muda', 2], ['serigala', 4], ['kelelawar', 10]];   // [jenis, persen]; ramuan 81,6, telur 18,4
+  var HARGA_GACA = 1000, ISI_RAMUAN_GACA = 5, GACA_RAMUAN = [['rm-nyawa', 31.5], ['rm-energi', 31.5], ['rm-kuat', 31.49]], GACA_TELUR = [['raja', 0.00001], ['hampa', 0.00001], ['fenrir', 0.01], ['cerberus', 0.01], ['es', 0.03], ['api', 0.03], ['bumi', 0.03], ['phoenix', 0.1], ['griffin', 0.2], ['wyvern', 0.3], ['muda', 0.6], ['serigala', 1.2], ['kelelawar', 3]];   // [jenis, persen]; ramuan 94,5, telur 5,5
   function persenGaca(n) { return String(n).replace('.', ',') + '%'; }
+  var gacaTerakhir = '';
+  // animasi buka telur: telur berguncang, pecah berkilat, lalu hadiahnya muncul satu per satu
+  function animasiGaca(hasil, selesai) {
+    var o = dom('div', ''); o.id = 'gaca-anim'; o.style.cssText = 'position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;background:rgba(8,6,24,.96);color:#fff;overflow-y:auto;padding:12px;pointer-events:auto';
+    document.body.appendChild(o);
+    var telur = dom('div', '', '🥚'); telur.textContent = '🥚'; telur.style.cssText = 'font-size:96px;line-height:1.1;filter:drop-shadow(0 0 22px #ffd166)'; o.appendChild(telur);
+    var langka = hasil.some(function (h) { return h.telur; });
+    if (telur.animate) telur.animate([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(-22deg) scale(1.05)' }, { transform: 'rotate(22deg) scale(1.1)' }, { transform: 'rotate(-28deg) scale(1.2)' }, { transform: 'rotate(28deg) scale(1.3)' }, { transform: 'rotate(0) scale(1.5)' }], { duration: 1100, easing: 'ease-in' });
+    var lewati = false, jam = [];
+    function nanti(ms, fn) { jam.push(setTimeout(fn, ms)); }
+    function buka() {
+      if (lewati) return; lewati = true; jam.forEach(clearTimeout); sfx('naik'); getar(60);
+      o.innerHTML = '';
+      var kilat = dom('div', ''); kilat.style.cssText = 'position:fixed;inset:0;pointer-events:none;background:' + (langka ? '#ffd166' : '#fff') + ';opacity:0'; o.appendChild(kilat);
+      if (kilat.animate) kilat.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 500 });
+      var jud = dom('div', ''); jud.textContent = langka ? '✨ DAPAT TELUR! ✨' : '🎁 Hadiah'; jud.style.cssText = 'font-size:20px;font-weight:800;color:#ffd166'; o.appendChild(jud);
+      var kotak = dom('div', ''); kotak.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:560px'; o.appendChild(kotak);
+      hasil.forEach(function (h, i) {
+        var k = dom('div', ''); k.style.cssText = 'width:96px;padding:8px 4px;border-radius:12px;text-align:center;font-size:12px;background:#161c2e;border:2px solid ' + h.warna + (h.telur ? ';box-shadow:0 0 18px ' + h.warna : '');
+        var ik = dom('div', ''); ik.textContent = h.ikon; ik.style.fontSize = '32px'; k.appendChild(ik);
+        var tx = dom('div', ''); tx.textContent = h.nama; k.appendChild(tx); kotak.appendChild(k);
+        if (k.animate) k.animate([{ transform: 'scale(0) rotate(-40deg)', opacity: 0 }, { transform: 'scale(1.2)', opacity: 1 }, { transform: 'scale(1)' }], { duration: 350, delay: i * 120, fill: 'backwards' });
+        jam.push(setTimeout(function () { sfx(h.telur ? 'naik' : 'koin'); }, i * 120));
+      });
+      var b = dom('button', ''); b.id = 'gaca-ok'; b.className = 'btn'; b.textContent = 'OKE'; o.appendChild(b);
+      b.addEventListener('click', function (ev) { ev.stopPropagation(); jam.forEach(clearTimeout); o.remove(); selesai(); });
+    }
+    o.addEventListener('click', buka); nanti(1150, buka);   // ketuk untuk langsung membuka
+  }
+  // beberapa kali gacha sekaligus: hasil dan koin dihitung dulu, animasi hanya menampilkan
+  function gacaBanyak(n) {
+    var hasil = [], pesan = '', i;
+    for (i = 0; i < n; i++) {
+      if (P.koin < HARGA_GACA) break;
+      var koin = P.koin; gacaTerakhir = ''; pesan = gacaTelur();
+      if (P.koin === koin) break;   // tas penuh
+      var j = gacaTerakhir, it = KAT[j], d = it ? null : NAGA_TG[j], kembali = koin - P.koin < HARGA_GACA;
+      hasil.push(it ? { ikon: '🧪', nama: it.nama + ' x' + ISI_RAMUAN_GACA, warna: it.warna, telur: false } : { ikon: d.ikon || '🐉', nama: d.nama + (kembali ? ' (kembar, koin separuh)' : ''), warna: d.warna, telur: !kembali });
+    }
+    return { hasil: hasil, pesan: pesan };
+  }
   function gacaTelur() {   // ramuan atau telur; telur yang sudah dimiliki: separuh koin dikembalikan
     var semua = GACA_RAMUAN.concat(GACA_TELUR), r = Math.random() * semua.reduce(function (a, g) { return a + g[1]; }, 0), i = 0; while (i < semua.length - 1 && r >= semua[i][1]) r -= semua[i++][1];
-    var j = semua[i][0];
+    var j = gacaTerakhir = semua[i][0];
     P.koin -= HARGA_GACA;
     if (KAT[j]) {
       if (!tambahTas(j, ISI_RAMUAN_GACA)) { P.koin += HARGA_GACA; return 'Tas penuh, koin dikembalikan.'; }
