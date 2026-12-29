@@ -5288,7 +5288,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   var dunia = new THREE.Group(); scene.add(dunia); var dg = null, kol = null;
   var camera = new THREE.PerspectiveCamera(60, 1, 0.1, 150);
   // r = ketajaman, awan = jumlah gumpalan, jauh = jarak pandang; Bagus juga punya bayangan asli, rumput, dan bunga
-  var GRAFIK = { hemat: { ikon: '🔋', nama: 'Hemat', r: 1, awan: 0, jauh: 0.75 }, normal: { ikon: '⚖', nama: 'Normal', r: 2.6, awan: 14, jauh: 1.15, bayang: true, rumput: true, petak: 16, peta: 1024 }, bagus: { ikon: '✨', nama: 'Bagus', r: 4, lebih: 1.35, awan: 22, jauh: 1.3, bayang: true, rumput: true, petak: 26, peta: 2048, tebal: 2, butir: 2 }, ultra: { ikon: '💎', nama: 'Ultra HD', r: 4, lebih: 1.6, awan: 22, jauh: 1.55, bayang: true, rumput: true, petak: 34, peta: 4096, ultra: true, tebal: 3.2, butir: 3 } }, grafik = 'normal';
+  var GRAFIK = { hemat: { ikon: '🔋', nama: 'Hemat', r: 1, awan: 0, jauh: 0.75 }, normal: { ikon: '⚖', nama: 'Normal', r: 2.6, awan: 14, jauh: 1.15, bayang: true, rumput: true, petak: 16, peta: 1024 }, bagus: { ikon: '✨', nama: 'Bagus', r: 4, lebih: 1.35, awan: 22, jauh: 1.3, bayang: true, rumput: true, petak: 26, peta: 2048, tebal: 2, butir: 2 }, ultra: { ikon: '💎', nama: 'Ultra HD', r: 5, lebih: 2, awan: 22, jauh: 1.8, bayang: true, rumput: true, petak: 40, peta: 4096, ultra: true, tebal: 3.2, butir: 3 } }, grafik = 'normal';
   // ketebalan efek jurus (pemain dan monster) mengikuti grafik; Hemat dan Normal tetap seperti semula
   function tebalFx() { return GRAFIK[grafik].tebal || 1; }
   function butirFx() { return GRAFIK[grafik].butir || 1; }
@@ -12591,13 +12591,13 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     }
     function aturUltra(ya) {
       ultraAktif = ya; renderer.toneMapping = ya ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.toneMappingExposure = ya ? 0.74 : 1;   // ACES r128 sudah menerangkan sendiri
-      renderer.domElement.style.filter = ya ? 'saturate(1.22) contrast(1.1)' : '';
+      renderer.domElement.style.filter = ya ? 'saturate(1.28) contrast(1.14)' : '';
       if (!ya) { lampuLangit.color.setHex(0xffffff); lampuLangit.groundColor.setHex(0x556655); matahari.intensity = 0.55; lampuLangit.intensity = 0.72; }
       gantiAir(); kunci = ''; aturBayangan(bayangAktif);
     }
     function aturBayangan(ya) {
       bayangAktif = ya; renderer.shadowMap.enabled = ya; renderer.shadowMap.type = THREE.PCFSoftShadowMap; matahari.castShadow = ya;
-      if (ya) { var c = matahari.shadow.camera; var lb = GRAFIK[grafik].ultra ? 34 : 24; c.left = c.bottom = -lb; c.right = c.top = lb; c.near = 1; c.far = 90; c.updateProjectionMatrix(); var up = ukuranPeta(); matahari.shadow.radius = GRAFIK[grafik].ultra ? 2 : 1; matahari.shadow.mapSize.set(up, up); if (matahari.shadow.map) { matahari.shadow.map.dispose(); matahari.shadow.map = null; } matahari.shadow.bias = -0.0015; scene.add(matahari.target); }
+      if (ya) { var c = matahari.shadow.camera; var lb = GRAFIK[grafik].ultra ? 40 : 24; c.left = c.bottom = -lb; c.right = c.top = lb; c.near = 1; c.far = 90; c.updateProjectionMatrix(); var up = ukuranPeta(); matahari.shadow.radius = GRAFIK[grafik].ultra ? 2 : 1; matahari.shadow.mapSize.set(up, up); if (matahari.shadow.map) { matahari.shadow.map.dispose(); matahari.shadow.map = null; } matahari.shadow.bias = -0.0015; scene.add(matahari.target); }
       else { matahari.position.set(30, 50, 20); matahari.target.position.set(0, 0, 0); matahari.target.updateMatrixWorld(); }
       scene.traverse(function (o) { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { m.needsUpdate = true; }); });
       tandai = 0;
@@ -12628,7 +12628,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       if (bayangAktif && P) {
         matahari.position.set(P.x + 14, 24, P.z + 9); matahari.target.position.set(P.x, 0, P.z); matahari.target.updateMatrixWorld();
         matahari.intensity = 0.8 * f; lampuLangit.intensity = 0.56 * (0.45 + 0.55 * f);
-        if (ultraAktif) { matahari.intensity = 1.2 * f; lampuLangit.intensity = 0.46 * (0.45 + 0.55 * f); lampuLangit.color.copy(scene.background).lerp(PUTIH, 0.35); lampuLangit.groundColor.setHex(0x8a6a48); }
+        if (ultraAktif) { matahari.intensity = 1.2 * f; lampuLangit.intensity = 0.46 * (0.45 + 0.55 * f); lampuLangit.color.copy(scene.background).lerp(PUTIH, malamMerah() ? 0.8 : 0.35); lampuLangit.groundColor.setHex(0x8a6a48); }
         tandai -= dt; if (tandai <= 0) { tandai = 0.7; tandaiBayangan(); if (ultraAktif) gantiAir(); }
       }
     };
@@ -14460,7 +14460,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   var NAMA_CUACA = { cerah: '☀ Cerah', hujan: '🌧 Hujan turun', badai: '⛈ Badai datang', panas: '🥵 Panas terik', kabut: '🌫 Kabut tebal' };
   var cuacaLama = null, sprMatahari = null, sprBulan = null, arahPandang = new THREE.Vector3();
   var WARNA_TERIK = new THREE.Color(0xffd98a), WARNA_KABUT = new THREE.Color(0xb9c4cc), WARNA_PAGI = new THREE.Color(0xffb7a1), WARNA_SORE = new THREE.Color(0xff8a3d), WARNA_MALAM = new THREE.Color(0x0b1438);
-  var WARNA_ABU = new THREE.Color(0x56616e), WARNA_DARAH = new THREE.Color(0x4a0b12);
+  var WARNA_ABU = new THREE.Color(0x56616e), WARNA_DARAH = new THREE.Color(0x3a1626), WARNA_KABUT_MERAH = new THREE.Color(0x4a2c40);
   function hariMalam() { return jam < 5.5 ? hariKe - 1 : hariKe; }
   var JEDA_MERAH = 4 * 3600 * 1000, K_MERAH = 'niko-rpg-bulanmerah', malamKe = null, dicekKe = null;
   function malamMerah() { return !dg && !kol && (jam >= 19 || jam < 5.5) && hariMalam() === malamKe; }
@@ -14558,7 +14558,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       if (basah) { var at = hujanObj.geometry.attributes.position, a = at.array, v = (cuaca.k === 'badai' ? 34 : 24) * dt, i; for (i = 0; i < a.length; i += 6) { a[i + 1] -= v; a[i + 4] -= v; if (a[i + 1] < 0) { a[i + 1] += 18; a[i + 4] += 18; } } at.needsUpdate = true; hujanObj.position.set(P.x, P.gy || 0, P.z); }
     }
     if (basah) { var f = cuaca.k === 'badai' ? 0.66 : 0.82; lampuLangit.intensity *= f; matahari.intensity *= f * f; scene.background.lerp(WARNA_ABU, kk); scene.fog.color.lerp(WARNA_ABU, kk); if (cuaca.k === 'badai') { petirT -= dt; if (petirT <= 0) { petirT = rnd(4, 10); petirLangit(); } } }
-    if (merahNow) { scene.background.lerp(WARNA_DARAH, Math.min(1, kk * 3)); scene.fog.color.lerp(WARNA_DARAH, Math.min(1, kk * 3)); matahari.color.setHex(0xff5a4a); } else matahari.color.setHex(0xfff3d6);
+    if (merahNow) { scene.background.lerp(WARNA_DARAH, Math.min(1, kk * 3)); scene.fog.color.lerp(WARNA_KABUT_MERAH, Math.min(1, kk * 3)); matahari.color.setHex(0xe8b8c8); matahari.intensity = Math.max(matahari.intensity, 0.85); lampuLangit.intensity = Math.max(lampuLangit.intensity, 0.7); }   // bulan merah: langit merah gelap tapi tanah tetap terang, tidak ditutup merah else matahari.color.setHex(0xfff3d6);
     if (cuaca.k !== cuacaLama) { if (cuacaLama !== null && luar && cuaca.k !== 'cerah') toastAlam(NAMA_CUACA[cuaca.k] + (PETUNJUK_CUACA[cuaca.k] ? ' — ' + PETUNJUK_CUACA[cuaca.k] : '')); cuacaLama = cuaca.k; }
     if (luar && cuaca.k === 'panas' && !malamKah()) { scene.background.lerp(WARNA_TERIK, kk * 0.8); scene.fog.color.lerp(WARNA_TERIK, kk * 0.8); matahari.intensity *= 1.35; }
     if (luar && cuaca.k === 'kabut') { scene.background.lerp(WARNA_KABUT, kk); scene.fog.color.lerp(WARNA_KABUT, kk); scene.fog.near += (6 - scene.fog.near) * Math.min(1, kk * 2); scene.fog.far += (34 - scene.fog.far) * Math.min(1, kk * 2); }
