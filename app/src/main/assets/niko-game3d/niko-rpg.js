@@ -13347,7 +13347,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       if (!e) { if (!mabar.minta[a[0]] || waktu - mabar.minta[a[0]] > 2) { mabar.minta[a[0]] = waktu; kirimKe(mabar.hostId, { t: 'minta', id: a[0] }); } return; }
       if (e.mati) return;
       if (mabar.dunia && !bisaTerbang(e.t) && (!bebas(a[1], a[2], 0.3) || !daratKah(a[1], a[2], 0)) && waktu - (e.tTembok || -9) > 1 && jarak(P.x, P.z, a[1], a[2]) < 45 && bebas(e.tx, e.tz, 0.3) && daratKah(e.tx, e.tz, 0)) { e.tTembok = waktu; kirimKe(0, { t: 'tembok', id: a[0], x: r1(e.tx), z: r1(e.tz) }); return; }
-      var mdx = a[1] - e.tx, mdz = a[2] - e.tz; e.tx = a[1]; e.tz = a[2]; e.th = a[3]; e.keadaan = KEAD[a[4]] || 'patroli'; if (e.keadaan !== 'bidik' && e.keadaan !== 'mati' && mdx * mdx + mdz * mdz > 0.04) e.th = Math.atan2(-mdx, -mdz);   // hadap = arah jalan (anti jalan mundur) e.aksi = JURUS_ANIM[a[7]] || GAYA[a[7]] ? a[7] : ''; e.hp = a[5]; e.fl = a[6]; e.terakhir = waktu;
+      var mdx = a[1] - e.tx, mdz = a[2] - e.tz; e.tx = a[1]; e.tz = a[2]; e.th = mabar.dunia ? a[3] + Math.PI : a[3]; e.keadaan = KEAD[a[4]] || 'patroli'; if (e.keadaan !== 'bidik' && e.keadaan !== 'mati' && mdx * mdx + mdz * mdz > 0.04) e.th = Math.atan2(-mdx, -mdz);   // hadap = arah jalan (anti jalan mundur) e.aksi = JURUS_ANIM[a[7]] || GAYA[a[7]] ? a[7] : ''; e.hp = a[5]; e.fl = a[6]; e.terakhir = waktu;
     });
   }
   function mabarSnapshot() {
