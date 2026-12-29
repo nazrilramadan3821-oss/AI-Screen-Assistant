@@ -4,7 +4,17 @@ import { galat } from "./balas.js";
 
 // Satu ruang mabar = satu Durable Object berdasarkan kode ruang (4-8 huruf/angka).
 export class Ruang extends DurableObject {
-  constructor(state, env) { super(state, env); this.r = new InitRuang(); }
+  constructor(state, env) {
+    super(state, env); this.r = new InitRuang(); this.detak = null;
+    // jumlah kemenangan raid dan jadwalnya disimpan per server
+    state.blockConcurrencyWhile(async () => { this.raidAwal = (await state.storage.get("raid")) || null; });
+  }
+  // selama ada pemain di server utama, monster digerakkan 5x sedetik
+  nyalakan() {
+    if (!this.r.dunia || this.detak) return;
+    this.r.monster((v) => { this.raidAwal = v; this.ctx.storage.put("raid", v); }, this.raidAwal);
+    this.detak = setInterval(() => { if (!this.r.klien.size) { clearInterval(this.detak); this.detak = null; this.r.mons = null; return; } this.r.tik(0.2); }, 200);
+  }
   async fetch(req) {
     this.r.dunia = kodeDunia((new URL(req.url).pathname.replace(/\/jumlah$/, "").split("/").pop() || "").toUpperCase());
     if (new URL(req.url).pathname.endsWith("/jumlah"))
@@ -14,6 +24,7 @@ export class Ruang extends DurableObject {
     const nama = new URL(req.url).searchParams.get("nama") || "Pemain";
     this.r.sapu();
     if (!this.r.gabung(server, nama)) { server.close(1000, "penuh"); return new Response(null, { status: 101, webSocket: klien }); }
+    this.nyalakan();
     server.addEventListener("message", (e) => this.r.terima(server, e.data));
     const pergi = () => this.r.keluar(server);
     server.addEventListener("close", pergi); server.addEventListener("error", pergi);
