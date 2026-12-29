@@ -34,8 +34,8 @@ export class InitRuang {
     }
     if (this.dunia && d.t === "pos") {
       // yang jauh tetap dapat kabar sesekali (1 dari 10) supaya posisinya tidak basi
-      k.x = +d.x || 0; k.z = +d.z || 0; k.ke = (k.ke || 0) + 1;
-      for (const [w, o] of this.klien) if (w !== ws && (k.ke % 10 === 1 || o.x === undefined || Math.hypot(o.x - k.x, o.z - k.z) < JARAK_DUNIA)) this.kirim(w, d);
+      k.x = +d.x || 0; k.z = +d.z || 0; k.ke = (k.ke || 0) + 1; const host = this.idHost();
+      for (const [w, o] of this.klien) if (w !== ws && (o.id === host || k.ke % 10 === 1 || o.x === undefined || Math.hypot(o.x - k.x, o.z - k.z) < JARAK_DUNIA)) this.kirim(w, d);
       return;
     }
     for (const w of this.klien.keys()) if (w !== ws) this.kirim(w, d);
