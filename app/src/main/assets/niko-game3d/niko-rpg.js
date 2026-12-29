@@ -6134,7 +6134,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       var t = el('div', '', 'width:min(320px,92%);font-size:13px;color:#e8e8f0');
       GACA_RAMUAN.forEach(function (g) {
         var d = KAT[g[0]], br = el('div', '', 'display:flex;justify-content:space-between;padding:3px 10px;margin-bottom:2px;border-radius:7px;background:#161c2e;border-left:4px solid ' + d.warna, t);
-        el('span', '🧪 ' + d.nama + ' x' + ISI_RAMUAN_GACA, '', br); el('b', persenGaca(g[1]), '', br);
+        el('span', '🧪 ' + d.nama + ' x1–3', '', br); el('b', persenGaca(g[1]), '', br);
       });
       GACA_TELUR.forEach(function (g) {
         var d = NAGA_TG[g[0]], br = el('div', '', 'display:flex;justify-content:space-between;padding:3px 10px;margin-bottom:2px;border-radius:7px;background:#161c2e;border-left:4px solid ' + d.warna, t);
@@ -11554,9 +11554,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   var TELUR_BIASA = { kelelawar: 'kelelawar', serigala: 'serigala', naga: 'muda' };   // bentuk monster biasa -> jenis telur
   function butuhTelur(x) { return NAGA_TG[x.j].butuh || TELUR_BUTUH; }
   var HARGA_TELUR_FONIX = 10000;
-  var HARGA_GACA = 1000, ISI_RAMUAN_GACA = 5, GACA_RAMUAN = [['rm-nyawa', 31.5], ['rm-energi', 31.5], ['rm-kuat', 31.49]], GACA_TELUR = [['raja', 0.00001], ['hampa', 0.00001], ['fenrir', 0.01], ['cerberus', 0.01], ['es', 0.03], ['api', 0.03], ['bumi', 0.03], ['phoenix', 0.1], ['griffin', 0.2], ['wyvern', 0.3], ['muda', 0.6], ['serigala', 1.2], ['kelelawar', 3]];   // [jenis, persen]; ramuan 94,5, telur 5,5
+  var HARGA_GACA = 1000, ISI_RAMUAN_GACA = 3, GACA_RAMUAN = [['rm-nyawa', 31.5], ['rm-energi', 31.5], ['rm-kuat', 31.49]], GACA_TELUR = [['raja', 0.00001], ['hampa', 0.00001], ['fenrir', 0.01], ['cerberus', 0.01], ['es', 0.03], ['api', 0.03], ['bumi', 0.03], ['phoenix', 0.1], ['griffin', 0.2], ['wyvern', 0.3], ['muda', 0.6], ['serigala', 1.2], ['kelelawar', 3]];   // [jenis, persen]; ramuan 94,5, telur 5,5
   function persenGaca(n) { return String(n).replace('.', ',') + '%'; }
-  var gacaTerakhir = '';
+  var gacaTerakhir = '', gacaIsi = 1;
   // animasi buka telur: telur berguncang, pecah berkilat, lalu hadiahnya muncul satu per satu
   function animasiGaca(hasil, selesai) {
     var o = dom('div', ''); o.id = 'gaca-anim'; o.style.cssText = 'position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;background:rgba(8,6,24,.96);color:#fff;overflow-y:auto;padding:12px;pointer-events:auto';
@@ -11593,7 +11593,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       var koin = P.koin; gacaTerakhir = ''; pesan = gacaTelur();
       if (P.koin === koin) break;   // tas penuh
       var j = gacaTerakhir, it = KAT[j], d = it ? null : NAGA_TG[j], kembali = koin - P.koin < HARGA_GACA;
-      hasil.push(it ? { ikon: '🧪', nama: it.nama + ' x' + ISI_RAMUAN_GACA, warna: it.warna, telur: false } : { ikon: d.ikon || '🐉', nama: d.nama + (kembali ? ' (kembar, koin separuh)' : ''), warna: d.warna, telur: !kembali });
+      hasil.push(it ? { ikon: '🧪', nama: it.nama + ' x' + gacaIsi, warna: it.warna, telur: false } : { ikon: d.ikon || '🐉', nama: d.nama + (kembali ? ' (kembar, koin separuh)' : ''), warna: d.warna, telur: !kembali });
     }
     return { hasil: hasil, pesan: pesan };
   }
@@ -11602,8 +11602,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var j = gacaTerakhir = semua[i][0];
     P.koin -= HARGA_GACA;
     if (KAT[j]) {
-      if (!tambahTas(j, ISI_RAMUAN_GACA)) { P.koin += HARGA_GACA; return 'Tas penuh, koin dikembalikan.'; }
-      return '🎉 Dapat ' + KAT[j].nama + ' x' + ISI_RAMUAN_GACA + '!';
+      gacaIsi = 1 + Math.floor(Math.random() * ISI_RAMUAN_GACA);   // 1 sampai 3 botol
+      if (!tambahTas(j, gacaIsi)) { P.koin += HARGA_GACA; return 'Tas penuh, koin dikembalikan.'; }
+      return '🎉 Dapat ' + KAT[j].nama + ' x' + gacaIsi + '!';
     }
     var nama = NAGA_TG[j].nama;
     if (P.naga.t.length >= NAGA_MAKS) { P.koin += HARGA_GACA / 2; return 'Dapat telur ' + nama + ', tapi kandang penuh. 🪙 ' + HARGA_GACA / 2 + ' dikembalikan.'; }
