@@ -1,6 +1,11 @@
 package niko.game;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.pm.PackageManager;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
@@ -32,6 +37,12 @@ public class MainActivity extends Activity {
     s.setAllowFileAccess(false);
     s.setAllowContentAccess(false);
     s.setMediaPlaybackRequiresUserGesture(false);
+    web.setWebChromeClient(new WebChromeClient() {
+      // On mic mabar: hanya mikrofon, hanya halaman game ini, dan pemain selalu ditanya dulu.
+      @Override public void onPermissionRequest(final PermissionRequest req) {
+        runOnUiThread(new Runnable() { public void run() { tanyaMic(req); } });
+      }
+    });
     web.setWebViewClient(new WebViewClient() {
       @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
       @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -43,7 +54,43 @@ public class MainActivity extends Activity {
       }
     });
     setContentView(web);
-    web.loadDataWithBaseURL("https://game.niko-komunitas.invalid/", html, "text/html", "utf-8", null);
+    web.loadDataWithBaseURL(ASAL, html, "text/html", "utf-8", null);
+  }
+
+  private static final String ASAL = "https://game.niko-komunitas.invalid/";
+  private static final int KODE_MIC = 71;
+  private PermissionRequest mintaMic;
+  private boolean micDiizinkan;
+
+  private void tanyaMic(final PermissionRequest req) {
+    String[] r = req.getResources();
+    String asal = req.getOrigin() == null ? "" : req.getOrigin().toString();
+    if (mintaMic != null || r.length != 1 || !PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r[0]) || asal.length() == 0 || !ASAL.startsWith(asal)) { req.deny(); return; }
+    mintaMic = req;
+    if (micDiizinkan) { lanjutMic(); return; }
+    new AlertDialog.Builder(this)
+      .setTitle("Nyalakan mic?")
+      .setMessage("Game ini meminta mikrofon untuk ngobrol saat mabar. Suaramu dikirim ke pemain di dekatmu.")
+      .setPositiveButton("Izinkan", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { micDiizinkan = true; lanjutMic(); } })
+      .setNegativeButton("Tolak", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { selesaiMic(false); } })
+      .setOnCancelListener(new DialogInterface.OnCancelListener() { public void onCancel(DialogInterface d) { selesaiMic(false); } })
+      .show();
+  }
+
+  private void lanjutMic() {
+    if (checkSelfPermission("android.permission.RECORD_AUDIO") == PackageManager.PERMISSION_GRANTED) selesaiMic(true);
+    else requestPermissions(new String[]{"android.permission.RECORD_AUDIO"}, KODE_MIC);
+  }
+
+  private void selesaiMic(boolean ya) {
+    PermissionRequest req = mintaMic;
+    mintaMic = null;
+    if (req == null || web == null) return;
+    if (ya) req.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE}); else req.deny();
+  }
+
+  @Override public void onRequestPermissionsResult(int kode, String[] izin, int[] hasil) {
+    if (kode == KODE_MIC) selesaiMic(hasil.length > 0 && hasil[0] == PackageManager.PERMISSION_GRANTED);
   }
 
   private String baca(String nama) {

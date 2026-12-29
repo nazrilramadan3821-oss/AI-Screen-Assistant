@@ -16,7 +16,7 @@ html,body{width:100%;height:100%;background:#0b0f19;overflow:hidden;font-family:
 .dmg{position:absolute;left:0;top:0;font-weight:800;font-size:18px;color:#fff;text-shadow:0 2px 3px #000}
 .dmg.kritis{color:#ffd166;font-size:22px}.dmg.sakit{color:#ff6b6b}.dmg.sembuh{color:#7dffa1}
 #darah{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 90px 30px rgba(255,0,0,.8);opacity:0;transition:opacity .12s}
-#bar-bawah{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:min(250px,30vw);pointer-events:none;z-index:5}#bar-bawah .bb{display:flex;align-items:center;gap:4px}#bar-bawah .bb i{font-style:normal;font-size:11px;width:14px;text-align:center}#bar-bawah .bar{flex:1;max-width:none;margin:2px 0}
+#bar-bawah{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);width:min(250px,30vw);pointer-events:none;z-index:5}#bar-bawah .bb{display:flex;align-items:center;gap:4px;height:7px}#bar-bawah .bb:first-child{height:10px}#bar-bawah .bb i{font-style:normal;font-size:7px;line-height:7px;width:10px;text-align:center}#bar-bawah .bar{flex:1;max-width:none;margin:0;height:3px}#bar-bawah .bb:first-child .bar{height:7px}
 #hud{position:absolute;left:10px;top:10px;right:120px;pointer-events:none;font-size:12px;text-shadow:0 1px 2px #000}
 .bar{height:11px;border-radius:6px;background:rgba(0,0,0,.55);overflow:hidden;margin:3px 0;max-width:220px}
 .bar>div{height:100%;transition:width .12s}
@@ -36,7 +36,9 @@ html,body{width:100%;height:100%;background:#0b0f19;overflow:hidden;font-family:
 #btn-serang{right:16px;bottom:34px;width:76px;height:76px;background:rgba(239,68,68,.45);border-color:#ffb4b4;font-size:30px}
 #btn-lompat{right:104px;bottom:26px;width:56px;height:56px;background:rgba(76,175,80,.4)}
 #btn-tahan{right:22px;bottom:196px;width:56px;height:56px;background:rgba(59,130,246,.45)}#tm-isi{background:linear-gradient(#93c5fd,#2563eb);width:100%;height:100%}.bar.pecah{outline:2px solid #ef4444}
-#btn-hindar{right:100px;bottom:100px;width:52px;height:52px;background:rgba(80,160,255,.4)}
+#btn-hindar{right:100px;bottom:100px;width:52px;height:52px;background:rgba(80,160,255,.4)}#btn-selam{right:176px;bottom:100px;width:56px;height:56px;background:rgba(14,165,233,.55)}
+#btn-atas{right:20px;bottom:120px;width:56px;height:56px;background:rgba(76,175,80,.55);display:none}
+#btn-bawah{right:104px;bottom:26px;width:56px;height:56px;background:rgba(255,170,60,.55);display:none}
 #btn-skill{right:22px;bottom:124px;width:58px;height:58px;background:rgba(255,193,7,.45)}
 #btn-bicara{right:170px;bottom:100px;width:52px;height:52px;background:rgba(255,255,255,.4)}
 #dialog{position:absolute;left:12px;right:12px;bottom:150px;padding:10px 14px;border-radius:12px;background:rgba(10,14,25,.85);border:1px solid rgba(255,255,255,.3);z-index:7;font-size:14px}
@@ -67,7 +69,10 @@ html,body{width:100%;height:100%;background:#0b0f19;overflow:hidden;font-family:
   <div class="tbl" id="btn-serang">⚔<small>Serang</small></div>
   <div class="tbl" id="btn-lompat">⬆<small>Lompat</small></div>
   <div class="tbl" id="btn-tahan" style="display:none">🛡<small>Tahan</small></div>
-  <div class="tbl" id="btn-hindar">💨<small>Hindar</small></div>
+  <div class="tbl" id="btn-atas">⬆<small>Naik</small></div>
+    <div class="tbl" id="btn-bawah">⬇<small>Rendah</small></div>
+    <div class="tbl" id="btn-hindar">💨<small>Hindar</small></div>
+  <div class="tbl sembunyi" id="btn-selam">🤿<small>Selam</small></div>
   <div class="tbl" id="btn-skill">✨<small>Jurus</small></div>
   <div class="tbl sembunyi" id="btn-bicara">💬<small>Bicara</small></div>
   <div id="dialog" class="sembunyi"><b id="dialog-nama"></b><span id="dialog-teks"></span></div>
