@@ -6636,7 +6636,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var k = rx + ',' + rz; if (WIL[k]) return WIL[k];
     var h = hash2(rx * 41 + 13, rz * 43 + 29), l = [];
     function buat(jenisP, cx, cz, r, nama, batu) {
-      var x = cx * UC, z = cz * UC; if (!daratKah(x, z, r + 90)) return false; l.push({ jenis: jenisP, cx: cx, cz: cz, x: x, z: z, r: r, nama: nama, batu: batu, h: Math.min(3, tinggiDasar(x, z)) }); return true;
+      var x = cx * UC, z = cz * UC; if (Math.abs(x) < r + 45 && Math.abs(z) < r + 45) return false; /* jangan menimpa kota awal */ if (!daratKah(x, z, r + 90)) return false; l.push({ jenis: jenisP, cx: cx, cz: cz, x: x, z: z, r: r, nama: nama, batu: batu, h: Math.min(3, tinggiDasar(x, z)) }); return true;
     }
     // tiap bioma = 4x4 petak: tepat 4 istana (2 kerajaan, 2 kastil), 6 desa, 6 petak kosong
     var br = Math.floor(rx / 4), bz = Math.floor(rz / 4), jn = isiBioma(br, bz)[(rz - bz * 4) * 4 + (rx - br * 4)];
