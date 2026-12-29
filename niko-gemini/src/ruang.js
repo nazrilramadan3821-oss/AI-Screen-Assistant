@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { InitRuang } from "./ruang-inti.js";
+import { InitRuang, kodeDunia } from "./ruang-inti.js";
 import { galat } from "./balas.js";
 
 // Satu ruang mabar = satu Durable Object berdasarkan kode ruang (4-8 huruf/angka).
@@ -10,6 +10,7 @@ export class Ruang extends DurableObject {
       return new Response(JSON.stringify({ jumlah: this.r.klien.size }), { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
     const [klien, server] = Object.values(new WebSocketPair());
     server.accept();
+    this.r.dunia = kodeDunia((new URL(req.url).pathname.split("/").pop() || "").toUpperCase());
     const nama = new URL(req.url).searchParams.get("nama") || "Pemain";
     if (!this.r.gabung(server, nama)) { server.close(1000, "penuh"); return new Response(null, { status: 101, webSocket: klien }); }
     server.addEventListener("message", (e) => this.r.terima(server, e.data));
