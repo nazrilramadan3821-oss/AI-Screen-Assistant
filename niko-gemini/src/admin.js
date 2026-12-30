@@ -6,6 +6,17 @@ import { lupakanSiaga } from "./siaga.js";
 import { galeriAdmin } from "./galeri.js";
 import { ambil, segarkan, dasarAkun, bebasSet, gabung, terapkan, TINGKAT, BAWAAN, MODEL_SAH } from "./pengaturan.js";
 const enc = new TextEncoder();
+const RILIS = "https://github.com/nazrilramadan3821-oss/AI-Screen-Assistant/releases/download/terbaru/";
+async function versiRilis() {
+  try {
+    const r = await fetch(RILIS + "versi.json", { cf: { cacheTtl: 120, cacheEverything: true } });
+    if (!r.ok) return null;
+    const v = await r.json();
+    if (!Number.isInteger(v.kode)) return null;
+    return { kode: v.kode, nama: String(v.nama || "").slice(0, 20), url: RILIS + "AI-Screen-Assistant.apk", catatan: String(v.catatan || "").slice(0, 300), wajib: false };
+  } catch (e) { return null; }
+}
+
 async function sha(t) {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -143,7 +154,9 @@ export async function adminHandler(request, env) {
   if (p === "/api/pengumuman") {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     const bkU = buku(env);
-    const [a, ver] = await Promise.all([bkU.pengumuman(), bkU.versi()]);
+    let [a, ver] = await Promise.all([bkU.pengumuman(), bkU.versi()]);
+    const rilis = await versiRilis();   // rilis otomatis dari GitHub dipakai kalau lebih baru dari yang diatur admin
+    if (rilis && (!ver || rilis.kode > ver.kode)) ver = rilis;
     return new Response(JSON.stringify({ pengumuman: a ? { id: a.id, judul: a.judul, teks: a.teks } : null, versi: ver ? { kode: ver.kode, nama: ver.nama, url: ver.url, catatan: ver.catatan, wajib: !!ver.wajib } : null }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=60" } });
   }
   if (p === "/admin") return new Response(HALAMAN, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex" } });

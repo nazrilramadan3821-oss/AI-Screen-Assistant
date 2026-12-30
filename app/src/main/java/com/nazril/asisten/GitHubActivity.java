@@ -394,7 +394,7 @@ public class GitHubActivity extends Activity {
         });
     }
 
-    private static final String[] BERKAS_3D = {"index.html", "niko-rpg.js", "game-config.js", "naga-ss.js", "ui-epicrest.js", "kit-bangun.js"};
+    private static final String[] BERKAS_3D = {"index.html", "niko-rpg.js", "game-config.js", "naga-ss.js", "ui-epicrest.js"};
 
     /** Menyimpan mesin 3D RPG bawaan aplikasi ke repo baru, lalu AI hanya mengisi game-config.js (cerita, musuh, tema, misi). */
     private void pasangMesin3d(final String tugas) {
@@ -424,14 +424,55 @@ public class GitHubActivity extends Activity {
         });
     }
 
+    private static final String SUMBER_MESIN = "nazrilramadan3821-oss/AI-Screen-Assistant";
+    private static final String[] BERKAS_MESIN = {"niko-rpg.js", "naga-ss.js", "ui-epicrest.js", "index.html"};
+
+    /** Nama file mesin → sha blob versi terbaru di repo aplikasi. Kosong kalau tidak bisa dihubungi. Panggil dari thread latar. */
+    private java.util.Map<String, String> mesinTerbaru() {
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        try {
+            JSONArray a = new JSONArray(GitHubAkun.api(this, "GET", "/repos/" + SUMBER_MESIN + "/contents/app/src/main/assets/niko-game3d?ref=main", null));
+            for (int i = 0; i < a.length(); i++) m.put(a.getJSONObject(i).getString("name"), a.getJSONObject(i).getString("sha"));
+        } catch (Exception e) { m.clear(); }
+        return m;
+    }
+
+    /** Sebelum main: kalau mesin game di repo berbeda dari versi terbaru, tawarkan pembaruan (sekali per versi). */
+    private void mainkanDiAplikasi() {
+        final String[] versi = {""};
+        kerja("Memeriksa pembaruan game...", () -> {
+            java.util.Map<String, String> baru = mesinTerbaru();
+            if (baru.isEmpty()) return false;
+            boolean adaMesin = false, beda = false;
+            try {
+                JSONArray a = new JSONArray(GitHubAkun.api(this, "GET", api("/contents/?ref=" + Uri.encode(cabang)), null));
+                java.util.Map<String, String> punya = new java.util.HashMap<>();
+                for (int i = 0; i < a.length(); i++) punya.put(a.getJSONObject(i).getString("name"), a.getJSONObject(i).getString("sha"));
+                adaMesin = punya.containsKey("niko-rpg.js");
+                for (String n : BERKAS_MESIN) if (baru.containsKey(n)) { versi[0] += baru.get(n); if (!baru.get(n).equals(punya.get(n))) beda = true; }
+            } catch (Exception e) { return false; }
+            return adaMesin && beda && !versi[0].equals(getSharedPreferences("gh_game", MODE_PRIVATE).getString("tolak:" + repo, ""));
+        }, ada -> {
+            if (!ada) { bukaGame(); return; }
+            new AlertDialog.Builder(this).setTitle("Ada pembaruan game")
+                .setMessage("Isi game bisa diperbarui sekarang tanpa instal. Cerita (game-config.js) tidak diubah; perubahan buatanmu pada file mesin akan hilang.")
+                .setPositiveButton("Perbarui", (d, i) -> perbaruiMesin3d())
+                .setNegativeButton("Nanti saja", (d, i) -> { getSharedPreferences("gh_game", MODE_PRIVATE).edit().putString("tolak:" + repo, versi[0]).apply(); bukaGame(); }).show();
+        });
+    }
+
     /** Menimpa file mesin di repo game yang sudah ada dengan versi aplikasi; game-config.js tidak disentuh. */
     private void perbaruiMesin3d() {
         kerja("Memperbarui mesin game...", () -> {
             int n = 0;
             // index.html terakhir, supaya script baru sudah ada saat halaman memanggilnya
-            for (String nama : new String[]{"niko-rpg.js", "naga-ss.js", "ui-epicrest.js", "kit-bangun.js", "index.html"}) {
-                byte[] isi;
-                try (java.io.InputStream in = getAssets().open("niko-game3d/" + nama)) {
+            // Ambil mesin terbaru langsung dari repo aplikasi (tanpa pasang APK); kalau gagal pakai bawaan APK.
+            java.util.Map<String, String> baru = mesinTerbaru();
+            // index.html terakhir, supaya script baru sudah ada saat halaman memanggilnya
+            for (String nama : BERKAS_MESIN) {
+                byte[] isi = null;
+                if (baru.containsKey(nama)) isi = Base64.decode(new JSONObject(GitHubAkun.api(this, "GET", "/repos/" + SUMBER_MESIN + "/git/blobs/" + baru.get(nama), null)).getString("content"), Base64.DEFAULT);
+                else try (java.io.InputStream in = getAssets().open("niko-game3d/" + nama)) {
                     java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[8192]; int r;
                     while ((r = in.read(b)) > 0) o.write(b, 0, r);
                     isi = o.toByteArray();
@@ -482,7 +523,7 @@ public class GitHubActivity extends Activity {
     }
 
     /** Memainkan game repo ini langsung di aplikasi (bukan di browser), dengan Three.js dari aset aplikasi. */
-    private void mainkanDiAplikasi() {
+    private void bukaGame() {
         kerja("Menyiapkan game...", () -> {
             String htm = ambilTeksRepo("index.html");
             if (htm == null) return null;

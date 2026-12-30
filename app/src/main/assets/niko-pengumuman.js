@@ -33,7 +33,17 @@
     var h=document.createElement('h3');h.textContent='⬆️ Versi baru '+(v.nama||'')+' tersedia';
     var p=document.createElement('p');p.textContent=(v.catatan||'Ada perbaikan dan fitur baru.')+(v.wajib?'\n\nPembaruan ini wajib.':'');
     var b=document.createElement('button');b.textContent='Perbarui sekarang';
-    b.onclick=function(){try{Android.bukaUnduhan(v.url)}catch(e){}};
+    // APK dari GitHub diunduh dan dipasang dari dalam aplikasi; tautan lain dibuka di luar.
+    b.onclick=function(){
+      try{
+        if(!Android.pasangApk||v.url.indexOf('https://github.com/')!==0||!/\.apk$/.test(v.url)){Android.bukaUnduhan(v.url);return}
+        window.__apkUnduh=function(x){p.textContent=(x.galat?'❌ ':'⬇ ')+x.teks+(x.persen>0?' ('+x.persen+'%)':'');if(x.galat)b.disabled=false};
+        var ok=Android.pasangApk(v.url);
+        if(ok==='mulai'){b.disabled=true;p.textContent='⬇ Mengunduh pembaruan... Setelah selesai, ketuk "Instal".'}
+        else if(ok==='izin')p.textContent='Aktifkan "Izinkan dari sumber ini", kembali ke sini, lalu ketuk Perbarui lagi.';
+        else Android.bukaUnduhan(v.url);
+      }catch(e){}
+    };
     u.appendChild(h);u.appendChild(p);u.appendChild(b);
     if(!v.wajib){var n=document.createElement('button');n.className='n';n.textContent='Nanti saja';
       n.onclick=function(){try{localStorage.setItem('niko-versi-tolak',String(v.kode))}catch(e){}k.remove();st.remove()};u.appendChild(n)}
