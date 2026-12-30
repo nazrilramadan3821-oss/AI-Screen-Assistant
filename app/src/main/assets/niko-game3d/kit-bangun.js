@@ -865,6 +865,56 @@ comp('Windmill_Base', 'fantasy', g => {
 });
 
 /* ================================================================
+   RUMAH TEMPEL (dari desain generator rumah pemilik game): 2 lantai, tangga, perabot
+   userData.padat = menghalangi jalan; userData.lantai = 'atas'/'atap' disembunyikan saat pemain di dalam
+   ================================================================ */
+function rumahTempel(nama, o) {
+  comp(nama, 'rumah', g => {
+    const W = 7.8, D = 7.6, H1 = 2.9, H2 = 2.7, T = 0.22, Y1 = 0.3, Y2 = Y1 + H1 + T, PW = 2.2, SW = (W - PW) / 2;
+    const K = (w, h, d, mat, x, y, z, lantai, padat) => { const m = box(w, h, d, mat, x, y, z); if (lantai) m.userData.lantai = lantai; if (padat) m.userData.padat = true; g.add(m); return m; };
+    K(W + 0.4, Y1, D + 0.4, M.stone_gray, 0, 0, 0);
+    // lantai 1: dinding dengan celah pintu di depan (-z)
+    K(W, H1, T, o.dinding, 0, Y1, D / 2, 0, true); K(T, H1, D, o.dinding, -W / 2, Y1, 0, 0, true); K(T, H1, D, o.dinding, W / 2, Y1, 0, 0, true);
+    [-1, 1].forEach(s => { K(SW, H1, T, o.dinding, s * (PW / 2 + SW / 2), Y1, -D / 2, 0, true); K(1.1, 1.1, 0.12, M.glow_orange, s * 2.55, Y1 + 0.95, -D / 2 - 0.08); K(0.18, H1, 0.3, o.kayu, s * (PW / 2 + 0.09), Y1, -D / 2); });
+    K(PW, H1 - 2.4, T, o.dinding, 0, Y1 + 2.4, -D / 2);
+    // plat lantai 2 berlubang di atas tangga
+    K(W - 1.6, T, D, o.kayu, -0.8, Y1 + H1, 0, 'atas'); K(1.6, T, 0.9, o.kayu, W / 2 - 0.8, Y1 + H1, D / 2 - 0.45, 'atas');
+    const n = 11, z0 = -D / 2 + 1.2, z1 = D / 2 - 0.9, L = (z1 - z0) / n;
+    for (let i = 0; i < n; i++) K(1.3, (i + 1) * (Y2 - Y1) / n, L, o.kayu, W / 2 - 0.85, Y1, z0 + L * (i + 0.5));
+    // lantai 2
+    K(W, H2, T, o.dinding, 0, Y2, D / 2, 'atas'); K(T, H2, D, o.dinding, -W / 2, Y2, 0, 'atas'); K(T, H2, D, o.dinding, W / 2, Y2, 0, 'atas'); K(W, H2, T, o.dinding, 0, Y2, -D / 2, 'atas');
+    [-1, 1].forEach(s => K(1.1, 1.0, 0.12, M.glow_orange, s * 2.2, Y2 + 0.9, -D / 2 - 0.08, 'atas'));
+    // atap pelana
+    const Y3 = Y2 + H2, naik = 2.2, miring = Math.atan2(naik, D / 2), P2 = Math.hypot(naik, D / 2) + 0.5;
+    [-1, 1].forEach(s => { const a = K(W + 0.8, 0.22, P2, o.atap, 0, 0, 0, 'atap'); a.position.set(0, Y3 + naik / 2 - 0.05, s * D / 4); a.rotation.x = s * miring; });
+    for (let i = 0; i < 4; i++) [-1, 1].forEach(s => K(T, naik / 4, D * (1 - (i + 0.8) / 4.4), o.dinding, s * W / 2, Y3 + i * naik / 4, 0, 'atap'));
+    // perabot lantai 1: ruang tamu, dapur, meja makan
+    K(2.4, 0.04, 1.8, o.kain, -1.8, Y1, -1.0); K(1.9, 0.5, 0.85, o.kain, -1.8, Y1, 0.0); K(1.9, 0.8, 0.22, o.kain, -1.8, Y1, 0.45); K(1.0, 0.42, 0.6, o.kayu, -1.8, Y1, -1.2);
+    K(0.5, 1.4, 1.3, M.stone_dark, -W / 2 + 0.4, Y1, -2.2); K(0.1, 0.6, 0.7, M.glow_orange, -W / 2 + 0.66, Y1, -2.2);
+    K(1.8, 0.88, 0.65, o.kayu, 0.4, Y1, D / 2 - 0.5); K(0.65, 0.9, 0.65, M.iron_dark, 1.7, Y1, D / 2 - 0.5); K(0.9, 1.85, 0.55, o.kayu, -3.0, Y1, D / 2 - 0.45);
+    K(1.4, 0.1, 0.85, o.kayu, -0.3, Y1 + 0.66, 1.9); K(0.2, 0.66, 0.2, o.kayu, -0.3, Y1, 1.9); [-1, 1].forEach(s => K(0.42, 0.45, 0.42, o.kayu, -0.3 + s * 0.95, Y1, 1.9));
+    // perabot lantai 2: dua kasur, lemari, meja belajar, rak buku
+    [[-2.6, 0.9, o.kain], [0.2, -1.8, M.fabric_blue]].forEach(b => { K(1.4, 0.45, 2.0, o.kayu, b[0], Y2, b[1], 'atas'); K(1.34, 0.18, 1.4, b[2], b[0], Y2 + 0.45, b[1] - 0.25, 'atas'); K(1.0, 0.16, 0.4, M.marble_white, b[0], Y2 + 0.45, b[1] + 0.7, 'atas'); });
+    K(1.2, 2.0, 0.6, o.kayu, -3.0, Y2, D / 2 - 0.45, 'atas'); K(1.1, 0.75, 0.55, o.kayu, -1.0, Y2, D / 2 - 0.45, 'atas'); K(0.8, 1.8, 0.35, o.kayu, 0.6, Y2, D / 2 - 0.3, 'atas');
+    if (o.balkon) { K(W * 0.55, 0.15, 1.3, o.kayu, -1.2, Y2 - 0.15, -D / 2 - 0.75, 'atas'); K(W * 0.55, 0.85, 0.08, o.kayu, -1.2, Y2, -D / 2 - 1.36, 'atas'); }
+    if (o.cerobong) K(0.7, 2.6, 0.7, M.stone_dark, W * 0.28, Y3 + 0.3, D * 0.2, 'atap');
+    if (o.toko) { K(2.0, 0.95, 0.6, o.kayu, -2.3, Y1, -2.8); K(1.8, 0.55, 0.15, M.glow_orange, 0, Y1 + 2.5, -D / 2 - 0.2); K(0.9, 0.55, 0.55, M.wood_dark, 0.9, Y1, 0.2); }
+    // bidang yang bisa diinjak (koordinat lokal)
+    g.userData.pijak = [
+      { x0: -W / 2 - 0.2, x1: W / 2 + 0.2, z0: -D / 2 - 0.6, z1: D / 2 + 0.2, y: Y1 },
+      { x0: W / 2 - 1.55, x1: W / 2, z0: z0 - 0.4, z1: z1, naik: [W / 2 - 0.85, Y1, z0 - 0.4, z1, Y2] },
+      { x0: -W / 2, x1: W / 2 - 1.55, z0: -D / 2, z1: D / 2, y: Y2 },
+      { x0: W / 2 - 1.6, x1: W / 2, z0: z1, z1: D / 2, y: Y2 }
+    ];
+    g.userData.y2 = Y2;
+  });
+}
+const putih = LM({ color: 0xe6dfd0 }), biru = LM({ color: 0x2e59b8 }), hijau = LM({ color: 0x33794a });
+rumahTempel('Rumah_Kayu', { dinding: putih, kayu: M.wood_light, atap: biru, kain: M.fabric_blue, balkon: true, cerobong: true });
+rumahTempel('Rumah_Batu', { dinding: M.stone_gray, kayu: M.wood_dark, atap: M.roof_red, kain: M.fabric_red, cerobong: true });
+rumahTempel('Rumah_Pedagang', { dinding: putih, kayu: M.wood_light, atap: hijau, kain: M.fabric_blue, balkon: true, toko: true });
+
+/* ================================================================
    ADD SNAP POINTS to all components (top-center)
    ================================================================ */
 COMPONENTS.forEach(c => {
