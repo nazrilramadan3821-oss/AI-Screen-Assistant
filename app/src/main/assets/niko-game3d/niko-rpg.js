@@ -11923,9 +11923,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     h.p = Math.max(0, Math.min(h.t.length - 1, (j && j.p) | 0)); return h;
   }
   function sisaTunggu(x) { var d = NAGA_TG[x.j]; return Math.max(0, x.w + (d.tunggu ? d.tunggu * 60000 : d.ss ? TUNGGU_SS : TUNGGU_S) - Date.now()); }
-  function menetas(x) { return !!x.n || (x.k >= butuhTelur(x) && !sisaTunggu(x)); }
+  function menetas(x) { return !!x.n || !sisaTunggu(x); }
   function jamTunggu(ms) { var d = Math.ceil(ms / 1000); if (d >= 3600) return Math.floor(d / 3600) + ':' + ('0' + Math.floor(d % 3600 / 60)).slice(-2) + ':' + ('0' + d % 60).slice(-2); return Math.floor(d / 60) + ':' + ('0' + d % 60).slice(-2); }
-  // telur menetas kalau monsternya cukup DAN waktunya sudah lewat (waktu tetap berjalan saat game ditutup)
+  // telur menetas cukup dengan menunggu (waktu tetap berjalan saat game ditutup)
   function cekMenetas() {
     var berubah = false;
     P.naga.t.forEach(function (x) { if (!x.n && menetas(x)) { x.n = 1; berubah = true; angkaDamage(P.x, 4.4, P.z, '🐣 ' + NAGA_TG[x.j].nama + ' menetas!', 'kritis'); sfx('naik'); } });
@@ -11937,14 +11937,10 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     for (i = 0; i < l.length; i++) if (menetas(l[i])) { P.naga.p = i; return l[i]; }
     return null;
   }
-  // dipanggil tiap monster mati: hitungan erami, lalu peluang telur baru
+  // dipanggil tiap monster mati: peluang telur baru
   function telurDariMusuh(e) {
     if (!P || !P.naga || modeAktif === 'harian' || modeAktif === 'mabar') return;
     var berubah = false;
-    P.naga.t.forEach(function (x) {
-      if (x.n || x.k >= butuhTelur(x)) return; x.k++; berubah = true;
-      if (x.k % 25 === 0) angkaDamage(P.x, 4.4, P.z, '🥚 ' + x.k + '/' + butuhTelur(x), 'sembuh');
-    });
     var d = e.t.bos && TELUR_BOS[e.t.nama];
     var biasa = !e.t.bos && TELUR_BIASA[e.t.bentuk];   // monster biasa: 4%, satu telur saja tiap jenis agar kandang tidak penuh
     if (biasa && !P.naga.t.some(function (x) { return x.j === biasa; })) d = [biasa, 0.04];
@@ -12196,7 +12192,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     GACA_TELUR.forEach(function (g) { if (g[0] === j) asal.push('Gacha Telur di Altar Telur (kota/kerajaan) atau toko, 🪙 ' + HARGA_GACA + ' (' + persenGaca(g[1]) + ')'); });
     if (j === 'phoenix') asal.push('beli di toko, 🪙 ' + HARGA_TELUR_FONIX);
     return ['📍 Cara dapat: ' + asal.join('; atau ') + '.',
-      '🐣 Menetas: kalahkan ' + (d.butuh || TELUR_BUTUH) + ' monster dan tunggu ' + (d.tunggu || (d.ss ? TUNGGU_SS : TUNGGU_S) / 60000) + ' menit.',
+      '🐣 Menetas: cukup tunggu ' + (d.tunggu || (d.ss ? TUNGGU_SS : TUNGGU_S) / 60000) + ' menit.',
       (d.darat ? '🐾 Tunggangan darat.' : '🪽 Bisa terbang.') + ' Kekuatan: ' + '⭐'.repeat(d.kuat >= 2 ? 3 : d.kuat >= 1.5 ? 2 : 1)];
   }
   function tutupKandang() { clearInterval(jamKandang); var l = $('layar-naga'); if (l) l.remove(); if (status === 'MENU') { status = 'MAIN'; terakhir = performance.now(); } }
@@ -12220,10 +12216,10 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       el('button', '⬅ Kembali', lebar + 'padding:10px;border-radius:10px;border:0;background:#2563eb;color:#fff;font-weight:800').onclick = gambar;
     }
     function gambar() {
-      diStat = false; l.innerHTML = ''; var xt = el('button', '✖ TUTUP', 'position:sticky;top:0;align-self:flex-end;flex:none;z-index:2;padding:9px 16px;border:2px solid #fff;border-radius:12px;background:#b91c1c;color:#fff;font-weight:800;font-size:15px'); xt.onclick = tutupKandang; el('h1', '🐉 Kandang Tunggangan'); el('p', 'Telur menetas setelah ' + TELUR_BUTUH + ' monster dikalahkan dan waktu tunggunya habis (30 menit, Naga SS 60 menit). Telur didapat dari bos Naga, Griffin, Wyvern, Fenrir, dan Cerberus. Kelelawar, serigala, dan naga biasa juga bisa menjatuhkan telur (cukup 40 monster dan 10 menit). Telur Phoenix dijual di toko. Tombol 🐾 mengeluarkan hewan untuk berjalan dan bertarung bersamamu. Hewan yang keluar atau ditunggangi naik level dari monster yang tumbang, berevolusi di Lv 10 dan Lv 20.'); cekMenetas();
+      diStat = false; l.innerHTML = ''; var xt = el('button', '✖ TUTUP', 'position:sticky;top:0;align-self:flex-end;flex:none;z-index:2;padding:9px 16px;border:2px solid #fff;border-radius:12px;background:#b91c1c;color:#fff;font-weight:800;font-size:15px'); xt.onclick = tutupKandang; el('h1', '🐉 Kandang Tunggangan'); el('p', 'Telur menetas sendiri setelah waktu tunggunya habis (30 menit, Naga SS 60 menit). Telur didapat dari bos Naga, Griffin, Wyvern, Fenrir, dan Cerberus. Kelelawar, serigala, dan naga biasa juga bisa menjatuhkan telur (menetas 10 menit). Telur Phoenix dijual di toko. Tombol 🐾 mengeluarkan hewan untuk berjalan dan bertarung bersamamu. Hewan yang keluar atau ditunggangi naik level dari monster yang tumbang, berevolusi di Lv 10 dan Lv 20.'); cekMenetas();
       P.naga.t.forEach(function (x, i) {
         var d = NAGA_TG[x.j], siap = menetas(x), pakai = siap && i === P.naga.p;
-        var b = el('button', (siap ? (d.ikon || '🐉') + ' ' : '🥚 Telur ') + (siap ? namaHewan(x) + ' · Lv ' + (x.lv || 1) + ((x.lv || 1) < HEWAN_MAKS ? ' (' + (x.xp || 0) + '/' + xpHewanButuh(x.lv || 1) + ')' : '') : d.nama) + (siap ? (pakai ? ' ✔ dipilih' : ' — pilih') : ' ⚔ ' + x.k + '/' + butuhTelur(x) + (sisaTunggu(x) ? ' · ⏳ ' + jamTunggu(sisaTunggu(x)) : ' · ⏳ ✔')), 'flex:none;width:min(300px,90%);padding:11px;border-radius:11px;border:2px solid ' + d.warna + ';background:' + (pakai ? '#3b3170' : '#161c2e') + ';color:#fff;font-weight:700;font-size:14px;touch-action:pan-y');
+        var b = el('button', (siap ? (d.ikon || '🐉') + ' ' : '🥚 Telur ') + (siap ? namaHewan(x) + ' · Lv ' + (x.lv || 1) + ((x.lv || 1) < HEWAN_MAKS ? ' (' + (x.xp || 0) + '/' + xpHewanButuh(x.lv || 1) + ')' : '') : d.nama) + (siap ? (pakai ? ' ✔ dipilih' : ' — pilih') : ' · ⏳ ' + jamTunggu(sisaTunggu(x))), 'flex:none;width:min(300px,90%);padding:11px;border-radius:11px;border:2px solid ' + d.warna + ';background:' + (pakai ? '#3b3170' : '#161c2e') + ';color:#fff;font-weight:700;font-size:14px;touch-action:pan-y');
         b.disabled = !siap; b.onclick = function () { if (tunggang) { turunNaga(''); } P.naga.p = i; simpanProgres(); gambar(); };
         if (siap) el('button', '📊 Status' + (poinHewan(x) ? ' • ' + poinHewan(x) + ' poin belum dipakai' : ''), 'flex:none;width:min(300px,90%);margin-top:-4px;padding:7px;border-radius:9px;border:0;background:' + (poinHewan(x) ? '#b45309' : '#334155') + ';color:#fff;font-weight:700;font-size:12px;touch-action:pan-y').onclick = function () { gambarStat(x); };
       });
@@ -13278,7 +13274,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         var rg = el('div', 'bs'); rg.style.borderColor = '#8a6ab8'; rg.appendChild(el('div', 'ik', '🎁'));
         var xg = el('div', 'tx'); xg.appendChild(el('b', null, 'Gacha Telur')); xg.appendChild(el('span', null, 'Ramuan 50%, Kelelawar 30%, sisanya telur lain. Rincian peluang ada di Altar Gacha.')); rg.appendChild(xg); rg.appendChild(tg); isi.appendChild(rg);
         var rf = el('div', 'bs'); rf.style.borderColor = '#eb6414'; rf.appendChild(el('div', 'ik', '🥚'));
-        var xf = el('div', 'tx'); xf.appendChild(el('b', null, 'Telur Phoenix')); xf.appendChild(el('span', null, 'Burung api yang bisa ditunggangi. Menetas setelah ' + TELUR_BUTUH + ' monster dan 30 menit.')); rf.appendChild(xf); rf.appendChild(tf); isi.appendChild(rf);
+        var xf = el('div', 'tx'); xf.appendChild(el('b', null, 'Telur Phoenix')); xf.appendChild(el('span', null, 'Burung api yang bisa ditunggangi. Menetas setelah 30 menit.')); rf.appendChild(xf); rf.appendChild(tf); isi.appendChild(rf);
       }
       if (tabT === 'tempa') {
         var rp = el('div', 'bs'); rp.style.borderColor = '#c084fc'; rp.appendChild(el('div', 'ik', '🧩'));
