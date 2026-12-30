@@ -12973,7 +12973,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
 
   // ---------- efek sinematik Ultra HD: bloom, sinar matahari menembus pepohonan, tone mapping ACES, vinyet dan warna ----------
-  var fx = null, fxGagal = false, fxAktif = false, fxV2 = new THREE.Vector2(), fxSun = new THREE.Vector3(), fxPx = 0, fxPy = 0;
+  var pascaFx = null, fxGagal = false, fxAktif = false, fxV2 = new THREE.Vector2(), fxSun = new THREE.Vector3(), fxPx = 0, fxPy = 0;
   var FX_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   var FX_CERAH = 'uniform sampler2D tex; uniform float ambang; varying vec2 vUv; void main(){ vec3 c = texture2D(tex, vUv).rgb; float l = dot(c, vec3(0.299, 0.587, 0.114)); float k = smoothstep(ambang, ambang + 0.18, l); gl_FragColor = vec4(c * k, 1.0); }';
   var FX_KABUR = 'uniform sampler2D tex; uniform vec2 arah; varying vec2 vUv; void main(){ vec3 s = texture2D(tex, vUv).rgb * 0.227027; vec2 o1 = arah * 1.3846154, o2 = arah * 3.2307692; s += texture2D(tex, vUv + o1).rgb * 0.3162162 + texture2D(tex, vUv - o1).rgb * 0.3162162; s += texture2D(tex, vUv + o2).rgb * 0.0702703 + texture2D(tex, vUv - o2).rgb * 0.0702703; gl_FragColor = vec4(s, 1.0); }';
@@ -13006,8 +13006,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function gambarFx() {
     if (!fxAktif || fxGagal) { renderer.render(scene, camera); return; }
     try {
-      if (!fx) { fx = fxBuat(); if (!fx) { fxAktif = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.render(scene, camera); return; } }
-      var f = fx; renderer.getDrawingBufferSize(fxV2); fxUkuran(f, fxV2.x | 0, fxV2.y | 0);
+      if (!pascaFx) { pascaFx = fxBuat(); if (!pascaFx) { fxAktif = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.render(scene, camera); return; } }
+      var f = pascaFx; renderer.getDrawingBufferSize(fxV2); fxUkuran(f, fxV2.x | 0, fxV2.y | 0);
       renderer.setRenderTarget(f.sc); renderer.render(scene, camera);
       // letak matahari di layar untuk sinar
       var kuatSinar = 0, luar = !dg && !kol && P && status === 'MAIN';
