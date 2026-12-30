@@ -13133,6 +13133,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var rm = dom('div', 'tbl'); rm.id = 'btn-ramuan'; rm.innerHTML = '🧪<b id="rm-n">0</b><small>Ramuan</small>'; kotak.appendChild(rm);
     var rm2 = dom('div', 'tbl'); rm2.id = 'btn-ramuan2'; rm2.innerHTML = '⚡<b id="rm-n2">0</b><small>Energi</small>'; kotak.appendChild(rm2);
     var rm3 = dom('div', 'tbl'); rm3.id = 'btn-ramuan3'; rm3.innerHTML = '💪<b id="rm-n3">0</b><small>Kuat</small>'; kotak.appendChild(rm3);
+    var bms = dom('div', 'tbl'); bms.id = 'btn-masak'; bms.innerHTML = '🍳<small>Masak</small>'; bms.style.cssText = 'left:236px;bottom:30px;width:46px;height:46px;background:rgba(249,115,22,.45);pointer-events:auto'; bms.addEventListener('pointerdown', function (ev) { ev.preventDefault(); ev.stopPropagation(); if (status === 'MAIN' && !P.mati) { sfx('klik'); bukaDapur(false); } }); kotak.appendChild(bms);
     var bdk = dom('div', ''); bdk.id = 'bidik'; kotak.appendChild(bdk);
     function el(tag, kelas, teks) { var e = dom(tag, kelas); if (teks !== undefined) e.textContent = teks; return e; }
     function tutupSemua() { tampil('layar-tas', false); tampil('layar-toko', false); tampil('layar-misi', false); tampil('layar-status', false); if (status === 'MENU') { status = 'MAIN'; terakhir = performance.now(); } }
@@ -13685,7 +13686,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       case 'rmh': if (mabar.pemain[d.dari]) terimaRumah(d); return;
       case 'cuaca': if (dariHost && !mabar.host) { sinemaDunia = !!d.s; cuaca.k = NAMA_CUACA[d.k] ? d.k : 'cerah'; if (d.j >= 0 && d.j < 24) { jam = +d.j; hariKe = d.h | 0; } malamKe = typeof d.m === 'number' ? d.m : null; } return;
       case 'penuh': var ch = mabar.dunia; mabarTutup('Ruangan penuh.'); if (ch && ch < MAKS_CHANNEL) masukDunia(ch + 1); return;
-      case 'hai': if (mabar.dunia) { mabar.id = d.id; mabar.hostId = 0; mabar.host = false; (d.daftar || []).forEach(function (q) { tambahPemain(q.id, q.nama); }); mulaiDunia(); return; } mabar.id = d.id; mabar.hostId = d.host; mabar.host = d.id === d.host; (d.daftar || []).forEach(function (q) { tambahPemain(q.id, q.nama); });
+      case 'hai': if (mabar.dunia && mabar.putus) { tersambungLagi(d); return; } if (mabar.dunia) { mabar.id = d.id; mabar.hostId = 0; mabar.host = false; (d.daftar || []).forEach(function (q) { tambahPemain(q.id, q.nama); }); mulaiDunia(); return; } mabar.id = d.id; mabar.hostId = d.host; mabar.host = d.id === d.host; (d.daftar || []).forEach(function (q) { tambahPemain(q.id, q.nama); });
         if (mabar.host) { mabar.rek = muatRuang(mabar.kode); if (mabar.rek && PETA[mabar.rek.peta]) petaAktif = mabar.rek.peta; aturKar(mabar.id, karAktif); } else mintaKar(karAktif);
         guildSiar(); panelMabar(); if (mabar.host && mabar.otomatis) { mabar.otomatis = false; mabarMulaiTuan(); } return;
       case 'jurus': if (mabar.dunia && dariHost && !dg) jurusHantu(d); return;
@@ -15683,13 +15684,36 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function mabarSambung(kode, nama) {
     var ws; try { ws = new WebSocket(SERVER_WS + '/api/ruang/' + kode + '?nama=' + encodeURIComponent(nama)); } catch (e) { panelMabar('Tidak bisa terhubung ke server.'); return; }
     mabar = { ws: ws, kode: kode, nama: nama, id: 0, hostId: 0, host: false, pemain: {}, jalan: false, tKirim: 0, tSn: 0, tMisi: 0, tLog: 0, misiTeks: '', minta: {}, hantu: {}, logika: {}, kar: {}, rek: null, seed: 0, tSimpan: 0, karAwal: pilihKar, otomatis: true, mulaiSambung: Date.now(), dunia: 0, undang: {} };
-    var m = mabar, buka = false;
-    ws.onopen = function () { buka = true; };
+    var m = mabar;
     // detak: tanda masih tersambung walau game dijeda; sambungan yang diam dibuang server
     var detak = setInterval(function () { if (mabar !== m) { clearInterval(detak); return; } if (m.dunia) siar({ t: 'hb' }); }, 5000);
+    mabarPasang(m, ws);
+  }
+  function mabarPasang(m, ws) {
+    var buka = false;
+    ws.onopen = function () { buka = true; };
     ws.onmessage = function (ev) { if (mabar !== m) return; var d; try { d = JSON.parse(ev.data); } catch (e) { return; } if (d && typeof d.t === 'string') mabarPesan(d); };
-    ws.onclose = function () { if (mabar === m) mabarTutup(buka ? 'Koneksi mabar terputus.' : 'Tidak bisa terhubung. Cek internetmu.'); };
+    ws.onclose = function () {
+      if (mabar !== m) return;
+      if (m.dunia && m.jalan && !kol && (m.ulang || 0) < 8) sambungLagi(m); else mabarTutup(buka || m.jalan ? 'Koneksi mabar terputus.' : 'Tidak bisa terhubung. Cek internetmu.');
+    };
     ws.onerror = function () { };
+  }
+  function sambungLagi(m) {   /* server utama: putus sebentar (jaringan, HP ke aplikasi lain, server diperbarui) disambung lagi tanpa keluar dari dunia */
+    m.putus = true; m.ulang = (m.ulang || 0) + 1; if (tkr) tkrTutup('Tukar dibatalkan');
+    angkaDamage(P.x, 3.8, P.z, '📡 Menyambung lagi… (' + m.ulang + '/8)', 'sakit');
+    setTimeout(function () {
+      if (mabar !== m) return;
+      try { m.ws = new WebSocket(SERVER_WS + '/api/ruang/DUNIA' + m.dunia + '?nama=' + encodeURIComponent(m.nama)); } catch (e) { mabarTutup('Koneksi mabar terputus.'); return; }
+      mabarPasang(m, m.ws);
+    }, Math.min(8000, 500 + m.ulang * 1000));
+  }
+  function tersambungLagi(d) {
+    mabar.putus = false; mabar.ulang = 0;
+    Object.keys(mabar.pemain).forEach(function (id) { suaraPutus(+id); avatarLepas(mabar.pemain[id]); delete mabar.pemain[id]; });
+    Object.keys(mabar.hantu).forEach(function (id) { mabar.hantu[id].terakhir = -999; }); mabar.minta = {};   // monster lama dibuang, data baru dari server
+    mabar.id = d.id; mabar.kar[d.id] = karAktif; (d.daftar || []).forEach(function (q) { tambahPemain(q.id, q.nama); }); guildSiar();
+    angkaDamage(P.x, 3.8, P.z, '✅ Tersambung lagi', 'kritis');
   }
   $('btn-mulai').addEventListener('click', function () { mulai('baru'); }); $('btn-ulang').addEventListener('click', function () { mulai(modeAktif); });
   // layar judul: pilih senjata & peta, lanjutkan, tantangan harian
