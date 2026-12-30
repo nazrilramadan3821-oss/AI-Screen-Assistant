@@ -394,7 +394,7 @@ public class GitHubActivity extends Activity {
         });
     }
 
-    private static final String[] BERKAS_3D = {"index.html", "niko-rpg.js", "game-config.js", "naga-ss.js", "ui-epicrest.js", "kit-bangun.js"};
+    private static final String[] BERKAS_3D = {"index.html", "niko-rpg.js", "game-config.js", "naga-ss.js", "ui-epicrest.js", "kit-bangun.js", "rumah-isekai.js"};
 
     /** Menyimpan mesin 3D RPG bawaan aplikasi ke repo baru, lalu AI hanya mengisi game-config.js (cerita, musuh, tema, misi). */
     private void pasangMesin3d(final String tugas) {
@@ -429,7 +429,7 @@ public class GitHubActivity extends Activity {
         kerja("Memperbarui mesin game...", () -> {
             int n = 0;
             // index.html terakhir, supaya script baru sudah ada saat halaman memanggilnya
-            for (String nama : new String[]{"niko-rpg.js", "naga-ss.js", "ui-epicrest.js", "kit-bangun.js", "index.html"}) {
+            for (String nama : new String[]{"niko-rpg.js", "naga-ss.js", "ui-epicrest.js", "kit-bangun.js", "rumah-isekai.js", "index.html"}) {
                 byte[] isi;
                 try (java.io.InputStream in = getAssets().open("niko-game3d/" + nama)) {
                     java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[8192]; int r;
