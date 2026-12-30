@@ -2,7 +2,7 @@
 // Server tidak mengenal jenis monster: rupa dan angkanya diminta sekali dari HP pemain terdekat ('spawn' -> 'tipe').
 export const PER_PEMAIN = 12, MAKS_MONSTER = 300, PANDANG = 90;
 export const RAID_JEDA = 5 * 3600000, RAID_AWAL = 60000, RAID_LAMA = 300000;
-export const PULIH_BOS = 600000, PULIH_SARANG = 180000, MAKS_SITUS = 60, MAKS_BOS = 150;
+export const PULIH_BOS = 600000, PULIH_SARANG = 180000, MAKS_SITUS = 60, MAKS_BOS = 150, BOS_JAUH = 5500;
 // jurus bos digambar dan dihitung di HP tiap pemain; yang memindahkan bos tidak dipakai (posisi milik server)
 const JURUS_DILARANG = /^(perisai|amuk|teleport|lompat)$/;
 const KEAD = { patroli: 0, kejar: 1, bidik: 2, terjang: 3, pulang: 4 };
@@ -60,11 +60,22 @@ export class DuniaMonster {
   tambahSitus(p, d) {
     const key = String(d.key || "").slice(0, 32), kini = Date.now(), peta = !!d.peta && /^(bos|ss)/.test(key);
     if (!key || !d.tp || typeof d.tp !== "object" || this.situs.has(key) || kini < (this.istirahat.get(key) || 0) || this.m.size >= MAKS_MONSTER) return;
-    if (peta ? this.jumlahBos() >= MAKS_BOS : this.situs.size - this.jumlahBos() >= MAKS_SITUS) return;
     const x = angka(d.x, -1e6, 1e6, p.x), z = angka(d.z, -1e6, 1e6, p.z); if (!peta && Math.hypot(x - p.x, z - p.z) > 110) return;
+    if (peta ? this.jumlahBos() >= MAKS_BOS && !this.lepasBosJauh(p, x, z) : this.situs.size - this.jumlahBos() >= MAKS_SITUS) return;
     const e = this.baru(x, z, d); e.key = key; this.situs.set(key, e.id);
     if (peta) { e.tetap = true; e.roam = !!d.roam; e.i = angka(d.i, -1, 999, -1); e.tb = !!d.tb; e.pulih = angka(d.pulih, 60000, 3600000, PULIH_BOS); e.tx = undefined; e.tanya = 0; e.kena0 = 0; }
     this.semua(this.lahirPesan(e));
+  }
+  // daftar bos penuh: lepas bos utuh yang paling jauh dari semua pemain, supaya pulau yang sedang didatangi tetap punya bos
+  lepasBosJauh(p, x, z) {
+    const ps = this.pemain().filter((q) => q.ada); if (!ps.length || jarak(p, { x, z }) > BOS_JAUH) return false;
+    let korban = null, terjauh = BOS_JAUH;
+    for (const [k, id] of this.situs) {
+      if (!/^bos/.test(k)) continue; const e = this.m.get(id); if (!e || e.hp < e.hpMax) continue;
+      const d = Math.min(...ps.map((q) => jarak(q, e))); if (d > terjauh) { terjauh = d; korban = e; }
+    }
+    if (!korban) return false;
+    this.hapus(korban); this.semua({ t: "mati", id: korban.id }); return true;
   }
   baru(x, z, d) {
     const hp = angka(d.hp, 1, 1e12, 100), tp = d.tp;

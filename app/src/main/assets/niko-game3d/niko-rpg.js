@@ -13956,10 +13956,17 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     }
   }
   // server utama memegang semua bos (tetap ada walau tidak ada pemain di dekatnya): HP pemain hanya mengabarkan bos yang belum ada di server
-  var sapuNo = 0, sapuDaftar = null, sapuT = 0;
+  // yang disapu: petak di sekitar pemain (terdekat dulu), jadi bos di pulau jauh ikut dikabarkan, bukan hanya sekitar pulau induk
+  var sapuNo = 0, sapuDaftar = null, sapuT = 0, sapuPusat = '';
   function sapuBos(dt) {
     sapuT -= dt; if (sapuT > 0) return; sapuT = 1;
-    if (!sapuDaftar) { sapuDaftar = []; for (var u = -13; u <= 13; u++) for (var v = -13; v <= 13; v++) sapuDaftar.push(u + ',' + v); }
+    var pu = petakBos(P.x), pv = petakBos(P.z), pusat = Math.round(pu / 3) + ',' + Math.round(pv / 3);
+    if (pusat !== sapuPusat) {
+      sapuPusat = pusat; sapuNo = 0; var sel = [];
+      for (var u = -13; u <= 13; u++) for (var v = -13; v <= 13; v++) sel.push([u, v]);
+      sel.sort(function (a, b) { return a[0] * a[0] + a[1] * a[1] - b[0] * b[0] - b[1] * b[1]; });
+      sapuDaftar = sel.map(function (s) { return (pu + s[0]) + ',' + (pv + s[1]); });
+    }
     var lapor = 0, n, kunci, q, kb, key, i;
     for (n = 0; n < 14 && lapor < 2; n++) {
       kunci = sapuDaftar[sapuNo++ % sapuDaftar.length]; q = tempatBos(kunci); if (!q) continue;
