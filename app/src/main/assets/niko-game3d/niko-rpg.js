@@ -13134,6 +13134,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var rm2 = dom('div', 'tbl'); rm2.id = 'btn-ramuan2'; rm2.innerHTML = '⚡<b id="rm-n2">0</b><small>Energi</small>'; kotak.appendChild(rm2);
     var rm3 = dom('div', 'tbl'); rm3.id = 'btn-ramuan3'; rm3.innerHTML = '💪<b id="rm-n3">0</b><small>Kuat</small>'; kotak.appendChild(rm3);
     var bms = dom('div', 'tbl'); bms.id = 'btn-masak'; bms.innerHTML = '🍳<small>Masak</small>'; bms.style.cssText = 'left:236px;bottom:30px;width:46px;height:46px;background:rgba(249,115,22,.45);pointer-events:auto'; bms.addEventListener('pointerdown', function (ev) { ev.preventDefault(); ev.stopPropagation(); if (status === 'MAIN' && !P.mati) { sfx('klik'); bukaDapur(false); } }); kotak.appendChild(bms);
+    var btd = dom('div', 'tbl'); btd.id = 'btn-tenda'; btd.innerHTML = '⛺<small>Tenda</small>'; btd.style.cssText = 'left:236px;bottom:96px;width:46px;height:46px;background:rgba(34,197,94,.45);pointer-events:auto'; btd.addEventListener('pointerdown', function (ev) { ev.preventDefault(); ev.stopPropagation(); if (status === 'MAIN' && !P.mati) pakaiTenda(); }); kotak.appendChild(btd);
     var bdk = dom('div', ''); bdk.id = 'bidik'; kotak.appendChild(bdk);
     function el(tag, kelas, teks) { var e = dom(tag, kelas); if (teks !== undefined) e.textContent = teks; return e; }
     function tutupSemua() { tampil('layar-tas', false); tampil('layar-toko', false); tampil('layar-misi', false); tampil('layar-status', false); if (status === 'MENU') { status = 'MAIN'; terakhir = performance.now(); } }
@@ -15429,6 +15430,23 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function punyaKompor() { return !!dataRumah().kompor; }
   function masakDiSini() { return !dg && !kol && !P.mati && (diPemukiman() || (punyaKompor() && !dalamTempur())); }
   function beliKompor() { var d = dataRumah(); if (d.kompor || !diPemukiman() || P.koin < HARGA_KOMPOR) return false; P.koin -= HARGA_KOMPOR; d.kompor = 1; tulisRumah(d); sfx('koin'); perbaruiHud(); simpanSemua(); return true; }
+  var HARGA_TENDA = 2000, tenda = null;
+  function beliTenda() { var d = dataRumah(); if (d.tenda || !diPemukiman() || P.koin < HARGA_TENDA) return false; P.koin -= HARGA_TENDA; d.tenda = 1; tulisRumah(d); sfx('koin'); perbaruiHud(); simpanSemua(); return true; }
+  function tendaBongkar() { if (!tenda) return; scene.remove(tenda.g); tenda.g.traverse(function (o) { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); tenda = null; }
+  function pakaiTenda() {
+    if (!dataRumah().tenda) { bukaDapur(false); return; }
+    if (tenda) return;
+    if (dg || kol || tunggang || P.renang || !P.tanah || dalamTempur()) { angkaDamage(P.x, 3.4, P.z, '⛺ Tidak bisa pasang tenda sekarang', 'sakit'); return; }
+    var g = new THREE.Group(), kain = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2, 4), new THREE.MeshLambertMaterial({ color: 0xc2410c })), pintu = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.1, 3), new THREE.MeshBasicMaterial({ color: 0x3b1d0a }));
+    kain.rotation.y = Math.PI / 4; kain.position.y = 1; pintu.position.set(0, 0.55, 1); g.add(kain); g.add(pintu);
+    var tx = P.x - Math.sin(P.hadap) * 2.4, tz = P.z - Math.cos(P.hadap) * 2.4; g.position.set(tx, tinggiDi(tx, tz), tz); g.rotation.y = P.hadap; scene.add(g);
+    tenda = { g: g, x: P.x, z: P.z, t: 4, hp: P.hp }; sfx('klik'); angkaDamage(P.x, 3.4, P.z, '⛺ Istirahat 4 detik, jangan bergerak', 'kritis');
+  }
+  function tendaTik(dt) {
+    if (!tenda || status !== 'MAIN') return;
+    if (P.mati || dg || kol || Math.hypot(P.x - tenda.x, P.z - tenda.z) > 1 || P.hp < tenda.hp - 0.5) { angkaDamage(P.x, 3.4, P.z, '⛺ Istirahat batal', 'sakit'); tendaBongkar(); return; }
+    tenda.hp = P.hp; tenda.t -= dt; if (tenda.t <= 0) { tendaBongkar(); aksiHidup({ aksi: 'tidur' }); }
+  }
   function isiDapur(UI, bisa) {
     var boleh = bisa || masakDiSini();
     var b = buff(); if (b.id) UI.p('Sedang aktif: ' + b.ikon + ' ' + b.nama + ' (' + Math.ceil(P.masak.sisa) + ' dtk)');
@@ -15437,6 +15455,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     UI.h('Kompor portabel');
     if (punyaKompor()) UI.p('🔥 Sudah punya: bisa masak di mana saja (di luar pertarungan).');
     else UI.baris('🔥 Kompor portabel 🪙' + HARGA_KOMPOR.toLocaleString('id-ID'), diPemukiman() ? 'Masak di mana saja' : 'Hanya dijual di kota atau desa', [['BELI', beliKompor, diPemukiman() && P.koin >= HARGA_KOMPOR]]);
+    UI.h('Tenda portabel');
+    if (dataRumah().tenda) UI.p('⛺ Sudah punya: tekan tombol Tenda untuk memulihkan darah dan tenaga.');
+    else UI.baris('⛺ Tenda portabel 🪙' + HARGA_TENDA.toLocaleString('id-ID'), diPemukiman() ? 'Istirahat di mana saja' : 'Hanya dijual di kota atau desa', [['BELI', beliTenda, diPemukiman() && P.koin >= HARGA_TENDA]]);
     UI.h(boleh ? 'Masak' : punyaKompor() ? 'Resep (selesaikan pertarungan dulu untuk memasak)' : 'Resep (balik ke kota atau beli kompor untuk memasak)');
     UI.baris(semuaResep ? 'Menampilkan semua resep' : 'Hanya resep yang bahannya cukup', '', [[semuaResep ? 'RINGKAS' : 'SEMUA', function () { semuaResep = semuaResep ? 0 : 1; }]]);
     MASAKAN.forEach(function (m) { if (!semuaResep && !Object.keys(m.perlu).every(function (k) { return jmlBahan(k) >= m.perlu[k]; })) return; var perlu = Object.keys(m.perlu).map(function (k) { return (k === 'ikan' ? '🐟 Ikan apa saja' : BAHAN[k].ikon + ' ' + BAHAN[k].nama) + ' ' + jmlBahan(k) + '/' + m.perlu[k]; }).join(', '); UI.baris(m.ikon + ' ' + m.nama, perlu + ' • ' + m.efek, boleh ? [['MASAK', function () { masak(m.id); }, bisaMasak(m)]] : []); });
@@ -15485,7 +15506,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (o.aksi === 'pancing') mulaiPancing();
     else if (o.aksi === 'dapur') bukaDapur(true);
     else if (o.aksi === 'rumah') bukaRumah();
-    else if (o.aksi === 'tidur') { var ramai = !!(mabar && mabar.jalan && Object.keys(mabar.pemain || {}).length); if (!ramai) { if (jam >= 6) hariKe++; jam = 6; } P.hp = P.hpMax; P.en = P.enMax; P.sta = 100; sfx('naik'); partikel(P.x, 1.5, P.z, 18, 0x86efac); angkaDamage(P.x, 3, P.z, ramai ? '🛏 Istirahat: tenaga penuh' : '🛏 Tidur nyenyak sampai pagi', 'kritis'); simpanSemua(); perbaruiHud(); }
+    else if (o.aksi === 'tidur') { var ramai = !!(mabar && mabar.jalan && Object.keys(mabar.pemain || {}).length); var malam = !ramai && (jam >= 18 || jam < 6); if (malam) { if (jam >= 6) hariKe++; jam = 6; } P.hp = P.hpMax; P.en = P.enMax; P.sta = 100; sfx('naik'); partikel(P.x, 1.5, P.z, 18, 0x86efac); angkaDamage(P.x, 3, P.z, malam ? '⛺ Tidur nyenyak sampai pagi' : '⛺ Tenaga penuh lagi', 'kritis'); simpanSemua(); perbaruiHud(); }
     else return false;
     return true;
   }
@@ -15495,7 +15516,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     return l;
   }
   function hidupTik(dt) {
-    cuacaTik(dt); pancingTik(dt); bangunTik(); kabarTik(dt);
+    cuacaTik(dt); pancingTik(dt); bangunTik(); kabarTik(dt); tendaTik(dt);
     if (P.masak && P.masak.sisa > 0) { P.masak.sisa -= dt; if (P.masak.sisa <= 0) { P.masak = null; hitungStat(); perbaruiHud(); angkaDamage(P.x, 3, P.z, 'Efek makanan habis', 'sakit'); } }
     if (rumahTamu && (!mabar || !mabar.pemain[rumahTamu] || jarakLahan(P.x, P.z) > 30)) { rumahTamu = 0; bangunRumah(); }
     tPajang -= dt; if (tPajang <= 0) { tPajang = 3; if (!rumahTamu) { var f = JSON.stringify(fotoRumah()); if (f !== pajangLama) { pajangLama = f; bangunRumah(); siarRumah(); } } }
