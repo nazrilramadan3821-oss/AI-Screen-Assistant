@@ -5462,24 +5462,9 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     return h;
   }
 
-  var DANAU = {}, danauBenih = null, R_DANAU = 28;
+  var R_DANAU = 28;
   function danauPetak(u, v) {
     return null;   // danau dihapus: Raja Kraken dan Leviathan sekarang penghuni laut
-    if ((v === 0 && (u === 1 || u === -1)) || (u === -1 && v === 1) || (u === 1 && v === -1)) return null;   // petak bos langit & iblis
-    if (danauBenih !== dunSeed) { DANAU = {}; danauBenih = dunSeed; }
-    var k = u + ',' + v; if (k in DANAU) return DANAU[k];
-    var h = hash2(u * 53 + 7 + (dunSeed % 997), v * 71 + 13), pasti = u === 1 && v === 1 ? 'Raja Kraken' : u === -1 && v === -1 ? 'Leviathan' : null, r = null, n, x, z;
-    if ((u || v) && (pasti || (h % 11 === 0 && Math.max(Math.abs(u), Math.abs(v)) > 1))) {
-      for (n = 0; n < 60 && !r; n++) {
-        x = Math.round(u * 360 + Math.cos(n * 2.4) * Math.min(100, n * 3)); z = Math.round(v * 360 + Math.sin(n * 2.4) * Math.min(100, n * 3));
-        var bebas = daratKah(x, z, R_DANAU + 70) && !diJalan(x, z, R_DANAU + 2) && [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]].every(function (a) {
-          var px = x + a[0] * (R_DANAU + 6), pz = z + a[1] * (R_DANAU + 6);
-          return !pemukimanDi(chunkDari(px), chunkDari(pz)).some(function (p) { return Math.max(Math.abs(px - p.x), Math.abs(pz - p.z)) < p.r + 8; });
-        });
-        if (bebas || (pasti && n === 59)) r = { x: x, z: z, r: R_DANAU, h: tinggiDasar(x, z), bos: pasti || ((h >>> 9) & 1 ? 'Leviathan' : 'Raja Kraken') };
-      }
-    }
-    return (DANAU[k] = r);
   }
   function danauDekat(x, z, lebih) {   // danau yang tepinya berjarak kurang dari "lebih" dari titik x,z
     if (dg) return null; var cu = Math.round(x / 360), cv = Math.round(z / 360), u, v, q;
@@ -13591,7 +13576,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (e) {
       mabar.raidSisa -= dt;
       if (e.mati || musuh.indexOf(e) < 0) mabar.raidE = null;
-      else if (mabar.raidSisa <= 0) { lepasModel(e.m.akar); e.bar.remove(); musuh.splice(musuh.indexOf(e), 1); siarMati(e); mabar.raidE = null; angkaDamage(P.x, 4, P.z, 'Bos raid kabur!', 'sakit'); }
+      else if (mabar.raidSisa <= 0) { lepasModel(e.m.akar); e.bar.remove(); musuh.splice(musuh.indexOf(e), 1); siar({ t: 'mati', id: e.id, kabur: 1 }); mabar.raidE = null; angkaDamage(P.x, 4, P.z, 'Bos raid kabur!', 'sakit'); }
     } else if (Date.now() >= mabar.raidJadwal) { mabar.raidJadwal = Date.now() + RAID_JEDA; try { localStorage.setItem(K_RAID_WAKTU, Date.now()); } catch (x) { } raidMulai(); }
     mabar.raidKirim = (mabar.raidKirim || 0) + dt; if (mabar.raidKirim >= 1) { mabar.raidKirim = 0; raidSiar(); }
   }
@@ -13706,7 +13691,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       case 'bm': if (tamu() && dariHost && mabar.dunia) bosPetaTerima(d); return;
       case 'tuju': if (tamu() && dariHost && mabar.dunia && !dg) { var pj = { x: +d.x || 0, z: +d.z || 0, i: d.i | 0, tb: !!d.tb, kec: +d.k || 5 }; tujuanBaru(pj); if (pj.tx !== undefined) kirimKe(0, { t: 'tuju', id: d.id, x: r1(pj.tx), z: r1(pj.tz), antar: pj.antar ? 1 : 0 }); } return;
       case 'sn': if (tamu() && dariHost) mabarTerapSn(d); return;
-      case 'mati': if (tamu() && dariHost) { e = mabar.hantu[d.id]; if (e && !e.mati) { if (jarak(e.x, e.z, P.x, P.z) < 80) { hadiahHantu(e); catatBuku(e.t.nama); xpHewan(e); bahanDariMusuh(e); } e.mati = 0.001; e.keadaan = 'mati'; delete mabar.hantu[d.id]; } } return;
+      case 'mati': if (tamu() && dariHost) { e = mabar.hantu[d.id]; if (e && !e.mati) { if (d.kabur) angkaDamage(P.x, 4, P.z, 'Bos raid kabur!', 'sakit'); else if (jarak(e.x, e.z, P.x, P.z) < 80) { hadiahHantu(e); catatBuku(e.t.nama); xpHewan(e); bahanDariMusuh(e); } e.mati = 0.001; e.keadaan = 'mati'; delete mabar.hantu[d.id]; } } return;
       case 'info': if (tamu() && dariHost) angkaDamage(+d.x, +d.y, +d.z, String(d.teks).slice(0, 40), 'kritis'); return;
       case 'zona': if (tamu() && dariHost) { zonaBahaya(+d.x, +d.z, Math.min(14, +d.r || 3), Math.min(3, +d.d || 1), 0, +d.w || 0xff7a2a, !!d.l); zona[zona.length - 1].visual = true; } return;
       case 'napas': if (tamu() && dariHost) gambarNapas({ x: +d.x || 0, y: +d.y || 0, z: +d.z || 0, bx: +d.bx || 0, bz: +d.bz || 0, ux: +d.ux || 0, uz: +d.uz || 0, es: d.es ? 1 : 0 }); return;
