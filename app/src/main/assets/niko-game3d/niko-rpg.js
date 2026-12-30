@@ -63,8 +63,17 @@
     var r = rankDari(t.nama, t.bos), k = (t.bos ? KUAT_B : KUAT_M)[r], v = 0.94 + (String(t.nama).length % 5) * 0.03;
     t.rank = r; t.hp = Math.min(3000, Math.round(k[0] * v)); t.serangan = Math.min(80, Math.round(k[1] * v)); return t;
   }
+  // zona aman: sekitar tempat muncul, istana, dan desa tidak diisi monster kuat maupun bos
+  var AMAN_AWAL = 320;
+  function zonaAman(x, z) {
+    if (Math.hypot(x, z) < AMAN_AWAL) return true;
+    for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) {
+      if (pemukimanDi(chunkDari(x + a * 150), chunkDari(z + b * 150)).some(function (q) { var j = q.r + (q.jenis === 'desa' ? 60 : 110); return Math.abs(x - q.x) < j && Math.abs(z - q.z) < j; })) return true;
+    }
+    return false;
+  }
   // peringkat monster biasa yang boleh muncul: makin jauh dari kota makin tinggi
-  function rankWilayah(x, z) { var d = Math.hypot(x, z); return d < 170 ? ['F', 'E'] : d < 330 ? ['F', 'E', 'D'] : d < 520 ? ['E', 'D', 'C'] : d < 750 ? ['D', 'C', 'B'] : ['C', 'B', 'A']; }
+  function rankWilayah(x, z) { if (zonaAman(x, z)) return ['F', 'E']; var d = Math.hypot(x, z); return d < 170 ? ['F', 'E'] : d < 330 ? ['F', 'E', 'D'] : d < 520 ? ['E', 'D', 'C'] : d < 750 ? ['D', 'C', 'B'] : ['C', 'B', 'A']; }
   function saringRank(daftar, x, z) {
     var boleh = rankWilayah(x, z), l = daftar.filter(function (q) { return boleh.indexOf(q.rank) >= 0; });
     if (l.length) return l;
@@ -5257,8 +5266,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   BOS_BARU.push({ nama: 'Leviathan', danau: true, bar: 5, voxel: 'leviathan', warna: '#19e3ff', bentuk: 'ular', pola: 'tembak', ukuran: 3.5, kecepatan: 3.2, anak: ['Anak Leviathan', '#0e8ab0', 'ular', 'es'], dasar: ['pancar', 'garis', 'ledakan', 'teleport'], khas: ['plasma', 'orbAir', 'ekorTitan'], elem: 'Samudra', w: 0x19e3ff });
   BOS_BARU.push({ nama: 'Demon Lord', bar: 50, hpTotal: 30000, voxel: 'demonlord', terbang: true, tetap: '-1,1', di: [-392, 392], warna: '#7a1fa8', bentuk: 'manusia', pola: 'terjang', ukuran: 3.2, kecepatan: 3.6, anak: ['Prajurit Iblis', '#6a1a8a', 'manusia', 'tanduk'], dasar: ['terjang', 'garis', 'banting', 'lompat'], khas: ['lavaGaris', 'sedot', 'badaiPetir'], elem: 'Kegelapan', w: 0xb026ff });
   BOS_BARU.push({ nama: 'Divine Monster', bar: 50, hpTotal: 32000, voxel: 'divine', terbang: true, tetap: '1,-1', di: [380, -380], warna: '#cfe8ff', bentuk: 'manusia', pola: 'tembak', ukuran: 3.2, kecepatan: 3.4, anak: ['Prajurit Langit', '#e8f0ff', 'manusia', ''], dasar: ['pancar', 'ledakan', 'garis', 'teleport'], khas: ['kilat', 'plasma', 'badaiPetir'], elem: 'Cahaya', w: 0x60e8ff });
-  BOS_BARU.push({ nama: 'Angel Knight', bar: 10, hpTotal: 9000, voxel: 'angel', terbang: true, tetap: '1,0', di: [330, 40], warna: '#ffd848', bentuk: 'manusia', pola: 'terjang', ukuran: 1.9, kecepatan: 4.2, anak: ['Prajurit Langit', '#e8f0ff', 'manusia', ''], dasar: ['terjang', 'garis', 'lompat', 'banting'], khas: ['angin', 'kilat', 'jerit'], elem: 'Cahaya', w: 0xffd848 });
-  BOS_BARU.push({ nama: 'Demon Soldier', bar: 10, hpTotal: 8000, voxel: 'soldier', tetap: '-1,0', di: [-330, -40], warna: '#a01830', bentuk: 'manusia', pola: 'terjang', ukuran: 1.6, kecepatan: 4.0, anak: ['Prajurit Iblis', '#8a1a3a', 'manusia', 'tanduk'], dasar: ['terjang', 'banting', 'garis', 'lompat'], khas: ['arwah', 'angin', 'jerit'], elem: 'Iblis', w: 0xff2038 });
+  BOS_BARU.push({ nama: 'Angel Knight', bar: 10, hpTotal: 9000, voxel: 'angel', terbang: true, tetap: '1,0', di: [500, 60], warna: '#ffd848', bentuk: 'manusia', pola: 'terjang', ukuran: 1.9, kecepatan: 4.2, anak: ['Prajurit Langit', '#e8f0ff', 'manusia', ''], dasar: ['terjang', 'garis', 'lompat', 'banting'], khas: ['angin', 'kilat', 'jerit'], elem: 'Cahaya', w: 0xffd848 });
+  BOS_BARU.push({ nama: 'Demon Soldier', bar: 10, hpTotal: 8000, voxel: 'soldier', tetap: '-1,0', di: [-500, -60], warna: '#a01830', bentuk: 'manusia', pola: 'terjang', ukuran: 1.6, kecepatan: 4.0, anak: ['Prajurit Iblis', '#8a1a3a', 'manusia', 'tanduk'], dasar: ['terjang', 'banting', 'garis', 'lompat'], khas: ['arwah', 'angin', 'jerit'], elem: 'Iblis', w: 0xff2038 });
   function tipeBos(i, hp, serangan) {
     var d = BOS_BARU[i % BOS_BARU.length], t = jenis({ nama: d.nama, warna: d.warna, bentuk: d.bentuk, pola: d.pola, ukuran: d.ukuran, kecepatan: d.kecepatan, hp: hp, serangan: serangan, serang: d.pola === 'tembak' ? 'jauh' : 'dekat' }, true);
     t.model = i % BOS_BARU.length; t.kombo = d.kombo || null;
@@ -5863,7 +5872,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
         if (!goa && !sisa) return (SARANG[k] = null);
         var jn = goa ? 'goa' : 'sarang', h2 = hash2(cx * 19 + 5, cz * 23 + 11), x = cx * UC + ((h2 % 15) - 7), z = cz * UC + (((h2 >>> 8) % 15) - 7);
         r = { jenis: jn, x: x, z: z, r: jn === 'goa' ? 10 : 7, idx: (h2 >>> 16) % 10, key: cx + ',' + cz, cx: cx, cz: cz, k: (h2 >>> 4) % 4, h: tinggiDasar(x, z), n: 5 + (h2 >>> 12) % 3, leash: jn === 'goa' ? 24 : 20 };
-        if (pemukimanDi(cx, cz).some(function (q) { return Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) < q.r + r.r + 4; })) r = null;
+        if (pemukimanDi(cx, cz).some(function (q) { return Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) < q.r + r.r + 4; }) || (jn === 'goa' && zonaAman(x, z))) r = null;
         if (r && danauDekat(x, z, r.r + 6)) r = null;
         if (r && diJalan(x, z, r.r + 3)) r = null;   // goa/sarang tidak menutup jalan
       }
@@ -7612,10 +7621,10 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   // ---------- monster penyamar: kastil dan tiga gunung yang bangun jadi raksasa ----------
   // detik = jeda antar pukulan (kastil 2x/10 detik, gunung 3x/12 detik), lapis = jumlah bar darah
   var SAMAR = [
-    { samar: 'kastil', nama: 'Kastil Hidup', warna: '#8a8a9a', lapis: 5, hpBar: 1400, serangan: 45, detik: 5, zona: 8, w: 0xffaa44, jurus: 'HANTAM KASTIL', ikon: '🏰', titik: '#ef4444', r: 165, a: 2.35 },
-    { samar: 'api', nama: 'Gunung Berapi', warna: '#c2410c', lapis: 4, hpBar: 1000, serangan: 38, detik: 4, zona: 7, w: 0xff6600, jurus: 'ERUPSI', ikon: '🌋', titik: '#ef4444', r: 245, a: 4.15 },
-    { samar: 'batu', nama: 'Gunung Batu', warna: '#6a5a4a', lapis: 4, hpBar: 1000, serangan: 36, detik: 4, zona: 7, w: 0xaa9966, jurus: 'HANTAM BATU', ikon: '⛰', titik: '#22c55e', r: 215, a: 1.05 },
-    { samar: 'es', nama: 'Gunung Es', warna: '#88aacc', lapis: 4, hpBar: 1000, serangan: 34, detik: 4, zona: 7, w: 0x88ddff, jurus: 'BEKUKAN', ikon: '🏔', titik: '#38bdf8', r: 285, a: 5.35, lambat: true }
+    { samar: 'kastil', nama: 'Kastil Hidup', warna: '#8a8a9a', lapis: 5, hpBar: 1400, serangan: 45, detik: 5, zona: 8, w: 0xffaa44, jurus: 'HANTAM KASTIL', ikon: '🏰', titik: '#ef4444', r: 560, a: 2.35 },
+    { samar: 'api', nama: 'Gunung Berapi', warna: '#c2410c', lapis: 4, hpBar: 1000, serangan: 38, detik: 4, zona: 7, w: 0xff6600, jurus: 'ERUPSI', ikon: '🌋', titik: '#ef4444', r: 680, a: 4.15 },
+    { samar: 'batu', nama: 'Gunung Batu', warna: '#6a5a4a', lapis: 4, hpBar: 1000, serangan: 36, detik: 4, zona: 7, w: 0xaa9966, jurus: 'HANTAM BATU', ikon: '⛰', titik: '#22c55e', r: 620, a: 1.05 },
+    { samar: 'es', nama: 'Gunung Es', warna: '#88aacc', lapis: 4, hpBar: 1000, serangan: 34, detik: 4, zona: 7, w: 0x88ddff, jurus: 'BEKUKAN', ikon: '🏔', titik: '#38bdf8', r: 760, a: 5.35, lambat: true }
   ];
   var BADAN_SAMAR = { kastil: 5, api: 5, batu: 5, es: 5 }, TINGGI_SAMAR = { kastil: 19, api: 15, batu: 15, es: 15 };
   function bahanS(w, pijar, kuat) { return new THREE.MeshLambertMaterial({ color: w, emissive: pijar || 0, emissiveIntensity: pijar ? (kuat || 1) : 0 }); }
@@ -7734,7 +7743,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var d = SAMAR[i], n, x, z;
     for (n = 0; n < 40; n++) {
       var a = d.a + n * 0.17, r = d.r + n * 4; x = Math.cos(a) * r; z = Math.sin(a) * r;
-      if (pemukimanDi(chunkDari(x), chunkDari(z)).some(function (q) { return Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) < q.r + 26; })) continue;
+      if (pemukimanDi(chunkDari(x), chunkDari(z)).some(function (q) { return Math.max(Math.abs(x - q.x), Math.abs(z - q.z)) < q.r + 26; }) || zonaAman(x, z)) continue;
       var qb = tempatBos(petakBos(x) + ',' + petakBos(z)); if (qb && jarak(qb.x, qb.z, x, z) < 55) continue;
       break;
     }
@@ -9684,7 +9693,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     e.cdL = 5.5; var l = JURUS_LAUT[e.t.laut]; jurusBos(e, l[Math.floor(rng() * l.length)]);
   }
   function pilihKhusus(bm, x, z) {
-    if (Math.hypot(x, z) < 330) return null;
+    if (zonaAman(x, z)) return null;
     var r = rng(), hidup = function (n) { return musuh.filter(function (q) { return !q.mati && q.t.nama.indexOf(n) >= 0; }).length; };
     if (r < ({ rawa: 0.22, hutan: 0.07, gurun: 0.07 }[bm] || 0) && hidup('Lizardman') < 4) return tipeLizard();
     if (r > 1 - ({ rawa: 0.07, gua: 0.08, gurun: 0.07 }[bm] || 0) && hidup('Basilisk') < 1) return tipeBasilisk();
@@ -9705,7 +9714,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     }
     if (!daratKah(x, z, 25)) return null;
     if (bos) t = bosTahap(); else t = pilihKhusus(biomDi(x, z), x, z) || pilihTipe(biomDi(x, z), x, z);
-    var elit = !bos && (t.elit || (kill >= 2 && rng() < 0.12));
+    var elit = !bos && (t.elit || (kill >= 2 && !zonaAman(x, z) && rng() < 0.12));
     if (elit) { t = { nama: 'Elit ' + t.nama, warna: t.warna, hp: t.hp * 2, serangan: t.serangan * 1.3, kecepatan: t.kecepatan * 1.05, ukuran: t.ukuran * 1.3, bentuk: t.bentuk, serang: t.serang, bos: false, elit: true, hias: t.hias, mini: t.mini, model: t.model, rank: t.rank, tebal: t.tebal, pola: t.pola, vox: t.vox }; }
     var tmp = { x: x, z: z }; luarKota(tmp);
     var u = lahirkan(t, tmp.x, tmp.z, bos, elit, null);
@@ -10020,7 +10029,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var tmB = $('tm-bar'); if (tmB) { var pl = senjataAktif === 'palu'; tmB.style.display = pl ? '' : 'none'; $('btn-tahan').style.display = pl ? '' : 'none'; if (pl) { $('tm-isi').style.width = Math.max(0, P.tm) + '%'; tmB.querySelector('.bar').classList[P.tmPatah > 0 ? 'add' : 'remove']('pecah'); $('btn-tahan').classList[P.tahan ? 'add' : 'remove']('aktif'); } }
     $('en-isi').style.width = Math.max(0, P.en / P.enMax * 100) + '%'; $('st-isi').style.width = Math.max(0, P.sta) + '%'; $('st-isi').parentNode.classList[P.staKosong > 0 ? 'add' : 'remove']('habis');
     $('xp-isi').style.width = Math.min(100, P.xp / P.xpNext * 100) + '%';
-    $('lv').textContent = 'Lv ' + P.lv + ' • Peringkat ' + pangkat(P.lv); $('skor').textContent = 'Skor: ' + skor + (dg ? '' : malamKah() ? '  🌙 Malam: musuh lebih kuat, hadiah x1,5' : '  ☀ Siang'); $('misi').textContent = teksMisi();
+    $('lv').textContent = 'Lv ' + P.lv + ' • Peringkat ' + pangkat(P.lv); $('skor').textContent = dg || !malamKah() ? '' : '🌙 Malam: musuh lebih kuat, hadiah x1,5'; $('misi').textContent = teksMisi();
     var kk_ = $('koin'); if (kk_) kk_.textContent = '🪙 ' + P.koin; var rn_ = $('rm-n'); if (rn_) rn_.textContent = jmlRamuan('rm-nyawa'); var rn2_ = $('rm-n2'), rn3_ = $('rm-n3'); if (rn2_) rn2_.textContent = jmlRamuan('rm-energi'); if (rn3_) rn3_.textContent = jmlRamuan('rm-kuat'); var bd_ = $('bidik'); if (bd_) bd_.style.opacity = senjataAktif === 'busur' ? 0.95 : 0.4;
   }
   function tampil(id, ya) { $(id).classList[ya ? 'remove' : 'add']('sembunyi'); }
@@ -10932,7 +10941,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var x0 = u * PETAK_BOS + ((h % 1000) / 999 - 0.5) * jarakAcak, z0 = v * PETAK_BOS + (((h >>> 10) % 1000) / 999 - 0.5) * jarakAcak;
     for (n = 0; n < 10; n++) {
       x = Math.round(x0 + (n ? Math.cos(n * 2.4) * n * 9 : 0)); z = Math.round(z0 + (n ? Math.sin(n * 2.4) * n * 9 : 0));
-      if (!pemukimanDi(chunkDari(x), chunkDari(z)).some(function (p) { return Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) < p.r + 24; })) break;
+      if (!zonaAman(x, z)) break;
     }
     if (dekatPohon(x, z, 30)) { var pn = tempatPohon(), sd = Math.atan2(z - pn.z, x - pn.x); x = Math.round(pn.x + Math.cos(sd) * (R_POHON + 34)); z = Math.round(pn.z + Math.sin(sd) * (R_POHON + 34)); }
     if (!daratKah(x, z, 60)) {   // di laut lepas: sesekali ada Raja Kraken atau Leviathan
@@ -10940,6 +10949,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       if (sdPulau(x, z) < -260 && sdPulau(x, z) > -900 && hl % 5 === 0) return { x: x, z: z, i: BOS_BARU.map(function (b) { return b.nama; }).indexOf(nm), kunci: kunci };
       return null;
     }
+    if (zonaAman(x, z)) return null;
     var no = jenisPetak(u, v), i = urutBos[no];
     if (BOS_BARU[i].voxel === 'hidra' && biomDi(x, z) !== 'rawa') i = urutBos[(no + 1) % urutBos.length];   // Hydra hanya di rawa
     return { x: x, z: z, i: i, kunci: kunci };
@@ -10985,7 +10995,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       for (i = ci - 2; i <= ci + 2; i++) for (j = cj - 2; j <= cj + 2; j++) { q = pulauSel(i, j); if (q && Math.hypot(q.x - pl.x, q.z - pl.z) > 100) cand.push(q); }
       if (cand.length) {
         q = cand[Math.floor(Math.random() * cand.length)];
-        for (n = 0; n < 10; n++) { a = Math.random() * 6.283; d = q.r * 0.6 * Math.random(); x = q.x + Math.cos(a) * d; z = q.z + Math.sin(a) * d; if (sdPulau(x, z) > 40) break; }
+        for (n = 0; n < 10; n++) { a = Math.random() * 6.283; d = q.r * 0.6 * Math.random(); x = q.x + Math.cos(a) * d; z = q.z + Math.sin(a) * d; if (sdPulau(x, z) > 40 && !zonaAman(x, z)) break; }
+        if (zonaAman(x, z)) return;
         p.tx = x; p.tz = z; p.antar = true; p.batas = waktu + jarak(p.x, p.z, x, z) / (kec * 1.6) + 40; return;
       }
     }
@@ -11791,7 +11802,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     $('lapisan').parentNode.appendChild(l);
   }
   setInterval(cekHadiah, 3000);
-  // angka FPS di sudut kiri bawah: hijau lancar, kuning agak berat, merah berat
+  // angka FPS di sudut kiri bawah (bisa dinyalakan di Pengaturan): hijau lancar, kuning agak berat, merah berat
+  var angkaFps = false; try { angkaFps = localStorage.getItem('niko-rpg-fps') === '1'; } catch (e) { }
   (function () {
     var label = dom('div', ''); label.id = 'angka-fps';
     label.style.cssText = 'position:fixed;left:6px;bottom:4px;z-index:60;font:700 12px system-ui,sans-serif;color:#7ee081;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:6px;pointer-events:none;display:none';
@@ -11801,7 +11813,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       requestAnimationFrame(hitung); n++;
       if (t - awal < 500) return;
       var fps = Math.round(n * 1000 / (t - awal)); n = 0; awal = t;
-      label.style.display = status === 'MAIN' ? 'block' : 'none';
+      label.style.display = status === 'MAIN' && angkaFps ? 'block' : 'none';
       label.textContent = 'FPS ' + fps; label.style.color = fps >= 45 ? '#7ee081' : fps >= 25 ? '#ffd166' : '#ff6b6b';
     });
   })();
@@ -12396,9 +12408,12 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var buka = el('button', 'btn', '⚙ PENGATURAN'); buka.id = 'btn-setel'; $('layar-jeda').appendChild(buka);
     var lay = el('div', 'layar sembunyi'); lay.id = 'layar-setel'; kotak.appendChild(lay);
     lay.style.cssText = 'justify-content:flex-start;gap:6px;overflow-y:auto;padding:12px;z-index:22;background:rgba(5,8,16,.94);touch-action:pan-y';
+    var tab = 'Tampilan';
     function gambar() {
       var gulir = lay.scrollTop; lay.innerHTML = '';
-      function judul(t) { var h = el('div', null, t); h.style.cssText = 'font-weight:800;color:#ffd166;margin-top:4px'; lay.appendChild(h); }
+      var bt = el('div'); bt.style.cssText = 'display:flex;gap:6px;width:100%;max-width:420px;flex-shrink:0;margin-bottom:4px';
+      ['Tampilan', 'Kontrol', 'Suara'].forEach(function (t) { var b = el('button', null, t); b.style.cssText = 'flex:1;padding:9px 4px;border:0;border-bottom:3px solid ' + (t === tab ? '#ffd166' : 'transparent') + ';border-radius:8px 8px 0 0;background:' + (t === tab ? 'rgba(67,56,202,.55)' : 'rgba(255,255,255,.06)') + ';color:#fff;font-weight:800;font-size:13px'; b.onclick = function () { tab = t; lay.scrollTop = 0; gambar(); }; bt.appendChild(b); });
+      lay.appendChild(bt);
       function baris(nama, pilihan, kini, ubah) {
         var r = el('div'); r.style.cssText = 'display:flex;align-items:center;gap:6px;width:100%;max-width:420px;touch-action:pan-y';
         var n = el('span', null, nama); n.style.cssText = 'flex:1;text-align:left;font-size:13px'; r.appendChild(n);
@@ -12410,18 +12425,20 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
         lay.appendChild(r);
       }
       function atur(kunci) { return function (k) { setel[kunci] = k; try { localStorage.setItem('niko-rpg-setel', JSON.stringify(setel)); } catch (e) { } terapkanSetel(); }; }
-      judul('Grafik');
+      if (tab === 'Tampilan') {
       baris('Kualitas', GRAFIK, grafik, function (k) { grafik = k; try { localStorage.setItem('niko-rpg-grafik', k); } catch (e) { } pasangGrafik(); });
       baris('Jarak pandang', PANDANG, setel.pandang, atur('pandang'));
       baris('Jarak kamera', JARAKK, setel.jarak, atur('jarak'));
-      judul('Kontrol');
+      baris('Angka FPS', YATIDAK, angkaFps ? 'ya' : 'tidak', function (k) { angkaFps = k === 'ya'; try { localStorage.setItem('niko-rpg-fps', angkaFps ? '1' : '0'); } catch (e) { } });
+      } else if (tab === 'Kontrol') {
       baris('Kepekaan kamera', PEKA, setel.peka, atur('peka'));
       baris('Balik kamera atas-bawah', YATIDAK, setel.balik, atur('balik'));
       baris('Ukuran tombol', TOMBOL, setel.tombol, atur('tombol'));
       var at = el('button', 'btn', '✥ ATUR POSISI & UKURAN TOMBOL'); at.id = 'btn-atur'; at.style.cssText = 'flex-shrink:0;padding:9px 16px;font-size:13px'; at.onclick = aturTata; lay.appendChild(at);
-      judul('Suara');
+      } else {
       baris('Efek suara', YATIDAK, sfxNyala ? 'ya' : 'tidak', function (k) { sfxNyala = k === 'ya'; $('btn-suara').textContent = sfxNyala ? '🔊' : '🔇'; });
       baris('Musik latar', YATIDAK, musikNyala ? 'ya' : 'tidak', function (k) { musikNyala = k === 'ya'; try { localStorage.setItem('niko-rpg-musik', musikNyala ? '1' : '0'); } catch (e) { } });
+      }
       var t = el('button', 'btn', '← KEMBALI'); t.style.flexShrink = '0'; t.onclick = function () { lay.classList.add('sembunyi'); }; lay.appendChild(t);
       lay.scrollTop = gulir;
     }
@@ -13565,7 +13582,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
   // ----- raid bos bareng: diatur tuan rumah -----
   var RAID_JEDA = 5 * 3600000, K_RAID_WAKTU = 'niko-rpg-raid-waktu', RAID_LAMA = 300, RAID_AWAL = 60000, K_TELUR_RAID = 'niko-rpg-telur-raid';
-  function raidTitik() { var z = 40; while (dalamKota(0, z) && z < 600) z += 10; return { x: 0, z: z + 30 }; }
+  function raidTitik() { var z = 390; while (dalamKota(0, z) && z < 900) z += 10; return { x: 0, z: z + 30 }; }
   // tangga raid: mulai tier B, tiap 20 kali menang naik ke A, S, lalu SS (dihitung di HP tuan rumah)
   var K_RAID_MENANG = 'niko-rpg-raid-menang', TIER_RAID = ['B', 'A', 'S', 'SS'], MENANG_PER_TIER = 20;
   function raidMenang() { try { return +localStorage.getItem(K_RAID_MENANG) || 0; } catch (x) { return 0; } }
@@ -15519,7 +15536,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   // tombol 🎁 hanya muncul kalau hadiah hari ini belum diambil; isinya juga bisa dilihat dari menu jeda
   (function () {
     var x = document.createElement('button'); x.id = 'btn-cekin-hud'; x.textContent = '🎁'; x.setAttribute('aria-label', 'Cek in harian');
-    x.style.cssText = 'position:absolute;left:176px;top:164px;width:44px;height:44px;z-index:6;display:none;align-items:center;justify-content:center;font-size:22px;border:2px solid #fde047;border-radius:50%;background:rgba(120,53,15,.85);touch-action:manipulation';
+    x.style.cssText = 'position:absolute;left:124px;top:164px;width:44px;height:44px;z-index:6;display:none;align-items:center;justify-content:center;font-size:22px;border:2px solid #fde047;border-radius:50%;background:rgba(120,53,15,.85);touch-action:manipulation';
     x.addEventListener('touchstart', function (ev) { ev.stopPropagation(); }, { passive: true });
     x.addEventListener('click', function () { sfx('klik'); bukaCekin(); }); kotak.appendChild(x);
     setInterval(function () { x.style.display = status === 'MAIN' && !kol && !petaBesar && modeAktif !== 'harian' && cekinSiap() ? 'flex' : 'none'; }, 300);
@@ -15528,7 +15545,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   })();
 
   // ---------- kode simpanan: salin seluruh progres jadi teks, tempel di HP lain untuk memulihkan ----------
-  var KODE_AWAL = 'EPIC1.', sedangPulih = false, BUKAN_PROGRES = /^niko-rpg-(grafik|setel|tata|musik|online)$/;
+  var KODE_AWAL = 'EPIC1.', sedangPulih = false, BUKAN_PROGRES = /^niko-rpg-(grafik|setel|tata|musik|online|fps)$/;
   function sidik(t) { var h = 5381, i; for (i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function kunciProgres() { var l = [], i, k; for (i = 0; i < localStorage.length; i++) { k = localStorage.key(i); if (k.indexOf('niko-rpg-') === 0 && !BUKAN_PROGRES.test(k)) l.push(k); } return l; }
   function buatKodeSimpanan() {
@@ -15595,7 +15612,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   (function () {
     var b = document.createElement('button'); b.className = 'btn'; b.id = 'btn-kode'; b.textContent = '💾 KODE SIMPANAN';
     b.addEventListener('click', function () { sfx('klik'); jeda(false); bukaKode(); }); $('layar-jeda').appendChild(b);
-    var st = document.createElement('style'); st.textContent = '#layar-jeda{flex-direction:row!important;flex-wrap:wrap;align-content:safe center;gap:10px;padding:12px}#layar-jeda h1{width:100%;text-align:center}#layar-jeda .btn{width:min(260px,44vw);margin:0;padding-left:8px;padding-right:8px}'; document.head.appendChild(st);
+    var st = document.createElement('style'); st.textContent = '#layar-jeda:not(.sembunyi){display:grid!important;grid-template-columns:repeat(3,minmax(0,150px));justify-content:center;align-content:safe center;gap:8px;padding:12px}#layar-jeda h1,#layar-jeda #btn-lanjut{grid-column:1/-1;text-align:center;margin:0}#layar-jeda .btn{width:100%;margin:0;padding:9px 6px}#layar-jeda .btn.kotak{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;background:rgba(67,56,202,.55);border:1px solid rgba(255,255,255,.25)}#layar-jeda .btn.kotak span:first-child{font-size:22px}#layar-jeda #btn-lobi{grid-column:1/-1;justify-self:center;width:180px;background:rgba(255,255,255,.12);font-size:12px}'; document.head.appendChild(st);
   })();
 
   // ---------- mode sinematik: untuk merekam video. Monster hilang dan tidak menyerang, tombol dan tulisan tidak kelihatan ----------
@@ -15607,7 +15624,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     kotak.classList.toggle('sinema', tampak);
     if (tPetunjukSine > 0) tPetunjukSine -= dt;
     // saat sinematik tombolnya tinggal samar supaya tidak mengganggu rekaman
-    if (x) { x.style.display = status === 'MAIN' && !kol && !petaBesar ? 'flex' : 'none'; x.style.opacity = tampak ? (tPetunjukSine > 0 ? 0.9 : 0.18) : 1; x.style.background = sinema ? '#b91c1c' : 'rgba(0,0,0,.5)'; }
+    if (x) { x.style.display = sinema && status === 'MAIN' && !kol && !petaBesar ? 'flex' : 'none'; x.style.opacity = tampak ? (tPetunjukSine > 0 ? 0.9 : 0.18) : 1; x.style.background = sinema ? '#b91c1c' : 'rgba(0,0,0,.5)'; }
     if (!hn) return;
     P.kebal = Math.max(P.kebal || 0, 0.5); P.racun = 0; P.bakar = 0;
     while (zona.length) lepasFx(zona.pop().mesh);
@@ -15622,8 +15639,16 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     x.style.cssText = 'position:absolute;left:124px;top:164px;width:44px;height:44px;z-index:30;display:none;align-items:center;justify-content:center;font-size:22px;border:2px solid rgba(255,255,255,.6);border-radius:50%;background:rgba(0,0,0,.5);touch-action:manipulation';
     x.addEventListener('touchstart', function (ev) { ev.stopPropagation(); }, { passive: true });
     x.addEventListener('click', function () { sfx('klik'); aturSinema(!sinema); }); kotak.appendChild(x);
+    var m = $('menu-atas'); if (m) { var ik = dom('div', 'ikon'); ik.id = 'btn-video'; ik.textContent = '🎥'; ik.title = 'Mode video'; ik.style.pointerEvents = 'auto'; ik.addEventListener('click', function () { sfx('klik'); aturSinema(true); }); m.appendChild(ik); }
   })();
 
+  // isi menu jeda dirapikan jadi kotak ikon + nama (setelah semua modul menambahkan tombolnya)
+  setTimeout(function () {
+    ['btn-setel', 'btn-buku-jeda', 'btn-rumah', 'btn-kabar', 'btn-cekin', 'btn-kode'].forEach(function (id) {
+      var b = $(id); if (!b) return; var t = b.textContent, i = t.indexOf(' '); b.textContent = ''; b.classList.add('kotak');
+      b.appendChild(document.createElement('span')).textContent = t.slice(0, i); b.appendChild(document.createElement('span')).textContent = t.slice(i + 1);
+    });
+  }, 0);
   // dari menu jeda: kembali ke lobi (layar judul); progres disimpan dulu
   function keLobi() {
     if (status !== 'JEDA') return;
