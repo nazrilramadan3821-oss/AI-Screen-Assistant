@@ -15433,7 +15433,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var d = dataRumah(), pindah = !!d.beli; if (P.koin < HARGA_LAHAN) return 'Koin kurang.';
     var x = Math.round(P.x / 10) * 10, z = Math.round(P.z / 10) * 10, e = cekTanah(x, z); if (e) return e;
     var h = Math.round(tinggiDi(x, z) * 100) / 100;
-    P.koin -= HARGA_LAHAN; d.beli = 1; d.tanah = { x: x, z: z, h: h }; if (!pindah) d.polos = 1; rumahTamu = 0;
+    P.koin -= HARGA_LAHAN; d.beli = 1; d.tanah = { x: x, z: z, h: h }; rumahTamu = 0;
     tulisRumah(d); sfx('naik'); perbaruiHud(); simpanSemua(); return '';
   }
   function beliLahan() { return !tandaiTanah(); }
@@ -15484,13 +15484,17 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
   function bukaDapur(bisa) { panelHidup(bisa ? '🍳 Dapur' : '🎒 Bahan & Makanan', function (UI) { isiDapur(UI, bisa); }); }
   var semuaYakin = 0, semuaResep = 0;
-  function isiBangunMenu(UI, d, pesanFn) {
-    UI.h('Bangun rumah sendiri');
-    UI.baris('🧱 Toko bahan bangunan', '171 komponen: dinding, atap, pintu, dll.', [['BUKA', function () { setTimeout(bukaTokoBg, 0); }]]);
-    var jml = 0; Object.keys(d.stok).forEach(function (k) { jml += d.stok[k]; });
-    UI.baris('🔨 Mode bangun', 'Stok ' + jml + ' bahan • terpasang ' + d.bg.length, [['PASANG', function () { setTimeout(bukaPilihBg, 0); }], ['BONGKAR', function () { var t = d.bg.length ? (function () { tutupHidup(); BG.hapus = 1; mulaiBangun(''); return ''; })() : ''; if (t && pesanFn) pesanFn(t); }, d.bg.length > 0]]);
-    UI.baris('💥 Hapus semua bangunan', 'Bahan kembali ke stok, lahan jadi kosong (ketuk 2 kali)', [['HAPUS', function () { if (!semuaYakin) { semuaYakin = 1; setTimeout(function () { semuaYakin = 0; }, 4000); return; } semuaYakin = 0; hapusSemuaBg({ dataset: { yakin: '1' } }); }]]);
-    UI.baris('🗺 Perluas lahan', 'Luas ' + (4 + d.lh.length) * 100 + ' m² • 🪙' + HARGA_PETAK.toLocaleString('id-ID') + ' per petak 10×10 m', [['ATUR', function () { setTimeout(bukaLahan, 0); }]]);
+  function kembalikanBahan() {   /* fitur bangun rumah dihapus: koin bahan dikembalikan sekali, rumah bawaan berdiri lagi */
+    if (status !== 'MAIN' || !P) return;
+    var d = dataRumah(), n, koin = 0;
+    function harga(nm) { var h = 0, i; for (i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) % 9973; return (/^(Rumah|Pondok)_/.test(nm) ? 5000 : 150) + (h % 6) * 25; }
+    d.bg.forEach(function (q) { koin += harga(String(q[0])); }); for (n in d.stok) koin += harga(n) * (d.stok[n] | 0);
+    if (!koin) return;
+    d.bg = []; d.stok = {}; d.polos = 0; P.koin += koin; tulisRumah(d); simpanSemua(); perbaruiHud();
+    angkaDamage(P.x, 4.4, P.z, '🪙 ' + koin + ' koin bahan bangunan dikembalikan', 'kritis');
+  }
+  setInterval(kembalikanBahan, 3000);
+  function isiBangunMenu(UI, d) {
     UI.baris('🏚 Rumah bawaan', d.polos ? 'Sudah dibongkar, lahan kosong' : 'Masih berdiri', [[d.polos ? 'PASANG LAGI' : 'BONGKAR', function () { var x = dataRumah(); x.polos = x.polos ? 0 : 1; tulisRumah(x); }]]);
   }
   function bukaRumah() {
@@ -15513,7 +15517,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       var dd = dataRumah(), ex = tandaiCek();
       if (dd.beli) UI.baris('🏡 Rumahku', 'Pergi ke tanahmu', [['PERGI', function () { keLahan(0); }]]);
       UI.baris('🚩 ' + (dd.beli ? 'Pindahkan tanah ke sini' : 'Tandai tanah di sini'), ex || 'Tanah 20×20 m berpusat di tempatmu berdiri • 🪙' + HARGA_LAHAN + (dd.beli ? ' • isi rumah ikut pindah' : ''), [[dd.beli ? 'PINDAH' : 'TANDAI', function () { var e = tandaiTanah(); if (e) pesan = e; else { pesan = '🚩 Tanah ditandai!'; } }, !ex && P.koin >= HARGA_LAHAN]]);
-      if (dataRumah().beli) isiBangunMenu(UI, dataRumah(), function (t) { pesan = t; });
+      if (dataRumah().beli) isiBangunMenu(UI, dataRumah());
       UI.baris('🍳 Dapur umum', 'Di dalam kota', [['PERGI', function () { ke(DAPUR.x + 2, DAPUR.z); }]]);
       UI.baris('🎣 Mancing di laut', 'Berdiri di pantai atau berenang, lalu tekan Memancing', [['PERGI', function () { var p = pantaiTerdekat(); if (p) ke(p.x, p.z); }]]);
       UI.baris('🎒 Bahan & Makanan', 'Makan, jual ikan, lihat resep', [['BUKA', function () { setTimeout(function () { bukaDapur(false); }, 0); }]]);
