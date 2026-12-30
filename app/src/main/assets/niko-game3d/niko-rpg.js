@@ -11806,6 +11806,20 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     $('lapisan').parentNode.appendChild(l);
   }
   setInterval(cekHadiah, 3000);
+  // angka FPS di sudut kiri bawah: hijau lancar, kuning agak berat, merah berat
+  (function () {
+    var label = dom('div', ''); label.id = 'angka-fps';
+    label.style.cssText = 'position:fixed;left:6px;bottom:4px;z-index:60;font:700 12px system-ui,sans-serif;color:#7ee081;background:rgba(0,0,0,.5);padding:2px 6px;border-radius:6px;pointer-events:none;display:none';
+    document.body.appendChild(label);
+    var n = 0, awal = performance.now();
+    requestAnimationFrame(function hitung(t) {
+      requestAnimationFrame(hitung); n++;
+      if (t - awal < 500) return;
+      var fps = Math.round(n * 1000 / (t - awal)); n = 0; awal = t;
+      label.style.display = status === 'MAIN' ? 'block' : 'none';
+      label.textContent = 'FPS ' + fps; label.style.color = fps >= 45 ? '#7ee081' : fps >= 25 ? '#ffd166' : '#ff6b6b';
+    });
+  })();
   // ---------- papan peringkat server utama ----------
   function papanPeringkat() {
     var l = dom('div', ''); l.id = 'layar-papan'; l.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;gap:8px;background:rgba(8,6,24,.98);color:#fff;overflow-y:auto;padding:12px;pointer-events:auto;touch-action:pan-y';
