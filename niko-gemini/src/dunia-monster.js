@@ -1,6 +1,6 @@
 // Monster server utama: posisi, kejar, serang, darah, dan raid dihitung di server, sama untuk semua pemain.
 // Server tidak mengenal jenis monster: rupa dan angkanya diminta sekali dari HP pemain terdekat ('spawn' -> 'tipe').
-export const PER_PEMAIN = 6, MAKS_MONSTER = 300, PANDANG = 90;
+export const PER_PEMAIN = 12, MAKS_MONSTER = 300, PANDANG = 90;
 export const RAID_JEDA = 5 * 3600000, RAID_AWAL = 60000, RAID_LAMA = 300000;
 export const PULIH_BOS = 600000, PULIH_SARANG = 180000, MAKS_SITUS = 60, MAKS_BOS = 150;
 // jurus bos digambar dan dihitung di HP tiap pemain; yang memindahkan bos tidak dipakai (posisi milik server)

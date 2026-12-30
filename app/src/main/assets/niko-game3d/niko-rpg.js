@@ -6619,8 +6619,8 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     for (oi = 0; oi < 15; oi++) { ox_ = Math.random() * 256; oy_ = Math.random() * 256; ol = 26 + Math.random() * 34;
       for (od = -1; od <= 1; od++) for (var oe = -1; oe <= 1; oe++) { cxO.beginPath(); cxO.moveTo(ox_ + od * 256, oy_ + oe * 256); cxO.quadraticCurveTo(ox_ + ol / 2 + od * 256, oy_ - 7 + oe * 256, ox_ + ol + od * 256, oy_ + oe * 256); cxO.stroke(); } }
     omb1 = new THREE.CanvasTexture(cvO); omb1.wrapS = omb1.wrapT = THREE.RepeatWrapping; omb1.repeat.set(40, 40); omb2 = omb1.clone(); omb2.needsUpdate = true; omb2.repeat.set(27, 27);
-    laut = new THREE.Mesh(bidangLaut(), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, transparent: true, emissive: 0x041a30, side: THREE.DoubleSide })); laut.rotation.x = -Math.PI / 2; laut.position.y = SL; laut.frustumCulled = false; scene.add(laut);
-    [[omb1, 0.5, 0.03], [omb2, 0.35, 0.05]].forEach(function (a) { var ml = new THREE.Mesh(laut.geometry, new THREE.MeshBasicMaterial({ map: a[0], transparent: true, opacity: a[1], depthWrite: false })); ml.position.z = a[2]; ml.frustumCulled = false; laut.add(ml); });
+    laut = new THREE.Mesh(bidangLaut(), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, transparent: true, emissive: 0x041a30, side: THREE.DoubleSide })); laut.rotation.x = -Math.PI / 2; laut.position.y = SL; laut.frustumCulled = false; laut.material.onBeforeCompile = gelombangLaut; scene.add(laut);
+    [[omb1, 0.5, 0.03], [omb2, 0.35, 0.05]].forEach(function (a) { var ml = new THREE.Mesh(laut.geometry, new THREE.MeshBasicMaterial({ map: a[0], transparent: true, opacity: a[1], depthWrite: false })); ml.position.z = a[2]; ml.frustumCulled = false; ml.material.onBeforeCompile = gelombangLaut; laut.add(ml); });
   }
   var laut = null, omb1 = null, omb2 = null, BUIH = { value: 0 };
   function buihPantai(sh) {   // garis buih yang maju-mundur di tempat tanah bertemu air laut
@@ -6632,6 +6632,33 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 1.0, 1.0), clamp(busa * 1.3, 0.0, 1.0));\n#include <fog_fragment>');
   }
   var SUMBU_LAUT = (function () { var a = [], v; for (v = -120; v <= 120; v += 6) a.push(v); [140, 170, 220, 300, 450, 800].forEach(function (q) { a.push(q); a.unshift(-q); }); return a; })(), lautKunci = '';
+  // ombak: permukaan laut naik turun, puncaknya berbuih putih (dihitung di GPU, jadi ringan)
+  function gelombangLaut(sh) {
+    sh.uniforms.uOmbak = BUIH;
+    sh.vertexShader = 'uniform float uOmbak;\nvarying float vPuncak;\n' + sh.vertexShader.replace('#include <begin_vertex>', [
+      '#include <begin_vertex>',
+      'vec3 dn = (modelMatrix * vec4(position, 1.0)).xyz;',
+      'float g1 = sin(dn.x * 0.21 + dn.z * 0.13 + uOmbak * 1.5), g2 = sin(dn.z * 0.34 - dn.x * 0.08 + uOmbak * 2.1);',
+      'float g = g1 * 0.65 + g2 * 0.35;',
+      'transformed.z += g * 0.42;',
+      'vPuncak = smoothstep(0.62, 0.98, g);'].join('\n'));
+    sh.fragmentShader = 'varying float vPuncak;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.92, 0.97, 1.0), vPuncak * 0.5);');
+  }
+  // suara ombak: desis panjang yang membesar dan mengecil, makin keras kalau makin dekat laut
+  var suaraOmbak = null;
+  setInterval(function () {
+    var kuat = 0;
+    if (P && status === 'MAIN' && sfxNyala && !dg && !kol && !document.hidden) kuat = Math.max(0, Math.min(1, 1 - sdPulau(P.x, P.z) / 70));
+    if (!suaraOmbak) {
+      if (!kuat || !ac) return;
+      var buf = ac.createBuffer(1, ac.sampleRate * 4, ac.sampleRate), d = buf.getChannelData(0), lalu = 0, i;
+      for (i = 0; i < d.length; i++) { lalu = (lalu + 0.04 * (Math.random() * 2 - 1)) / 1.02; d[i] = lalu * 2.5 + (Math.random() * 2 - 1) * 0.12; }
+      var src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); src.buffer = buf; src.loop = true; f.type = 'lowpass'; f.frequency.value = 600; g.gain.value = 0;
+      src.connect(f); f.connect(g); g.connect(ac.destination); src.start(); suaraOmbak = { f: f, g: g };
+    }
+    var t = ac.currentTime, a = Math.pow(0.5 + 0.5 * Math.sin(t * 0.85), 2), b = Math.pow(0.5 + 0.5 * Math.sin(t * 0.53 + 2), 3), deb = Math.min(1, a + b * 0.6);
+    suaraOmbak.g.gain.setTargetAtTime(kuat * (0.06 + 0.26 * deb), t, 0.25); suaraOmbak.f.frequency.setTargetAtTime(380 + 1500 * deb, t, 0.25);
+  }, 200);
   function bidangLaut() {   // permukaan laut berpetak rapat di sekitar pemain supaya warnanya bisa mengikuti kedalaman
     var n = SUMBU_LAUT.length, pos = [], uv = [], nor = [], idx = [], i, j, g = new THREE.BufferGeometry();
     for (j = 0; j < n; j++) for (i = 0; i < n; i++) { var x = SUMBU_LAUT[i], y = SUMBU_LAUT[j]; pos.push(x, y, 0); nor.push(0, 0, 1); uv.push(x / 1600 + 0.5, y / 1600 + 0.5); }
@@ -11485,7 +11512,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     return false;
   }
   function perbaruiWarga(dt) {
-    kota.visible = Math.hypot(P.x, P.z) < 120;
+    kota.visible = Math.hypot(P.x, P.z) < 340;   /* dulu 120: istana hilang-muncul saat pemain bolak-balik di batas itu */
     dummyT += dt; if (dummyAmp > 0) { dummyAmp = Math.max(0, dummyAmp - dt * 0.8); dummy.rotation.z = Math.sin(dummyT * 28) * dummyAmp; }
     warga.forEach(function (w) {
       var dP = jarak(w.x, w.z, P.x, P.z), M = w.m, gerak = false, tx, tz, d, sudutTujuan = null;
