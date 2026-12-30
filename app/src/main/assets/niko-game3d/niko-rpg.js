@@ -5434,7 +5434,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var h = tinggiDaratan(x, z), sd = sdPulau(x, z);
     if (sd >= 60) return h;
     if (sd > 0) return SL + (h - SL) * halus(0, 60, sd);   // pantai landai naik dari permukaan laut
-    return SL - 0.5 - halus(0, 140, -sd) * 9;   // dasar laut menurun
+    return SL - (0.15 + halus(0, 30, -sd) * 0.8 + halus(25, 90, -sd) * 3.5 + halus(80, 260, -sd) * 10);   // dangkal di pinggir, makin ke tengah makin dalam
   }
   function tinggiDaratan(x, z) {
     var d = Math.hypot(x, z), f = halus(150, 230, d); if (f <= 0) return 0;
@@ -6619,7 +6619,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     for (oi = 0; oi < 15; oi++) { ox_ = Math.random() * 256; oy_ = Math.random() * 256; ol = 26 + Math.random() * 34;
       for (od = -1; od <= 1; od++) for (var oe = -1; oe <= 1; oe++) { cxO.beginPath(); cxO.moveTo(ox_ + od * 256, oy_ + oe * 256); cxO.quadraticCurveTo(ox_ + ol / 2 + od * 256, oy_ - 7 + oe * 256, ox_ + ol + od * 256, oy_ + oe * 256); cxO.stroke(); } }
     omb1 = new THREE.CanvasTexture(cvO); omb1.wrapS = omb1.wrapT = THREE.RepeatWrapping; omb1.repeat.set(40, 40); omb2 = omb1.clone(); omb2.needsUpdate = true; omb2.repeat.set(27, 27);
-    laut = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), new THREE.MeshLambertMaterial({ color: 0x1c68b0, transparent: true, opacity: 0.88, emissive: 0x06223e, side: THREE.DoubleSide })); laut.rotation.x = -Math.PI / 2; laut.position.y = SL; laut.frustumCulled = false; scene.add(laut);
+    laut = new THREE.Mesh(bidangLaut(), new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, transparent: true, emissive: 0x041a30, side: THREE.DoubleSide })); laut.rotation.x = -Math.PI / 2; laut.position.y = SL; laut.frustumCulled = false; scene.add(laut);
     [[omb1, 0.5, 0.03], [omb2, 0.35, 0.05]].forEach(function (a) { var ml = new THREE.Mesh(laut.geometry, new THREE.MeshBasicMaterial({ map: a[0], transparent: true, opacity: a[1], depthWrite: false })); ml.position.z = a[2]; ml.frustumCulled = false; laut.add(ml); });
   }
   var laut = null, omb1 = null, omb2 = null, BUIH = { value: 0 };
@@ -6631,9 +6631,27 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       'float busa = smoothstep(-0.2, -0.04, tb) * (1.0 - smoothstep(0.02, 0.12, tb));\nbusa *= 0.7 + 0.3 * sin(vDunia.x * 1.7 + uBuih) * sin(vDunia.z * 1.9 - uBuih * 0.8);\n' +
       'gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 1.0, 1.0), clamp(busa * 1.3, 0.0, 1.0));\n#include <fog_fragment>');
   }
+  var SUMBU_LAUT = (function () { var a = [], v; for (v = -120; v <= 120; v += 6) a.push(v); [140, 170, 220, 300, 450, 800].forEach(function (q) { a.push(q); a.unshift(-q); }); return a; })(), lautKunci = '';
+  function bidangLaut() {   // permukaan laut berpetak rapat di sekitar pemain supaya warnanya bisa mengikuti kedalaman
+    var n = SUMBU_LAUT.length, pos = [], uv = [], nor = [], idx = [], i, j, g = new THREE.BufferGeometry();
+    for (j = 0; j < n; j++) for (i = 0; i < n; i++) { var x = SUMBU_LAUT[i], y = SUMBU_LAUT[j]; pos.push(x, y, 0); nor.push(0, 0, 1); uv.push(x / 1600 + 0.5, y / 1600 + 0.5); }
+    for (j = 0; j < n - 1; j++) for (i = 0; i < n - 1; i++) { var a = j * n + i; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * n * 4), 4)); g.setIndex(idx); return g;
+  }
+  function warnaiLaut(px, pz) {   // bening kehijauan di pinggir, biru di tengah, biru gelap di laut dalam
+    var kunci = px + ',' + pz + ',' + dunSeed; if (kunci === lautKunci) return; lautKunci = kunci;
+    var c = laut.geometry.attributes.color, n = SUMBU_LAUT.length, i, j, k = 0;
+    for (j = 0; j < n; j++) for (i = 0; i < n; i++, k++) {
+      var d = Math.max(0, -sdPulau(px + SUMBU_LAUT[i], pz - SUMBU_LAUT[j])), t = halus(5, 70, d), u = halus(60, 220, d);
+      var al = 0.42 + 0.43 * t + 0.12 * u; al += (0.96 - al) * halus(50, 80, Math.max(Math.abs(SUMBU_LAUT[i]), Math.abs(SUMBU_LAUT[j])));   // di luar petak tanah dibuat pekat supaya tepinya tidak kelihatan
+      c.setXYZW(k, 0.2 + (0.09 - 0.2) * t + (0.02 - 0.09) * u, 0.66 + (0.42 - 0.66) * t + (0.13 - 0.42) * u, 0.7 + (0.71 - 0.7) * t + (0.36 - 0.71) * u, al);
+    }
+    c.needsUpdate = true;
+  }
   function gerakOmbak() {   // garis ombak tipis bergeser pelan; tetap menempel pada dunia walau lautan mengikuti pemain
     BUIH.value = waktu; if (!omb1) return;
-    omb1.offset.set(40 * P.x / 1600 + waktu * 0.011, -40 * P.z / 1600 + waktu * 0.006); omb2.offset.set(27 * P.x / 1600 - waktu * 0.008, -27 * P.z / 1600 + waktu * 0.009);
+    var x = laut.position.x, z = laut.position.z; omb1.offset.set(40 * x / 1600 + waktu * 0.011, -40 * z / 1600 + waktu * 0.006); omb2.offset.set(27 * x / 1600 - waktu * 0.008, -27 * z / 1600 + waktu * 0.009);
   }
   var HG = new Float32Array((SPAN + 1) * (SPAN + 1));
   function warnaiTanah(px, pz) {
@@ -6659,6 +6677,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
         r += (0.46 - r) * tr; g += (0.45 - g) * tr; b += (0.48 - b) * tr;
         r += (0.95 - r) * tsal; g += (0.97 - g) * tsal; b += (1 - b) * tsal;
         pasir = 1 - halus(SL + 0.5, SL + 1.9, tinggi); if (pasir > 0) { r += (0.87 - r) * pasir; g += (0.79 - g) * pasir; b += (0.53 - b) * pasir; }
+        if (tinggi < SL) { var dl_ = halus(0.8, 7, SL - tinggi); r += (0.08 - r) * dl_; g += (0.26 - g) * dl_; b += (0.34 - b) * dl_; }
       }
       var tl = kt ? 3 : (TILE_BIOM[bmC] || 0), tk, pi_ = gi & 1, pj_ = gj & 1, fu = nilai2(gi >> 1, (gj >> 1) + 5000) < 0.5, fv = nilai2((gi >> 1) + 9000, gj >> 1) < 0.5, cn = [0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1], su, sv, w6;
       if (!kt) { if (tsal > 0.5) tl = 2; else if (tr > 0.6) tl = 3; if (pasir > 0.5) tl = 1; }
@@ -11180,7 +11199,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     tampil('btn-bicara', !!terdekatBicara()); tombolKeluarDg(); healCd = Math.max(0, healCd - dt); pulangCd = Math.max(0, pulangCd - dt); perbaruiWarga(dt); perbaruiPapan(dt);
     // musuh
     var berierAda = daftarBerier();
-    if (laut) { laut.visible = !dg && !kol && tanahMesh.visible; laut.position.set(P.x, SL + Math.sin(waktu * 0.9) * 0.07, P.z); gerakOmbak(); }
+    if (laut) { laut.visible = !dg && !kol && tanahMesh.visible; laut.position.set(Math.round(P.x / 6) * 6, SL + Math.sin(waktu * 0.9) * 0.07, Math.round(P.z / 6) * 6); if (laut.visible) warnaiLaut(laut.position.x, laut.position.z); gerakOmbak(); }
     antarmukaAir(dt);
     var hn = hening(); sinemaTik(dt, hn);
     obDunia(dt);
@@ -12834,7 +12853,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     function airBagus(asal) {
       if (asal.userData.ultra) return asal.userData.ultra;
       riak = riak || petaRiak();
-      var m = new THREE.MeshPhongMaterial({ color: asal.color, emissive: asal.emissive, transparent: true, opacity: asal.opacity, side: asal.side, specular: 0xcfeaff, shininess: 90, normalMap: riak });
+      var m = new THREE.MeshPhongMaterial({ color: asal.color, vertexColors: asal.vertexColors, emissive: asal.emissive, transparent: true, opacity: asal.opacity, side: asal.side, specular: 0xcfeaff, shininess: 90, normalMap: riak });
       if (laut && asal === laut.material) { m.normalMap = riakLaut = riak.clone(); riakLaut.needsUpdate = true; riakLaut.repeat.set(110, 110); m.normalScale.set(0.35, 0.35); m.shininess = 60; m.specular.setHex(0x1c3a4c); }
       m.normalScale.set(0.9, 0.9);
       m.onBeforeCompile = function (sh) {   // makin miring dilihat, makin memantulkan warna langit
@@ -12889,7 +12908,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       rumput.visible = !!G.rumput && luar; if (rumput.visible) tanamRumput();
       if (!!G.bayang !== bayangAktif || (bayangAktif && matahari.shadow.mapSize.x !== ukuranPeta())) aturBayangan(!!G.bayang);
       if (!!G.ultra !== ultraAktif) aturUltra(!!G.ultra);
-      if (ultraAktif && riak) { riak.offset.x = (waktu * 0.025) % 1; riak.offset.y = (waktu * 0.014) % 1; uLangit.value.copy(scene.background); if (riakLaut) riakLaut.offset.set(110 * P.x / 1600 + (waktu * 0.05) % 1, -110 * P.z / 1600 + (waktu * 0.03) % 1); }
+      if (ultraAktif && riak) { riak.offset.x = (waktu * 0.025) % 1; riak.offset.y = (waktu * 0.014) % 1; uLangit.value.copy(scene.background); if (riakLaut) riakLaut.offset.set(110 * laut.position.x / 1600 + (waktu * 0.05) % 1, -110 * laut.position.z / 1600 + (waktu * 0.03) % 1); }
       if (bayangAktif && P) {
         var az_ = (jam >= 6 && jam < 18 ? (jam - 6) / 12 : ((jam + 6) % 24) / 12) * Math.PI; matahari.position.set(P.x + Math.cos(az_) * 24, 11 + Math.sin(az_) * 19, P.z + 4 + Math.sin(az_) * 8); matahari.target.position.set(P.x, 0, P.z); matahari.target.updateMatrixWorld();
         matahari.intensity = 0.8 * f; lampuLangit.intensity = 0.56 * (0.45 + 0.55 * f);
