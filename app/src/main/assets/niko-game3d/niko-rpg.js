@@ -5305,7 +5305,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   var setel = { peka: 'normal', tombol: 'normal', pandang: 'normal', jarak: 'normal', balik: 'tidak' };
   try { var ss = JSON.parse(localStorage.getItem('niko-rpg-setel')) || {}; [['peka', PEKA], ['tombol', TOMBOL], ['pandang', PANDANG], ['jarak', JARAKK], ['balik', YATIDAK]].forEach(function (a) { if (Object.prototype.hasOwnProperty.call(a[1], ss[a[0]])) setel[a[0]] = ss[a[0]]; }); } catch (e) { }
   // Bagus merender di atas resolusi layar (lebih: 1.35x) supaya tepi balok halus
-  function tajamGrafik() { var G = GRAFIK[grafik]; return Math.min((window.devicePixelRatio || 1) * (G.lebih || 1), G.r); }
+  function tajamGrafik() { var G = GRAFIK[grafik], r = Math.min((window.devicePixelRatio || 1) * (G.lebih || 1), G.r); if (G.ultra) r = Math.min(r, Math.max(1, Math.sqrt(3.4e6 / Math.max(1, window.innerWidth * window.innerHeight)))); return r; }   // Ultra: batas 3,4 juta piksel supaya efek sinematik tetap lancar
   function pasangGrafik() { renderer.setPixelRatio(tajamGrafik() * skalaDin); if (typeof ukur === 'function') ukur(); }
   renderer.setPixelRatio(tajamGrafik());
   kotak.insertBefore(renderer.domElement, kotak.firstChild);
@@ -12736,8 +12736,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       });
     }
     function aturUltra(ya) {
-      ultraAktif = ya; renderer.toneMapping = ya ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.toneMappingExposure = ya ? 0.74 : 1;   // ACES r128 sudah menerangkan sendiri
-      renderer.domElement.style.filter = ya ? 'saturate(1.28) contrast(1.14)' : '';
+      ultraAktif = ya; fxAktif = ya && !fxGagal; renderer.toneMapping = ya && !fxAktif ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping; renderer.toneMappingExposure = ya ? 0.74 : 1;   // Ultra: tone mapping dikerjakan di efek sinematik (gambarFx)
+      renderer.domElement.style.filter = ya && !fxAktif ? 'saturate(1.28) contrast(1.14)' : '';
       if (!ya) { lampuLangit.color.setHex(0xffffff); lampuLangit.groundColor.setHex(0x556655); matahari.intensity = 0.55; lampuLangit.intensity = 0.72; }
       gantiAir(); kunci = ''; aturBayangan(bayangAktif);
     }
@@ -12804,7 +12804,64 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       else if (status === 'JUDUL') { kamera.yaw += dt * 0.3; if (P) { camera.position.set(P.x + Math.sin(kamera.yaw) * 11, 5, P.z + Math.cos(kamera.yaw) * 11); camera.lookAt(P.x, 1.5, P.z); } }
     } catch (e) { laporGalat('main', e); }
     try { KERETA(dt); VIS(dt); perbaruiKekang(); } catch (e) { laporGalat('tampilan', e); }
-    try { renderer.render(scene, camera); } catch (e) { laporGalat('gambar', e); }
+    try { gambarFx(); } catch (e) { laporGalat('gambar', e); }
+  }
+
+  // ---------- efek sinematik Ultra HD: bloom, sinar matahari menembus pepohonan, tone mapping ACES, vinyet dan warna ----------
+  var fx = null, fxGagal = false, fxAktif = false, fxV2 = new THREE.Vector2(), fxSun = new THREE.Vector3(), fxPx = 0, fxPy = 0;
+  var FX_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  var FX_CERAH = 'uniform sampler2D tex; uniform float ambang; varying vec2 vUv; void main(){ vec3 c = texture2D(tex, vUv).rgb; float l = dot(c, vec3(0.299, 0.587, 0.114)); float k = smoothstep(ambang, ambang + 0.18, l); gl_FragColor = vec4(c * k, 1.0); }';
+  var FX_KABUR = 'uniform sampler2D tex; uniform vec2 arah; varying vec2 vUv; void main(){ vec3 s = texture2D(tex, vUv).rgb * 0.227027; vec2 o1 = arah * 1.3846154, o2 = arah * 3.2307692; s += texture2D(tex, vUv + o1).rgb * 0.3162162 + texture2D(tex, vUv - o1).rgb * 0.3162162; s += texture2D(tex, vUv + o2).rgb * 0.0702703 + texture2D(tex, vUv - o2).rgb * 0.0702703; gl_FragColor = vec4(s, 1.0); }';
+  var FX_SINAR = 'uniform sampler2D tex; uniform vec2 matahari; varying vec2 vUv; void main(){ vec2 d = (matahari - vUv) / 28.0; vec2 p = vUv; float bobot = 1.0; vec3 s = vec3(0.0); for (int i = 0; i < 28; i++) { p += d; s += texture2D(tex, p).rgb * bobot; bobot *= 0.955; } gl_FragColor = vec4(s / 14.0, 1.0); }';
+  var FX_GABUNG = 'uniform sampler2D tex; uniform sampler2D cahaya; uniform sampler2D sinar; uniform float kuatBloom; uniform float kuatSinar; uniform vec3 warnaSinar; uniform float eksposur; varying vec2 vUv;\n'
+    + 'const mat3 AIn = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777)); const mat3 AOut = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));\n'
+    + 'vec3 aces(vec3 c){ c *= eksposur / 0.6; c = AIn * c; vec3 a = c * (c + 0.0245786) - 0.000090537; vec3 b = c * (0.983729 * c + 0.4329510) + 0.238081; c = AOut * (a / b); return clamp(c, 0.0, 1.0); }\n'
+    + 'void main(){ vec3 c = texture2D(tex, vUv).rgb; c += texture2D(cahaya, vUv).rgb * kuatBloom + texture2D(sinar, vUv).rgb * warnaSinar * kuatSinar; c = aces(c);\n'
+    + ' float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, 1.16); c = (c - 0.5) * 1.07 + 0.5; c += vec3(-0.012, 0.0, 0.014) * (1.0 - l); c *= vec3(1.015, 1.0, 0.985) * 0.5 + 0.5 * mix(vec3(0.97, 0.99, 1.04), vec3(1.04, 1.0, 0.95), l);\n'
+    + ' vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.55; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }';
+  function fxBuat() {
+    try {
+      var rt = function (w, h, ms) { var o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, depthBuffer: !!ms, stencilBuffer: false }; return ms ? new THREE.WebGLMultisampleRenderTarget(w, h, o) : new THREE.WebGLRenderTarget(w, h, o); };
+      var f = { rt: rt, ms: !!renderer.capabilities.isWebGL2, w: 0, h: 0 };
+      var kuad = new THREE.Mesh(new THREE.PlaneBufferGeometry(2, 2), null); kuad.frustumCulled = false; f.scene = new THREE.Scene(); f.scene.add(kuad); f.kuad = kuad; f.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      var bahan = function (frag, uni) { return new THREE.ShaderMaterial({ vertexShader: FX_VERT, fragmentShader: frag, uniforms: uni, depthTest: false, depthWrite: false }); };
+      f.mCerah = bahan(FX_CERAH, { tex: { value: null }, ambang: { value: 0.82 } });
+      f.mKabur = bahan(FX_KABUR, { tex: { value: null }, arah: { value: new THREE.Vector2() } });
+      f.mSinar = bahan(FX_SINAR, { tex: { value: null }, matahari: { value: new THREE.Vector2(0.5, 0.5) } });
+      f.mGabung = bahan(FX_GABUNG, { tex: { value: null }, cahaya: { value: null }, sinar: { value: null }, kuatBloom: { value: 0.35 }, kuatSinar: { value: 0 }, warnaSinar: { value: new THREE.Color(1, 0.9, 0.7) }, eksposur: { value: 0.74 } });
+      return f;
+    } catch (e) { fxGagal = true; if (window.console) console.warn('fx', e); return null; }
+  }
+  function fxUkuran(f, w, h) {
+    if (f.w === w && f.h === h) return; f.w = w; f.h = h; var q = Math.max(2, w >> 2), r = Math.max(2, h >> 2);
+    ['sc', 'a', 'b', 'c'].forEach(function (k) { if (f[k]) f[k].dispose(); });
+    f.sc = f.rt(w, h, f.ms); f.a = f.rt(q, r, false); f.b = f.rt(q, r, false); f.c = f.rt(q, r, false);
+  }
+  function fxPass(f, mat, keluar) { f.kuad.material = mat; renderer.setRenderTarget(keluar); renderer.render(f.scene, f.cam); }
+  function gambarFx() {
+    if (!fxAktif || fxGagal) { renderer.render(scene, camera); return; }
+    try {
+      if (!fx) { fx = fxBuat(); if (!fx) { fxAktif = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.render(scene, camera); return; } }
+      var f = fx; renderer.getDrawingBufferSize(fxV2); fxUkuran(f, fxV2.x | 0, fxV2.y | 0);
+      renderer.setRenderTarget(f.sc); renderer.render(scene, camera);
+      // letak matahari di layar untuk sinar
+      var kuatSinar = 0, luar = !dg && !kol && P && status === 'MAIN';
+      if (luar && sprMatahari && sprMatahari.visible && !(cuaca.k === 'hujan' || cuaca.k === 'badai')) {
+        fxSun.copy(sprMatahari.position).project(camera);
+        if (fxSun.z < 1) { kuatSinar = (cuaca.k === 'kabut' ? 0.25 : 0.7) * Math.max(0, 1 - Math.max(Math.abs(fxSun.x), Math.abs(fxSun.y)) * 0.55); fxPx = fxSun.x * 0.5 + 0.5; fxPy = fxSun.y * 0.5 + 0.5; }
+      }
+      f.mCerah.uniforms.tex.value = f.sc.texture; fxPass(f, f.mCerah, f.a);
+      var u = f.mSinar.uniforms; u.tex.value = f.a.texture; u.matahari.value.set(fxPx, fxPy);
+      if (kuatSinar > 0.01) fxPass(f, f.mSinar, f.c);
+      var ku = f.mKabur.uniforms, i, q = 1 / Math.max(2, f.w >> 2), r = 1 / Math.max(2, f.h >> 2);
+      for (i = 0; i < 2; i++) {
+        ku.tex.value = f.a.texture; ku.arah.value.set(q, 0); fxPass(f, f.mKabur, f.b);
+        ku.tex.value = f.b.texture; ku.arah.value.set(0, r); fxPass(f, f.mKabur, f.a);
+      }
+      var g = f.mGabung.uniforms; g.tex.value = f.sc.texture; g.cahaya.value = f.a.texture; g.sinar.value = f.c.texture; g.kuatSinar.value = kuatSinar; g.kuatBloom.value = malamKah() ? 0.5 : 0.32;
+      g.warnaSinar.value.setHex(malamMerah() ? 0xff9ab0 : 0xffe2b0);
+      fxPass(f, f.mGabung, null);
+    } catch (e) { fxGagal = true; fxAktif = false; renderer.setRenderTarget(null); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.domElement.style.filter = 'saturate(1.28) contrast(1.14)'; laporGalat('fx', e); }
   }
   // HP bisa memutus grafik (memori GPU penuh): gambar berhenti tanpa error, jadi dilaporkan sendiri
   renderer.domElement.addEventListener('webglcontextlost', function (ev) { ev.preventDefault(); laporGalat('grafik', 'grafik HP terputus (webglcontextlost)'); });
@@ -14633,8 +14690,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     try { localStorage.setItem(K_MERAH, String(t)); } catch (e) { }
   }
   function toastAlam(s) {
-    var t = $('alam-toast'); if (!t) { t = dom('div', ''); t.id = 'alam-toast'; t.style.cssText = 'position:absolute;top:24%;left:50%;transform:translateX(-50%);width:max-content;max-width:86vw;text-align:center;font-size:17px;font-weight:900;color:#fff;background:rgba(40,8,14,.85);border:2px solid #f87171;border-radius:12px;padding:8px 16px;pointer-events:none;z-index:9'; $('lapisan').appendChild(t); }
-    t.textContent = s; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(function () { t.style.display = 'none'; }, 4200);
+    var t = $('alam-toast'); if (!t) { t = dom('div', ''); t.id = 'alam-toast'; t.style.cssText = 'position:absolute;top:19%;left:50%;transform:translateX(-50%);width:max-content;max-width:70vw;text-align:center;font-size:12px;font-weight:700;color:#fff;background:rgba(40,8,14,.6);border:1px solid rgba(248,113,113,.7);border-radius:9px;padding:4px 10px;pointer-events:none;z-index:9'; $('lapisan').appendChild(t); }
+    t.textContent = s; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(function () { t.style.display = 'none'; }, 3000);
   }
   function buatHujan() {
     var n = grafik === 'hemat' ? 360 : 1100, pos = new Float32Array(n * 6), i, x, y, z;
