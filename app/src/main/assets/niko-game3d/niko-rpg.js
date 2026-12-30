@@ -9352,7 +9352,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       a.kk = K(L.kk, 0.35 * maju, -0.55 * maju); a.kn = K(L.kn, -0.35 * maju, 0.5 * maju);
       if (c === 3) { a.by = K(0, 0.9, -1.1); a.rkz = K(0, 0.4, -0.2); }
     } else if (jn === 'palu') {
-      a.rkx = K(L.rkx, -3.0, 0.45); a.lkx = K(L.lkx, -2.8, 0.1); a.bx = K(L.bx, -0.35, 0.6); a.kk = K(L.kk, 0.3, -0.5); a.kn = K(L.kn, -0.3, 0.4);
+      a.rkx = K(L.rkx, -3.0, 0.45); a.bx = K(L.bx, -0.35, 0.6); a.kk = K(L.kk, 0.3, -0.5); a.kn = K(L.kn, -0.3, 0.4);
       if (c === 3) a.by = K(0, 0.5, -0.4);
     } else if (jn === 'busur' || jn === 'tongkat' || jn === 'buku') {
       a.rkx = K(L.rkx, -1.45, -1.5); a.lkx = K(L.lkx, -1.45, -0.8); a.lkz = K(0, -0.2, -0.6); a.by = K(0, 0.5, 0.45); a.bx = K(L.bx, 0, -0.08); a.kk = K(L.kk, -0.2, -0.2); a.kn = K(L.kn, 0.2, 0.2);
@@ -9375,7 +9375,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       a.lkx = kn ? K(L.lkx, -0.7, -0.6) : K(L.lkx, 0.35, -1.55); a.sl = kn ? K(L.sl, -1.7, -1.8) : K(L.sl, -2.0, -0.02);
       a.rkz = 0; a.lkz = 0; a.by = K(0, kn ? -0.45 : 0.45, kn ? 0.5 : -0.5); a.sx = 0;
     } else if (jn === 'busur' || jn === 'tongkat' || jn === 'buku') { a.sr = K(L.sr, -0.1, -0.1); a.sl = K(L.sl, -1.9, -0.5); }
-    else { a.sr = K(L.sr, -1.5, -0.1); a.sl = K(L.sl, -0.9, -0.7); }
+    else { a.sr = K(L.sr, -1.5, -0.1); if (jn !== 'palu') a.sl = K(L.sl, -0.9, -0.7); }   // palu: lengan bertameng tidak ikut terangkat
   }
   function animPemain(dt, gerak, kec) {
     var M = P.m, w = P.langkah, lari = Math.max(0, Math.min(1, (kec - 3.2) / 2.6)), amp = gerak ? 0.5 + lari * 0.55 : 0, ay = Math.sin(w) * amp, air = !P.tanah, dash = P.hindarT > 0, napas = Math.sin(waktu * 2.2);
@@ -15660,14 +15660,19 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   try { sarung = localStorage.getItem('niko-rpg-sarung') === '1'; } catch (e) { }
   function sarungTik(M, dt) {
     if (P.ayun > 0) sarungJeda = 5; else if (sarungJeda > 0) sarungJeda -= dt;
-    var simpan = sarung && sarungJeda <= 0 && !tunggang;
-    if (simpan) [M.sj, M.sjKiri, M.skPerisai].forEach(function (o) { if (o) o.visible = false; });
+    // tinju (menyatu dengan tangan) dan tameng tetap dipakai; belati kiri ikut disimpan
+    var simpan = sarung && sarungJeda <= 0 && !tunggang && !M.sjIkut;
+    if (simpan) [M.sj, M.sjKiri].forEach(function (o) { if (o) o.visible = false; });
     if (M.punggung && (M.punggung.dari !== M.sj || !simpan)) { M.badan.remove(M.punggung.obj); M.punggung = null; }
     if (simpan && M.sj && !M.punggung) {
-      var w = M.sj.clone(), wadah = new THREE.Group(); w.visible = true; w.position.set(0, 0, 0); w.rotation.set(0, 0, 2.5); wadah.add(w);
-      var c = new THREE.Box3().setFromObject(wadah).getCenter(new THREE.Vector3());
-      wadah.position.set(-c.x, (M.lk ? M.lk.position.y : 1.7) - 0.4 - c.y, -0.36 - c.z);
-      M.badan.add(wadah); M.punggung = { dari: M.sj, obj: wadah };
+      var semua = new THREE.Group(), y = (M.lk ? M.lk.position.y : 1.7) - 0.4;
+      [M.sj, M.sjKiri].forEach(function (asal, no) {
+        if (!asal) return;
+        var w = asal.clone(), wadah = new THREE.Group(); w.visible = true; w.position.set(0, 0, 0); w.rotation.set(0, 0, no ? -2.5 : 2.5); wadah.add(w);   // dua belati disilang
+        var c = new THREE.Box3().setFromObject(wadah).getCenter(new THREE.Vector3());
+        wadah.position.set(-c.x, y - c.y, -0.36 - no * 0.08 - c.z); semua.add(wadah);
+      });
+      M.badan.add(semua); M.punggung = { dari: M.sj, obj: semua };
     }
   }
   function aturSarung() {
@@ -15689,7 +15694,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (P && P.m && (ya !== diriTampak || !ya)) { P.m.akar.visible = ya; diriTampak = ya; }
     var b = $('btn-sudut'); if (b) b.style.display = status === 'MAIN' && !kol && !petaBesar ? 'flex' : 'none';
     if (b) b.style.opacity = sinema ? 0.18 : 1;
-    var s_ = $('btn-sarung'); if (s_) s_.style.display = status === 'MAIN' && !kol && !petaBesar ? 'flex' : 'none';
+    var s_ = $('btn-sarung'); if (s_) s_.style.display = status === 'MAIN' && !kol && !petaBesar && senjataAktif !== 'tinju' ? 'flex' : 'none';
   }
   function gantiSudut() {
     sudut = (sudut + 1) % SUDUT.length; if (sudut !== 1) kamera.pitch = Math.max(0.05, kamera.pitch);
