@@ -884,10 +884,20 @@ function rumahTempel(nama, o) {
     // lantai 2
     K(W, H2, T, o.dinding, 0, Y2, D / 2, 'atas'); K(T, H2, D, o.dinding, -W / 2, Y2, 0, 'atas'); K(T, H2, D, o.dinding, W / 2, Y2, 0, 'atas'); K(W, H2, T, o.dinding, 0, Y2, -D / 2, 'atas');
     [-1, 1].forEach(s => K(1.1, 1.0, 0.12, M.glow_orange, s * 2.2, Y2 + 0.9, -D / 2 - 0.08, 'atas'));
-    // atap pelana
+    // atap
     const Y3 = Y2 + H2, naik = 2.2, miring = Math.atan2(naik, D / 2), P2 = Math.hypot(naik, D / 2) + 0.5;
+    if (o.limas) { const c = new THREE.ConeGeometry(W * 0.78, naik + 1.4, 4); c.rotateY(Math.PI / 4); const m = new THREE.Mesh(c, o.atap); m.position.set(0, Y3 + (naik + 1.4) / 2, 0); m.userData.lantai = 'atap'; g.add(m); }
+    else {
     [-1, 1].forEach(s => { const a = K(W + 0.8, 0.22, P2, o.atap, 0, 0, 0, 'atap'); a.position.set(0, Y3 + naik / 2 - 0.05, s * D / 4); a.rotation.x = s * miring; });
     for (let i = 0; i < 4; i++) [-1, 1].forEach(s => K(T, naik / 4, D * (1 - (i + 0.8) / 4.4), o.dinding, s * W / 2, Y3 + i * naik / 4, 0, 'atap'));
+    }
+    // perabot khusus
+    if (o.sihir) { K(0.9, 0.7, 0.9, M.iron_dark, 2.0, Y1, -2.4); K(0.7, 0.15, 0.7, M.glow_blue, 2.0, Y1 + 0.7, -2.4); K(0.4, 1.6, 1.2, o.kayu, -W / 2 + 0.35, Y1, 1.6); [-0.35, 0, 0.35].forEach(dz => K(0.15, 0.25, 0.15, M.glow_blue, -W / 2 + 0.6, Y1 + 1.2, 1.6 + dz)); K(0.3, 0.7, 0.3, M.glow_blue, 0.2, Y2 + 0.9, 0.6, 'atas'); }
+    if (o.tani) { K(2.2, 2.2, 2.8, M.wood_light, W / 2 + 1.25, 0, 1.0, 0, true); K(2.6, 0.25, 3.2, o.atap, W / 2 + 1.25, 2.2, 1.0); K(0.7, 0.8, 0.7, M.wood_dark, -3.1, Y1, -3.0); K(0.8, 0.5, 0.55, M.wood_dark, W / 2 + 1.25, 0, -0.8); }
+    if (o.ningrat) { [-1, 1].forEach(s => { K(0.35, Y2 - Y1, 0.35, M.marble_white, s * 3.2, Y1, -D / 2 - 0.4, 0, true); K(0.5, 0.2, 0.5, o.emas, s * 3.2, Y2 - 0.2, -D / 2 - 0.4); }); K(W * 0.6, 0.25, 0.12, o.emas, 0, Y2 - 0.25, -D / 2 - 0.18); K(2.2, 0.05, 3.0, M.fabric_red, 0.6, Y1, -0.6); }
+    if (o.nelayan) { K(0.7, 0.75, 0.7, M.wood_dark, 1.6, Y1, -3.0); K(0.12, 1.5, 0.12, M.wood_dark, -3.4, Y1, -0.5); K(0.12, 1.5, 0.12, M.wood_dark, -3.4, Y1, 0.9); K(0.1, 0.1, 1.5, M.wood_dark, -3.4, Y1 + 1.5, 0.2); [-0.2, 0.2, 0.6].forEach(z => K(0.12, 0.45, 0.2, M.iron_light, -3.4, Y1 + 1.0, z)); }
+    if (o.buru) { K(0.3, 1.6, 1.3, M.wood_dark, -W / 2 + 0.3, Y1, 1.4); [-0.35, 0.35].forEach(dz => K(0.1, 1.1, 0.1, M.iron_light, -W / 2 + 0.5, Y1 + 0.35, 1.4 + dz)); K(0.85, 0.5, 0.55, M.wood_dark, 1.6, Y1, -3.0); }
+    if (o.kota) [-1, 1].forEach(s => { K(0.45, 0.35, 0.45, M.brick_red, s * 1.6, 0, -D / 2 - 0.6); K(0.5, 0.4, 0.5, M.foliage, s * 1.6, 0.35, -D / 2 - 0.6); });
     // perabot lantai 1: ruang tamu, dapur, meja makan
     K(2.4, 0.04, 1.8, o.kain, -1.8, Y1, -1.0); K(1.9, 0.5, 0.85, o.kain, -1.8, Y1, 0.0); K(1.9, 0.8, 0.22, o.kain, -1.8, Y1, 0.45); K(1.0, 0.42, 0.6, o.kayu, -1.8, Y1, -1.2);
     K(0.5, 1.4, 1.3, M.stone_dark, -W / 2 + 0.4, Y1, -2.2); K(0.1, 0.6, 0.7, M.glow_orange, -W / 2 + 0.66, Y1, -2.2);
@@ -913,6 +923,14 @@ const putih = LM({ color: 0xe6dfd0 }), biru = LM({ color: 0x2e59b8 }), hijau = L
 rumahTempel('Rumah_Kayu', { dinding: putih, kayu: M.wood_light, atap: biru, kain: M.fabric_blue, balkon: true, cerobong: true });
 rumahTempel('Rumah_Batu', { dinding: M.stone_gray, kayu: M.wood_dark, atap: M.roof_red, kain: M.fabric_red, cerobong: true });
 rumahTempel('Rumah_Pedagang', { dinding: putih, kayu: M.wood_light, atap: hijau, kain: M.fabric_blue, balkon: true, toko: true });
+const ungu = LM({ color: 0x6b33ad }), cokelat = LM({ color: 0x6b4226 }), hijauTua = LM({ color: 0x245233 }), emas = LM({ color: 0xd9ad33 }), kainUngu = LM({ color: 0x7a40a6 });
+rumahTempel('Rumah_Penyihir', { dinding: M.stone_gray, kayu: M.wood_dark, atap: ungu, kain: kainUngu, limas: true, sihir: true });
+rumahTempel('Rumah_Petani', { dinding: putih, kayu: M.wood_light, atap: cokelat, kain: M.fabric_blue, cerobong: true, tani: true });
+rumahTempel('Rumah_Bangsawan', { dinding: M.marble_white, kayu: M.wood_light, atap: biru, kain: M.fabric_red, emas: emas, balkon: true, cerobong: true, ningrat: true });
+rumahTempel('Pondok_Hijau', { dinding: putih, kayu: M.wood_light, atap: hijau, kain: M.fabric_blue, balkon: true, cerobong: true });
+rumahTempel('Rumah_Nelayan', { dinding: M.wood_light, kayu: M.wood_dark, atap: biru, kain: M.fabric_blue, balkon: true, nelayan: true });
+rumahTempel('Rumah_Pemburu', { dinding: M.wood_light, kayu: M.wood_dark, atap: hijauTua, kain: M.fabric_red, cerobong: true, buru: true });
+rumahTempel('Rumah_Kota_Fantasi', { dinding: putih, kayu: M.wood_dark, atap: biru, kain: M.fabric_blue, cerobong: true, kota: true });
 
 /* ================================================================
    ADD SNAP POINTS to all components (top-center)
