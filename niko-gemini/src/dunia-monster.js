@@ -64,7 +64,7 @@ export class DuniaMonster {
   }
   baru(x, z, d) {
     const hp = angka(d.hp, 1, 1e12, 100), tp = d.tp;
-    const jurus = [].concat(tp.jurus || [], tp.dasar || [], tp.khas || []).filter((j) => typeof j === "string" && !JURUS_DILARANG.test(j)).slice(0, 12);
+    const jurus = [].concat(tp.jurus || [], tp.dasar || [], tp.khas || [], tp.laut === 'ular' ? ['lautOmbak', 'lautLilit'] : tp.laut === 'hiu' ? ['lautTerkam', 'lautPusaran'] : []).filter((j) => typeof j === "string" && !JURUS_DILARANG.test(j)).slice(0, 12);
     const e = { id: ++this.id, x, z, hx: x, hz: z, ax: x, az: z, hadap: 0, tp, hp, hpMax: hp, dmg: angka(d.dmg, 0, 1e7, 5), cepat: angka(d.spd, 0.5, 8, 3),
       jangkau: 2 + angka(tp.ukuran, 0.5, 30, 1), bos: !!tp.bos, raid: false, jurus, aksi: "", lamaAksi: 0, putar: 0, sisi: 1, cd: 1, skill: 3, pingsan: 0, lambat: 0, bakar: 0, kead: "patroli", tunggu: 0, sepi: 0, lawan: 0 };
     this.m.set(e.id, e); return e;
@@ -108,7 +108,7 @@ export class DuniaMonster {
           e.hadap = Math.atan2(T.x - e.x, T.z - e.z); e.kead = e.cd > 1.2 ? "terjang" : "kejar";
           if (e.cd <= 0) { e.cd = 1.6; e.kead = "terjang"; this.luka(T, e.dmg); }
         }
-        if (e.bos && e.skill <= 0 && j < 28) this.jurus(e, T, ps, kini);
+        if ((e.bos || e.tp.laut) && e.skill <= 0 && j < 28) this.jurus(e, T, ps, kini);
       } else if (e.roam) { this.keliling(e, v, dt, ps, kini); }
       else if (Math.hypot(e.x - e.hx, e.z - e.hz) > 14) { this.jalan(e, e.hx, e.hz, v, dt); e.kead = "pulang"; }
       else {
