@@ -5457,7 +5457,6 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
   var LAHAN_AREA = { x0: 0, x1: 0, z0: 0, z1: 0 };   // seluruh lahan yang bisa diperluas (6x6 petak 10 m)
   function tanahLuarKota(t) { return t.x - 14 < 100 && t.x + 58 > -100 && t.z - 14 < 100 && t.z + 58 > -100 ? { x: 130, z: 20, h: 0 } : t; }
   function setAreaLahan() { LAHAN_AREA.x0 = LAHAN.x - 10; LAHAN_AREA.x1 = LAHAN.x + 50; LAHAN_AREA.z0 = LAHAN.z - 10; LAHAN_AREA.z1 = LAHAN.z + 50; }
-  (function () { try { var t = JSON.parse(localStorage.getItem('niko-rpg-rumah') || 'null'); if (t && t.beli) { t = tanahLuarKota(t.tanah || { x: 48, z: 48, h: 0 }); LAHAN.x = +t.x || 0; LAHAN.z = +t.z || 0; LAHAN.h = +t.h || 0; LAHAN.ada = true; setAreaLahan(); } } catch (e) { } })();
   function pakaiLahan(t) {
     var ada = !!(t && isFinite(t.x) && isFinite(t.z)), h = ada ? (+t.h || 0) : 0;
     if (ada === LAHAN.ada && (!ada || (t.x === LAHAN.x && t.z === LAHAN.z && h === LAHAN.h))) return;
@@ -15142,47 +15141,8 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     api.forEach(function (a) { var m2 = new THREE.Mesh(geoKotak, a[0] > 0xff0000 ? new THREE.MeshBasicMaterial({ color: a[0] }) : bahan(a[0])); m2.scale.set(a[1], a[2], a[3]); m2.position.set(DAPUR.x, a[4], DAPUR.z); g.add(m2); });
     var pd = papanTeks('🍳 DAPUR UMUM', 4, 0.9, '#7c2d12', '#fde68a'); pd.position.set(DAPUR.x, 2.7, DAPUR.z); pd.rotation.y = Math.PI / 4; g.add(pd);
   }
-  function bangunRumah() {
-    if (!grpKota) return; if (grpRumah && grpRumah.parent) { grpRumah.parent.remove(grpRumah); grpRumah.traverse(function (o) { if (o.geometry && o.geometry !== geoKotak) o.geometry.dispose(); }); }
-    PENGHALANG = PENGHALANG.filter(function (q) { return !q.rumah; }); rumahObj = [];
-    var tamu0 = rumahTamu && rumahTeman[rumahTamu] && mabar; pakaiLahan(tamu0 ? rumahTeman[rumahTamu].at : dataRumah().tanah && dataRumah().beli ? dataRumah().tanah : null);
-    if (!LAHAN.ada) return;
-    var g = grpRumah = new THREE.Group(); g.position.set(LAHAN.x, LAHAN.h, LAHAN.z); grpKota.add(g);
-    var tamuR = rumahTamu && rumahTeman[rumahTamu] && mabar, d = tamuR ? rumahTeman[rumahTamu] : fotoRumah(), ada = {}; d.p.forEach(function (i) { ada[i] = 1; });
-    var nama = tamuR ? (mabar.pemain[rumahTamu] || {}).nama || 'Teman' : '';
-    function K(w, h, dl, wr, x, y, z, nyala) { var m = new THREE.Mesh(geoKotak, nyala ? new THREE.MeshBasicMaterial({ color: wr }) : bahan(wr)); m.scale.set(w, h, dl); m.position.set(x, y, z); g.add(m); return m; }
-    function padat(x, z, w, dl) { PENGHALANG.push({ x0: LAHAN.x + x - w / 2, x1: LAHAN.x + x + w / 2, z0: LAHAN.z + z - dl / 2, z1: LAHAN.z + z + dl / 2, rumah: true }); }
-    var ci, cj, ct, pt = function (a, b) { return petakAda(d.l || [], a, b); };
-    for (ci = -1; ci <= 4; ci++) for (cj = -1; cj <= 4; cj++) {
-      if (!pt(ci, cj)) continue;
-      for (ct = 0; ct < 10; ct += 2.5) {
-        if (!pt(ci, cj - 1)) K(0.3, 1, 0.3, 0x8b5a2b, ci * 10 + ct, 0.5, cj * 10);
-        if (!pt(ci - 1, cj)) K(0.3, 1, 0.3, 0x8b5a2b, ci * 10, 0.5, cj * 10 + ct);
-        if (!pt(ci + 1, cj)) K(0.3, 1, 0.3, 0x8b5a2b, ci * 10 + 10, 0.5, cj * 10 + ct);
-        if (!pt(ci, cj + 1) && !(cj === 0 && Math.abs(ci * 10 + ct) <= 3)) K(0.3, 1, 0.3, 0x8b5a2b, ci * 10 + ct, 0.5, cj * 10 + 10);
-      }
-    }
-    var pn = papanTeks(d.b ? (nama ? '🏡 RUMAH ' + nama.toUpperCase() : '🏡 RUMAHKU') : '🏷 TANAH DIJUAL', 5.4, 1.1, '#3b2a1a', '#ffd166'); pn.position.set(0, 3.2, 10.6); g.add(pn); K(0.25, 2.6, 0.25, 0x5b3a1a, -2.6, 1.3, 10.6); K(0.25, 2.6, 0.25, 0x5b3a1a, 2.6, 1.3, 10.6);
-    if (!tamuR) rumahObj.push({ x: LAHAN.x, z: LAHAN.z + 10, nama: 'Papan Rumah', aksi: 'rumah' });
-    if (!d.b) return;
-    var cat = CAT_RUMAH[d.c] || CAT_RUMAH[0];
-    bangunBg(g, tamuR ? uraiBg(d.k, d.u) : dataRumah().bg, !tamuR);
-    if (!d.x) {
-    K(16, 0.16, 12, 0xb08968, 0, 0.08, -3);
-    K(16, 2.6, 0.4, cat[0], 0, 1.3, -9); padat(0, -9, 16, 0.4); K(16.6, 0.35, 0.8, cat[1], 0, 2.75, -9);
-    [-8, 8].forEach(function (x) { K(0.4, 2.6, 12, cat[0], x, 1.3, -3); padat(x, -3, 0.4, 12); K(0.8, 0.35, 12.4, cat[1], x, 2.75, -3); });
-    [-5.25, 5.25].forEach(function (x) { K(5.5, 1.1, 0.4, cat[0], x, 0.55, 3); padat(x, 3, 5.5, 0.4); K(5.5, 0.2, 0.6, cat[1], x, 1.2, 3); });
-    [-4, 0, 4].forEach(function (x) { K(1.4, 1, 0.1, 0x7dd3fc, x, 1.6, -8.76, true); });
-    }
-    if (ada.kasur) { K(2.2, 0.5, 3.2, 0x7c4a1e, -6.2, 0.4, -6.8); K(2, 0.3, 3, 0xf8fafc, -6.2, 0.75, -6.8); K(2, 0.32, 1.9, 0xdc2626, -6.2, 0.8, -6.2); K(1.4, 0.25, 0.7, 0xfde68a, -6.2, 0.98, -8); padat(-6.2, -6.8, 2.2, 3.2); if (!tamuR) rumahObj.push({ x: LAHAN.x - 4.4, z: LAHAN.z - 6.5, nama: 'Kasur', aksi: 'tidur' }); }
-    if (ada.meja) { K(2.6, 0.18, 1.6, 0x92400e, 0, 1.0, -4); [[-1.1, -0.6], [1.1, -0.6], [-1.1, 0.6], [1.1, 0.6]].forEach(function (q) { K(0.18, 0.9, 0.18, 0x78350f, q[0], 0.5, -4 + q[1]); }); [-2, 2].forEach(function (x) { K(0.8, 0.6, 0.8, 0x78350f, x, 0.45, -4); }); K(0.5, 0.2, 0.5, 0xfbbf24, 0, 1.2, -4); padat(0, -4, 2.6, 1.6); }
-    if (ada.dapur) { K(3, 1.1, 1.4, 0x6b7280, 6.2, 0.6, -7.8); K(0.9, 0.3, 0.9, 0x111827, 5.6, 1.25, -7.8); K(0.4, 0.25, 0.4, 0xff7a1a, 5.6, 1.45, -7.8, true); K(0.5, 1.8, 0.5, 0x4b5563, 7.3, 1.8, -8.4); padat(6.2, -7.8, 3, 1.4); if (!tamuR) rumahObj.push({ x: LAHAN.x + 6, z: LAHAN.z - 6, nama: 'Dapur Rumah', aksi: 'dapur' }); }
-    if (ada.raktelur) { K(5, 0.2, 0.9, 0x92400e, -3.6, 1.2, -8.4); (d.t.length ? d.t : []).slice(0, 10).forEach(function (w, n) { var x = -5.9 + n * 0.5, wr = /^#[0-9a-f]{6}$/i.test(w) ? parseInt(w.slice(1), 16) : 0xfff1c9; K(0.36, 0.3, 0.36, wr, x, 1.45, -8.4); K(0.28, 0.22, 0.28, wr, x, 1.7, -8.4); }); }
-    if (ada.raksenjata) { K(4.6, 1.8, 0.15, 0x78350f, 3, 1.5, -8.7); d.s.forEach(function (w, n) { var x = 1.3 + n * 1.15; K(0.22, 1.2, 0.1, +w || 0xcbd5e1, x, 1.75, -8.55); K(0.6, 0.14, 0.14, 0xfbbf24, x, 1.08, -8.55); K(0.16, 0.34, 0.14, 0x3f2a14, x, 0.86, -8.55); }); }
-    if (ada.lampu) [[-9, 8.5], [9, 8.5]].forEach(function (q) { K(0.2, 2.6, 0.2, 0x374151, q[0], 1.3, q[1]); K(0.6, 0.6, 0.6, 0xfff3a0, q[0], 2.85, q[1], true); });
-    if (ada.bunga) [-1, 1].forEach(function (s) { K(4, 0.3, 2.4, 0x5b3a1a, s * 6, 0.15, 6.2); for (var n = 0; n < 10; n++) { var x = s * 6 - 1.6 + (n % 5) * 0.8, z = 5.7 + (n > 4 ? 1 : 0); K(0.1, 0.5, 0.1, 0x22c55e, x, 0.5, z); K(0.34, 0.26, 0.34, [0xf43f5e, 0xfacc15, 0xa855f7, 0xffffff][n % 4], x, 0.85, z); } });
-    if (ada.kolam) { K(3, 0.5, 3, 0x9ca3af, -8.2 + 3.2, 0.25, 7.8); K(2.5, 0.2, 2.5, 0x38bdf8, -5, 0.52, 7.8, true); K(0.5, 1.4, 0.5, 0x9ca3af, -5, 1, 7.8); K(1.2, 0.2, 1.2, 0x7dd3fc, -5, 1.8, 7.8, true); }
-    if (ada.patung) { K(2.2, 1, 2.2, 0x6b7280, 5.2, 0.5, 7.6); K(0.9, 1.3, 1.2, 0xfbbf24, 5.2, 1.65, 7.6); K(0.6, 0.6, 0.9, 0xfbbf24, 5.2, 2.6, 8.1); K(0.14, 0.5, 0.14, 0xfef3c7, 4.95, 3.05, 7.95); K(0.14, 0.5, 0.14, 0xfef3c7, 5.45, 3.05, 7.95); [-1, 1].forEach(function (s) { var sy = K(1.6, 0.14, 0.9, 0xf59e0b, 5.2 + s * 1.15, 2.2, 7.3); sy.rotation.z = s * 0.5; }); padat(5.2, 7.6, 2.2, 2.2); }
+  function bangunRumah() {   /* fitur tanah rumah dihapus */
+    PENGHALANG = PENGHALANG.filter(function (q) { return !q.rumah; }); rumahObj = []; pakaiLahan(null);
   }
   // ----- bangun rumah sendiri: komponen kit NOVATRIX dibeli di toko lalu disusun di lahan -----
   var HARGA_PETAK = 10000, MAKS_BG = 450;
@@ -15484,14 +15444,16 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
   function bukaDapur(bisa) { panelHidup(bisa ? '🍳 Dapur' : '🎒 Bahan & Makanan', function (UI) { isiDapur(UI, bisa); }); }
   var semuaYakin = 0, semuaResep = 0;
-  function kembalikanBahan() {   /* fitur bangun rumah dihapus: koin bahan dikembalikan sekali, rumah bawaan berdiri lagi */
+  function kembalikanBahan() {   /* fitur rumah dihapus: koin tanah, petak, perabot, dan bahan dikembalikan sekali */
     if (status !== 'MAIN' || !P) return;
     var d = dataRumah(), n, koin = 0;
     function harga(nm) { var h = 0, i; for (i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) % 9973; return (/^(Rumah|Pondok)_/.test(nm) ? 5000 : 150) + (h % 6) * 25; }
     d.bg.forEach(function (q) { koin += harga(String(q[0])); }); for (n in d.stok) koin += harga(n) * (d.stok[n] | 0);
+    if (d.beli) koin += HARGA_LAHAN + d.lh.length * HARGA_PETAK;
+    PERABOT.forEach(function (x) { if (d.brg[x.id]) koin += x.harga; });
     if (!koin) return;
-    d.bg = []; d.stok = {}; d.polos = 0; P.koin += koin; tulisRumah(d); simpanSemua(); perbaruiHud();
-    angkaDamage(P.x, 4.4, P.z, '🪙 ' + koin + ' koin bahan bangunan dikembalikan', 'kritis');
+    d.bg = []; d.stok = {}; d.lh = []; d.brg = {}; d.beli = 0; delete d.tanah; P.koin += koin; tulisRumah(d); simpanSemua(); perbaruiHud();
+    angkaDamage(P.x, 4.4, P.z, '🪙 ' + koin + ' koin tanah & rumah dikembalikan', 'kritis');
   }
   setInterval(kembalikanBahan, 3000);
   function isiBangunMenu(UI, d) {
@@ -15500,7 +15462,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function bukaRumah() {
     panelHidup('🏡 Rumah', function (UI) {
       var d = dataRumah();
-      if (!d.beli) { UI.p('Belum punya tanah. Tandai tanah lewat menu 🏡 Rumah & Dapur.'); return; }
+      if (!d.beli) { UI.p('Belum punya tanah. Tandai tanah lewat menu 🍳 Dapur & Mancing.'); return; }
       UI.h('Cat rumah'); UI.baris('Sekarang: ' + (CAT_RUMAH[d.cat] || CAT_RUMAH[0])[2], '', [['GANTI', function () { var x = dataRumah(); x.cat = (x.cat + 1) % CAT_RUMAH.length; tulisRumah(x); }]]);
       UI.h('Perabot');
       PERABOT.forEach(function (b) { UI.baris(b.ikon + ' ' + b.nama, '', [d.brg[b.id] ? ['✔ Ada', function () { }, false] : ['BELI 🪙' + b.harga, function () { beliPerabot(b.id); }, P.koin >= b.harga]]); });
@@ -15510,18 +15472,12 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function tandaiCek() { var d = dataRumah(); if (d.beli && jarakLahan(P.x, P.z) < 20) return 'Kamu sudah berada di tanahmu.'; return cekTanah(Math.round(P.x / 10) * 10, Math.round(P.z / 10) * 10); }
   function bukaMenuRumah() {
     var pesan = '';
-    panelHidup('🏡 Rumah & Dapur', function (UI) {
+    panelHidup('🍳 Dapur & Mancing', function (UI) {
       if (pesan) UI.p(pesan);
-      function ke(x, z, tamuId) { var t = bolehPindah(); if (t) { pesan = t; return; } rumahTamu = tamuId || 0; bangunRumah(); tutupHidup(); pindahKe(x, z); }
-      function keLahan(tamuId) { var t = bolehPindah(); if (t) { pesan = t; return; } rumahTamu = tamuId || 0; bangunRumah(); if (!LAHAN.ada) { pesan = 'Tanah tidak ditemukan.'; rumahTamu = 0; bangunRumah(); return; } tutupHidup(); pindahKe(LAHAN.x, LAHAN.z + 13); }
-      var dd = dataRumah(), ex = tandaiCek();
-      if (dd.beli) UI.baris('🏡 Rumahku', 'Pergi ke tanahmu', [['PERGI', function () { keLahan(0); }]]);
-      UI.baris('🚩 ' + (dd.beli ? 'Pindahkan tanah ke sini' : 'Tandai tanah di sini'), ex || 'Tanah 20×20 m berpusat di tempatmu berdiri • 🪙' + HARGA_LAHAN + (dd.beli ? ' • isi rumah ikut pindah' : ''), [[dd.beli ? 'PINDAH' : 'TANDAI', function () { var e = tandaiTanah(); if (e) pesan = e; else { pesan = '🚩 Tanah ditandai!'; } }, !ex && P.koin >= HARGA_LAHAN]]);
-      if (dataRumah().beli) isiBangunMenu(UI, dataRumah());
+      function ke(x, z) { var t = bolehPindah(); if (t) { pesan = t; return; } tutupHidup(); pindahKe(x, z); }
       UI.baris('🍳 Dapur umum', 'Di dalam kota', [['PERGI', function () { ke(DAPUR.x + 2, DAPUR.z); }]]);
       UI.baris('🎣 Mancing di laut', 'Berdiri di pantai atau berenang, lalu tekan Memancing', [['PERGI', function () { var p = pantaiTerdekat(); if (p) ke(p.x, p.z); }]]);
       UI.baris('🎒 Bahan & Makanan', 'Makan, jual ikan, lihat resep', [['BUKA', function () { setTimeout(function () { bukaDapur(false); }, 0); }]]);
-      if (mabar && mabar.jalan) { UI.h('Kunjungi teman'); var n = 0; Object.keys(mabar.pemain).forEach(function (id) { var r = rumahTeman[id]; if (r && r.b) { n++; UI.baris('🏡 Rumah ' + mabar.pemain[id].nama, r.p.length + ' perabot', [['KUNJUNGI', function () { keLahan(+id); }, !!r.at]]); } }); if (!n) UI.p('Belum ada teman yang punya rumah.'); }
     });
   }
   function aksiHidup(o) {
@@ -15544,7 +15500,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     tPajang -= dt; if (tPajang <= 0) { tPajang = 3; if (!rumahTamu) { var f = JSON.stringify(fotoRumah()); if (f !== pajangLama) { pajangLama = f; bangunRumah(); siarRumah(); } } }
   }
   (function () {
-    var b = document.createElement('button'); b.className = 'btn'; b.id = 'btn-rumah'; b.textContent = '🏡 RUMAH & DAPUR';
+    var b = document.createElement('button'); b.className = 'btn'; b.id = 'btn-rumah'; b.textContent = '🍳 DAPUR & MANCING';
     b.addEventListener('click', function () { sfx('klik'); jeda(false); bukaMenuRumah(); }); $('layar-jeda').appendChild(b);
     var kb = document.createElement('button'); kb.className = 'btn'; kb.id = 'btn-kabar'; kb.textContent = '📜 KABAR BOS';
     kb.addEventListener('click', function () { sfx('klik'); jeda(false); bukaKabarBos(); }); $('layar-jeda').appendChild(kb);
