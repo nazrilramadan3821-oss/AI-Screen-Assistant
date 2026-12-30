@@ -48,6 +48,10 @@ export class DuniaMonster {
     else if (d.t === "hit") { const n = angka(d.d, 0, 1e9, 0); if (n <= 0 || jarak(p, e) > 80) return; e.hp -= n; e.lawan = pid; e.kena0 = Date.now(); if (e.bos) (e.kena || (e.kena = new Set())).add(pid); if (e.hp <= 0) this.mati(e); }
     else if (d.t === "st") {
       if (d.k === "pingsan") e.pingsan = angka(d.v, 0, e.bos ? 1 : 3, 0);
+      else if (d.k === "tarik" && !e.bos && Array.isArray(d.v)) {   // jurus penarik: geser monster biasa ke titik tarik
+        const x = angka(d.v[0], -1e6, 1e6, e.x), z = angka(d.v[1], -1e6, 1e6, e.z), j = Math.hypot(x - e.x, z - e.z), f = angka(d.v[2], 0, 1, 0);
+        if (jarak(p, e) <= 80 && j >= 1.2 && j <= 30) { e.x += (x - e.x) * f; e.z += (z - e.z) * f; }
+      }
       else if (d.k === "lambat") e.lambat = angka(d.v, 0, 5, 0);
       else if (d.k === "bakar") { e.bakar = angka(d.v, 0, 5, 0); e.lawan = pid; }
     }

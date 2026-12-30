@@ -6974,7 +6974,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var s1 = new THREE.Mesh(geoKotak, bahan(0xe5e7eb)); s1.scale.set(0.2, 0.9, 0.12); s1.position.set(0, 1.3, 0.2); g.add(s1); var s2 = new THREE.Mesh(geoKotak, bahan(0xe5e7eb)); s2.scale.set(0.7, 0.18, 0.12); s2.position.set(0, 1.45, 0.2); g.add(s2);
     var tn = new THREE.Mesh(geoKotak, bahan(0x6b5b4b)); tn.scale.set(1.6, 0.25, 2.2); tn.position.set(0, 0.12, 0.9); g.add(tn);
     var sinar = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 70, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x9be7ff, transparent: true, opacity: 0.32, fog: false, depthWrite: false })); sinar.position.y = 35; g.add(sinar);
-    var lb = labelSarang('⚰ Kuburanmu', '#9be7ff'); lb.position.set(0, 3.6, 0); g.add(lb);
+    var lb = labelSarang('⚰ Kuburanmu', '#9be7ff'); lb.scale.multiplyScalar(0.5); lb.position.set(0, 3.2, 0); g.add(lb);
     g.position.set(k.x, y, k.z); scene.add(g); kuburanMesh = g;
   }
   function buatKuburan() {
@@ -12312,11 +12312,26 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
       if (skor > ter) localStorage.setItem(kunci, skor); $('akhir-rekor').textContent = (harian ? 'Rekor tantangan hari ini: ' : 'Skor tertinggi: ') + Math.max(skor, ter);
     } catch (e) { $('akhir-rekor').textContent = ''; }
   }
+  // panduan pemain baru: tampil satu per satu hanya saat sedang bermain (menunggu kalau ada popup atau jeda)
+  var tTuto = 0;
   function tutorial() {
-    try { if (localStorage.getItem('niko-rpg-tuto')) return; localStorage.setItem('niko-rpg-tuto', '1'); } catch (e) { return; }
-    ['Selamat datang! Geser layar kiri untuk berjalan, tombol ⚔ Serang untuk menyerang.', 'Stamina (bar hijau) terkuras saat menyerang dan menghindar, jadi atur ritme seranganmu.', 'Bicara dengan Tetua Desa 💬 untuk memulai misi. Toko, guild, dan penyembuh ada di kota.', 'Di luar kota ada gerbang bercahaya: itu pintu Dungeon dengan 5 tingkat kesulitan. Kalahkan bosnya untuk jarahan besar!'].forEach(function (tk, i) {
-      setTimeout(function () { if (status !== 'MAIN' || mabar) return; dialogKecil(true); $('dialog-nama').textContent = '💡 Tips'; $('dialog-teks').textContent = tk; tampil('dialog', true); clearTimeout(bicara.t); bicara.t = setTimeout(function () { tampil('dialog', false); }, 5000); }, 3000 + i * 6000);
-    });
+    clearInterval(tTuto);
+    var no, tunggu = 2, K = 'niko-rpg-tuto2';
+    try { no = +localStorage.getItem(K) || 0; } catch (e) { return; }
+    var TIPS = ['Selamat datang! Geser layar kiri untuk berjalan, tombol ⚔ Serang untuk menyerang.',
+      'Tombol ungu adalah jurus. Tekan 💨 Hindar saat monster mau menyerang. Bar hijau = stamina.',
+      '🎒 berisi senjata dan barangmu. Tombol ☰ berisi status, buku monster, dan telur.',
+      'Bicara dengan Tetua Desa 💬 untuk memulai misi. Toko, guild, dan gacha telur ada di kota.',
+      'Di luar kota ada gerbang bercahaya: itu pintu Dungeon. Kalahkan bosnya untuk jarahan besar!'];
+    if (no >= TIPS.length) return;
+    tTuto = setInterval(function () {
+      if (status !== 'MAIN' || mabar || dg || P.mati || !$('dialog').classList.contains('sembunyi')) return;
+      if (--tunggu > 0) return;
+      dialogKecil(true); $('dialog-nama').textContent = '💡 Tips ' + (no + 1) + '/' + TIPS.length; $('dialog-teks').textContent = TIPS[no]; tampil('dialog', true);
+      clearTimeout(bicara.t); bicara.t = setTimeout(function () { tampil('dialog', false); }, 6000);
+      tunggu = 3; try { localStorage.setItem(K, ++no); } catch (e) { }
+      if (no >= TIPS.length) clearInterval(tTuto);
+    }, 1000);
   }
   function terapkanSetel() {
     kamera.jarak = JARAKK[setel.jarak].f;
@@ -13380,7 +13395,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     setInterval(function () { if (!P) return; var n = poinSisa(); titik.textContent = n > 99 ? '99+' : n; titik.style.display = n ? 'block' : 'none'; }, 500);
     pasangTombol('btn-ramuan', function () { ramuanCepat('rm-nyawa'); }); pasangTombol('btn-ramuan2', function () { ramuanCepat('rm-energi'); }); pasangTombol('btn-ramuan3', function () { ramuanCepat('rm-kuat'); });
     [0, 1, 2, 3, 4].forEach(function (n) {
-      var t = dom('div', 'tbl'); t.id = 'btn-sk' + n; t.style.cssText = 'right:' + (n < 3 ? 200 - n * 50 : n === 3 ? 250 : 150) + 'px;bottom:' + (n === 4 ? 216 : 170) + 'px;width:38px;height:38px;font-size:15px;background:rgba(168,85,247,.45)'; kotak.appendChild(t);
+      var t = dom('div', 'tbl'); t.id = 'btn-sk' + n; t.style.cssText = 'right:' + (n < 3 ? 200 - n * 50 : n === 3 ? 250 : 150) + 'px;bottom:' + (n === 4 ? 230 : 170) + 'px;width:38px;height:38px;font-size:15px;background:rgba(168,85,247,.45)'; kotak.appendChild(t);
       pasangTombol('btn-sk' + n, function () { skillKarakter(n); });
     });
   })();
@@ -13777,7 +13792,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var deret = dom('div', ''); deret.id = 'mabar-deret'; deret.style.cssText = 'position:absolute;top:36px;left:50%;transform:translateX(-50%);display:none;gap:6px'; em.appendChild(deret);
     EMOTE.forEach(function (x) { var b = dom('button', ''); b.textContent = x; b.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; b.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); siar({ t: 'emo', e: x }); angkaDamage(P.x, 3.8, P.z, x, 'kritis'); tglChat(); deret.style.display = 'none'; }); deret.appendChild(b); });
     var tglChat = buatChat(), bc = dom('button', ''); bc.id = 'mabar-btn-chat'; bc.textContent = '💬'; bc.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; bc.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); deret.style.display = tglChat() ? 'flex' : 'none'; }); em.appendChild(bc);
-    var bkl = dom('button', ''); bkl.id = 'mabar-btn-kol'; bkl.textContent = '⚔'; bkl.title = 'Kolosium'; bkl.style.cssText = 'font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; bkl.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); kolPanel(); }); em.appendChild(bkl);
+    var bkl = dom('button', ''); bkl.id = 'mabar-btn-kol'; bkl.textContent = '⚔'; bkl.title = 'Kolosium'; bkl.style.cssText = 'color:#fff;font-size:18px;border:0;border-radius:10px;background:rgba(0,0,0,.45);padding:2px 7px'; bkl.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); kolPanel(); }); em.appendChild(bkl);
     var btk = dom('button', ''); btk.id = 'mabar-btn-tkr'; btk.textContent = '🤝'; btk.title = 'Tukar barang'; btk.style.cssText = bkl.style.cssText; btk.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); tkrPanel(); }); em.appendChild(btk);
     var bgd = dom('button', ''); bgd.id = 'mabar-btn-guild'; bgd.textContent = '🛡'; bgd.title = 'Guild'; bgd.style.cssText = bkl.style.cssText; bgd.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); guildPanel(); }); if (mabar.dunia) em.appendChild(bgd);
     var bmc = dom('button', ''); bmc.id = 'mabar-btn-mic'; bmc.textContent = '🔇'; bmc.title = 'On mic'; bmc.style.cssText = bkl.style.cssText; bmc.addEventListener('click', function (ev) { ev.stopPropagation(); sfx('klik'); suaraMic(); }); em.appendChild(bmc);
