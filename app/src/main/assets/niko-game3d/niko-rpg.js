@@ -11508,7 +11508,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     return false;
   }
   function perbaruiWarga(dt) {
-    kota.visible = Math.hypot(P.x, P.z) < 340;   /* dulu 120: istana hilang-muncul saat pemain bolak-balik di batas itu */
+    kota.visible = Math.hypot(P.x, P.z) < 340 || (LAHAN.ada && jarakLahan(P.x, P.z) < 200);   /* dulu 120: istana hilang-muncul saat pemain bolak-balik di batas itu */
     dummyT += dt; if (dummyAmp > 0) { dummyAmp = Math.max(0, dummyAmp - dt * 0.8); dummy.rotation.z = Math.sin(dummyT * 28) * dummyAmp; }
     warga.forEach(function (w) {
       var dP = jarak(w.x, w.z, P.x, P.z), M = w.m, gerak = false, tx, tz, d, sudutTujuan = null;
@@ -15132,10 +15132,10 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function fotoRumah() {   // isi rumahku yang dikirim ke teman
     var d = dataRumah(), sj = [];
     if (P) { var ids = (P.tas || []).map(function (x) { return x.id; }); if (P.pakai && P.pakai.senjata) ids.unshift(P.pakai.senjata); ids.forEach(function (i) { var b = KAT[i]; if (b && b.jenis === 'senjata' && sj.length < 4) sj.push(b.warna); }); }
-    return { b: d.beli ? 1 : 0, at: d.beli && d.tanah ? [d.tanah.x, d.tanah.z, d.tanah.h] : null, c: d.cat, x: d.polos ? 1 : 0, l: d.lh.slice(0, 40), k: kodeBg(d.bg), p: Object.keys(d.brg), t: P && P.naga && P.naga.t ? P.naga.t.slice(0, 10).map(function (x) { return (NAGA_TG[x.j] || {}).warna || '#fff1c9'; }) : [], s: sj };
+    return { b: d.beli ? 1 : 0, at: d.beli && d.tanah ? [d.tanah.x, d.tanah.z, d.tanah.h] : null, c: d.cat, x: d.polos ? 1 : 0, l: d.lh.slice(0, 40), k: kodeBg(d.bg), u: kodeUkuran(d.bg), p: Object.keys(d.brg), t: P && P.naga && P.naga.t ? P.naga.t.slice(0, 10).map(function (x) { return (NAGA_TG[x.j] || {}).warna || '#fff1c9'; }) : [], s: sj };
   }
   function siarRumah(ke) { if (!mabar || !mabar.jalan) return; var o = { t: 'rmh', d: fotoRumah() }; if (ke) o.to = ke; siar(o); }
-  function terimaRumah(d) { var x = d.d; if (!x || !Array.isArray(x.p) || !Array.isArray(x.t) || !Array.isArray(x.s)) return; rumahTeman[d.dari] = { b: x.b ? 1 : 0, at: Array.isArray(x.at) && x.at.length === 3 && x.at.every(isFinite) ? { x: +x.at[0], z: +x.at[1], h: +x.at[2] } : null, c: x.c | 0, x: x.x ? 1 : 0, l: (Array.isArray(x.l) ? x.l : []).filter(function (q) { return /^-?\d,-?\d$/.test(q); }).slice(0, 40), k: typeof x.k === 'string' ? x.k.slice(0, MAKS_BG * 9) : '', p: x.p.slice(0, 20).map(String), t: x.t.slice(0, 10).map(String), s: x.s.slice(0, 4) }; if (rumahTamu === d.dari) bangunRumah(); }
+  function terimaRumah(d) { var x = d.d; if (!x || !Array.isArray(x.p) || !Array.isArray(x.t) || !Array.isArray(x.s)) return; rumahTeman[d.dari] = { b: x.b ? 1 : 0, at: Array.isArray(x.at) && x.at.length === 3 && x.at.every(isFinite) ? { x: +x.at[0], z: +x.at[1], h: +x.at[2] } : null, c: x.c | 0, x: x.x ? 1 : 0, l: (Array.isArray(x.l) ? x.l : []).filter(function (q) { return /^-?\d,-?\d$/.test(q); }).slice(0, 40), k: typeof x.k === 'string' ? x.k.slice(0, MAKS_BG * 9) : '', u: typeof x.u === 'string' ? x.u.slice(0, MAKS_BG * 3) : '', p: x.p.slice(0, 20).map(String), t: x.t.slice(0, 10).map(String), s: x.s.slice(0, 4) }; if (rumahTamu === d.dari) bangunRumah(); }
   function bangunDapurUmum(g) {
     var api = [[0x6b7280, 1.6, 0.3, 1.6, 0.15], [0x7c4a1e, 1.2, 0.25, 0.3, 0.42], [0x1f2937, 1.1, 0.5, 1.1, 1.15], [0xff7a1a, 0.6, 0.45, 0.6, 0.55], [0xffd23f, 0.3, 0.35, 0.3, 0.85]];
     api.forEach(function (a) { var m2 = new THREE.Mesh(geoKotak, a[0] > 0xff0000 ? new THREE.MeshBasicMaterial({ color: a[0] }) : bahan(a[0])); m2.scale.set(a[1], a[2], a[3]); m2.position.set(DAPUR.x, a[4], DAPUR.z); g.add(m2); });
@@ -15165,7 +15165,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (!tamuR) rumahObj.push({ x: LAHAN.x, z: LAHAN.z + 10, nama: 'Papan Rumah', aksi: 'rumah' });
     if (!d.b) return;
     var cat = CAT_RUMAH[d.c] || CAT_RUMAH[0];
-    bangunBg(g, tamuR ? uraiBg(d.k) : dataRumah().bg, !tamuR);
+    bangunBg(g, tamuR ? uraiBg(d.k, d.u) : dataRumah().bg, !tamuR);
     if (!d.x) {
     K(16, 0.16, 12, 0xb08968, 0, 0.08, -3);
     K(16, 2.6, 0.4, cat[0], 0, 1.3, -9); padat(0, -9, 16, 0.4); K(16.6, 0.35, 0.8, cat[1], 0, 2.75, -9);
@@ -15193,7 +15193,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   var BG_TAHAN = { wall: 1, pillar: 1, chimney: 1, balcony_fence: 1, fantasy: 1, exterior_deco: 1 };   // kategori yang menghalangi jalan
   var BG_TAK_TAHAN = { Wall_Door: 1 };
   var grpHantu = null, hantuBg = null, kotakHapus = null, hudBg = null, kotakBg = [], katBuka = '', idxBg = null;
-  var BG = { aktif: false, nama: '', x: 0, z: 0, dy: 0, rot: 0, hapus: 0, magnet: 1, langkah: 0.5, target: -1, sah: false, teks: '' };
+  var BG = { aktif: false, nama: '', x: 0, z: 0, dy: 0, rot: 0, hapus: 0, magnet: 1, langkah: 0.5, target: -1, sah: false, teks: '', s: [1, 1, 1] };
   function namaBg(n) { return n.replace(/_/g, ' '); }
   function hargaBg(n) { var h = 0, i; for (i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 9973; return (BG_KAT[window.NovaKit.kat(n)] || ['', '', 150])[2] + (h % 6) * 25; }
   function petakAda(l, i, j) { if (i < -1 || i > 4 || j < -1 || j > 4) return false; if (i <= 0 && j <= 0) return true; return l.indexOf(i + ',' + j) >= 0; }
@@ -15204,11 +15204,17 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     var o = '', i; for (i = 0; i < bg.length && i < MAKS_BG; i++) { var q = bg[i], k = idxBg[q[0]]; if (k === undefined) continue; o += b36(k, 2) + b36(q[1] * 2 + 200, 2) + b36(q[3] * 2 + 200, 2) + b36(q[2] * 20, 2) + (((q[4] / 45) | 0) & 7); }
     return o;
   }
-  function uraiBg(k) {
+  function ukuranSah(v) { v = +v; return isFinite(v) && v > 0 ? Math.max(0.5, Math.min(8, v)) : 1; }
+  function kodeUkuran(bg) {   /* 3 huruf per bagian (besar x,y,z), urutannya sama dengan kodeBg */
+    if (!window.NovaKit || !idxBg) return '';
+    var o = '', i; for (i = 0; i < bg.length && i < MAKS_BG; i++) { var q = bg[i]; if (idxBg[q[0]] === undefined) continue; o += b36(ukuranSah(q[5]) * 2, 1) + b36(ukuranSah(q[6]) * 2, 1) + b36(ukuranSah(q[7]) * 2, 1); }
+    return o;
+  }
+  function uraiBg(k, u) {
     var o = [], i; if (!window.NovaKit || typeof k !== 'string') return o;
     for (i = 0; i + 9 <= k.length && o.length < MAKS_BG; i += 9) {
       var nm = window.NovaKit.daftar[parseInt(k.substr(i, 2), 36)], x = (parseInt(k.substr(i + 2, 2), 36) - 200) / 2, z = (parseInt(k.substr(i + 4, 2), 36) - 200) / 2, y = parseInt(k.substr(i + 6, 2), 36) / 20, r = (+k.charAt(i + 8)) * 45;
-      if (nm && isFinite(x) && isFinite(y) && isFinite(z) && isFinite(r)) o.push([nm, x, y, z, r]);
+      var sk = typeof u === 'string' ? u.substr(i / 3, 3) : ''; if (nm && isFinite(x) && isFinite(y) && isFinite(z) && isFinite(r)) o.push([nm, x, y, z, r, ukuranSah(parseInt(sk.charAt(0), 36) / 2), ukuranSah(parseInt(sk.charAt(1), 36) / 2), ukuranSah(parseInt(sk.charAt(2), 36) / 2)]);
     }
     return o;
   }
@@ -15226,7 +15232,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (milik) kotakBg = [];
     if (!window.NovaKit || !daftar.length) return;
     var root = new THREE.Group(), kb = [], per = {};
-    daftar.forEach(function (q) { var o = window.NovaKit.buat(q[0]); if (o) { o.position.set(q[1], q[2], q[3]); o.rotation.y = q[4] * Math.PI / 180; root.add(o); } kb.push(o); });
+    daftar.forEach(function (q) { var o = window.NovaKit.buat(q[0]); if (o) { o.position.set(q[1], q[2], q[3]); o.rotation.y = q[4] * Math.PI / 180; o.scale.set(ukuranSah(q[5]), ukuranSah(q[6]), ukuranSah(q[7])); root.add(o); } kb.push(o); });
     root.updateMatrixWorld(true);
     daftar.forEach(function (q, n) {
       var o = kb[n]; if (!o) { if (milik) kotakBg[n] = null; return; }
@@ -15275,13 +15281,13 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     });
   }
   function bukaPilihBg() {
-    panelHidup('📦 Pilih Bahan', function (UI) {
-      var d = dataRumah(), ada = Object.keys(d.stok).filter(function (n) { return d.stok[n] > 0; });
-      if (!ada.length) { UI.p('Stok kosong. Beli bahan di Toko Bahan Bangunan.'); return; }
+    panelHidup('📦 Pilih Benda', function (UI) {
+      var d = dataRumah(); if (!window.NovaKit) { UI.p('Kit bangunan belum termuat.'); return; }
+      UI.p('Ketuk PAKAI. Kalau stok kosong, koin dipotong saat dipasang.');
       Object.keys(BG_KAT).forEach(function (k) {
-        var l = ada.filter(function (n) { return window.NovaKit.kat(n) === k; }); if (!l.length) return;
-        UI.h(BG_KAT[k][0] + ' ' + BG_KAT[k][1]);
-        l.forEach(function (n) { UI.baris(namaBg(n), 'Stok ' + d.stok[n], [['PAKAI', function () { tutupHidup(); mulaiBangun(n); }]]); });
+        var l = window.NovaKit.kategori[k] || [], buka = katBuka === k;
+        UI.baris(BG_KAT[k][0] + ' ' + BG_KAT[k][1], '', [[buka ? 'TUTUP' : 'BUKA', function () { katBuka = buka ? '' : k; }]]);
+        if (buka) l.forEach(function (c) { var n = c.name; UI.baris(namaBg(n), d.stok[n] ? 'Stok ' + d.stok[n] : '🪙' + hargaBg(n), [['PAKAI', function () { tutupHidup(); BG.hapus = 0; mulaiBangun(n); }]]); });
       });
     });
   }
@@ -15297,6 +15303,21 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     hantuBg.traverse(function (m) { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.6; m.material.depthWrite = false; } });
     grpHantu.add(hantuBg);
   }
+  var tandaBg = null;
+  function ubahUkuran(sumbu, arah) { sumbu.forEach(function (i) { BG.s[i] = Math.max(0.5, Math.min(8, BG.s[i] + arah * 0.5)); }); sfx('klik'); }
+  function tandaiBayang() {   /* bingkai kuning dan panah biru penunjuk depan */
+    if (!tandaBg) { tandaBg = new THREE.Group(); tandaBg.b = new THREE.Mesh(geoKotak, new THREE.MeshBasicMaterial({ color: 0xffd23f, wireframe: true })); tandaBg.p = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.8, 4), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); tandaBg.add(tandaBg.b); tandaBg.add(tandaBg.p); grpHantu.add(tandaBg); }
+    tandaBg.visible = !!hantuBg; if (!hantuBg) return;
+    var a = hantuBg.rotation.y; hantuBg.rotation.y = 0; hantuBg.updateMatrixWorld(true);
+    var k = new THREE.Box3().setFromObject(hantuBg), w = k.max.x - k.min.x, h = k.max.y - k.min.y, t = k.max.z - k.min.z; hantuBg.rotation.y = a;
+    tandaBg.position.copy(hantuBg.position); tandaBg.rotation.y = a;
+    tandaBg.b.scale.set(w + 0.05, h + 0.05, t + 0.05); tandaBg.b.position.set(0, h / 2, 0);
+    tandaBg.p.position.set(0, 0.25, -t / 2 - 0.6); tandaBg.p.rotation.x = -Math.PI / 2;
+  }
+  function hapusSemuaBg(tombol) {   /* ketuk dua kali; semua bahan kembali ke stok */
+    if (!tombol.dataset.yakin) { tombol.dataset.yakin = '1'; var t = tombol.textContent; tombol.textContent = '❗ Yakin?'; setTimeout(function () { tombol.dataset.yakin = ''; tombol.textContent = t; }, 3000); return false; }
+    var d = dataRumah(); d.bg.forEach(function (q) { d.stok[q[0]] = (d.stok[q[0]] || 0) + 1; }); d.bg = []; d.polos = 1; tulisRumah(d); sfx('naik'); tombol.dataset.yakin = ''; return true;
+  }
   function cariTarget() {
     var best = -1, ty = -1; kotakBg.forEach(function (b, i) { if (b && BG.x > b.x0 - 0.3 && BG.x < b.x1 + 0.3 && BG.z > b.z0 - 0.3 && BG.z < b.z1 + 0.3 && b.top > ty) { ty = b.top; best = i; } }); return best;
   }
@@ -15306,9 +15327,9 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   }
   function pasangBg() {
     var d = dataRumah(), n = BG.nama;
-    if (!BG.sah) return; d.stok[n]--; if (d.stok[n] <= 0) delete d.stok[n];
-    d.bg.push([n, BG.x, yBg(), BG.z, BG.rot]); sfx('klik'); tulisRumah(d);
-    if (!d.stok[n]) { BG.nama = ''; buatBayangBg(); }
+    if (!BG.sah) return;
+    if (d.stok[n] > 0) { d.stok[n]--; if (d.stok[n] <= 0) delete d.stok[n]; } else { if (P.koin < hargaBg(n)) return; P.koin -= hargaBg(n); perbaruiHud(); simpanSemua(); }
+    d.bg.push([n, BG.x, yBg(), BG.z, BG.rot, BG.s[0], BG.s[1], BG.s[2]]); sfx('klik'); tulisRumah(d);
   }
   function bongkarBg() {
     var d = dataRumah(), i = BG.target; if (i < 0 || !d.bg[i]) return; var n = d.bg[i][0];
@@ -15321,14 +15342,18 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     ['touchstart', 'touchmove', 'touchend', 'mousedown'].forEach(function (ev) { h.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
     var info = document.createElement('div'); info.id = 'info-bangun'; info.style.cssText = 'background:rgba(0,0,0,.65);color:#fde68a;border-radius:8px;padding:2px 8px;font-size:11px;font-weight:700;text-align:center'; h.appendChild(info);
     function baris(l, ciut) { var r = document.createElement('div'); r.style.cssText = 'display:flex;gap:3px;flex-wrap:wrap;justify-content:center'; if (ciut) r.className = 'bg-ciut'; l.forEach(function (b) { r.appendChild(b); }); h.appendChild(r); }
-    baris([tombolBg('◀', function () { geserBg(0, -1); }), tombolBg('▲', function () { geserBg(1, 0); }), tombolBg('▼', function () { geserBg(-1, 0); }), tombolBg('▶', function () { geserBg(0, 1); }), tombolBg('⬆', function () { BG.dy += 0.25; }), tombolBg('⬇', function () { BG.dy -= 0.25; }), tombolBg('⟳90°', function () { BG.rot = (BG.rot + 90) % 360; }), tombolBg('⟳45°', function () { BG.rot = (BG.rot + 45) % 360; })], 1);
+    var ketuk = function (teks, fn, css) { return tombolBg(teks, fn, 'padding:7px 6px;' + (css || '')); };
+    baris([ketuk('◀', function () { geserBg(0, -1); }), ketuk('▲', function () { geserBg(1, 0); }), ketuk('▼', function () { geserBg(-1, 0); }), ketuk('▶', function () { geserBg(0, 1); }), ketuk('⬆', function () { BG.dy += 0.25; }), ketuk('⬇', function () { BG.dy -= 0.25; }), ketuk('⟳ Putar', function () { BG.rot = (BG.rot + 90) % 360; })]);
+    baris([ketuk('−', function () { ubahUkuran([0, 1, 2], -1); }), ketuk('Besar +', function () { ubahUkuran([0, 1, 2], 1); }), ketuk('−', function () { ubahUkuran([0], -1); }), ketuk('Lebar +', function () { ubahUkuran([0], 1); }), ketuk('−', function () { ubahUkuran([1], -1); }), ketuk('Tinggi +', function () { ubahUkuran([1], 1); })]);
+    var bp = ketuk('', function () { if (BG.hapus) bongkarBg(); else pasangBg(); }, 'background:#15803d;font-size:15px'); bp.id = 'bg-aksi';
+    var bh = ketuk('', function () { BG.hapus = BG.hapus ? 0 : 1; buatBayangBg(); }); bh.id = 'bg-hapus';
+    var bk = ketuk('⋯', function () { var e = h.querySelector('.bg-ciut'); e.style.display = e.style.display === 'none' ? 'flex' : 'none'; });
+    baris([bp, bh, ketuk('🏠 Dinding', function () { katBuka = 'wall'; bukaPilihBg(); }), ketuk('📦 Benda', function () { katBuka = ''; bukaPilihBg(); }), bk, ketuk('✖', akhiriBangun, 'background:#b91c1c')]);
     var bl = tombolBg('', function () { BG.langkah = BG.langkah === 0.5 ? 1 : BG.langkah === 1 ? 2 : BG.langkah === 2 ? 0.25 : 0.5; }); bl.id = 'bg-langkah';
     var bm = tombolBg('', function () { BG.magnet = BG.magnet ? 0 : 1; BG.dy = 0; }); bm.id = 'bg-magnet';
-    baris([tombolBg('📍Depan', taruDepan), bl, bm], 1);
-    var bh = tombolBg('', function () { BG.hapus = BG.hapus ? 0 : 1; buatBayangBg(); }); bh.id = 'bg-hapus';
-    var bp = tombolBg('', function () { if (BG.hapus) bongkarBg(); else pasangBg(); }, 'background:#15803d;font-size:15px'); bp.id = 'bg-aksi';
-    var bk = tombolBg('▾', function () { var tutup = !h.dataset.ciut; h.dataset.ciut = tutup ? '1' : ''; bk.textContent = tutup ? '▸' : '▾'; Array.prototype.forEach.call(h.querySelectorAll('.bg-ciut'), function (e) { e.style.display = tutup ? 'none' : 'flex'; }); });
-    baris([bp, bh, tombolBg('📦', function () { bukaPilihBg(); }), bk, tombolBg('✖', akhiriBangun, 'background:#b91c1c')]);
+    var bx = tombolBg('💥 Hapus semua', function () { hapusSemuaBg(bx); }, 'background:#7f1d1d');
+    baris([tombolBg('📍Depan', taruDepan), bl, bm, tombolBg('⟳45°', function () { BG.rot = (BG.rot + 45) % 360; }), tombolBg('1× Ukuran', function () { BG.s = [1, 1, 1]; }), bx], 1);
+    h.querySelector('.bg-ciut').style.display = 'none';
     kotak.appendChild(h);
   }
   function mulaiBangun(nama) {
@@ -15339,23 +15364,24 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (!kotakHapus) { kotakHapus = new THREE.Mesh(geoKotak, new THREE.MeshBasicMaterial({ color: 0xff3b30, wireframe: true })); grpHantu.add(kotakHapus); }
     BG.aktif = true; BG.nama = nama || BG.nama; BG.hapus = nama ? 0 : BG.hapus; taruDepan(); buatBayangBg(); buatHudBg(); hudBg.style.display = 'flex';
   }
-  function akhiriBangun() { BG.aktif = false; if (hantuBg && hantuBg.parent) hantuBg.parent.remove(hantuBg); hantuBg = null; if (kotakHapus) kotakHapus.visible = false; if (hudBg) hudBg.style.display = 'none'; }
+  function akhiriBangun() { BG.aktif = false; if (hantuBg && hantuBg.parent) hantuBg.parent.remove(hantuBg); hantuBg = null; if (tandaBg) tandaBg.visible = false; if (kotakHapus) kotakHapus.visible = false; if (hudBg) hudBg.style.display = 'none'; }
   function bangunTik() {
     if (!BG.aktif) return;
     if (rumahTamu || dg || kol || P.mati || jarakLahan(P.x, P.z) > 70) { akhiriBangun(); return; }
     var d = dataRumah(), y = yBg(), n = BG.nama, kini = n ? 1 : 0;
     BG.x = Math.max(-12, Math.min(52, snapN(BG.x, 0.25))); BG.z = Math.max(-12, Math.min(52, snapN(BG.z, 0.25)));
     BG.target = BG.hapus ? cariTarget() : -1;
-    BG.sah = !BG.hapus && kini && (d.stok[n] || 0) > 0 && d.bg.length < MAKS_BG && dalamLahanSendiri(BG.x, BG.z);
+    BG.sah = !BG.hapus && kini && ((d.stok[n] || 0) > 0 || P.koin >= hargaBg(n)) && d.bg.length < MAKS_BG && dalamLahanSendiri(BG.x, BG.z);
     if (hantuBg) {
-      hantuBg.position.set(BG.x, y, BG.z); hantuBg.rotation.y = BG.rot * Math.PI / 180;
+      hantuBg.position.set(BG.x, y, BG.z); hantuBg.scale.set(BG.s[0], BG.s[1], BG.s[2]); hantuBg.rotation.y = BG.rot * Math.PI / 180;
       var wr = BG.sah ? 0x16a34a : 0xdc2626; hantuBg.traverse(function (m) { if (m.isMesh && m.material.emissive) m.material.emissive.setHex(wr); });
     }
+    tandaiBayang();
     if (kotakHapus) {
       var b = BG.hapus && BG.target >= 0 ? kotakBg[BG.target] : null; kotakHapus.visible = !!b;
       if (b) { kotakHapus.scale.set(b.x1 - b.x0 + 0.06, b.top - b.y0 + 0.06, b.z1 - b.z0 + 0.06); kotakHapus.position.set((b.x0 + b.x1) / 2, (b.y0 + b.top) / 2, (b.z0 + b.z1) / 2); }
     }
-    var tk = BG.hapus ? '🗑 Mode bongkar — arahkan kursor ke bagian rumah' + (BG.target >= 0 ? ': ' + namaBg(d.bg[BG.target] ? d.bg[BG.target][0] : '') : '') : (n ? '🧱 ' + namaBg(n) + ' • stok ' + (d.stok[n] || 0) + (BG.sah ? '' : (dalamLahanSendiri(BG.x, BG.z) ? ' • tidak bisa' : ' • di luar lahan')) : '📦 Pilih bahan dulu') + ' • tinggi ' + y.toFixed(2) + ' m • ' + d.bg.length + '/' + MAKS_BG;
+    var tk = BG.hapus ? '🗑 Mode bongkar — arahkan kursor ke bagian rumah' + (BG.target >= 0 ? ': ' + namaBg(d.bg[BG.target] ? d.bg[BG.target][0] : '') : '') : (n ? '🧱 ' + namaBg(n) + (d.stok[n] ? ' • stok ' + d.stok[n] : ' • 🪙' + hargaBg(n)) + ' • ' + BG.s.join('×') + (BG.sah ? '' : (dalamLahanSendiri(BG.x, BG.z) ? ' • tidak bisa' : ' • di luar lahan')) : '📦 Pilih bahan dulu') + ' • tinggi ' + y.toFixed(2) + ' m • ' + d.bg.length + '/' + MAKS_BG;
     if (tk !== BG.teks) { BG.teks = tk; $('info-bangun').textContent = tk; }
     $('bg-langkah').textContent = '↔' + BG.langkah + 'm'; $('bg-magnet').textContent = BG.magnet ? '🧲 Tumpuk' : '🧲 Bebas';
     var ba = $('bg-aksi'); ba.textContent = BG.hapus ? '🗑 Bongkar' : '✔ Pasang'; ba.style.background = BG.hapus ? '#b45309' : (BG.sah ? '#15803d' : '#4b5563'); $('bg-hapus').textContent = BG.hapus ? '🔨 Pasang' : '🗑 Bongkar';
@@ -15424,16 +15450,19 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (punyaKompor()) UI.p('🔥 Sudah punya: bisa masak di mana saja (di luar pertarungan).');
     else UI.baris('🔥 Kompor portabel 🪙' + HARGA_KOMPOR.toLocaleString('id-ID'), diPemukiman() ? 'Masak di mana saja' : 'Hanya dijual di kota atau desa', [['BELI', beliKompor, diPemukiman() && P.koin >= HARGA_KOMPOR]]);
     UI.h(boleh ? 'Masak' : punyaKompor() ? 'Resep (selesaikan pertarungan dulu untuk memasak)' : 'Resep (balik ke kota atau beli kompor untuk memasak)');
-    MASAKAN.forEach(function (m) { var perlu = Object.keys(m.perlu).map(function (k) { return (k === 'ikan' ? '🐟 Ikan apa saja' : BAHAN[k].ikon + ' ' + BAHAN[k].nama) + ' ' + jmlBahan(k) + '/' + m.perlu[k]; }).join(', '); UI.baris(m.ikon + ' ' + m.nama, perlu + ' • ' + m.efek, boleh ? [['MASAK', function () { masak(m.id); }, bisaMasak(m)]] : []); });
+    UI.baris(semuaResep ? 'Menampilkan semua resep' : 'Hanya resep yang bahannya cukup', '', [[semuaResep ? 'RINGKAS' : 'SEMUA', function () { semuaResep = semuaResep ? 0 : 1; }]]);
+    MASAKAN.forEach(function (m) { if (!semuaResep && !Object.keys(m.perlu).every(function (k) { return jmlBahan(k) >= m.perlu[k]; })) return; var perlu = Object.keys(m.perlu).map(function (k) { return (k === 'ikan' ? '🐟 Ikan apa saja' : BAHAN[k].ikon + ' ' + BAHAN[k].nama) + ' ' + jmlBahan(k) + '/' + m.perlu[k]; }).join(', '); UI.baris(m.ikon + ' ' + m.nama, perlu + ' • ' + m.efek, boleh ? [['MASAK', function () { masak(m.id); }, bisaMasak(m)]] : []); });
     UI.h('Bahan dan ikan');
     var punyaB = false; Object.keys(BAHAN).forEach(function (k) { var n = bhn()[k] || 0; if (n) { punyaB = true; UI.baris(BAHAN[k].ikon + ' ' + BAHAN[k].nama + ' x' + n, 'Harga jual ' + BAHAN[k].jual + ' per buah', [['JUAL SEMUA', function () { jualBahan(k); }]]); } }); if (!punyaB) UI.p('Kosong. Kalahkan monster atau memancing.');
   }
   function bukaDapur(bisa) { panelHidup(bisa ? '🍳 Dapur' : '🎒 Bahan & Makanan', function (UI) { isiDapur(UI, bisa); }); }
+  var semuaYakin = 0, semuaResep = 0;
   function isiBangunMenu(UI, d, pesanFn) {
     UI.h('Bangun rumah sendiri');
     UI.baris('🧱 Toko bahan bangunan', '171 komponen: dinding, atap, pintu, dll.', [['BUKA', function () { setTimeout(bukaTokoBg, 0); }]]);
     var jml = 0; Object.keys(d.stok).forEach(function (k) { jml += d.stok[k]; });
     UI.baris('🔨 Mode bangun', 'Stok ' + jml + ' bahan • terpasang ' + d.bg.length, [['PASANG', function () { setTimeout(bukaPilihBg, 0); }], ['BONGKAR', function () { var t = d.bg.length ? (function () { tutupHidup(); BG.hapus = 1; mulaiBangun(''); return ''; })() : ''; if (t && pesanFn) pesanFn(t); }, d.bg.length > 0]]);
+    UI.baris('💥 Hapus semua bangunan', 'Bahan kembali ke stok, lahan jadi kosong (ketuk 2 kali)', [['HAPUS', function () { if (!semuaYakin) { semuaYakin = 1; setTimeout(function () { semuaYakin = 0; }, 4000); return; } semuaYakin = 0; hapusSemuaBg({ dataset: { yakin: '1' } }); }]]);
     UI.baris('🗺 Perluas lahan', 'Luas ' + (4 + d.lh.length) * 100 + ' m² • 🪙' + HARGA_PETAK.toLocaleString('id-ID') + ' per petak 10×10 m', [['ATUR', function () { setTimeout(bukaLahan, 0); }]]);
     UI.baris('🏚 Rumah bawaan', d.polos ? 'Sudah dibongkar, lahan kosong' : 'Masih berdiri', [[d.polos ? 'PASANG LAGI' : 'BONGKAR', function () { var x = dataRumah(); x.polos = x.polos ? 0 : 1; tulisRumah(x); }]]);
   }
@@ -15468,7 +15497,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     if (o.aksi === 'pancing') mulaiPancing();
     else if (o.aksi === 'dapur') bukaDapur(true);
     else if (o.aksi === 'rumah') bukaRumah();
-    else if (o.aksi === 'tidur') { if (jam >= 6) hariKe++; jam = 6; P.hp = P.hpMax; P.en = P.enMax; P.sta = 100; sfx('naik'); partikel(P.x, 1.5, P.z, 18, 0x86efac); angkaDamage(P.x, 3, P.z, '🛏 Tidur nyenyak sampai pagi', 'kritis'); simpanSemua(); perbaruiHud(); }
+    else if (o.aksi === 'tidur') { var ramai = !!(mabar && mabar.jalan && Object.keys(mabar.pemain || {}).length); if (!ramai) { if (jam >= 6) hariKe++; jam = 6; } P.hp = P.hpMax; P.en = P.enMax; P.sta = 100; sfx('naik'); partikel(P.x, 1.5, P.z, 18, 0x86efac); angkaDamage(P.x, 3, P.z, ramai ? '🛏 Istirahat: tenaga penuh' : '🛏 Tidur nyenyak sampai pagi', 'kritis'); simpanSemua(); perbaruiHud(); }
     else return false;
     return true;
   }
