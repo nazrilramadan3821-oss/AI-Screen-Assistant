@@ -15529,7 +15529,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function calonBonceng() {   // penunggang terdekat yang hewannya sedang rendah
     var hasil = null, dekat = 7, k;
     if (!mabar || !mabar.jalan || status !== 'MAIN' || P.mati || tunggang || dg || kol) return null;
-    for (k in mabar.pemain) { var r = mabar.pemain[k]; if (!r.m || !r.hewan || !r.hewan.naik || r.mati || r.y > 6 || penumpangDari(r.id)) continue; var j = jarak(P.x, P.z, r.x, r.z); if (j < dekat) { dekat = j; hasil = r; } }
+    for (k in mabar.pemain) { var r = mabar.pemain[k]; if (!r.m || !r.hewan || !r.hewan.naik || r.mati || penumpangDari(r.id)) continue; var j = jarak(P.x, P.z, r.x, r.z); if (j < dekat) { dekat = j; hasil = r; } }
     return hasil;
   }
   function penumpangDari(id) { var k; for (k in mabar.pemain) if (mabar.pemain[k].bc === id) return mabar.pemain[k]; return null; }
