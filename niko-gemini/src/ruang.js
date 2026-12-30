@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { InitRuang, kodeDunia } from "./ruang-inti.js";
 import { galat } from "./balas.js";
+import { pasar } from "./pasar.js";
 
 const papan = (env) => env.RUANG.get(env.RUANG.idFromName("#papan"));
 const urut = (a, b) => (b[1].bos + b[1].raid * 3) - (a[1].bos + a[1].raid * 3);
@@ -34,8 +35,18 @@ export class Ruang extends DurableObject {
     const atas = (o) => Object.entries(o).sort(urut).slice(0, 20).map(([nama, v]) => ({ nama, bos: v.bos, raid: v.raid }));
     return new Response(JSON.stringify({ pemain: atas(d.p), guild: atas(d.g) }), { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
   }
+  // pasar pemain, disimpan di satu objek khusus ("#pasar")
+  async pasarRute(req) {
+    let b = null; try { b = JSON.parse((await req.text()).slice(0, 600)); } catch (e) { /* bukan JSON */ }
+    const d = (await this.ctx.storage.get("pasar")) || {};
+    const h = pasar(d, b, Date.now());
+    if (h.ubah) await this.ctx.storage.put("pasar", d);
+    delete h.ubah;
+    return new Response(JSON.stringify(h), { headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
+  }
   async fetch(req) {
     const jalur = new URL(req.url).pathname;
+    if (jalur === "/pasar") return this.pasarRute(req);
     if (jalur === "/catat" || jalur === "/papan") return this.papanRute(req, jalur);
     this.r.dunia = kodeDunia((new URL(req.url).pathname.replace(/\/jumlah$/, "").split("/").pop() || "").toUpperCase());
     if (new URL(req.url).pathname.endsWith("/jumlah"))
@@ -55,6 +66,12 @@ export class Ruang extends DurableObject {
 
 export async function ruangRute(req, env) {
   const url = new URL(req.url);
+  if (url.pathname === "/api/pasar" && req.method === "POST") {
+    const ipP = req.headers.get("CF-Connecting-IP") || "?";
+    const l = await env.KREDIT.get(env.KREDIT.idFromName("pasar:" + ipP)).laju(40, 60000);
+    if (!l.ok) return galat(429, "Terlalu sering. Tunggu " + l.tunggu + " detik.", "TERLALU_CEPAT");
+    return env.RUANG.get(env.RUANG.idFromName("#pasar")).fetch(new Request("https://ruang/pasar", { method: "POST", body: await req.text() }));
+  }
   if (url.pathname === "/api/papan") return papan(env).fetch("https://ruang/papan");
   const j = url.pathname.match(/^\/api\/ruang\/([A-Za-z0-9]{4,8})\/jumlah$/);
   if (j) return env.RUANG.get(env.RUANG.idFromName(j[1].toUpperCase())).fetch(req);   // hanya angka jumlah orang di ruang
