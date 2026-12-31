@@ -23,10 +23,10 @@ jobs:
           sed -i '' 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' $APP/www/index.html
           ! grep -q cdnjs $APP/www/index.html
           cp ios/Info.plist $APP/Info.plist
-          ICON=app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          sips -z 120 120 $ICON --out $APP/Icon@2x.png
-          sips -z 180 180 $ICON --out $APP/Icon@3x.png
-          sips -z 152 152 $ICON --out $APP/Icon76@2x~ipad.png
+          ICON=ios/logo.png
+          sips -s format png -z 120 120 $ICON --out $APP/Icon@2x.png
+          sips -s format png -z 180 180 $ICON --out $APP/Icon@3x.png
+          sips -s format png -z 152 152 $ICON --out $APP/Icon76@2x~ipad.png
           xcrun --sdk iphoneos swiftc -target arm64-apple-ios15.0 -O -parse-as-library ios/App.swift -o $APP/EPICREST
           zip -qr EPICREST.ipa Payload
       - uses: actions/upload-artifact@v4
