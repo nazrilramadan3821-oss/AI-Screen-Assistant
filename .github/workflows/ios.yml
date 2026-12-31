@@ -1,0 +1,41 @@
+name: Build iOS EPICREST
+
+on:
+  push:
+    branches: [ios-epicrest]
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-14
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rakit aplikasi (belum ditandatangani; Sideloadly/AltStore yang menandatangani)
+        run: |
+          APP=Payload/EPICREST.app
+          SUMBER=app/src/main/assets/niko-game3d
+          mkdir -p $APP/www
+          cp -R $SUMBER/. $APP/www/
+          cp ios/game-config.js $APP/www/game-config.js
+          cp app/src/main/assets/three.min.js $APP/www/
+          sed -i '' 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' $APP/www/index.html
+          ! grep -q cdnjs $APP/www/index.html
+          cp ios/Info.plist $APP/Info.plist
+          ICON=app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          sips -z 120 120 $ICON --out $APP/Icon@2x.png
+          sips -z 180 180 $ICON --out $APP/Icon@3x.png
+          sips -z 152 152 $ICON --out $APP/Icon76@2x~ipad.png
+          xcrun --sdk iphoneos swiftc -target arm64-apple-ios15.0 -O -parse-as-library ios/App.swift -o $APP/EPICREST
+          zip -qr EPICREST.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EPICREST-ios
+          path: EPICREST.ipa
+      - name: Terbitkan IPA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ios >/dev/null 2>&1 || gh release create ios --title "EPICREST untuk iPhone" --notes "Pasang lewat Sideloadly atau AltStore." --latest=false
+          gh release upload ios EPICREST.ipa --clobber
