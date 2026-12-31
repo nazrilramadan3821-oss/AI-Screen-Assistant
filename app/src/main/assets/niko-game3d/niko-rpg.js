@@ -13440,6 +13440,11 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   })();
   // ---------- mabar: satu pemain jadi tuan rumah (menjalankan semua musuh), pemain lain menerima gambarnya ----------
   var SERVER_WS = window.NIKO_SERVER_WS || 'wss://niko-gemini.nazril-niko.workers.dev', mabar = null, idMusuh = 0;
+  /* alamat utama diblokir sebagian operator (DNS): kalau tidak menjawab, pindah ke alamat cadangan yang meneruskan ke server yang sama */
+  if (!window.NIKO_SERVER_WS && window.fetch) (function () {
+    function coba(h) { var c = window.AbortController ? new AbortController() : null, t = c && setTimeout(function () { c.abort(); }, 6000); return fetch('https://' + h + '/api/ruang/DUNIA1/jumlah', c ? { signal: c.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw 0; return h; }); }
+    coba(SERVER_WS.slice(6)).catch(function () { return coba('epicrest-relay.pages.dev').then(function (h) { SERVER_WS = 'wss://' + h; }); }).catch(function () { });
+  })();
   var KEAD = ['patroli', 'kejar', 'bidik', 'terjang', 'pulang', 'mati'], PALET = [0x3b82f6, 0xef4444, 0x22c55e, 0xf59e0b, 0xa855f7, 0x14b8a6, 0xec4899, 0x64748b];
   function tamu() { return !!mabar && modeAktif === 'mabar' && !mabar.host; }
   function tuan() { return !!mabar && modeAktif === 'mabar' && mabar.host; }
