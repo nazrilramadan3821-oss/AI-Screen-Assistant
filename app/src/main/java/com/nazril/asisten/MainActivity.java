@@ -169,14 +169,14 @@ public void bukaVideo() {
         new Thread(() -> {
             try {
                 kabarApk("Mengambil game EPICREST terbaru...", "", false, false, 1);
-                String html = teksGame("niko-game3d/index.html");
+                String html = teksGame("index.html");
                 for (String n : new String[]{"game-config.js", "naga-ss.js", "ui-epicrest.js", "niko-rpg.js"}) {
                     String tag = "<script src=\"" + n + "\"></script>";
                     if (!html.contains(tag)) throw new java.io.IOException("susunan index.html berubah (" + n + ")");
-                    String js = teksGame(n.equals("game-config.js") ? "epicrest-config.js" : "niko-game3d/" + n);
+                    String js = teksGame(n);
                     html = html.replace(tag, "<script>" + js.replace("</script", "<\\/script") + "</script>");
                 }
-                String logo = "data:image/png;base64," + android.util.Base64.encodeToString(unduhGame("niko-game3d/epicrest-ikon.png"), android.util.Base64.NO_WRAP);
+                String logo = "data:image/png;base64," + android.util.Base64.encodeToString(unduhGame("ikon-192.png"), android.util.Base64.NO_WRAP);
                 buatApkGame("EPICREST", html, logo);
             } catch (Exception e) { kabarApk("Gagal mengambil game: " + e.getMessage(), "", true, true, 0); }
         }).start();
@@ -192,7 +192,7 @@ public void bukaVideo() {
         return new String(unduhGame(jalur), java.nio.charset.StandardCharsets.UTF_8);
     }
     private byte[] unduhGame(String jalur) throws java.io.IOException {
-        String alamat = "https://raw.githubusercontent.com/nazrilramadan3821-oss/AI-Screen-Assistant/main/app/src/main/assets/" + jalur;
+        String alamat = "https://raw.githubusercontent.com/nazrilramadan3821-oss/game-pahlawan-277/main/" + jalur;
         java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(alamat).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);

@@ -8,7 +8,7 @@ Dibuat dari pemeriksaan repository pada 29 Desember 2026 (aplikasi versi 1.81).
 - Teknologi: JavaScript gaya ES5, three.js r128, HTML, dijalankan di WebView Android. Tanpa bundler.
 - Preview: buka `app/src/main/assets/niko-game3d/index.html` di browser (three.js diambil dari CDN).
 - Build aplikasi: `.github/workflows/release.yml` (dijalankan manual, `workflow_dispatch`). Naikkan `versionCode` dan `versionName` di `app/build.gradle` dulu.
-- Salinan game yang dibagikan: repo terpisah `game-pahlawan-277`. Salin `niko-rpg.js` (dan `ui-epicrest.js` bila berubah); jangan timpa `index.html` dan `game-config.js` di sana.
+- Salinan game yang dibagikan: repo terpisah `game-pahlawan-277`. Salin `niko-rpg.js` (dan `ui-epicrest.js` bila berubah); jangan timpa `index.html` dan `game-config.js` di sana. Tombol "Perbarui game EPICREST" membangun APK dari repo ini, jadi perubahan game harus masuk ke sana.
 - APK game yang dibagikan dibuat dari Galeri di aplikasi: `ApkGame.java` + `assets/apk-templat/`.
 
 ## Entry point
