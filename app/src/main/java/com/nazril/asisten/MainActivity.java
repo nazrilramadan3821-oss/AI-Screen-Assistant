@@ -164,6 +164,48 @@ public void bukaVideo() {
         });
         return "mulai";
     }
+    /** Satu tombol: ambil game EPICREST terbaru dari GitHub, bangun APK (repo dan paket sama), kemajuan ke window.__apkStatus. */
+    @JavascriptInterface public String buatApkEpicrest() {
+        new Thread(() -> {
+            try {
+                kabarApk("Mengambil game EPICREST terbaru...", "", false, false, 1);
+                String html = teksGame("niko-game3d/index.html");
+                for (String n : new String[]{"game-config.js", "naga-ss.js", "ui-epicrest.js", "niko-rpg.js"}) {
+                    String tag = "<script src=\"" + n + "\"></script>";
+                    if (!html.contains(tag)) throw new java.io.IOException("susunan index.html berubah (" + n + ")");
+                    String js = teksGame(n.equals("game-config.js") ? "epicrest-config.js" : "niko-game3d/" + n);
+                    html = html.replace(tag, "<script>" + js.replace("</script", "<\\/script") + "</script>");
+                }
+                String logo = "data:image/png;base64," + android.util.Base64.encodeToString(unduhGame("niko-game3d/epicrest-ikon.png"), android.util.Base64.NO_WRAP);
+                buatApkGame("EPICREST", html, logo);
+            } catch (Exception e) { kabarApk("Gagal mengambil game: " + e.getMessage(), "", true, true, 0); }
+        }).start();
+        return "mulai";
+    }
+    private void kabarApk(String teks, String link, boolean selesai, boolean galat, int persen) {
+        try {
+            String js = "try{window.__apkStatus&&__apkStatus(" + new org.json.JSONObject().put("teks", teks).put("link", link).put("selesai", selesai).put("galat", galat).put("persen", persen).toString() + ")}catch(e){}";
+            runOnUiThread(() -> w.evaluateJavascript(js, null));
+        } catch (Exception e) { }
+    }
+    private String teksGame(String jalur) throws java.io.IOException {
+        return new String(unduhGame(jalur), java.nio.charset.StandardCharsets.UTF_8);
+    }
+    private byte[] unduhGame(String jalur) throws java.io.IOException {
+        String alamat = "https://raw.githubusercontent.com/nazrilramadan3821-oss/AI-Screen-Assistant/main/app/src/main/assets/" + jalur;
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(alamat).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        try {
+            if (c.getResponseCode() != 200) throw new java.io.IOException("server menjawab " + c.getResponseCode());
+            try (java.io.InputStream in = c.getInputStream()) {
+                java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+                byte[] b = new byte[65536]; int n;
+                while ((n = in.read(b)) > 0) o.write(b, 0, n);
+                return o.toByteArray();
+            }
+        } finally { c.disconnect(); }
+    }
     /** Unduh APK game lalu buka pemasang Android. Kemajuan dikirim ke window.__apkUnduh({teks, persen, galat}). Hasil: "mulai", "izin", atau "gagal". */
     @JavascriptInterface public String pasangApk(String link) {
         if (link == null || !link.startsWith("https://github.com/") || !link.endsWith(".apk")) return "gagal";

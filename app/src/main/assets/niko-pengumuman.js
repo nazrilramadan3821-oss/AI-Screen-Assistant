@@ -34,14 +34,24 @@
     var p=document.createElement('p');p.textContent=(v.catatan||'Ada perbaikan dan fitur baru.')+(v.wajib?'\n\nPembaruan ini wajib.':'');
     var b=document.createElement('button');b.textContent=v.tombol||'Perbarui sekarang';
     // APK dari GitHub diunduh dan dipasang dari dalam aplikasi; tautan lain dibuka di luar.
+    var link=v.url;
     b.onclick=function(){
       try{
-        if(!Android.pasangApk||v.url.indexOf('https://github.com/')!==0||!/\.apk$/.test(v.url)){Android.bukaUnduhan(v.url);return}
+        if(v.bangun&&!link){
+          b.disabled=true;p.textContent='⏳ Menyiapkan... Biarkan aplikasi terbuka.';
+          window.__apkStatus=function(x){
+            p.textContent=(x.galat?'❌ ':'⏳ ')+x.teks+(x.persen>0?' ('+x.persen+'%)':'');
+            if(x.galat)b.disabled=false;
+            else if(x.selesai&&x.link){link=x.link;b.disabled=false;b.textContent='Pasang';b.onclick()}
+          };
+          Android.buatApkEpicrest();return;
+        }
+        if(!Android.pasangApk||link.indexOf('https://github.com/')!==0||!/\.apk$/.test(link)){Android.bukaUnduhan(link);return}
         window.__apkUnduh=function(x){p.textContent=(x.galat?'❌ ':'⬇ ')+x.teks+(x.persen>0?' ('+x.persen+'%)':'');if(x.galat)b.disabled=false};
-        var ok=Android.pasangApk(v.url);
+        var ok=Android.pasangApk(link);
         if(ok==='mulai'){b.disabled=true;p.textContent='⬇ Mengunduh pembaruan... Setelah selesai, ketuk "Instal".'}
         else if(ok==='izin')p.textContent='Aktifkan "Izinkan dari sumber ini", kembali ke sini, lalu ketuk Perbarui lagi.';
-        else Android.bukaUnduhan(v.url);
+        else Android.bukaUnduhan(link);
       }catch(e){}
     };
     u.appendChild(h);u.appendChild(p);u.appendChild(b);
@@ -62,8 +72,8 @@
   var tombolGame=document.getElementById('mEpicrest');
   if(tombolGame)tombolGame.addEventListener('click',function(){
     document.getElementById('sheet').hidden=true;
-    tampilVersi({judul:'⬆️ Perbarui game EPICREST',tombol:'Unduh dan pasang',catatan:'Mengunduh APK game EPICREST lalu membuka pemasang Android.',
-      url:'https://github.com/nazrilramadan3821-oss/niko-game-2a575cc21e/releases/download/apk/game.apk'});
+    tampilVersi({judul:'⬆️ Perbarui game EPICREST',tombol:'Perbarui sekarang',bangun:true,
+      catatan:'Mengambil game terbaru, membangun APK (sekitar 3-6 menit), lalu membuka pemasang Android.'});
   });
   window.NikoPengumuman={cek:cek,tampil:tampil};
   setTimeout(cek,4000);
