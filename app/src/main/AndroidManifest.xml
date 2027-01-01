@@ -41,6 +41,20 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- ikon kedua di layar HP: langsung membuka game -->
+        <activity
+            android:name=".EpicrestActivity"
+            android:exported="true"
+            android:label="EPICREST"
+            android:icon="@mipmap/ic_epicrest"
+            android:taskAffinity="com.nazril.asisten.epicrest"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

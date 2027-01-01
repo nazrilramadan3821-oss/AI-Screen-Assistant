@@ -7610,6 +7610,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     var torso = bagian(body, 0.8, 1.0, 0.45, wBaju, 0, 1.35, 0);
     var kepala = bagian(body, 0.7, 0.7, 0.7, wKulit, 0, 2.2, 0);
     bagian(body, 0.12, 0.12, 0.05, 0x111111, -0.17, 2.25, 0.36); bagian(body, 0.12, 0.12, 0.05, 0x111111, 0.17, 2.25, 0.36);
+    bagian(body, 0.22, 0.05, 0.04, 0x8f2f2f, 0, 2.04, 0.36); bagian(body, 0.14, 0.035, 0.04, 0xe8867c, 0, 2.0, 0.36);   // mulut dan bibir bawah
     if (tanduk) { bagian(body, 0.15, 0.4, 0.15, 0xfff1c1, -0.25, 2.7, 0).rotation.z = 0.3; bagian(body, 0.15, 0.4, 0.15, 0xfff1c1, 0.25, 2.7, 0).rotation.z = -0.3; }
     var lk = sendi(body, -0.55, 1.8, 0), rk = sendi(body, 0.55, 1.8, 0);
     bagian(lk, 0.28, 0.9, 0.28, wKulit, 0, -0.4, 0); bagian(rk, 0.28, 0.9, 0.28, wKulit, 0, -0.4, 0);
@@ -11383,7 +11384,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     else {
       var yaw = kamera.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
       var ix = masuk.x, iy = masuk.y, n = Math.hypot(ix, iy); if (n > 1) { ix /= n; iy /= n; }
-      var dx = fx * iy + rx * ix, dz = fz * iy + rz * ix, lari = 6.2 * Math.max(0.5, 1 + S.kec / 100) * (P.lambat > 0 ? 0.5 : 1) * (P.racun > 0 ? 0.6 : 1) * (P.beku > 0 ? 0 : 1) * (P.renang ? (P.selam ? 0.5 : 0.62) : 1) * (P.tahan ? 0.5 : 1) * (P.rajaT > 0 ? 1.3 : 1) * (tunggang ? (P.nosT > 0 ? 9 : 1.8) : 1); if (P.lambat > 0) P.lambat -= dt;
+      var dx = fx * iy + rx * ix, dz = fz * iy + rz * ix, lari = 6.2 * Math.max(0.5, 1 + S.kec / 100) * (P.lambat > 0 ? 0.5 : 1) * (P.racun > 0 ? 0.6 : 1) * (P.beku > 0 ? 0 : 1) * (P.renang ? (P.selam ? 0.5 : 0.62) : 1) * (P.tahan ? 0.5 : 1) * (P.rajaT > 0 ? 1.3 : 1) * (tunggang ? (P.nosT > 0 ? 9 : 1.8) : P.sprint && !P.renang ? 1.55 : 1); if (P.lambat > 0) P.lambat -= dt;
       if (P.racun > 0) {   // racun Hydra: 1,5% nyawa per detik
         P.racun -= dt; P.racunT -= dt; P.hp -= P.hpMax * 0.015 * dt;
         if (P.racunT <= 0) { P.racunT = 1; angkaDamage(P.x, 3.2, P.z, '☠-' + Math.round(P.hpMax * 0.015), 'sakit'); partikel(P.x, 1.6, P.z, 6, 0x7ddc3a); }
@@ -12586,7 +12587,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     st.textContent = '';
     terapkanTata();
   }
-  var TATA = [['btn-serang', 'Serang'], ['btn-lompat', 'Lompat'], ['btn-hindar', 'Hindar'], ['btn-tahan', 'Tahan'], ['btn-skill', 'Jurus'], ['btn-sk0', 'Skill 1'], ['btn-sk1', 'Skill 2'], ['btn-sk2', 'Skill 3'], ['btn-sk3', 'Skill 4'], ['btn-sk4', 'Skill 5'], ['btn-bicara', 'Bicara'], ['btn-naik', 'Naga'], ['btn-atas', 'Terbang naik'], ['btn-bawah', 'Terbang turun'], ['btn-ramuan', 'Ramuan'], ['peta-mini', 'Peta'], ['bar-bawah', 'Bar nyawa'], ['joy-petunjuk', 'Joystick']];
+  var TATA = [['btn-serang', 'Serang'], ['btn-lompat', 'Lompat'], ['btn-hindar', 'Hindar'], ['btn-lari', 'Lari'], ['btn-tahan', 'Tahan'], ['btn-skill', 'Jurus'], ['btn-sk0', 'Skill 1'], ['btn-sk1', 'Skill 2'], ['btn-sk2', 'Skill 3'], ['btn-sk3', 'Skill 4'], ['btn-sk4', 'Skill 5'], ['btn-bicara', 'Bicara'], ['btn-naik', 'Naga'], ['btn-atas', 'Terbang naik'], ['btn-bawah', 'Terbang turun'], ['btn-ramuan', 'Ramuan'], ['peta-mini', 'Peta'], ['bar-bawah', 'Bar nyawa'], ['joy-petunjuk', 'Joystick']];
   var tata = {}, editTata = false;
   try { var tt = JSON.parse(localStorage.getItem('niko-rpg-tata')) || {}; TATA.forEach(function (a) { var v = tt[a[0]]; if (v) tata[a[0]] = { x: Math.max(-1, Math.min(1, +v.x || 0)), y: Math.max(-1, Math.min(1, +v.y || 0)), s: Math.max(0.6, Math.min(1.8, +v.s || 1)) }; }); } catch (e) { }
   function ukuranTata(id) { return (tata[id] ? tata[id].s : 1) * (id.indexOf('btn-') === 0 ? TOMBOL[setel.tombol].f : 1); }
@@ -13303,7 +13304,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
     el.addEventListener('mousedown', down); el.addEventListener('mouseup', up); el.addEventListener('mouseleave', function (e) { if (el.classList.contains('aktif')) up(e); });
   }
   pasangTombol('btn-serang', function () { masuk.serang = true; serangPemain(true); }, function () { masuk.serang = false; });
-  pasangTombol('btn-tahan', tahanMulai, tahanLepas); pasangTombol('btn-lompat', lompat); pasangTombol('btn-hindar', hindar); pasangTombol('btn-selam', selamToggle); pasangTombol('btn-skill', keahlian); pasangTombol('btn-bicara', bicara); buatTombolNaga();
+  pasangTombol('btn-tahan', tahanMulai, tahanLepas); pasangTombol('btn-lompat', lompat); pasangTombol('btn-hindar', hindar); pasangTombol('btn-lari', function () { P.sprint = !P.sprint; $('btn-lari').classList[P.sprint ? 'add' : 'remove']('nyala'); }); pasangTombol('btn-selam', selamToggle); pasangTombol('btn-skill', keahlian); pasangTombol('btn-bicara', bicara); buatTombolNaga();
   pasangTombol('btn-atas', function () { masuk.atas = true; }, function () { masuk.atas = false; });
   pasangTombol('btn-bawah', function () { masuk.bawah = true; }, function () { masuk.bawah = false; });
   var joy = { id: null, ox: 0, oy: 0 }, cam = { id: null, x: 0, y: 0 };
@@ -16409,7 +16410,7 @@ $('btn-hindar').classList[(tunggang ? P.nosCd : P.hindarCd) > 0 ? 'add' : 'remov
   function modeLari() {
     var bm = petaKunci || DASAR_PETA, t = temaBiom(bm), LAJUR = [-2.4, 0, 2.4], PETAK = 2;
     petaAktif = bm; pasangTema(); scene.background = warnaLangit(bm).clone(); scene.fog.color.copy(warnaKabut(bm)); scene.fog.near = 35; scene.fog.far = 95;
-    ['hud', 'joy-petunjuk', 'joy', 'btn-serang', 'btn-lompat', 'btn-hindar', 'btn-atas', 'btn-bawah', 'btn-skill', 'btn-sk0', 'btn-sk1', 'btn-sk2', 'btn-sk3', 'btn-sk4', 'btn-ramuan', 'bidik', 'btn-tas', 'btn-status', 'btn-menu', 'menu-atas', 'bar-bawah', 'btn-jeda'].forEach(function (id) { if ($(id)) $(id).style.display = 'none'; });
+    ['hud', 'joy-petunjuk', 'joy', 'btn-serang', 'btn-lompat', 'btn-hindar', 'btn-lari', 'btn-atas', 'btn-bawah', 'btn-skill', 'btn-sk0', 'btn-sk1', 'btn-sk2', 'btn-sk3', 'btn-sk4', 'btn-ramuan', 'bidik', 'btn-tas', 'btn-status', 'btn-menu', 'menu-atas', 'bar-bawah', 'btn-jeda'].forEach(function (id) { if ($(id)) $(id).style.display = 'none'; });
     var info = dom('div'); info.style.cssText = 'position:absolute;left:12px;top:12px;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none;line-height:1.5'; kotak.appendChild(info);
     var pesanEl = dom('div'); pesanEl.style.cssText = 'position:absolute;left:0;right:0;top:22%;text-align:center;font-size:18px;font-weight:800;color:#ffd166;text-shadow:0 2px 4px #000;pointer-events:none'; kotak.appendChild(pesanEl);
     var akar = new THREE.Group(); scene.add(akar);

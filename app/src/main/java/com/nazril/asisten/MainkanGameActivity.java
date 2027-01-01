@@ -40,6 +40,8 @@ public class MainkanGameActivity extends Activity {
   static final String EXTRA_JUDUL = "judul";
   /** true: berkas ada di penyimpanan tetap (game yang dipasang ke layar utama) dan tidak dihapus setelah dibuka. */
   static final String EXTRA_TETAP = "tetap";
+  /** true: layar penuh tanpa bilah judul (dibuka dari ikon EPICREST). */
+  static final String EXTRA_POLOS = "polos";
   /** Skor tertinggi yang dilaporkan game pada sesi bermain terakhir; -1 kalau tidak ada. */
   static volatile long skorTerbaik = -1;
   private static final java.util.regex.Pattern POLA_SKOR = java.util.regex.Pattern.compile("^NIKO_SKOR:(\\d{1,10})$");
@@ -79,7 +81,9 @@ public class MainkanGameActivity extends Activity {
     nama.setEllipsize(android.text.TextUtils.TruncateAt.END);
     bar.addView(tutup);
     bar.addView(nama, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-    root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    final boolean polos = getIntent().getBooleanExtra(EXTRA_POLOS, false);
+    if (!polos) root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    else layarPenuh();
 
     web = new WebView(this);
     WebSettings s = web.getSettings();
@@ -113,6 +117,9 @@ public class MainkanGameActivity extends Activity {
       // Three.js disajikan dari aset aplikasi: game 3D jalan tanpa internet dan tidak bergantung pada CDN.
       @Override public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
         try {
+          String u = r.getUrl().toString();
+          if (u.startsWith(ASAL + "suara/") && u.matches(".*/suara/[a-z0-9-]+\\.mp3"))   // suara bawaan game
+            return new android.webkit.WebResourceResponse("audio/mpeg", null, getAssets().open("niko-game3d/" + u.substring(ASAL.length())));
           if (java.util.regex.Pattern.compile("(?i)/three(\\.min)?\\.js([?#].*)?$").matcher(r.getUrl().toString()).find())
             return new android.webkit.WebResourceResponse("application/javascript", "utf-8", getAssets().open("three.min.js"));
         } catch (Exception ignored) { }
@@ -122,6 +129,17 @@ public class MainkanGameActivity extends Activity {
     root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
     setContentView(root);
     web.loadDataWithBaseURL(ASAL, html, "text/html", "utf-8", null);
+  }
+
+  @SuppressWarnings("deprecation")
+  private void layarPenuh() {
+    getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+  }
+
+  @Override public void onWindowFocusChanged(boolean fokus) {
+    super.onWindowFocusChanged(fokus);
+    if (fokus && getIntent().getBooleanExtra(EXTRA_POLOS, false)) layarPenuh();
   }
 
   private static final int KODE_MIC = 71;
