@@ -101,8 +101,10 @@ public class MainActivity extends Activity {
           try { startActivityForResult(minta, KODE_PINDAH); } catch (Exception e) { mulaiGame(null); } } })
         .setNegativeButton("Mulai baru", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
           p.edit().putBoolean("pindahSelesai", true).apply(); mulaiGame(null); } });
-    else d.setMessage("Perbarui dulu AI Screen Assistant, lalu buka EPICREST lagi supaya datamu bisa disalin. Jangan mulai main dulu.")
-        .setPositiveButton("Tutup", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) { finish(); } });
+    else d.setMessage("Data lama hanya bisa disalin kalau AI Screen Assistant diperbarui sekali. Kalau mulai baru, data lama tetap ada di sana tapi tidak ikut ke sini.")
+        .setPositiveButton("Perbarui dulu", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) { finish(); } })
+        .setNegativeButton("Mulai baru", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
+          p.edit().putBoolean("pindahSelesai", true).apply(); mulaiGame(null); } });
     d.show();
   }
 
