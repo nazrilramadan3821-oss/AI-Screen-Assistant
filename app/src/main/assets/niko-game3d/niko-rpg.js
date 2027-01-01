@@ -8316,8 +8316,14 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       return;
     }
     // satu monster yang modelnya bermasalah tidak boleh menghentikan seluruh permainan
-    try { animBentuk(e, gerak, dt); if (st.pukul > 0) ayunPukul(e, st.pukul); }
+    try { animBentuk(e, gerak, dt); if (st.pukul > 0) ayunPukul(e, st.pukul); suaveSendi(e, dt); }
     catch (x) { if (!e.galatAnim) { e.galatAnim = true; console.warn('animasi ' + e.t.nama, x); } }
+  }
+  // penghalus gerak: pose tiap bingkai ditulis langsung (kaki berhenti mendadak, pukulan menyentak); di sini sudut tiap sendi dibuat menyusul pelan-pelan
+  function suaveSendi(e, dt) {
+    var m = e.m, k = Math.min(1, dt * 16), L = e.sendiS, i, n, r, q;
+    if (!L) { L = e.sendiS = []; m.badan.traverse(function (o) { if (o !== m.badan && (o.rotation.x || o.rotation.y || o.rotation.z || o.children.length)) L.push({ o: o, x: o.rotation.x, y: o.rotation.y, z: o.rotation.z }); }); L.push({ o: m.badan, x: m.badan.rotation.x, y: m.badan.rotation.y, z: m.badan.rotation.z }); return; }
+    for (i = 0; i < L.length; i++) { q = L[i]; r = q.o.rotation; q.x += (r.x - q.x) * k; q.y += (r.y - q.y) * k; q.z += (r.z - q.z) * k; r.set(q.x, q.y, q.z); }
   }
   // ayunan serangan untuk monster biasa, menimpa pose berjalan sesaat
   function ayunPukul(e, p) {
@@ -10060,6 +10066,12 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
     }
     if (bos) { e._ld = (e._ld || 0) - dt; if (e._ld <= 0) { e._ld = 0.22; partikel(e.x + rnd(-uk, uk), rnd(0.5, Math.max(1, e.m.tinggi)), e.z + rnd(-uk, uk), 7, p > 0.6 ? 0xffd166 : w); } }
   }
+  // variasi serangan monster biasa (selain gigit/cakar): menerjang pendek atau membanting tanah; dipilih acak tiap serangan menurut bentuk tubuhnya
+  var VARIAN = { serigala: ['terjang', 0.4], kelelawar: ['terjang', 0.4], ular: ['terjang', 0.4], slime: ['terjang', 0.3], laba: ['terjang', 0.3], golem: ['banting', 0.4], jamur: ['banting', 0.35], hantu: ['banting', 0.3], manusia: ['banting', 0.2] };
+  function varianSerang(e, jr) {
+    var t = e.t, v = VARIAN[t.bentuk]; if (!v || t.bos || t.samar || t.ss != null || t.serang === 'jauh' || (t.pola && t.pola !== 'biasa') || t.laut) return null;
+    if (v[0] === 'terjang' && jr < 1.8) return null; return rng() < v[1] ? v[0] : null;
+  }
   function efekSerangBiasa(e, aks) {   // efek saat monster biasa menyerang: percikan, gelombang, dan suara menurut bentuk
     var d = Math.hypot(e.x - P.x, e.z - P.z); if (d > 40) return;
     var b = e.t.bentuk, uk = e.t.ukuran || 1, fx = -Math.sin(e.hadap), fz = -Math.cos(e.hadap), px = e.x + fx * (uk * 0.9 + 0.8), pz = e.z + fz * (uk * 0.9 + 0.8), y = Math.max(0.6, e.m.tinggi * 0.45), w = warnaHex(e.t.warna), v = volJarak(e);
@@ -11444,6 +11456,7 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
         lemparDarat(e, TG, jr, batas, dt);
         jauhBos(e, TG, jr, dt);
         e.cd -= dt; if (jr <= batas + 0.4 && e.cd <= 0 && !TG.mati) { e.keadaan = 'bidik'; e.aba = t.jurus ? JR[e.aksi].tel : (t.pola === 'banting' ? 0.9 : 0.6);
+          e.polaKini = t.jurus ? null : varianSerang(e, jr); if (e.polaKini === 'banting') { e.aba = 0.85; zonaBahaya(e.x, e.z, 4.5 + t.ukuran, e.aba, 0, 0xff8a3c); zona[zona.length - 1].kena = function () {}; } else if (e.polaKini === 'terjang') e.aba = 0.7;
           if (t.jurus && e.aksi === 'banting') { zonaBahaya(e.x, e.z, 8 + t.ukuran, e.aba, 0, t.elem.w); zona[zona.length - 1].kena = function () {}; }
           if (t.jurus && (e.aksi === 'injak' || e.aksi === 'ekor')) {
             hadapi(e, TG.x, TG.z, 1);
@@ -11455,11 +11468,11 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
         hadapi(e, TG.x, TG.z, dt); e.aba -= dt; kilat(e.m, 0xff9a3c); e.m.akar.children[0].scale.setScalar(t.bentuk === 'slime' ? t.ukuran : t.ukuran * (1 + Math.max(0, 0.6 - e.aba) * 0.12));
         if (e.aba <= 0) {
           e.m.akar.children[0].scale.setScalar(t.ukuran);
-          var aks = t.jurus ? e.aksi : t.pola;
+          var aks = t.jurus ? e.aksi : (e.polaKini || t.pola), rB = e.polaKini ? 4.5 + t.ukuran : 8 + t.ukuran;
           if (!t.jurus && !t.samar && t.ss == null) efekSerangBiasa(e, aks);
           if (t.jurus && (aks === 'banting' || aks === 'terjang' || aks === 'panggil' || aks === 'tembak')) { angkaDamage(e.x, e.m.tinggi + 1.8, e.z, JNAMA[aks] + (ELEM_JR[aks] ? ' ' + t.elem.n : '') + '!', 'kritis'); if (tuan()) siar({ t: 'info', x: r1(e.x), y: r1(e.m.tinggi + 1.8), z: r1(e.z), teks: JNAMA[aks] + '!' }); }
-          if (aks === 'banting') { gelombang(e.x, e.z, 8, 0xff8a3c); partikel(e.x, 0.4, e.z, 14, 0xffb347); sfx('kena'); getar(30); if (jr < 8 + t.ukuran && TG.y < 1.2) kenaTarget(TG, seranganM(e)); }
-          else if (aks === 'terjang') { var tdx = TG.x - e.x, tdz = TG.z - e.z, td2 = Math.hypot(tdx, tdz) || 1; e.tjx = tdx / td2; e.tjz = tdz / td2; e.tj = 0.6; e.kenaT = false; e.keadaan = 'terjang'; sfx('hindar'); }
+          if (aks === 'banting') { gelombang(e.x, e.z, rB, 0xff8a3c); partikel(e.x, 0.4, e.z, e.polaKini ? 22 : 14, 0xffb347); if (e.polaKini) { kubah(e.x, e.z, rB * 0.7, 0xffb347, 0.4); guncang(0.12, 0.2); } sfx('kena'); getar(30); if (jr < rB && TG.y < 1.2) kenaTarget(TG, seranganM(e) * (e.polaKini ? 1.25 : 1)); }
+          else if (aks === 'terjang') { var tdx = TG.x - e.x, tdz = TG.z - e.z, td2 = Math.hypot(tdx, tdz) || 1; e.tjx = tdx / td2; e.tjz = tdz / td2; e.tj = e.polaKini ? 0.3 : 0.6; e.kenaT = false; e.keadaan = 'terjang'; sfx('hindar'); }
           else if (aks === 'panggil') { panggil(e); }
           else if (aks === 'tembak' || (!t.jurus && t.serang === 'jauh')) { tembak(e); }
           else if (t.jurus && JR[aks]) { jurusBos(e, aks); }
