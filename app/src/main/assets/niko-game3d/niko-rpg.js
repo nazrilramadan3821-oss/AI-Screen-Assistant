@@ -10277,34 +10277,66 @@ function buildSkinnedGeo(voxelMap, boneIndexMap) {
       musuh.forEach(function (e) { if (!e.mati && jarak(e.x, e.z, P.x, P.z) < 8 + e.t.ukuran) lukai(e, P.dmg * 2, 14); });
     }
   }
-  // ---------- adegan pembuka jurus: kamera mendekat ke wajah, garis sinema, nama jurus, lalu jurus keluar ----------
-  var introSk = null, introDom = null, JEDA_INTRO = 0.62;
+  // ---------- adegan pembuka jurus: lingkaran sihir, pusaran energi, pilar cahaya, nama jurus, lalu jurus keluar ----------
+  var introSk = null, introDom = null, JEDA_INTRO = 0.7;
   function introBangun() {
     if (introDom) return introDom;
-    var d = document.createElement('div'); d.id = 'intro-sk'; d.style.cssText = 'position:fixed;inset:0;z-index:40;pointer-events:none;display:none';
-    d.innerHTML = '<style>#intro-sk i{position:absolute;left:0;right:0;height:0;background:#000;transition:height .22s ease-out}#intro-sk .a{top:0}#intro-sk .b{bottom:0}#intro-sk u{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 35%,rgba(10,0,0,.78) 100%)}#intro-sk b{position:absolute;left:0;right:0;bottom:17%;text-align:center;color:#fff;font:800 26px/1.1 sans-serif;letter-spacing:3px;text-shadow:0 0 14px var(--wj,#ffb347),0 2px 0 #000;opacity:0;transform:translateX(-30px);transition:all .3s ease-out}#intro-sk em{position:absolute;inset:0;background:#fff;opacity:0;font-style:normal}#intro-sk.pergi i{height:0!important}</style><u></u><i class="a"></i><i class="b"></i><b></b><em></em>';
+    var d = document.createElement('div'); d.id = 'intro-sk'; d.style.cssText = 'position:fixed;inset:0;z-index:40;pointer-events:none;display:none;overflow:hidden';
+    var masker = '-webkit-mask:radial-gradient(ellipse at center,transparent 30%,#000 75%);mask:radial-gradient(ellipse at center,transparent 30%,#000 75%)';
+    d.innerHTML = '<style>#intro-sk u{position:absolute;inset:-20%;opacity:0;transition:opacity .2s;background:repeating-conic-gradient(from 0deg at 50% 50%,transparent 0 5deg,var(--wj) 5.4deg 5.9deg,transparent 6.3deg 13deg);' + masker + ';animation:isk-garis .16s steps(2) infinite}@keyframes isk-garis{to{transform:rotate(7deg)}}' +
+      '#intro-sk s{position:absolute;inset:0;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(5,0,20,.7) 100%)}' +
+      '#intro-sk b{position:absolute;left:-4%;top:19%;padding:7px 40px 7px 9%;display:flex;align-items:center;gap:10px;color:#fff;font:italic 900 24px/1.1 sans-serif;letter-spacing:3px;text-transform:uppercase;white-space:nowrap;text-shadow:0 0 12px var(--wj),0 2px 0 #000;background:linear-gradient(90deg,rgba(0,0,0,.85),rgba(0,0,0,.6) 60%,transparent);border-bottom:3px solid var(--wj);transform:skewX(-12deg) translateX(-110%);transition:transform .22s cubic-bezier(.2,1.4,.4,1),opacity .25s}' +
+      '#intro-sk em{position:absolute;inset:0;opacity:0;background:radial-gradient(circle at 50% 55%,#fff,var(--wj) 45%,transparent 80%)}</style><s></s><u></u><b></b><em></em>';
     document.body.appendChild(d); introDom = d; return d;
+  }
+  function bahanSihir(wr, op, warnai) {   
+    // warnai: warna jurus tetap terlihat di tanah yang terang
+    return new THREE.MeshBasicMaterial({ color: wr, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, blending: warnai ? THREE.NormalBlending : THREE.AdditiveBlending }); }
+  function lingkaranSihir(wr, r) {   // lingkaran berlapis dengan bintang segi enam, pilar cahaya, dan butiran yang berputar masuk
+    var g = new THREE.Group(), datar = new THREE.Group(), pusar = [], i;
+    function cincin(a, b, warna, op, seg) { var m = new THREE.Mesh(new THREE.RingGeometry(a, b, seg || 48), bahanSihir(warna, op, true)); m.rotation.x = -Math.PI / 2; datar.add(m); return m; }
+    cincin(r * 0.92, r, wr, 0.95); cincin(r * 0.74, r * 0.78, 0xffffff, 0.7); cincin(r * 0.3, r * 0.34, wr, 0.9); cincin(0, r * 0.9, wr, 0.16);
+    for (i = 0; i < 2; i++) { var segi = cincin(r * 0.66, r * 0.74, wr, 0.9, 3); segi.rotation.z = i * Math.PI / 3; }
+    for (i = 0; i < 12; i++) { var a = i / 12 * Math.PI * 2, rune = new THREE.Mesh(new THREE.PlaneGeometry(r * 0.07, r * 0.13), bahanSihir(0xffffff, 0.85)); rune.rotation.set(-Math.PI / 2, 0, -a); rune.position.set(Math.sin(a) * r * 0.85, 0.01, Math.cos(a) * r * 0.85); datar.add(rune); }
+    datar.position.y = 0.12; g.add(datar);
+    var pilar = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.34, r * 0.46, r * 2.6, 24, 1, true), bahanSihir(wr, 0.22)); pilar.position.y = r * 1.3; g.add(pilar);
+    var butir = new THREE.OctahedronGeometry(r * 0.055);
+    for (i = 0; i < (butirFx() > 0.9 ? 36 : 18); i++) { var q = new THREE.Mesh(butir, bahanSihir(i % 3 ? wr : 0xffffff, 0.95)); q.scale.set(0.6, 2, 0.6); g.add(q); pusar.push({ m: q, a: rng() * 6.283, r: r * (0.7 + rng() * 0.9), y: rng(), v: 1.2 + rng() * 1.4 }); }
+    g.userData = { datar: datar, pilar: pilar, pusar: pusar, r: r };
+    return g;
+  }
+  function pusarSihir(g, t) {
+    var u = g.userData;
+    u.datar.rotation.y = t * 3.5;
+    u.pusar.forEach(function (q) { var f = (q.y + t * q.v) % 1, rr = q.r * (1 - f * 0.75), a = q.a + t * 7 + f * 3; q.m.position.set(Math.cos(a) * rr, f * u.r * 2.1, Math.sin(a) * rr); });
+    var k = 1 + Math.sin(t * 28) * 0.07; u.pilar.scale.set(k, 1, k);
   }
   function introSkill(fn, nama, ikon, warna) {   // true = adegan dimulai (jurus dijalankan setelahnya); false = langsung jalankan
     if (introSk) return true; if (status !== 'MAIN' || dg || kol || sinema || P.mati) return false;
-    var d = introBangun(); d.style.display = 'block'; d.classList.remove('pergi'); d.style.setProperty('--wj', warna || '#ffb347');
-    d.querySelector('.a').style.height = d.querySelector('.b').style.height = '11%'; d.querySelector('u').style.opacity = '1';
-    var tx = d.querySelector('b'); tx.textContent = (ikon || '') + ' ' + (nama || 'Jurus'); setTimeout(function () { tx.style.opacity = '1'; tx.style.transform = 'translateX(0)'; }, 30);
-    var off = 0, cobaO = [0, 0.8, -0.8, 1.6, -1.6, 2.4], ci, cj, kena;
-    for (ci = 0; ci < cobaO.length; ci++) { kena = false; [1.2, 2.4, 3.6].forEach(function (dj) { var qx = P.x - Math.sin(P.hadap + cobaO[ci]) * dj, qz = P.z - Math.cos(P.hadap + cobaO[ci]) * dj; for (cj = 0; cj < PENGHALANG.length; cj++) { var o = PENGHALANG[cj]; if (qx > o.x0 - 0.6 && qx < o.x1 + 0.6 && qz > o.z0 - 0.6 && qz < o.z1 + 0.6) kena = true; } }); if (!kena) { off = cobaO[ci]; break; } if (ci === cobaO.length - 1) off = 0; }
-    introSk = { t: 0, fn: fn, off: off }; P.kebal = Math.max(P.kebal || 0, JEDA_INTRO + 0.35); sfx("naik"); return true;
+    var d = introBangun(); d.style.display = 'block'; d.style.setProperty('--wj', warna || '#ffb347');
+    d.querySelector('u').style.opacity = '0.4'; d.querySelector('s').style.opacity = '1';
+    var tx = d.querySelector('b'); tx.textContent = (ikon || '') + ' ' + (nama || 'Jurus'); tx.style.opacity = '1'; setTimeout(function () { tx.style.transform = 'skewX(-12deg) translateX(0)'; }, 30);
+    var wr = parseInt(String(warna || '#ffb347').slice(1), 16), bb = new THREE.Box3().setFromObject(P.m.akar), h = Math.max(1.5, bb.max.y - bb.min.y);
+    var g = lingkaranSihir(wr, h * 1.35); g.position.set(P.x, bb.min.y, P.z); g.scale.setScalar(0.2); scene.add(g);
+    introSk = { t: 0, fn: fn, h: h, b: bb.min.y, g: g, wr: wr, dari: camera.position.clone() }; P.kebal = Math.max(P.kebal || 0, JEDA_INTRO + 0.35); sfx("naik"); return true;
   }
-  function introTik(dt) {   // dipanggil tiap bingkai dari perbarui; mengatur kamera dekat wajah
+  function introTik(dt) {   // dipanggil tiap bingkai dari perbarui; kamera berputar rendah mengelilingi karakter
     if (!introSk) return; var I = introSk; I.t += dt;
-    var u = Math.min(1, I.t / 0.3), e = u * u * (3 - 2 * u), fx = -Math.sin(P.hadap + I.off), fz = -Math.cos(P.hadap + I.off), sisi = 0.7, hy;
-    if (!I.h) { var bb = new THREE.Box3().setFromObject(P.m.akar); I.h = Math.max(1.5, bb.max.y - bb.min.y); I.b = bb.min.y; }
-    hy = I.b + I.h * 0.86; sisi = I.h * 0.3;
-    var dj = I.h * (2.0 - 0.95 * e); camera.position.set(P.x + fx * dj + fz * sisi * e, hy + 0.05 * I.h * e, P.z + fz * dj - fx * sisi * e); camera.lookAt(P.x, hy - 0.04 * I.h, P.z);
-    camera.fov = 60 - 24 * e; camera.updateProjectionMatrix();
-    if (I.t > JEDA_INTRO - 0.08 && !I.kilat) { I.kilat = true; var em = introDom.querySelector('em'); em.style.transition = 'none'; em.style.opacity = '0.75'; setTimeout(function () { em.style.transition = 'opacity .3s'; em.style.opacity = '0'; }, 40); }
+    var u = Math.min(1, I.t / JEDA_INTRO), e = 1 - Math.pow(1 - u, 3), muncul = Math.min(1, I.t / 0.18);
+    I.g.position.set(P.x, I.b, P.z); I.g.scale.setScalar(0.2 + 0.8 * muncul); pusarSihir(I.g, I.t);
+    var yaw = kamera.yaw + 0.75 * e, jr = I.h * (4.4 - 0.9 * e), tinggi = I.h * (1.9 - 0.9 * e);
+    var tuju = new THREE.Vector3(P.x + Math.sin(yaw) * jr, I.b + tinggi, P.z + Math.cos(yaw) * jr); tuju.y = Math.max(tuju.y, tinggiDi(tuju.x, tuju.z) + 0.8);
+    camera.position.copy(I.dari).lerp(tuju, Math.min(1, I.t / 0.22)); camera.lookAt(P.x, I.b + I.h * 0.85, P.z);
+    camera.fov = 60 - 8 * e; camera.updateProjectionMatrix();
     if (I.t >= JEDA_INTRO) {
-      introSk = null; var d = introDom, tx = d.querySelector('b'); d.classList.add('pergi'); d.querySelector('.a').style.height = d.querySelector('.b').style.height = '0'; d.querySelector('u').style.opacity = '0'; tx.style.opacity = '0'; tx.style.transform = 'translateX(30px)';
-      setTimeout(function () { if (!introSk) d.style.display = 'none'; }, 350); camera.fov = 60; camera.updateProjectionMatrix();
+      introSk = null; var d = introDom, tx = d.querySelector('b'), em = d.querySelector('em');
+      d.querySelector('u').style.opacity = '0'; d.querySelector('s').style.opacity = '0'; tx.style.opacity = '0';
+      em.style.transition = 'none'; em.style.opacity = '0.6'; setTimeout(function () { em.style.transition = 'opacity .3s'; em.style.opacity = '0'; }, 40);
+      setTimeout(function () { if (!introSk) { d.style.display = 'none'; tx.style.transform = 'skewX(-12deg) translateX(-110%)'; } }, 380); camera.fov = 60; camera.updateProjectionMatrix();
+      // ledakan saat jurus keluar: lingkaran membesar sambil memudar
+      var g = I.g; g.traverse(function (o) { if (o.material) o.userData.op = o.material.opacity; });
+      fx(g, 0.5, function (pr, dtf, t) { pusarSihir(g, I.t + t); g.scale.setScalar(1 + pr * 1.3); g.userData.pilar.scale.x = g.userData.pilar.scale.z = 1 - pr * 0.8; g.traverse(function (o) { if (o.material) o.material.opacity = o.userData.op * (1 - pr); }); });
+      gelombang(P.x, P.z, 9, I.wr); partikel(P.x, 1.2, P.z, 28, I.wr); partikel(P.x, 0.4, P.z, 14, 0xffffff); guncang(0.22, 0.25); getar(25);
       try { I.fn(); } catch (er) { laporGalat('jurus', er); }
     }
   }
