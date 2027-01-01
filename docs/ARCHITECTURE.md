@@ -46,6 +46,7 @@ niko-gemini/src/    index.js (router), ruang.js + ruang-inti.js (mabar/DO), duni
 - **Pemain**: model karakter, animasi (`animasi pemain`), skill, senjata dan 40+ skin, tempa, status, barang/tas/toko, ramuan.
 - **Ekonomi & progres**: quest `PAPAN`, login harian, cek-in, kode simpanan, papan peringkat.
 - **Dasar laut & makhluk laut** (`hiasanLaut`, `hidupLaut`): karang, batu, rumput laut melambai per chunk (InstancedMesh, benih sendiri agar dunia darat tidak berubah); ikan, ubur-ubur, pari manta berenang di sekitar pemain.
+- **Gerak & serangan monster biasa** (`animMusuh`, `suaveSendi`, `varianSerang`): pose ditulis tiap bingkai lalu dihaluskan per sendi; serangan dipilih acak antara gigit/cakar, terjang pendek, dan bantingan tanah menurut bentuk tubuh (hanya berjalan di tuan rumah mabar atau main sendiri; server utama EPICREST punya logika serangan sendiri di `dunia-monster.js`).
 - **Adegan pembuka jurus** (`introSkill`, `introTik`): kamera mendekat ke wajah + garis sinema + nama jurus sebelum Jurus/skill besar keluar.
 - **Suasana**: siang-malam, cuaca, bulan merah, genangan, Ultra HD (`gambarFx`: bloom, sinar, ACES).
 - **Sosial**: mabar (tuan rumah atau server utama EPICREST, `mabarTerapSn`), tukar barang, suara WebRTC, kolosium PvP, party.
