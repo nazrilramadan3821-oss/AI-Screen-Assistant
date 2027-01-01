@@ -1,0 +1,54 @@
+// APK EPICREST berdiri sendiri. Game, ikon, dan jalur cadangan DNS disalin dari modul app saat build.
+plugins {
+    id 'com.android.application'
+}
+
+def asal = "${rootDir}/app/src/main"
+def salinan = layout.buildDirectory.dir('salin').get().asFile
+def versi = file("${rootDir}/app/build.gradle").text
+
+tasks.register('salinEpicrest', Sync) {
+    into salinan
+    from("${asal}/assets") { include 'niko-game3d/**', 'three.min.js', 'epicrest-config.js'; into 'assets' }
+    from("${asal}/res") { include '**/*epicrest*'; into 'res' }
+    from("${asal}/assets/apk-templat") { include 'Niko*.java.txt'; rename '(.*)[.]txt', '$1'; into 'java/niko/game' }
+}
+
+android {
+    signingConfigs {
+        debug {
+            def kunci = file(System.getProperty('user.home') + '/.android/debug.keystore')
+            if (kunci.exists()) storeFile kunci
+        }
+    }
+
+    namespace 'niko.game'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.nazril.epicrest'
+        minSdk 26
+        targetSdk 34
+        versionCode((versi =~ /versionCode\s+(\d+)/)[0][1] as int)
+        versionName((versi =~ /versionName\s+'([^']+)'/)[0][1])
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += "${salinan}/assets"
+            res.srcDirs += "${salinan}/res"
+            java.srcDirs += "${salinan}/java"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+preBuild.dependsOn 'salinEpicrest'
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.8.0'
+}

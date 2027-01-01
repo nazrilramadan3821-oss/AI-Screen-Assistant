@@ -128,5 +128,6 @@
         android:exported="false"
         android:theme="@android:style/Theme.Translucent.NoTitleBar"
         android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <activity android:name=".PindahDataActivity" android:exported="true" />
     </application>
 </manifest>

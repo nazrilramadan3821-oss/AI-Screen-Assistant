@@ -49,5 +49,10 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          name: EPICREST-debug
+          path: epicrest/build/outputs/apk/debug/*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
           name: Admin-Niko-debug
           path: admin/build/outputs/apk/debug/*.apk
