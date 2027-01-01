@@ -30,9 +30,9 @@
     document.head.appendChild(st);
     var k=document.createElement('div');k.id='umumKartu';k.setAttribute('role','dialog');k.setAttribute('aria-modal','true');
     var u=document.createElement('div');u.className='u';
-    var h=document.createElement('h3');h.textContent='⬆️ Versi baru '+(v.nama||'')+' tersedia';
+    var h=document.createElement('h3');h.textContent=v.judul||'⬆️ Versi baru '+(v.nama||'')+' tersedia';
     var p=document.createElement('p');p.textContent=(v.catatan||'Ada perbaikan dan fitur baru.')+(v.wajib?'\n\nPembaruan ini wajib.':'');
-    var b=document.createElement('button');b.textContent='Perbarui sekarang';
+    var b=document.createElement('button');b.textContent=v.tombol||'Perbarui sekarang';
     // APK dari GitHub diunduh dan dipasang dari dalam aplikasi; tautan lain dibuka di luar.
     b.onclick=function(){
       try{
@@ -46,7 +46,7 @@
     };
     u.appendChild(h);u.appendChild(p);u.appendChild(b);
     if(!v.wajib){var n=document.createElement('button');n.className='n';n.textContent='Nanti saja';
-      n.onclick=function(){try{localStorage.setItem('niko-versi-tolak',String(v.kode))}catch(e){}k.remove();st.remove()};u.appendChild(n)}
+      n.onclick=function(){try{if(v.kode)localStorage.setItem('niko-versi-tolak',String(v.kode))}catch(e){}k.remove();st.remove()};u.appendChild(n)}
     k.appendChild(u);document.body.appendChild(k);
   }
   function cek(){
@@ -58,6 +58,13 @@
     };
     try{Android.mintaPengumuman(id)}catch(e){delete window.__cb[id]}
   }
+  // APK game EPICREST dari Galeri (paket niko.g2a575cc21e): menimpa game yang sudah ada, terpisah dari asisten.
+  var tombolGame=document.getElementById('mEpicrest');
+  if(tombolGame)tombolGame.addEventListener('click',function(){
+    document.getElementById('sheet').hidden=true;
+    tampilVersi({judul:'⬆️ Perbarui game EPICREST',tombol:'Unduh dan pasang',catatan:'Mengunduh APK game EPICREST lalu membuka pemasang Android.',
+      url:'https://github.com/nazrilramadan3821-oss/niko-game-2a575cc21e/releases/download/apk/game.apk'});
+  });
   window.NikoPengumuman={cek:cek,tampil:tampil};
   setTimeout(cek,4000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(cek,800)});
