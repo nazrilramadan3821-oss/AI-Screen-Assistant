@@ -15,4 +15,3 @@ dependencyResolutionManagement {
 rootProject.name = 'AI-Screen-Assistant'
 include ':app'
 include ':admin'
-include ':epicrest'

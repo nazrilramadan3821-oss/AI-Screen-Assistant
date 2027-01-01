@@ -13,21 +13,34 @@ import android.widget.Toast;
 
 import org.json.JSONTokener;
 
-/** Menyalin simpanan game EPICREST ke aplikasi EPICREST. Hanya untuk aplikasi dengan tanda tangan yang sama, dan pemain ditanya dulu. */
+/** Menyalin simpanan game EPICREST ke aplikasi EPICREST. Hanya untuk APK EPICREST resmi, dan pemain ditanya dulu. */
 public class PindahDataActivity extends Activity {
     private WebView web;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         String pemanggil = getCallingPackage();
-        if (!"com.nazril.epicrest".equals(pemanggil)
-                || getPackageManager().checkSignatures(getPackageName(), pemanggil) != PackageManager.SIGNATURE_MATCH) { finish(); return; }
+        if (!"com.nazril.epicrest".equals(pemanggil) || !kunciEpicrest(pemanggil)) { finish(); return; }
         new AlertDialog.Builder(this).setTitle("Salin data EPICREST?")
                 .setMessage("Aplikasi EPICREST meminta salinan data mainmu.")
                 .setPositiveButton("Salin", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { salin(); } })
                 .setNegativeButton("Batal", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { finish(); } })
                 .setOnCancelListener(new DialogInterface.OnCancelListener() { public void onCancel(DialogInterface d) { finish(); } })
                 .show();
+    }
+
+    /** Sidik jari SHA-256 kunci APK EPICREST (kunci/epicrest.keystore di repo EPICREST). */
+    private static final String SIDIK = "E6043ADCE6AB46D8F5E0E455A4EA6565D50F109E18FF5D5DB3430B7ACDD07B4D";
+
+    @SuppressWarnings("deprecation")
+    private boolean kunciEpicrest(String paket) {
+        try {
+            android.content.pm.Signature[] s = getPackageManager().getPackageInfo(paket, PackageManager.GET_SIGNATURES).signatures;
+            if (s == null || s.length != 1) return false;
+            StringBuilder h = new StringBuilder();
+            for (byte x : java.security.MessageDigest.getInstance("SHA-256").digest(s[0].toByteArray())) h.append(String.format("%02X", x & 255));
+            return SIDIK.contentEquals(h);
+        } catch (Exception e) { return false; }
     }
 
     private void salin() {

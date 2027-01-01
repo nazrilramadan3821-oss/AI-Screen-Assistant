@@ -44,17 +44,10 @@ jobs:
           "$BT/zipalign" -f -p 4 app/build/outputs/apk/release/*.apk app-release.apk
           "$BT/apksigner" sign --ks ~/.android/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android app-release.apk
           "$BT/apksigner" verify --print-certs app-release.apk | grep -i "SHA-256"
-          "$BT/zipalign" -f -p 4 epicrest/build/outputs/apk/release/*.apk EPICREST.apk
-          "$BT/apksigner" sign --ks ~/.android/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android EPICREST.apk
-          "$BT/apksigner" verify --print-certs EPICREST.apk | grep -i "SHA-256"
       - uses: actions/upload-artifact@v4
         with:
           name: AI-Screen-Assistant-release
           path: app-release.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: EPICREST-release
-          path: EPICREST.apk
       - name: Terbitkan APK untuk update dari dalam aplikasi
         if: github.ref == 'refs/heads/main'
         env:
@@ -65,4 +58,4 @@ jobs:
           NAMA=$(grep -oP "versionName\s+['\"]\K[^'\"]+" app/build.gradle)
           printf '{"kode":%s,"nama":"%s","catatan":"Perbaikan dan fitur baru."}' "$KODE" "$NAMA" > versi.json
           gh release view terbaru >/dev/null 2>&1 || gh release create terbaru --title "APK terbaru" --notes "Dipakai tombol Perbarui di aplikasi."
-          gh release upload terbaru AI-Screen-Assistant.apk EPICREST.apk versi.json --clobber
+          gh release upload terbaru AI-Screen-Assistant.apk versi.json --clobber
